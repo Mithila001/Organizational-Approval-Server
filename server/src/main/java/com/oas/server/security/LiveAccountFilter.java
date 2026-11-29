@@ -1,6 +1,5 @@
 package com.oas.server.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,15 +11,16 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class LiveAccountFilter extends OncePerRequestFilter {
   private record Account(int version, boolean mustChange) {}
 
   private final JdbcTemplate jdbc;
-  private final ObjectMapper json;
+  private final JsonMapper json;
 
-  public LiveAccountFilter(JdbcTemplate jdbc, ObjectMapper json) {
+  public LiveAccountFilter(JdbcTemplate jdbc, JsonMapper json) {
     this.jdbc = jdbc;
     this.json = json;
   }
@@ -43,7 +43,7 @@ public class LiveAccountFilter extends OncePerRequestFilter {
         if (!(claim instanceof Number version)
             || rows.isEmpty()
             || rows.getFirst().version() != version.intValue()) {
-          unauthorized(response);
+          unauthorized(request, response);
           return;
         }
         String path = request.getRequestURI();
@@ -64,18 +64,21 @@ public class LiveAccountFilter extends OncePerRequestFilter {
                   "code",
                   "PASSWORD_CHANGE_REQUIRED",
                   "detail",
-                  "Change the temporary password before continuing."));
+                  "Change the temporary password before continuing.",
+                  "requestId",
+                  requestId(request)));
           return;
         }
       } catch (RuntimeException ex) {
-        unauthorized(response);
+        unauthorized(request, response);
         return;
       }
     }
     chain.doFilter(request, response);
   }
 
-  private void unauthorized(HttpServletResponse response) throws IOException {
+  private void unauthorized(HttpServletRequest request, HttpServletResponse response)
+      throws IOException {
     SecurityContextHolder.clearContext();
     response.setStatus(401);
     response.setContentType("application/problem+json");
@@ -91,6 +94,12 @@ public class LiveAccountFilter extends OncePerRequestFilter {
             "code",
             "AUTH_REQUIRED",
             "detail",
-            "Authentication is required."));
+            "Authentication is required.",
+            "requestId",
+            requestId(request)));
+  }
+
+  private static String requestId(HttpServletRequest request) {
+    return java.util.Objects.toString(request.getAttribute("requestId"), "");
   }
 }

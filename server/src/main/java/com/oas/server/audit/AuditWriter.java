@@ -77,7 +77,7 @@ public class AuditWriter {
     if ((actor == null) != systemAction)
       throw new IllegalArgumentException("Explicit system attribution required");
     jdbc.update(
-        "INSERT INTO audit_events(id,actor_user_id,action_key,target_kind,target_id,reason,actor_snapshot,context) VALUES (?,?,?,?,?,?,?::jsonb,?::jsonb)",
+        "INSERT INTO audit_events(id,actor_user_id,action_key,target_kind,target_id,reason,actor_snapshot,context,occurred_at) VALUES (?,?,?,?,?,?,?::jsonb,?::jsonb,clock_timestamp())",
         id,
         actor,
         action,

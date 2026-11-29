@@ -472,11 +472,7 @@ public class IdentityAdminService {
                       withLast(permissions.toArray(), targetHr));
           if (count != permissions.size())
             throw new IllegalArgumentException("Permission not individually grantable");
-          List<UUID> before =
-              jdbc.query(
-                  "SELECT permission_id FROM individual_grants WHERE user_id=? AND permission_id IN (SELECT id FROM permissions WHERE individual_grantable OR permission_key IN ('user.manage','user.transfer','access.grant_individual','access.historical_read_manage','workflow.occupant_manage','workflow.leaf_manage','workflow.pause','audit.read')) ORDER BY permission_id",
-                  (rs, n) -> rs.getObject(1, UUID.class),
-                  user);
+          List<UUID> before = auditIndividualGrants(user);
           jdbc.update(
               "DELETE FROM individual_grants WHERE user_id=? AND permission_id IN (SELECT id FROM permissions WHERE individual_grantable OR (? AND permission_key IN ('user.manage','user.transfer','access.grant_individual','access.historical_read_manage','workflow.occupant_manage','workflow.leaf_manage','workflow.pause','audit.read')))",
               user,
@@ -491,8 +487,20 @@ public class IdentityAdminService {
               "user.individual_grants_replace",
               "user",
               user,
-              json(Map.of("beforePermissionIds", before, "afterPermissionIds", permissions)));
+              json(
+                  Map.of(
+                      "beforePermissionIds",
+                      before,
+                      "afterPermissionIds",
+                      auditIndividualGrants(user))));
         });
+  }
+
+  private List<UUID> auditIndividualGrants(UUID user) {
+    return jdbc.queryForList(
+        "SELECT permission_id FROM individual_grants WHERE user_id=? ORDER BY permission_id",
+        UUID.class,
+        user);
   }
 
   public Map<String, Object> hrScope(UUID actor, UUID user) {
@@ -576,7 +584,7 @@ public class IdentityAdminService {
                       kind,
                       "afterUnitIds",
                       units)),
-              previousUnits);
+              auditScopeUnits(previousKind, kind, previousUnits));
         });
   }
 
@@ -620,8 +628,14 @@ public class IdentityAdminService {
                       "NONE",
                       "afterUnitIds",
                       List.of())),
-              previousUnits);
+              auditScopeUnits(previousKind, "NONE", previousUnits));
         });
+  }
+
+  private List<UUID> auditScopeUnits(String before, String after, List<UUID> previous) {
+    if (!before.equals("ALL_UNITS") && !after.equals("ALL_UNITS")) return previous;
+    return jdbc.queryForList(
+        "SELECT id FROM organizational_units WHERE active AND NOT is_hr ORDER BY id", UUID.class);
   }
 
   public Page<User> users(

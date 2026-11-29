@@ -51,6 +51,7 @@ public class AuthenticationService {
       Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8();
   private final SecureRandom random = new SecureRandom();
   private final TransactionTemplate transactions;
+  private final com.oas.server.common.AuthorizationGuard guard;
   private final WorkflowMembershipReader memberships;
   private final AuditWriter auditWriter;
   private final String dummyPasswordHash;
@@ -68,6 +69,7 @@ public class AuthenticationService {
     this.memberships = memberships;
     this.auditWriter = auditWriter;
     this.transactions = new TransactionTemplate(manager);
+    this.guard = new com.oas.server.common.AuthorizationGuard(jdbc);
     this.dummyPasswordHash = passwords.encode(UUID.randomUUID().toString());
   }
 
@@ -91,7 +93,7 @@ public class AuthenticationService {
       throw new AuthenticationFailure();
     return transactions.execute(
         status -> {
-          jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(5711202501)", Object.class);
+          guard.lock(false);
           var current =
               jdbc.query(
                   "SELECT id,password_hash,credential_version,must_change_password,account_status FROM users WHERE id=? FOR SHARE",
@@ -126,7 +128,7 @@ public class AuthenticationService {
     Rotation result =
         transactions.execute(
             status -> {
-              jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(5711202501)", Object.class);
+              guard.lock(false);
               String hash = hash(raw);
               var ids =
                   jdbc.query(
@@ -206,7 +208,7 @@ public class AuthenticationService {
   @Transactional
   public void logout(String raw) {
     if (raw == null || raw.isBlank()) return;
-    jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(5711202501)", Object.class);
+    guard.lock(false);
     jdbc.update(
         "UPDATE refresh_sessions SET revoked_at=now(),revocation_reason='LOGOUT' WHERE id=(SELECT session_id FROM refresh_tokens WHERE token_hash=?) AND revoked_at IS NULL",
         hash(raw));
@@ -253,7 +255,7 @@ public class AuthenticationService {
       throw new IllegalArgumentException("Password length must be 12 to 128 characters");
     transactions.executeWithoutResult(
         status -> {
-          jdbc.queryForObject("SELECT pg_advisory_xact_lock(5711202501)", Object.class);
+          guard.acquireForPasswordChange();
           memberships.lockCurrentWorkflows(userId);
           var users =
               jdbc.query(

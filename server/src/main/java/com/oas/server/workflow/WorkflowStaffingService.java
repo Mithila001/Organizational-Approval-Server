@@ -21,16 +21,22 @@ public class WorkflowStaffingService {
   private final JdbcTemplate jdbc;
   private final AuthorizationGuard guard;
   private final AuditWriter audit;
+  private final com.oas.server.workflow.execution.WorkflowExecution execution;
+  private final com.oas.server.workflow.execution.WorkflowExecutionReader reader;
   private final TransactionTemplate transactions;
 
   public WorkflowStaffingService(
       JdbcTemplate jdbc,
       AuthorizationGuard guard,
       AuditWriter audit,
+      com.oas.server.workflow.execution.WorkflowExecution execution,
+      com.oas.server.workflow.execution.WorkflowExecutionReader reader,
       org.springframework.transaction.PlatformTransactionManager manager) {
     this.jdbc = jdbc;
     this.guard = guard;
     this.audit = audit;
+    this.execution = execution;
+    this.reader = reader;
     this.transactions = new TransactionTemplate(manager);
   }
 
@@ -49,6 +55,7 @@ public class WorkflowStaffingService {
             throw new IllegalArgumentException("Same occupant");
           close(assignment);
           open(assignment, next);
+          execution.notifyInheritance(assignment.nodeId(), next.userId());
           record(actor, assignment, "REPLACE_OCCUPANT", reason, source, next, true);
         });
   }
@@ -80,6 +87,8 @@ public class WorkflowStaffingService {
           close(second);
           open(first, nextA);
           open(second, nextB);
+          execution.notifyInheritance(first.nodeId(), nextA.userId());
+          execution.notifyInheritance(second.nodeId(), nextB.userId());
           record(actor, first, "SWAP_OCCUPANTS", reason, a, b, true);
           record(
               actor,
@@ -129,9 +138,55 @@ public class WorkflowStaffingService {
           Occupant next = eligible(assignment, user);
           authorize(actor, "workflow.leaf_manage", parentOccupant, next);
           open(assignment, next);
-          record(actor, assignment, "ADD_LEAF", reason, parentOccupant, next, true);
+          record(actor, assignment, "ADD_LEAF", reason, null, next, true, parentOccupant);
           return node;
         });
+  }
+
+  public void retire(UUID actor, UUID workflow, UUID node, long version, String reason) {
+    var target = new Assignment(workflow, node, null, version);
+    validate(target, reason);
+    transactions.executeWithoutResult(
+        status -> {
+          guard.acquire(false);
+          lockWorkflow(target);
+          var old = scopeOccupant(target);
+          var shape =
+              jdbc.queryForMap(
+                  """
+          SELECT p.node_id AS parent,EXISTS(
+            SELECT 1 FROM workflow_version_nodes child JOIN workflow_nodes cn ON cn.id=child.node_id
+            WHERE child.parent_version_node_id=vn.id AND cn.retired_at IS NULL
+          ) AS has_children
+          FROM workflow_version_nodes vn JOIN workflow_versions v ON v.id=vn.version_id
+          LEFT JOIN workflow_version_nodes p ON p.id=vn.parent_version_node_id
+          WHERE v.workflow_id=? AND v.ended_at IS NULL AND vn.node_id=?
+          """,
+                  workflow,
+                  node);
+          UUID parent = (UUID) shape.get("parent");
+          var parentOccupant =
+              parent == null
+                  ? null
+                  : scopeOccupant(new Assignment(workflow, parent, null, version));
+          authorize(actor, "workflow.leaf_manage", old, parentOccupant);
+          if (parent == null
+              || Boolean.TRUE.equals(shape.get("has_children"))
+              || reader.hasUnfinishedDependency(workflow, node))
+            throw new com.oas.server.media.MediaProblem(
+                org.springframework.http.HttpStatus.CONFLICT,
+                "NODE_RETIREMENT_CONFLICT",
+                "Only a non-root leaf without unfinished dependencies can retire");
+          close(target);
+          jdbc.update("UPDATE workflow_nodes SET retired_at=clock_timestamp() WHERE id=?", node);
+          execution.cancelAcknowledgements(node, actor, audit.actorSnapshot(actor), reason);
+          record(actor, target, "RETIRE_NODE", reason, old, null, true, parentOccupant);
+        });
+  }
+
+  private Occupant scopeOccupant(Assignment assignment) {
+    Occupant active = currentOccupant(assignment);
+    return active == null ? previousUnit(assignment) : active;
   }
 
   public UUID pause(UUID actor, UUID workflow, UUID pauseId, long version, String reason) {
@@ -208,11 +263,7 @@ public class WorkflowStaffingService {
                 id);
           }
           jdbc.update("UPDATE workflows SET version=version+1 WHERE id=?", workflow);
-          String snapshot =
-              jdbc.queryForObject(
-                  "SELECT jsonb_build_object('displayName',display_name)::text FROM users WHERE id=?",
-                  String.class,
-                  actor);
+          String snapshot = audit.actorSnapshot(actor);
           String context =
               jdbc.queryForObject(
                   "SELECT jsonb_build_object('pauseId',?::uuid,'authorityClass',?::text)::text",
@@ -239,7 +290,7 @@ public class WorkflowStaffingService {
               reason,
               snapshot,
               context,
-              affected.stream().filter(u -> u.id() != null).toList());
+              affected.stream().anyMatch(u -> u.id() == null) ? List.of() : affected);
           return id;
         });
   }
@@ -262,6 +313,13 @@ public class WorkflowStaffingService {
   }
 
   private Occupant current(Assignment a) {
+    Occupant old = currentOccupant(a);
+    if (!java.util.Objects.equals(old == null ? null : old.userId(), a.expectedOccupantId()))
+      throw new WorkflowConfigurationService.StaleWorkflow();
+    return old;
+  }
+
+  private Occupant currentOccupant(Assignment a) {
     var nodes =
         jdbc.query(
             "SELECT no.user_id,u.unit_id,o.name FROM workflow_version_nodes vn JOIN workflow_versions v ON v.id=vn.version_id AND v.ended_at IS NULL LEFT JOIN node_occupancies no ON no.node_id=vn.node_id AND no.workflow_id=vn.workflow_id AND no.ended_at IS NULL LEFT JOIN users u ON u.id=no.user_id LEFT JOIN organizational_units o ON o.id=u.unit_id WHERE vn.workflow_id=? AND vn.node_id=? AND EXISTS(SELECT 1 FROM workflow_nodes n WHERE n.id=vn.node_id AND n.retired_at IS NULL)",
@@ -272,8 +330,6 @@ public class WorkflowStaffingService {
             a.nodeId());
     if (nodes.isEmpty()) throw new org.springframework.dao.EmptyResultDataAccessException(1);
     Occupant old = nodes.getFirst();
-    if (!java.util.Objects.equals(old.userId(), a.expectedOccupantId()))
-      throw new WorkflowConfigurationService.StaleWorkflow();
     return old.userId() == null ? null : old;
   }
 
@@ -325,7 +381,7 @@ public class WorkflowStaffingService {
     for (Occupant occupant : affected) {
       if (occupant == null
           || jdbc.queryForObject(
-                  "SELECT count(*) FROM users a JOIN organizational_units au ON au.id=a.unit_id JOIN hr_scopes hs ON hs.hr_user_id=a.id WHERE a.id=? AND a.account_status='ACTIVE' AND NOT a.must_change_password AND au.active AND au.is_hr AND (EXISTS(SELECT 1 FROM individual_grants ig JOIN permissions p ON p.id=ig.permission_id WHERE ig.user_id=a.id AND p.permission_key=?) OR EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=a.role_id AND p.permission_key=?)) AND (hs.scope_kind='ALL_UNITS' OR EXISTS(SELECT 1 FROM hr_scope_units hu WHERE hu.hr_user_id=a.id AND hu.unit_id=?))",
+                  "SELECT count(*) FROM users a JOIN organizational_units au ON au.id=a.unit_id JOIN hr_scopes hs ON hs.hr_user_id=a.id WHERE a.id=? AND a.account_status='ACTIVE' AND NOT a.must_change_password AND au.active AND au.is_hr AND EXISTS(SELECT 1 FROM roles ar WHERE ar.id=a.role_id AND ar.active) AND (EXISTS(SELECT 1 FROM individual_grants ig JOIN permissions p ON p.id=ig.permission_id WHERE ig.user_id=a.id AND p.permission_key=?) OR EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=a.role_id AND p.permission_key=?)) AND (hs.scope_kind='ALL_UNITS' OR EXISTS(SELECT 1 FROM hr_scope_units hu WHERE hu.hr_user_id=a.id AND hu.unit_id=?))",
                   Integer.class,
                   actor,
                   capability,
@@ -359,24 +415,21 @@ public class WorkflowStaffingService {
       String reason,
       Occupant old,
       Occupant next,
-      boolean incrementVersion) {
+      boolean incrementVersion,
+      Occupant... additional) {
     UUID workflow = assignment.workflowId();
     if (incrementVersion)
       jdbc.update("UPDATE workflows SET version=version+1 WHERE id=?", workflow);
-    String snapshot =
-        jdbc.queryForObject(
-            "SELECT jsonb_build_object('username',u.username,'displayName',u.display_name,'roleKey',r.role_key,'roleName',r.display_name)::text FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=?",
-            String.class,
-            actor);
+    String snapshot = audit.actorSnapshot(actor);
     String context =
         jdbc.queryForObject(
             "SELECT jsonb_build_object('nodeId',?::uuid,'oldUserId',?::uuid,'newUserId',?::uuid,'oldUnitId',?::uuid,'newUnitId',?::uuid)::text",
             String.class,
             assignment.nodeId(),
             old == null ? null : old.userId(),
-            next.userId(),
+            next == null ? null : next.userId(),
             old == null ? null : old.unitId(),
-            next.unitId());
+            next == null ? null : next.unitId());
     jdbc.update(
         "INSERT INTO workflow_changes(id,workflow_id,actor_user_id,change_kind,reason,actor_snapshot,context) VALUES (?,?,?,?,?,?::jsonb,?::jsonb)",
         UUID.randomUUID(),
@@ -388,7 +441,11 @@ public class WorkflowStaffingService {
         context);
     var units = new java.util.LinkedHashMap<UUID, AuditWriter.Unit>();
     if (old != null) units.put(old.unitId(), new AuditWriter.Unit(old.unitId(), old.unitName()));
-    units.put(next.unitId(), new AuditWriter.Unit(next.unitId(), next.unitName()));
+    if (next != null)
+      units.put(next.unitId(), new AuditWriter.Unit(next.unitId(), next.unitName()));
+    for (var unit : additional)
+      if (unit != null)
+        units.put(unit.unitId(), new AuditWriter.Unit(unit.unitId(), unit.unitName()));
     audit.append(
         UUID.randomUUID(),
         actor,
@@ -399,6 +456,9 @@ public class WorkflowStaffingService {
         reason,
         snapshot,
         context,
-        List.copyOf(units.values()));
+        (old == null && !kind.equals("ADD_LEAF"))
+                || java.util.Arrays.stream(additional).anyMatch(java.util.Objects::isNull)
+            ? List.of()
+            : List.copyOf(units.values()));
   }
 }

@@ -9,7 +9,16 @@ import java.util.UUID;
 
 public final class WorkflowTree {
   public record Node(
-      String clientKey, String parentClientKey, UUID requiredRoleId, UUID occupantUserId) {}
+      String clientKey,
+      String parentClientKey,
+      UUID requiredRoleId,
+      UUID occupantUserId,
+      UUID nodeId) {
+    public Node(
+        String clientKey, String parentClientKey, UUID requiredRoleId, UUID occupantUserId) {
+      this(clientKey, parentClientKey, requiredRoleId, occupantUserId, null);
+    }
+  }
 
   private WorkflowTree() {}
 

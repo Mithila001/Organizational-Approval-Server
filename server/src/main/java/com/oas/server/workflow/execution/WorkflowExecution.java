@@ -45,7 +45,9 @@ public class WorkflowExecution {
       String state,
       Instant startedAt,
       Instant endedAt,
-      Boolean ackRequiredAtOutcome) {}
+      Boolean ackRequiredAtOutcome,
+      UUID terminationChangeId,
+      String terminationReason) {}
 
   public record HistoryStep(
       UUID id, UUID nodeId, UUID versionNodeId, int sequenceNumber, String requiredRoleNameAtAdd) {}
@@ -91,10 +93,17 @@ public class WorkflowExecution {
       ) occ WHERE occ.node_id=vn.node_id AND occ.user_id=?)
       """;
 
+  private final com.oas.server.notification.NotificationService notifications;
   private final JdbcTemplate jdbc;
 
-  public WorkflowExecution(JdbcTemplate jdbc) {
+  public WorkflowExecution(
+      JdbcTemplate jdbc, com.oas.server.notification.NotificationService notifications) {
+    this.notifications = notifications;
     this.jdbc = jdbc;
+  }
+
+  public Instant now() {
+    return jdbc.queryForObject("SELECT clock_timestamp()", Timestamp.class).toInstant();
   }
 
   public UUID workflowForLetter(UUID letter) {
@@ -218,6 +227,100 @@ public class WorkflowExecution {
         policy.requireApprovalAck());
   }
 
+  public void notifyReview(UUID instance) {
+    notifications.afterCommit(
+        "REVIEW_READY",
+        () ->
+            jdbc.query(
+                """
+        SELECT occ.user_id,i.letter_id FROM (
+        """
+                    + WorkflowExecutionReader.CURRENT_STEP
+                    + """
+        ) step JOIN workflow_instances i ON i.id=step.instance_id JOIN (
+        """
+                    + WorkflowQueries.ELIGIBLE_OCCUPANTS
+                    + """
+        ) occ ON occ.version_node_id=step.version_node_id
+        WHERE i.id=?
+        """,
+                WorkflowExecution::recipient,
+                instance));
+  }
+
+  public void notifyInheritance(UUID node, UUID occupant) {
+    notifications.afterCommit(
+        "RESPONSIBILITY_INHERITED",
+        () ->
+            jdbc.query(
+                """
+        SELECT DISTINCT ?::uuid,i.letter_id
+        FROM workflow_instances i JOIN instance_steps s ON s.instance_id=i.id
+        JOIN workflow_version_nodes vn ON vn.id=s.version_node_id
+        WHERE vn.node_id=? AND (s.id IN (SELECT current_step.id FROM (
+        """
+                    + WorkflowExecutionReader.CURRENT_STEP
+                    + """
+        ) current_step) OR EXISTS(SELECT 1 FROM outcome_acknowledgements a WHERE a.step_id=s.id AND a.state='OUTSTANDING'))
+        """,
+                WorkflowExecution::recipient,
+                occupant,
+                node));
+  }
+
+  private static com.oas.server.notification.NotificationService.Recipient recipient(
+      ResultSet rs, int row) throws SQLException {
+    return new com.oas.server.notification.NotificationService.Recipient(
+        rs.getObject(1, UUID.class), rs.getObject(2, UUID.class));
+  }
+
+  public void cancelAcknowledgements(UUID node, UUID actor, String snapshot, String reason) {
+    jdbc.update(
+        """
+        UPDATE outcome_acknowledgements a SET state='NO_LONGER_REQUIRED',resolved_at=clock_timestamp(),
+          resolved_by=?,actor_snapshot=?::jsonb,resolution_reason=?
+        FROM instance_steps s JOIN workflow_version_nodes vn ON vn.id=s.version_node_id
+        WHERE a.step_id=s.id AND vn.node_id=? AND a.state='OUTSTANDING'
+        """,
+        actor,
+        snapshot,
+        reason,
+        node);
+  }
+
+  public List<com.oas.server.audit.AuditWriter.Unit> unfinishedAuthorUnits(UUID workflow) {
+    return jdbc.query(
+        """
+        SELECT DISTINCT o.id,o.name FROM workflow_instances i
+        JOIN workflow_versions v ON v.id=i.version_id JOIN letters l ON l.id=i.letter_id
+        JOIN users u ON u.id=l.author_user_id JOIN organizational_units o ON o.id=u.unit_id
+        WHERE v.workflow_id=? AND i.state='ACTIVE'
+        """,
+        (rs, n) ->
+            new com.oas.server.audit.AuditWriter.Unit(rs.getObject(1, UUID.class), rs.getString(2)),
+        workflow);
+  }
+
+  public void terminate(UUID workflow, UUID change) {
+    jdbc.update(
+        """
+        UPDATE workflow_instances i SET state='TERMINATED',ended_at=clock_timestamp(),termination_change_id=?
+        FROM workflow_versions v WHERE i.version_id=v.id AND v.workflow_id=? AND i.state='ACTIVE'
+        """,
+        change,
+        workflow);
+    notifications.afterCommit(
+        "WORKFLOW_TERMINATED",
+        () ->
+            jdbc.query(
+                """
+        SELECT l.author_user_id,i.letter_id FROM workflow_instances i
+        JOIN letters l ON l.id=i.letter_id WHERE i.termination_change_id=?
+        """,
+                WorkflowExecution::recipient,
+                change));
+  }
+
   public void finish(UUID instance, boolean approved, Instant time) {
     var policy = policy();
     boolean required = approved ? policy.requireApprovalAck() : policy.requireRejectionAck();
@@ -227,6 +330,15 @@ public class WorkflowExecution {
         Timestamp.from(time),
         required,
         instance);
+    notifications.afterCommit(
+        approved ? "LETTER_APPROVED" : "LETTER_REJECTED",
+        () ->
+            jdbc.query(
+                """
+        SELECT l.author_user_id,l.id FROM letters l JOIN workflow_instances i ON i.letter_id=l.id WHERE i.id=?
+        """,
+                WorkflowExecution::recipient,
+                instance));
     if (!required) return;
     jdbc.update(
         """
@@ -243,7 +355,38 @@ public class WorkflowExecution {
         Timestamp.from(time),
         Timestamp.from(time),
         instance);
+    notifications.afterCommit(
+        "RESPONSIBILITY_INHERITED",
+        () ->
+            jdbc.query(
+                """
+        SELECT DISTINCT occ.user_id,i.letter_id
+        """
+                    + TASKS
+                    + """
+        JOIN (
+        """
+                    + WorkflowQueries.CURRENT_ELIGIBLE_OCCUPANTS
+                    + """
+        ) occ ON occ.node_id=vn.node_id
+        WHERE i.id=? AND a.state='OUTSTANDING' AND NOT EXISTS(
+          SELECT 1 FROM review_actions ra WHERE ra.step_id=s.id AND ra.actor_user_id=occ.user_id)
+        """,
+                WorkflowExecution::recipient,
+                instance));
   }
+
+  public static final String OUTSTANDING_QUEUE =
+      """
+      SELECT a.id,i.letter_id,a.created_at,true AS actionable,
+        NOT EXISTS(SELECT 1 FROM review_actions ra WHERE ra.step_id=s.id AND ra.actor_user_id=v.id) AS inherited,
+        'ACKNOWLEDGEMENTS' AS kind,NULL::text AS restriction
+      """
+          + TASKS
+          + """
+      CROSS JOIN viewer v WHERE a.state='OUTSTANDING'
+      AND EXISTS(SELECT 1 FROM current_occupants occ WHERE occ.node_id=vn.node_id AND occ.user_id=v.id)
+      """;
 
   public AcknowledgementPage acknowledgements(UUID actor, boolean completed, int page, int size) {
     if (page < 0 || size < 1 || size > 100)
@@ -311,8 +454,10 @@ public class WorkflowExecution {
     var instances =
         jdbc.query(
             """
-        SELECT i.id,v.workflow_id,i.version_id,i.state,i.started_at,i.ended_at,i.ack_required_at_outcome
-        FROM workflow_instances i JOIN workflow_versions v ON v.id=i.version_id WHERE i.letter_id=?
+        SELECT i.id,v.workflow_id,i.version_id,i.state,i.started_at,i.ended_at,i.ack_required_at_outcome,
+          i.termination_change_id,c.reason
+        FROM workflow_instances i JOIN workflow_versions v ON v.id=i.version_id
+        LEFT JOIN workflow_changes c ON c.id=i.termination_change_id WHERE i.letter_id=?
         """,
             (rs, n) ->
                 new HistoryInstance(
@@ -322,7 +467,9 @@ public class WorkflowExecution {
                     rs.getString(4),
                     instant(rs, 5),
                     instant(rs, 6),
-                    rs.getObject(7, Boolean.class)),
+                    rs.getObject(7, Boolean.class),
+                    rs.getObject(8, UUID.class),
+                    rs.getString(9)),
             letter);
     if (instances.isEmpty()) return new History(null, List.of(), List.of(), List.of());
     var instance = instances.getFirst();

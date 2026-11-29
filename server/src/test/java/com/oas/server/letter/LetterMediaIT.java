@@ -506,6 +506,242 @@ class LetterMediaIT {
         f.review(approver, f.letters.get(approver, letter), Decision.APPROVE, null).state());
   }
 
+  @Test
+  void retirementAndCleanActivationPreserveHistoricalRoutesAndResolveTasks(@TempDir Path root)
+      throws Exception {
+    var f = new Fixture(root);
+    var reviewer = f.other;
+    UUID workflow = f.workflow(f.author, reviewer);
+    UUID admin = f.superUser().id();
+    var first = f.letters.create(f.author, "Completed before retirement", "Body");
+    f.tx(() -> f.lifecycle.submit(f.author, first.id(), workflow, 0));
+    f.review(reviewer, f.letters.get(reviewer, first.id()), Decision.APPROVE, null);
+    var pending = f.letters.create(f.author, "Submitted before retirement", "Body");
+    var started = f.tx(() -> f.lifecycle.submit(f.author, pending.id(), workflow, 0));
+    var original = f.tx(() -> f.lifecycle.history(f.author, started.id()));
+    UUID origin = original.steps().getFirst().nodeId();
+    UUID rootNode = original.steps().getLast().nodeId();
+    List<Node> replacement = List.of(new Node("root", null, f.role, reviewer.id(), rootNode));
+    assertThrows(
+        MediaProblem.class,
+        () ->
+            f.tx(
+                () ->
+                    f.workflows.activate(
+                        admin, workflow, f.version(workflow), "Replace structure", replacement)));
+    f.staffing.retire(admin, workflow, origin, f.version(workflow), "Retire completed origin");
+    var firstHistory = f.tx(() -> f.lifecycle.history(f.author, first.id()));
+    assertTrue(
+        firstHistory.acknowledgements().stream()
+            .anyMatch(a -> a.state().equals("NO_LONGER_REQUIRED") && admin.equals(a.resolvedBy())));
+    f.review(reviewer, f.letters.get(reviewer, started.id()), Decision.APPROVE, null);
+    var historical = f.tx(() -> f.lifecycle.history(f.author, started.id()));
+    assertEquals("NO_LONGER_REQUIRED", historical.acknowledgements().getFirst().state());
+    assertEquals("OUTSTANDING", historical.acknowledgements().getLast().state());
+    var activated =
+        f.tx(
+            () ->
+                f.workflows.activate(
+                    admin, workflow, f.version(workflow), "Keep root only", replacement));
+    assertNotEquals(original.instance().versionId(), activated.versionId());
+    assertEquals(original.steps(), f.tx(() -> f.lifecycle.history(f.author, started.id())).steps());
+    assertEquals(2, f.tx(() -> f.letters.workCounts(reviewer)).acknowledgements());
+  }
+
+  @Test
+  void terminationWinsAgainstPendingDecisionAndReactivationKeepsLetterTerminal(@TempDir Path root)
+      throws Exception {
+    var f = new Fixture(root);
+    UUID admin = f.superUser().id();
+    UUID workflow = f.workflow(f.author, f.other);
+    var draft = f.letters.create(f.author, "Terminate me", "Body");
+    f.tx(() -> f.lifecycle.submit(f.author, draft.id(), workflow, 0));
+    var review = f.letters.get(f.other, draft.id());
+    var preview = f.tx(() -> f.workflows.terminationImpact(admin, workflow));
+    assertEquals(1, preview.affectedInstances());
+    var result =
+        f.race(
+            () -> f.workflows.terminate(admin, workflow, preview.version(), "Emergency", true),
+            () -> f.review(f.other, review, Decision.APPROVE, null),
+            EmptyResultDataAccessException.class);
+    assertEquals(1, result.affectedInstances());
+    f.workflows.reactivate(admin, workflow, result.version(), "Resume future intake");
+    var history = f.tx(() -> f.lifecycle.history(f.author, draft.id()));
+    assertEquals("TERMINATED", history.instance().state());
+    assertEquals("Emergency", history.instance().terminationReason());
+    assertEquals(1, history.actions().size());
+    assertTrue(history.acknowledgements().isEmpty());
+  }
+
+  @Test
+  void submissionWinsAgainstCleanActivation(@TempDir Path root) throws Exception {
+    var f = new Fixture(root);
+    UUID admin = f.superUser().id();
+    UUID workflow = f.workflow(f.author, f.other);
+    var draft = f.letters.create(f.author, "Submit first", "Body");
+    long expected = f.version(workflow);
+    var tree = List.of(new Node("root", null, f.role, f.other.id()));
+    f.race(
+        () -> f.lifecycle.submit(f.author, draft.id(), workflow, 0),
+        () -> f.tx(() -> f.workflows.activate(admin, workflow, expected, "Replace", tree)),
+        MediaProblem.class);
+    assertEquals(expected, f.version(workflow));
+  }
+
+  @Test
+  void queuesRemainAccurateWhenNotificationsAreDisabledOrFailAndAuditRollsBack(@TempDir Path root)
+      throws Exception {
+    var f = new Fixture(root);
+    UUID admin = f.superUser().id();
+    UUID workflow = f.workflow(f.author, f.other);
+    var waiting = f.staff();
+    f.tx(() -> f.notifications.setPreference(f.other.id(), 0, false));
+    var draft = f.letters.create(f.author, "First", "Body");
+    var second = f.letters.create(f.author, "Second", "Body");
+    f.tx(() -> f.lifecycle.submit(f.author, draft.id(), workflow, 0));
+    assertEquals(0, f.tx(() -> f.notifications.list(f.other.id(), 0, null, 0, 20)).totalItems());
+    f.tx(() -> f.notifications.setPreference(f.other.id(), 0, true));
+    f.failNotifications = true;
+    f.tx(() -> f.lifecycle.submit(f.author, second.id(), workflow, 0));
+    assertEquals(0, f.tx(() -> f.notifications.list(f.other.id(), 0, null, 0, 20)).totalItems());
+    assertEquals(0, f.tx(() -> f.letters.workCounts(waiting)).reviews());
+    assertEquals(2, f.tx(() -> f.letters.workCounts(f.other)).reviews());
+    var page = f.tx(() -> f.letters.work(f.other, LetterService.WorkKind.REVIEWS, 1, 1));
+    assertEquals(2, page.totalItems());
+    assertEquals(1, page.items().size());
+    assertFalse(page.items().getFirst().inherited());
+    UUID node = f.tx(() -> f.lifecycle.history(f.author, draft.id())).steps().getLast().nodeId();
+    f.replace(workflow, node, f.other, waiting);
+    assertEquals(0, f.tx(() -> f.letters.workCounts(f.other)).reviews());
+    assertTrue(
+        f.tx(() -> f.letters.work(waiting, LetterService.WorkKind.REVIEWS, 0, 1))
+            .items()
+            .getFirst()
+            .inherited());
+    long version = f.version(workflow);
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            f.tx(
+                () -> {
+                  f.workflows.terminate(admin, workflow, version, "Rollback sentinel", true);
+                  throw new IllegalStateException();
+                }));
+    assertEquals(version, f.version(workflow));
+    assertEquals(2, f.tx(() -> f.letters.workCounts(waiting)).reviews());
+    var filter =
+        new com.oas.server.audit.AuditReader.Filter(
+            null, "workflow", workflow, "workflow.terminate", null, null);
+    assertEquals(0, f.tx(() -> f.auditReader.list(admin, 0, filter, 0, 20)).totalItems());
+    assertThrows(
+        SecurityException.class,
+        () -> f.tx(() -> f.auditReader.list(waiting.id(), 0, filter, 0, 20)));
+    f.failNotifications = false;
+    f.review(waiting, f.letters.get(waiting, draft.id()), Decision.APPROVE, null);
+    var message =
+        f.tx(() -> f.notifications.list(f.author.id(), 0, true, 0, 20)).items().getFirst();
+    assertEquals("LETTER_APPROVED", message.eventKey());
+    f.tx(
+        () -> {
+          f.notifications.read(f.author.id(), 0, message.id());
+          return null;
+        });
+    assertEquals(0, f.tx(() -> f.notifications.list(f.author.id(), 0, true, 0, 20)).totalItems());
+    assertEquals(1, f.tx(() -> f.letters.workCounts(f.author)).acknowledgements());
+  }
+
+  @Test
+  void scopedAuditRequiresEveryAffectedUnitAndFiltersCounts(@TempDir Path root) throws Exception {
+    var f = new Fixture(root);
+    Actor administrator = f.superUser();
+    UUID hrUnit =
+        f
+            .jdbc
+            .query(
+                "SELECT id FROM organizational_units WHERE is_hr",
+                (rs, n) -> rs.getObject(1, UUID.class))
+            .stream()
+            .findFirst()
+            .orElseGet(
+                () -> {
+                  UUID id = UUID.randomUUID();
+                  f.jdbc.update(
+                      "INSERT INTO organizational_units(id,name,is_hr) VALUES(?,?,true)",
+                      id,
+                      "HR fixture");
+                  return id;
+                });
+    UUID secondUnit = UUID.randomUUID();
+    f.jdbc.update(
+        "INSERT INTO organizational_units(id,name) VALUES(?,?)", secondUnit, "Other fixture");
+    Actor hr = f.account(hrUnit, f.role);
+    f.jdbc.update(
+        "INSERT INTO hr_scopes(hr_user_id,scope_kind) VALUES(?,'SELECTED_UNITS')", hr.id());
+    f.jdbc.update("INSERT INTO hr_scope_units(hr_user_id,unit_id) VALUES(?,?)", hr.id(), f.unit);
+    f.jdbc.update(
+        """
+        INSERT INTO individual_grants(user_id,permission_id)
+        SELECT ?,id FROM permissions WHERE permission_key='audit.read'
+        """,
+        hr.id());
+    UUID target = UUID.randomUUID();
+    UUID allowed = UUID.randomUUID(), denied = UUID.randomUUID(), empty = UUID.randomUUID();
+    var writer = new AuditWriter(f.jdbc);
+    var own = new AuditWriter.Unit(f.unit, "Fixture");
+    var other = new AuditWriter.Unit(secondUnit, "Other fixture");
+    f.tx(
+        () -> {
+          var snapshot = writer.actorSnapshot(administrator.id());
+          writer.append(
+              allowed,
+              administrator.id(),
+              false,
+              "workflow.test",
+              "workflow",
+              target,
+              null,
+              snapshot,
+              "{}",
+              List.of(own));
+          writer.append(
+              denied,
+              administrator.id(),
+              false,
+              "workflow.test",
+              "workflow",
+              target,
+              null,
+              snapshot,
+              "{}",
+              List.of(own, other));
+          writer.append(
+              empty,
+              administrator.id(),
+              false,
+              "workflow.test",
+              "workflow",
+              target,
+              null,
+              snapshot,
+              "{}",
+              List.of());
+          return null;
+        });
+    var filter =
+        new com.oas.server.audit.AuditReader.Filter(null, "workflow", target, null, null, null);
+    assertEquals(
+        3, f.tx(() -> f.auditReader.list(administrator.id(), 0, filter, 0, 1)).totalItems());
+    var scoped = f.tx(() -> f.auditReader.list(hr.id(), 0, filter, 0, 1));
+    assertEquals(1, scoped.totalItems());
+    assertEquals(allowed, scoped.items().getFirst().id());
+    assertThrows(
+        EmptyResultDataAccessException.class,
+        () -> f.tx(() -> f.auditReader.detail(hr.id(), 0, denied)));
+    assertThrows(
+        EmptyResultDataAccessException.class,
+        () -> f.tx(() -> f.auditReader.detail(hr.id(), 0, empty)));
+  }
+
   private static byte[] png() throws Exception {
     var png = new ByteArrayOutputStream();
     ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", png);
@@ -533,6 +769,9 @@ class LetterMediaIT {
     final WorkflowConfigurationService workflows;
     final WorkflowStaffingService staffing;
     final IdentityAdminService identity;
+    final com.oas.server.notification.NotificationService notifications;
+    final com.oas.server.audit.AuditReader auditReader;
+    boolean failNotifications;
 
     Fixture(Path root) throws Exception {
       var dataSource =
@@ -559,14 +798,26 @@ class LetterMediaIT {
       letters = new LetterService(jdbc, new AuthorizationGuard(jdbc), files, properties, manager);
       var guard = new AuthorizationGuard(jdbc);
       var memberships = new WorkflowMembershipReader(jdbc);
+      notifications =
+          new com.oas.server.notification.NotificationService(
+              jdbc,
+              guard,
+              manager,
+              command -> {
+                if (failNotifications) throw new java.util.concurrent.RejectedExecutionException();
+                command.run();
+              });
+      auditReader = new com.oas.server.audit.AuditReader(jdbc, guard);
+      var execution = new WorkflowExecution(jdbc, notifications);
+      var reader = new WorkflowExecutionReader(jdbc);
       lifecycle =
           new LetterLifecycle(
               guard,
               letters,
               new WorkflowQueries(jdbc, guard, memberships, manager),
               memberships,
-              new WorkflowExecution(jdbc),
-              new WorkflowExecutionReader(jdbc),
+              execution,
+              reader,
               new AuditWriter(jdbc));
       uploads =
           new LetterUploads(
@@ -574,8 +825,8 @@ class LetterMediaIT {
       unit = UUID.randomUUID();
       role = UUID.randomUUID();
       var audit = new AuditWriter(jdbc);
-      workflows = new WorkflowConfigurationService(jdbc, guard, audit, manager);
-      staffing = new WorkflowStaffingService(jdbc, guard, audit, manager);
+      workflows = new WorkflowConfigurationService(jdbc, guard, audit, execution, reader, manager);
+      staffing = new WorkflowStaffingService(jdbc, guard, audit, execution, reader, manager);
       identity = new IdentityAdminService(jdbc, guard, memberships, audit, manager);
       jdbc.update("INSERT INTO organizational_units(id,name) VALUES(?,?)", unit, "Unit " + unit);
       jdbc.update(

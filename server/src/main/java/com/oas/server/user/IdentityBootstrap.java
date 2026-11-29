@@ -39,11 +39,13 @@ public class IdentityBootstrap implements ApplicationRunner {
     String username = required("OAS_BOOTSTRAP_USERNAME").trim().toLowerCase(Locale.ROOT);
     String displayName = required("OAS_BOOTSTRAP_DISPLAY_NAME").trim();
     String password = required("OAS_BOOTSTRAP_PASSWORD");
+    if (password.length() < 12 || password.length() > 128)
+      throw new IllegalStateException("Bootstrap password must have 12 to 128 characters");
     String hrName = env.getProperty("OAS_BOOTSTRAP_HR_UNIT", "Human Resources").trim();
     String suUnitName = env.getProperty("OAS_BOOTSTRAP_SU_UNIT", "Executive").trim();
     tx.executeWithoutResult(
         status -> {
-          jdbc.queryForObject("SELECT pg_advisory_xact_lock(5711202501)", Object.class);
+          new com.oas.server.common.AuthorizationGuard(jdbc).lock(true);
           if (jdbc.queryForObject("SELECT count(*) FROM users", Integer.class) != 0)
             throw new IllegalStateException("Bootstrap refused: users already exist");
           UUID hr = unit(hrName, true);

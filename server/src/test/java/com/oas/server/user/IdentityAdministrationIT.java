@@ -157,8 +157,17 @@ class IdentityAdministrationIT {
         jdbc.queryForObject(
             "SELECT must_change_password FROM users WHERE id=?", Boolean.class, superUser));
     jdbc.update("UPDATE users SET must_change_password=false WHERE id=?", superUser);
+    jdbc.update(
+        "UPDATE users SET must_change_password=false WHERE id IN (?,?)", inScope, outOfScope);
+    var workflowGuard = new AuthorizationGuard(jdbc);
+    var reader = new com.oas.server.workflow.execution.WorkflowExecutionReader(jdbc);
+    var execution =
+        new com.oas.server.workflow.execution.WorkflowExecution(
+            jdbc,
+            new com.oas.server.notification.NotificationService(
+                jdbc, workflowGuard, manager, Runnable::run));
     var workflows =
-        new WorkflowConfigurationService(jdbc, new AuthorizationGuard(jdbc), audit, manager);
+        new WorkflowConfigurationService(jdbc, workflowGuard, audit, execution, reader, manager);
     var created =
         workflows.create(
             superUser,
@@ -211,7 +220,8 @@ class IdentityAdministrationIT {
         "DRAINING", workflows.setDraining(superUser, created.id(), 2, "Drain", true).mode());
     assertEquals("OPEN", workflows.setDraining(superUser, created.id(), 3, "Resume", false).mode());
     UUID rootId = route.getLast().nodeId();
-    var staffing = new WorkflowStaffingService(jdbc, new AuthorizationGuard(jdbc), audit, manager);
+    var staffing =
+        new WorkflowStaffingService(jdbc, workflowGuard, audit, execution, reader, manager);
     var first = new WorkflowStaffingService.Assignment(created.id(), rootId, inScope, 4);
     var second = new WorkflowStaffingService.Assignment(created.id(), leafId, outOfScope, 4);
     assertThrows(SecurityException.class, () -> staffing.swap(hr, first, second, "Handover"));

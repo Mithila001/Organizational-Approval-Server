@@ -1,10 +1,10 @@
 # API
 
-Base path is `/api/v1`. The routes below cover Phases 01 through 05. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
+Base path is `/api/v1`. The backend implements all 82 baseline operations. The runtime OpenAPI export is scheduled for Phase 07. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
 
 ## Public and authentication routes
 
-- `GET /health` is the aggregate public health check.
+- `GET /health` returns HTTP 200 with `{"status":"UP"}` or HTTP 503 with `{"status":"DOWN"}`. It is public and sends `Cache-Control: no-store`. Dependency details are private.
 - `GET /auth/csrf` returns a no-store CSRF token and sets the CSRF cookie.
 - `POST /auth/login` accepts `{ "username", "password" }`; returns an access token and sets the opaque refresh cookie.
 - `POST /auth/refresh` rotates the refresh cookie and returns a new access token.
@@ -40,6 +40,13 @@ Errors use RFC 9457 `application/problem+json` with stable `code` and request ID
 
 See [Authentication and security](AUTHENTICATION.md) for key, bootstrap, rate-limit, and cookie configuration details. The implementation follows the request and authorization rules in `planning/baseline/API_CONTRACT.md`.
 
+## Set up the first workflow
+
+1. Sign in as the bootstrapped Super User and change the temporary password. Sign in again for a fresh token.
+2. Create the ordinary units and roles. Read `/permissions` to get permission IDs. Assign `letter.review` and `letter.acknowledge` to participant roles, and `letter.create` and `letter.submit` to roles that originate Letters. Grant `letter.edit_review` to eligible roles or users that can edit during review.
+3. Create ordinary users with temporary passwords. Users sign in and change their password before they become eligible occupants.
+4. Create the workflow with a complete tree and use the returned version to reactivate it. Each participant can check their current submission memberships at `/me/eligible-workflows`.
+
 ## Workflow configuration
 
 All routes require a bearer token. Workflow lists, versions, changes and eligible memberships use the standard pagination envelope. Authorized HR can see workflows with an in-scope current occupant, or all workflows when their delegation covers all units. Out-of-scope occupant identities and privileged history details are omitted.
@@ -67,7 +74,7 @@ Creation accepts a name and a nodes array. Each node has clientKey, requiredRole
 
 Mutations of existing workflows require expectedVersion and reason. Stale version or occupant preconditions return 409. Staffing and leaf changes preserve stable node IDs and the current structural version. Scoped HR needs the capability and scope over the affected units, including the parent occupant for leaf addition. Occupants require review and acknowledgement capabilities. Submission also requires create and submit permissions. A pause blocks progression and submission. Draining stops new submissions. Mode transitions preserve pauses. Eligible memberships report WORKFLOW_PAUSED, WORKFLOW_NOT_OPEN or ROUTE_UNAVAILABLE when applicable.
 
-Structural activation, retirement and termination belong to Phase 06.
+See [Workflow lifecycle, queues, notifications and audit](ADMINISTRATION.md) for the remaining administrative and personal routes.
 
 ## Letters, private media and acknowledgements
 

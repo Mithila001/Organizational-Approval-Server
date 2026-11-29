@@ -94,6 +94,7 @@ public class AuthController {
     return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
   }
 
+  @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
   @GetMapping("/me")
   ResponseEntity<AuthenticationService.Profile> me(@AuthenticationPrincipal Jwt jwt) {
     return ResponseEntity.ok()
@@ -101,6 +102,7 @@ public class AuthController {
         .body(authentication.profile(java.util.UUID.fromString(jwt.getSubject())));
   }
 
+  @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
   @PostMapping("/change-password")
   ResponseEntity<Void> changePassword(
       @AuthenticationPrincipal Jwt jwt,
@@ -123,7 +125,10 @@ public class AuthController {
   }
 
   private boolean secure(HttpServletRequest request) {
-    return request.isSecure() || !environment.matchesProfiles("dev");
+    return request.isSecure()
+        || (!environment.matchesProfiles("dev")
+            && !(environment.matchesProfiles("demo")
+                && environment.getProperty("OAS_DEMO_LOCAL_HTTP", Boolean.class, false)));
   }
 
   private static void setCookie(HttpServletResponse response, String value, boolean secure) {

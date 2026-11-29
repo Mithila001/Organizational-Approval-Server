@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/letters")
 class LetterController {
@@ -349,7 +350,7 @@ class LetterController {
     }
   }
 
-  private static LetterService.Actor actor(Jwt jwt) {
+  static LetterService.Actor actor(Jwt jwt) {
     return new LetterService.Actor(
         UUID.fromString(jwt.getSubject()),
         ((Number) jwt.getClaims().get("credential_version")).intValue());

@@ -25,14 +25,16 @@ public class JwtConfiguration {
   @Bean
   RSAKey signingKey(FoundationProperties properties) throws Exception {
     var settings = properties.jwt();
-    if (!settings.enabled())
-      throw new IllegalStateException("OAS_JWT_ENABLED must be true in Phase 02");
+    if (!settings.enabled()) throw new IllegalStateException("OAS_JWT_ENABLED must be true");
     var factory = KeyFactory.getInstance("RSA");
     var privateKey =
         (RSAPrivateKey)
             factory.generatePrivate(new PKCS8EncodedKeySpec(pem(settings.privateKey())));
     var publicKey =
         (RSAPublicKey) factory.generatePublic(new X509EncodedKeySpec(pem(settings.publicKey())));
+    if (publicKey.getModulus().bitLength() < 2048
+        || !publicKey.getModulus().equals(privateKey.getModulus()))
+      throw new IllegalStateException("JWT requires a matching RSA key pair of at least 2048 bits");
     return new RSAKey.Builder(publicKey).privateKey(privateKey).keyID("oas-signing-key").build();
   }
 

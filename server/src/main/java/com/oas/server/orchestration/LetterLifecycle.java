@@ -67,7 +67,7 @@ public class LetterLifecycle {
     requireUnpaused(workflow);
     if (route.stream().anyMatch(node -> !workflows.occupantAvailable(node.versionNodeId())))
       throw conflict("ROUTE_UNAVAILABLE", "A required workflow stage is unavailable.");
-    Instant time = Instant.now();
+    Instant time = execution.now();
     var revision = letters.snapshotInitial(actor, letter, expectedVersion, time);
     UUID instance = execution.start(letter, workflow.versionId(), route, time);
     UUID origin = execution.origin(instance);
@@ -95,7 +95,7 @@ public class LetterLifecycle {
           revision.actorSnapshot(),
           time);
       execution.finish(instance, true, time);
-    }
+    } else execution.notifyReview(instance);
     letters.removeDraft(letter);
     return letters.get(actor, letter);
   }
@@ -130,7 +130,7 @@ public class LetterLifecycle {
     var revision = letters.latest(letter);
     if (!revision.id().equals(expectedRevision))
       throw conflict("STALE_REVISION", "The Letter revision has changed.");
-    Instant time = Instant.now();
+    Instant time = execution.now();
     if (decision == Decision.REJECT) {
       reason = requireReason(reason);
     } else if (changes != null) {
@@ -150,6 +150,7 @@ public class LetterLifecycle {
         audit.actorSnapshot(actor.id()),
         time);
     if (decision != Decision.VERIFY) execution.finish(instance, decision == Decision.APPROVE, time);
+    else execution.notifyReview(instance);
     // The receipt remains valid if forwarding ends the reviewer's reading access.
     return new DecisionResult(
         letter,
@@ -293,8 +294,10 @@ public class LetterLifecycle {
     reason = requireReason(reason);
     var before = execution.policy();
     execution.setPolicy(policy);
-    audit.letterEvent(
+    audit.append(
+        UUID.randomUUID(),
         actor.id(),
+        false,
         "acknowledgement_policy.update",
         "acknowledgement_policy",
         null,
@@ -309,7 +312,7 @@ public class LetterLifecycle {
                 before.requireApprovalAck(),
                 policy.requireRejectionAck(),
                 policy.requireApprovalAck()),
-        null);
+        java.util.List.of());
     return policy;
   }
 

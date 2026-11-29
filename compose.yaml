@@ -27,34 +27,6 @@ services:
     volumes:
       - clamav_data:/var/lib/clamav
 
-  server:
-    profiles:
-      - demo
-      - prod
-    build:
-      context: ./server
-    environment:
-      SPRING_PROFILES_ACTIVE: ${OAS_DEPLOYMENT_PROFILE:-demo}
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${OAS_DB_NAME:-oas_dev}
-      SPRING_DATASOURCE_USERNAME: ${OAS_DB_USER:-oas_dev}
-      SPRING_DATASOURCE_PASSWORD: ${OAS_DB_PASSWORD:-}
-      OAS_SCANNER_ENABLED: "true"
-      OAS_SCANNER_HOST: clamav
-      OAS_MEDIA_ROOT: /app/storage/media
-      OAS_LOG_ROOT: /app/storage/logs
-    ports:
-      - "127.0.0.1:8080:8080"
-    volumes:
-      - media_data:/app/storage/media
-      - log_data:/app/storage/logs
-    depends_on:
-      postgres:
-        condition: service_healthy
-      clamav:
-        condition: service_started
-
 volumes:
   postgres_data:
   clamav_data:
-  media_data:
-  log_data:

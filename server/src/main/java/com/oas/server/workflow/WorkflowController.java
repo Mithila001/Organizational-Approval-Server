@@ -10,6 +10,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1")
 class WorkflowController {
@@ -41,6 +42,64 @@ class WorkflowController {
       @NotNull @PositiveOrZero Long expectedVersion,
       @NotBlank String reason) {}
 
+  record Activate(
+      @NotNull @PositiveOrZero Long expectedVersion,
+      @NotBlank @Size(max = 1000) String reason,
+      @NotEmpty @Size(max = 500) List<WorkflowTree.Node> nodes) {}
+
+  record Terminate(
+      @NotNull @PositiveOrZero Long expectedVersion,
+      @NotBlank @Size(max = 1000) String reason,
+      @NotNull @AssertTrue Boolean confirm) {}
+
+  @Operation(summary = "Activate a complete structural version as Super User on a clean workflow")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "409",
+      description = "Stale version or unfinished instances")
+  @PostMapping("/workflows/{workflowId}/activate-version")
+  WorkflowConfigurationService.Created activate(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @Valid @RequestBody Activate body) {
+    return config.activate(actor(jwt), id, body.expectedVersion(), body.reason(), body.nodes());
+  }
+
+  @Operation(summary = "Retire a dependency-free current leaf within administrative scope")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Leaf retired")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "409",
+      description = "Stale version or ineligible leaf")
+  @PostMapping("/workflows/{workflowId}/nodes/{nodeId}/retire")
+  ResponseEntity<Void> retire(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @PathVariable("nodeId") UUID node,
+      @Valid @RequestBody Change body) {
+    staffing.retire(actor(jwt), id, node, body.expectedVersion(), body.reason());
+    return ResponseEntity.noContent().build();
+  }
+
+  @Operation(summary = "Preview advisory termination impact as Super User")
+  @GetMapping("/workflows/{workflowId}/termination-impact")
+  WorkflowConfigurationService.Termination impact(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable("workflowId") UUID id) {
+    return config.terminationImpact(actor(jwt), id);
+  }
+
+  @Operation(summary = "Terminate unfinished instances and close the workflow as Super User")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "409",
+      description = "Stale version or concurrent workflow change")
+  @PostMapping("/workflows/{workflowId}/terminate")
+  WorkflowConfigurationService.Termination terminate(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @Valid @RequestBody Terminate body) {
+    return config.terminate(actor(jwt), id, body.expectedVersion(), body.reason(), body.confirm());
+  }
+
   private final WorkflowConfigurationService config;
   private final WorkflowStaffingService staffing;
   private final WorkflowQueries queries;
@@ -68,39 +127,47 @@ class WorkflowController {
   }
 
   @Operation(summary = "Rename workflow")
-  @PatchMapping("/workflows/{id}")
+  @PatchMapping("/workflows/{workflowId}")
   Object rename(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Rename body) {
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @Valid @RequestBody Rename body) {
     return config.rename(actor(jwt), id, body.name(), body.expectedVersion(), body.reason());
   }
 
   @Operation(summary = "Begin draining")
-  @PostMapping("/workflows/{id}/drain")
+  @PostMapping("/workflows/{workflowId}/drain")
   Object drain(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Change body) {
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @Valid @RequestBody Change body) {
     return config.setDraining(actor(jwt), id, body.expectedVersion(), body.reason(), true);
   }
 
   @Operation(summary = "End draining")
-  @PostMapping("/workflows/{id}/end-draining")
+  @PostMapping("/workflows/{workflowId}/end-draining")
   Object endDrain(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Change body) {
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @Valid @RequestBody Change body) {
     return config.setDraining(actor(jwt), id, body.expectedVersion(), body.reason(), false);
   }
 
   @Operation(summary = "Reactivate a clean workflow")
-  @PostMapping("/workflows/{id}/reactivate")
+  @PostMapping("/workflows/{workflowId}/reactivate")
   Object reactivate(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Change body) {
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @Valid @RequestBody Change body) {
     return config.reactivate(actor(jwt), id, body.expectedVersion(), body.reason());
   }
 
   @Operation(summary = "Replace an occupant")
-  @PostMapping("/workflows/{id}/nodes/{node}/replace-occupant")
+  @PostMapping("/workflows/{workflowId}/nodes/{nodeId}/replace-occupant")
   ResponseEntity<Void> replace(
       @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID id,
-      @PathVariable UUID node,
+      @PathVariable("workflowId") UUID id,
+      @PathVariable("nodeId") UUID node,
       @Valid @RequestBody Replace body) {
     staffing.replace(
         actor(jwt),
@@ -119,9 +186,11 @@ class WorkflowController {
   }
 
   @Operation(summary = "Add a safe leaf")
-  @PostMapping("/workflows/{id}/nodes")
+  @PostMapping("/workflows/{workflowId}/nodes")
   Object leaf(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Leaf body) {
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @Valid @RequestBody Leaf body) {
     var node =
         staffing.addLeaf(
             actor(jwt),
@@ -136,9 +205,11 @@ class WorkflowController {
   }
 
   @Operation(summary = "Impose a pause")
-  @PostMapping("/workflows/{id}/pauses")
+  @PostMapping("/workflows/{workflowId}/pauses")
   Object pause(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Change body) {
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @Valid @RequestBody Change body) {
     var pause = staffing.pause(actor(jwt), id, null, body.expectedVersion(), body.reason());
     return ResponseEntity.created(
             java.net.URI.create("/api/v1/workflows/" + id + "/pauses/" + pause))
@@ -146,11 +217,11 @@ class WorkflowController {
   }
 
   @Operation(summary = "Lift a pause")
-  @PostMapping("/workflows/{id}/pauses/{pause}/lift")
+  @PostMapping("/workflows/{workflowId}/pauses/{pauseId}/lift")
   ResponseEntity<Void> lift(
       @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID id,
-      @PathVariable UUID pause,
+      @PathVariable("workflowId") UUID id,
+      @PathVariable("pauseId") UUID pause,
       @Valid @RequestBody Change body) {
     staffing.pause(actor(jwt), id, pause, body.expectedVersion(), body.reason());
     return ResponseEntity.noContent().build();
@@ -166,33 +237,35 @@ class WorkflowController {
   }
 
   @Operation(summary = "Read current configuration")
-  @GetMapping("/workflows/{id}")
-  Object detail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+  @GetMapping("/workflows/{workflowId}")
+  Object detail(@AuthenticationPrincipal Jwt jwt, @PathVariable("workflowId") UUID id) {
     return queries.detail(actor(jwt), id);
   }
 
   @Operation(summary = "List structural versions")
-  @GetMapping("/workflows/{id}/versions")
+  @GetMapping("/workflows/{workflowId}/versions")
   Object versions(
       @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID id,
+      @PathVariable("workflowId") UUID id,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
     return queries.history(actor(jwt), id, false, page, size);
   }
 
   @Operation(summary = "Read a structural version")
-  @GetMapping("/workflows/{id}/versions/{version}")
+  @GetMapping("/workflows/{workflowId}/versions/{versionId}")
   Object version(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID version) {
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable("workflowId") UUID id,
+      @PathVariable("versionId") UUID version) {
     return queries.version(actor(jwt), id, version);
   }
 
   @Operation(summary = "List configuration changes")
-  @GetMapping("/workflows/{id}/changes")
+  @GetMapping("/workflows/{workflowId}/changes")
   Object changes(
       @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID id,
+      @PathVariable("workflowId") UUID id,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
     return queries.history(actor(jwt), id, true, page, size);

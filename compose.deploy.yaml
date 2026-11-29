@@ -1,0 +1,95 @@
+# Overlay for an isolated demo or production project.
+services:
+  postgres:
+    container_name: !reset null
+    ports: !reset []
+    mem_limit: 512m
+    cpus: 2
+    networks: [backend]
+
+  clamav:
+    image: ${OAS_CLAMAV_IMAGE:-clamav/clamav:stable}
+    container_name: !reset null
+    profiles: !override [demo, prod]
+    ports: !reset []
+    mem_limit: 3g
+    cpus: 2
+    networks: [backend, definitions]
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
+  server:
+    profiles: [demo, prod]
+    image: ${OAS_SERVER_IMAGE:-oas-server:local}
+    build:
+      context: ./server
+      args:
+        OAS_JDK_IMAGE: ${OAS_JDK_IMAGE:-eclipse-temurin:25-jdk}
+        OAS_JRE_IMAGE: ${OAS_JRE_IMAGE:-eclipse-temurin:25-jre}
+    mem_limit: 768m
+    cpus: 2
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      SPRING_PROFILES_ACTIVE: ${OAS_DEPLOYMENT_PROFILE:?Set demo or prod}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${OAS_DB_NAME:?Set application database}
+      SPRING_DATASOURCE_USERNAME: ${OAS_DB_USER:?Set non-superuser application database role}
+      SPRING_DATASOURCE_PASSWORD: ${OAS_DB_PASSWORD:?Set application database password}
+      OAS_SCANNER_ENABLED: "true"
+      OAS_SCANNER_HOST: clamav
+      OAS_MEDIA_ROOT: /app/storage/media
+      OAS_LOG_ROOT: /app/storage/logs
+      OAS_JWT_ENABLED: "true"
+      OAS_JWT_ISSUER: ${OAS_JWT_ISSUER:?Set JWT issuer}
+      OAS_JWT_AUDIENCE: ${OAS_JWT_AUDIENCE:?Set JWT audience}
+      OAS_JWT_PRIVATE_KEY: /run/secrets/oas-jwt-private.pem
+      OAS_JWT_PUBLIC_KEY: /run/secrets/oas-jwt-public.pem
+      OAS_ALLOWED_ORIGINS: ${OAS_ALLOWED_ORIGINS:-}
+      OAS_DEMO_LOCAL_HTTP: ${OAS_DEMO_LOCAL_HTTP:-false}
+      OAS_BOOTSTRAP_ENABLED: ${OAS_BOOTSTRAP_ENABLED:-false}
+      OAS_BOOTSTRAP_USERNAME: ${OAS_BOOTSTRAP_USERNAME:-}
+      OAS_BOOTSTRAP_DISPLAY_NAME: ${OAS_BOOTSTRAP_DISPLAY_NAME:-}
+      OAS_BOOTSTRAP_PASSWORD: ${OAS_BOOTSTRAP_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${OAS_DEPLOYMENT_PORT:-8080}:8080"
+    networks: [backend, edge]
+    volumes:
+      - media_data:/app/storage/media
+      - log_data:/app/storage/logs
+      - type: bind
+        source: ${OAS_JWT_PRIVATE_KEY_FILE:?Set private PEM path}
+        target: /run/secrets/oas-jwt-private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${OAS_JWT_PUBLIC_KEY_FILE:?Set public PEM path}
+        target: /run/secrets/oas-jwt-public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "5", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 45s
+
+networks:
+  backend:
+    internal: true
+  definitions:
+  edge:
+
+volumes:
+  media_data:
+  log_data:

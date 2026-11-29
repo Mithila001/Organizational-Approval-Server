@@ -16,6 +16,20 @@ import org.springframework.mock.env.MockEnvironment;
 
 class FoundationTest {
   @Test
+  void publicHealthWithholdsDependencyDetails() {
+    var endpoint = mock(org.springframework.boot.health.actuate.endpoint.HealthEndpoint.class);
+    var internal =
+        mock(org.springframework.boot.health.actuate.endpoint.IndicatedHealthDescriptor.class);
+    when(internal.getStatus()).thenReturn(org.springframework.boot.health.contributor.Status.DOWN);
+    when(internal.getDetails()).thenReturn(java.util.Map.of("database", "internal value"));
+    when(endpoint.health()).thenReturn(internal);
+    var response = new HealthController(endpoint).health();
+    assertEquals(503, response.getStatusCode().value());
+    assertEquals(java.util.Map.of("status", "DOWN"), response.getBody());
+    assertEquals("no-store", response.getHeaders().getCacheControl());
+  }
+
+  @Test
   void disabledScannerIsNeverReady() {
     var config =
         new FoundationProperties(

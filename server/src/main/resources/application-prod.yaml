@@ -6,3 +6,9 @@ logging:
     format:
       console: ecs
       file: ecs
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

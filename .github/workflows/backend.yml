@@ -1,0 +1,44 @@
+name: Backend verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    # Phase 07 must authorize execution and commit the generated OpenAPI baseline.
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
+    services:
+      openapi-db:
+        image: postgres:18.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: isolated-ci-fixture
+          POSTGRES_DB: oas_openapi
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d oas_openapi"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: server/pom.xml
+      - name: Check formatting and run unit and PostgreSQL integration tests
+        run: bash ./mvnw spotless:check verify
+      - name: Check the runtime OpenAPI export
+        env:
+          OAS_CI_PG_PORT: ${{ job.services.openapi-db.ports[5432] }}
+          PGPASSWORD: isolated-ci-fixture
+        run: bash ./scripts/check-openapi-ci.sh

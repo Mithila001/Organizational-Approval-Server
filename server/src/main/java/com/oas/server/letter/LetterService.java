@@ -184,6 +184,107 @@ public class LetterService {
       )
       """;
 
+  public enum WorkKind {
+    DRAFTS,
+    REVIEWS,
+    ACKNOWLEDGEMENTS
+  }
+
+  public record WorkItem(
+      UUID id,
+      UUID letterId,
+      Instant createdAt,
+      boolean actionable,
+      boolean inherited,
+      String restriction) {}
+
+  public record WorkPage(
+      List<WorkItem> items, int page, int size, long totalItems, long totalPages) {}
+
+  public record WorkCounts(long drafts, long reviews, long acknowledgements) {}
+
+  private static final String QUEUE =
+      VISIBLE
+          + """
+      , work AS (
+        SELECT z.id,z.id AS letter_id,d.updated_at AS created_at,?::boolean AS actionable,
+          false AS inherited,'DRAFTS' AS kind,NULL::text AS restriction
+        FROM visible z JOIN letter_drafts d ON d.letter_id=z.id CROSS JOIN viewer v
+        WHERE z.state='DRAFT' AND z.author_user_id=v.id
+        UNION ALL
+        SELECT z.step_id,z.id,ready.ready_at,z.actionable,
+          (occ.started_at>ready.ready_at AND NOT EXISTS(
+            SELECT 1 FROM node_occupancies prior WHERE prior.node_id=vn.node_id AND prior.user_id=v.id
+              AND prior.started_at<=ready.ready_at AND (prior.ended_at IS NULL OR prior.ended_at>ready.ready_at)
+          )),'REVIEWS',
+          CASE WHEN w.mode='CLOSED' THEN 'WORKFLOW_CLOSED'
+               WHEN EXISTS(SELECT 1 FROM workflow_pauses p WHERE p.workflow_id=w.id AND p.lifted_at IS NULL) THEN 'WORKFLOW_PAUSED'
+               WHEN NOT z.actionable THEN 'ROUTE_UNAVAILABLE' END
+        FROM visible z JOIN instance_steps step ON step.id=z.step_id
+        JOIN workflow_version_nodes vn ON vn.id=step.version_node_id
+        JOIN workflows w ON w.id=vn.workflow_id
+        CROSS JOIN viewer v
+        JOIN node_occupancies occ ON occ.node_id=vn.node_id AND occ.user_id=v.id AND occ.ended_at IS NULL
+        CROSS JOIN LATERAL (
+          SELECT max(a.occurred_at) AS ready_at FROM review_actions a
+          JOIN instance_steps predecessor ON predecessor.id=a.step_id
+          WHERE a.instance_id=step.instance_id AND predecessor.sequence_number=step.sequence_number-1
+        ) ready
+        WHERE z.reviewer
+        UNION ALL
+      """
+          + com.oas.server.workflow.execution.WorkflowExecution.OUTSTANDING_QUEUE
+          + ") ";
+
+  @Transactional
+  public WorkCounts workCounts(Actor actor) {
+    guard.acquire(false);
+    var access = access(actor);
+    return jdbc.queryForObject(
+        QUEUE
+            + """
+        SELECT count(*) FILTER(WHERE kind='DRAFTS'),count(*) FILTER(WHERE kind='REVIEWS'),
+          count(*) FILTER(WHERE kind='ACKNOWLEDGEMENTS') FROM work
+        """,
+        (rs, n) -> new WorkCounts(rs.getLong(1), rs.getLong(2), rs.getLong(3)),
+        actor.id(),
+        false,
+        access.canCreate());
+  }
+
+  @Transactional
+  public WorkPage work(Actor actor, WorkKind kind, int page, int size) {
+    guard.acquire(false);
+    if (kind == null || page < 0 || size < 1 || size > 100)
+      throw new IllegalArgumentException("Invalid work queue filter");
+    var access = access(actor);
+    var args = new Object[] {actor.id(), false, access.canCreate(), kind.name()};
+    long count =
+        jdbc.queryForObject(QUEUE + "SELECT count(*) FROM work WHERE kind=?", Long.class, args);
+    var items =
+        jdbc.query(
+            QUEUE
+                + """
+        SELECT id,letter_id,created_at,actionable,inherited,restriction FROM work
+        WHERE kind=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?
+        """,
+            (rs, n) ->
+                new WorkItem(
+                    rs.getObject(1, UUID.class),
+                    rs.getObject(2, UUID.class),
+                    rs.getTimestamp(3).toInstant(),
+                    rs.getBoolean(4),
+                    rs.getBoolean(5),
+                    rs.getString(6)),
+            actor.id(),
+            false,
+            access.canCreate(),
+            kind.name(),
+            size,
+            (long) page * size);
+    return new WorkPage(items, page, size, count, (count + size - 1) / size);
+  }
+
   private record Visible(
       UUID id,
       UUID author,
