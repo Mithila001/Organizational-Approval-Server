@@ -1,0 +1,16 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data
+runtime/
+logs/
+
+# Local IDE configuration
+.idea/
+.vscode/
+
+# Operating system files
+Thumbs.db
+.DS_Store
