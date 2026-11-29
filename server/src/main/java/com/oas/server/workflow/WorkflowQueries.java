@@ -243,6 +243,21 @@ public class WorkflowQueries {
         });
   }
 
+  public record LockedWorkflow(UUID id, String mode, UUID versionId, boolean paused) {}
+
+  public LockedWorkflow lockForExecution(UUID id) {
+    String mode =
+        jdbc.queryForObject("SELECT mode FROM workflows WHERE id=? FOR UPDATE", String.class, id);
+    return jdbc.queryForObject(
+        """
+        SELECT (SELECT id FROM workflow_versions WHERE workflow_id=w.id AND ended_at IS NULL),
+               EXISTS (SELECT 1 FROM workflow_pauses p WHERE p.workflow_id=w.id AND p.lifted_at IS NULL)
+        FROM workflows w WHERE w.id=?
+        """,
+        (rs, n) -> new LockedWorkflow(id, mode, rs.getObject(1, UUID.class), rs.getBoolean(2)),
+        id);
+  }
+
   public boolean routeAvailable(UUID version, UUID entry) {
     var path = membership.routeToRoot(version, entry);
     return !path.isEmpty()
@@ -250,20 +265,38 @@ public class WorkflowQueries {
   }
 
   public boolean occupantAvailable(UUID versionNodeId) {
-    return Boolean.TRUE.equals(
-        jdbc.queryForObject(
-            """
-        SELECT EXISTS(SELECT 1 FROM workflow_version_nodes vn JOIN workflow_nodes n ON n.id=vn.node_id
-         JOIN node_occupancies occ ON occ.node_id=n.id AND occ.ended_at IS NULL
-         JOIN users u ON u.id=occ.user_id JOIN roles r ON r.id=u.role_id
-         JOIN organizational_units ou ON ou.id=u.unit_id
-         WHERE vn.id=? AND n.retired_at IS NULL AND
-        """
-                + USABLE
-                + ")",
-            Boolean.class,
-            versionNodeId));
+    return eligibleOccupant(versionNodeId) != null;
   }
+
+  public UUID eligibleOccupant(UUID versionNodeId) {
+    return jdbc
+        .query(
+            "SELECT user_id FROM (" + ELIGIBLE_OCCUPANTS + ") eligible WHERE version_node_id=?",
+            (rs, n) -> rs.getObject(1, UUID.class),
+            versionNodeId)
+        .stream()
+        .findFirst()
+        .orElse(null);
+  }
+
+  public static final String ELIGIBLE_OCCUPANTS =
+      """
+      SELECT vn.id AS version_node_id,vn.version_id,vn.node_id,u.id AS user_id FROM workflow_version_nodes vn
+      JOIN workflow_nodes n ON n.id=vn.node_id AND n.retired_at IS NULL
+      JOIN node_occupancies occ ON occ.node_id=n.id AND occ.ended_at IS NULL
+      JOIN users u ON u.id=occ.user_id JOIN roles r ON r.id=u.role_id
+      JOIN organizational_units ou ON ou.id=u.unit_id WHERE
+      """
+          + USABLE;
+
+  public static final String CURRENT_ELIGIBLE_OCCUPANTS =
+      """
+      SELECT occ.node_id,occ.user_id FROM (
+      """
+          + ELIGIBLE_OCCUPANTS
+          + """
+      ) occ JOIN workflow_versions v ON v.id=occ.version_id AND v.ended_at IS NULL
+      """;
 
   public record Page(
       List<Map<String, Object>> items, int page, int size, long totalItems, long totalPages) {}

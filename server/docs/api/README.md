@@ -1,6 +1,6 @@
 # API
 
-Base path is `/api/v1`. The routes below cover Phases 01 through 04. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
+Base path is `/api/v1`. The routes below cover Phases 01 through 05. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
 
 ## Public and authentication routes
 
@@ -69,6 +69,6 @@ Mutations of existing workflows require expectedVersion and reason. Stale versio
 
 Structural activation, retirement and termination belong to Phase 06.
 
-## Letter drafts and private media
+## Letters, private media and acknowledgements
 
-Phase 04 adds nine Letter and attachment routes. See [Letter drafts and attachments](LETTERS.md) for the draft version precondition, upload and preview flow, content limits and errors.
+See [Letters, review and attachments](LETTERS.md) for draft and revision preconditions, workflow decisions, correction, historical media, acknowledgement completion and policy settings.

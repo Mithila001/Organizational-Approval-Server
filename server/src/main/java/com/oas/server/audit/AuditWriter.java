@@ -15,6 +15,51 @@ public class AuditWriter {
     this.jdbc = jdbc;
   }
 
+  public String actorSnapshot(UUID actor) {
+    return jdbc.queryForObject(
+        """
+        SELECT jsonb_build_object('username',u.username,'displayName',u.display_name,
+          'roleKey',r.role_key,'roleName',r.display_name,'unitId',o.id,'unitName',o.name)::text
+        FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id
+        WHERE u.id=?
+        """,
+        String.class,
+        actor);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void letterEvent(
+      UUID actor,
+      String action,
+      String targetKind,
+      UUID target,
+      String reason,
+      String snapshot,
+      String context,
+      UUID letter) {
+    var units =
+        jdbc.query(
+            """
+        SELECT o.id,o.name FROM organizational_units o
+        WHERE o.id IN (SELECT unit_id FROM users WHERE id=? OR id=(SELECT author_user_id FROM letters WHERE id=?))
+        ORDER BY o.id
+        """,
+            (rs, n) -> new Unit(rs.getObject(1, UUID.class), rs.getString(2)),
+            actor,
+            letter);
+    append(
+        UUID.randomUUID(),
+        actor,
+        false,
+        action,
+        targetKind,
+        target,
+        reason,
+        snapshot,
+        context,
+        units);
+  }
+
   public record Unit(UUID id, String name) {}
 
   @Transactional(propagation = Propagation.MANDATORY)

@@ -1,20 +1,56 @@
-# Letter drafts and attachments
+# Letters, review and attachments
 
-Use bearer authentication on all operations. Paths below are relative to `/api/v1`.
+Use bearer authentication on every route. Paths below are relative to `/api/v1`.
 
-| Method and path | Phase 04 behavior |
+| Method and path | Behavior |
 |---|---|
-| POST `/letters` | Create a draft with `{ "title": "", "body": "" }`. Requires `letter.create`. Returns 201 and a Letter Location. |
-| GET `/letters` | Paginate your drafts. `view=mine` and `view=accessible` (default) return the same authored drafts. `view=history` and non-DRAFT state filters return empty pages. `search` is a case-insensitive title substring. |
-| GET `/letters/{letterId}` | Read your draft, including body, ordered attachment metadata, `draftVersion` and `allowedActions`. |
-| PUT `/letters/{letterId}/draft` | Replace the full draft content and ordered attachments at the supplied version. Requires ownership and `letter.create`. |
-| POST `/letters/{letterId}/uploads` | Stage one scanned JPEG, PNG or PDF via multipart field `file`. Returns 201 and a preview Location. |
-| GET `/letters/{letterId}/uploads/{fileId}` | Preview your unexpired staged file while you have draft edit access. |
-| DELETE `/letters/{letterId}/uploads/{fileId}` | Cancel your own unattached upload in this Letter. Returns 204. |
-| GET `/letters/{letterId}/attachments/{fileId}` | Stream an attachment that is currently associated with your readable draft. |
-| GET `/letters/{letterId}/revisions/{revisionId}/attachments/{fileId}` | Returns 404 during Phase 04. Historical byte access arrives with submitted-Letter authorization in Phase 05. |
+| POST `/letters` | Create a draft with optional `title` and `body`. Requires `letter.create`. Returns 201 and a Letter Location. |
+| GET `/letters` | Page Letters by `view=accessible\|mine\|history`. The default includes every readable Letter. `mine` selects authored Letters. `history` selects actual participation with a role or individual historical-reading grant. Filter by `state` or a case-insensitive title substring `search`. |
+| GET `/letters/{letterId}` | Read the current saved content, ordered attachments, and action hints. A draft has `draftVersion`. A submitted Letter has `instanceId` and `currentRevisionId`. The current assignee also gets `currentStepId`. |
+| PUT `/letters/{letterId}/draft` | Replace the full draft content and ordered attachments at `expectedVersion`. Requires authorship and `letter.create`. |
+| POST `/letters/{letterId}/submit` | Submit the saved draft using `{workflowId, expectedVersion}`. Returns the submitted detail. |
+| POST `/letters/{letterId}/verify` | Verify the current non-root step, with optional complete `changes`. |
+| POST `/letters/{letterId}/approve` | Approve at the current root, with optional complete `changes`. |
+| POST `/letters/{letterId}/reject` | Reject the latest saved revision using `{expectedStepId, expectedRevisionId, reason}`. Extra editor fields are ignored. |
+| POST `/letters/{letterId}/copy` | Copy the readable current snapshot to a new draft. Returns 201 and its Location. |
+| POST `/letters/{letterId}/correct` | Create a draft from the rejected Letter as its original author or current eligible originating-node occupant. Returns 201 and its Location. |
+| GET `/letters/{letterId}/revisions` | Page immutable revision summaries newest first. |
+| GET `/letters/{letterId}/revisions/{revisionId}` | Read an exact revision, its author snapshot, and ordered attachment metadata. |
+| GET `/letters/{letterId}/history` | Read the resolved route, recorded decisions, recorded actors, outcome, and acknowledgement history. |
+| POST `/letters/{letterId}/uploads` | Stage one scanned JPEG, PNG, or PDF in multipart field `file`. Returns 201 and a preview Location. |
+| GET or DELETE `/letters/{letterId}/uploads/{fileId}` | Preview or cancel your own unexpired, unattached staged file while you have edit authority. Cancellation returns 204. |
+| GET `/letters/{letterId}/attachments/{fileId}` | Stream a current saved attachment through its readable Letter. |
+| GET `/letters/{letterId}/revisions/{revisionId}/attachments/{fileId}` | Stream the file when it belongs to that exact revision of a readable Letter. |
 
-Drafts start at version 0. Each successful PUT increments the version. The server trims the title and preserves body whitespace. The title and body limits are 250 and 100,000 UTF-16 code units respectively. Both can be empty while preparing a draft. Lists omit the body and use the standard pagination envelope. UI action hints reflect draft edit and upload capabilities. Submitted views, workflow progression and review upload authorization are Phase 05 work. Review attachment changes will be associated through Verify or Approve as part of their complete content snapshots.
+Lists use `page` and `size` with defaults 0 and 20 and a maximum size of 100. Letter states are `DRAFT`, `UNDER_APPROVAL`, `APPROVED`, `REJECTED`, and `TERMINATED`. Letter summaries omit the body. Drafts start at version 0. Each PUT advances the version. The server trims the title and preserves body whitespace. The title and body limits are 250 and 100,000 UTF-16 code units.
+
+Authorship, current review assignment, an outstanding acknowledgement, and responsibility for a rejected Letter at its originating node each confer contextual access. The historical-reading grant also requires an actual recorded action on the Letter. A waiting reviewer, HR administrator, or Super User needs an independent reading basis. Pause or a blocked downstream stage preserves the current reviewer's reading access. A linked source is exposed as `rejectedSourceId` only if the caller can independently read it.
+
+## Submit and review
+
+1. Save a nonblank title and body. Read `/me/eligible-workflows` and POST the chosen workflow ID with the saved draft version. The server uses the current route at submission. An originating root returns `APPROVED` immediately, with Submit and Auto-approve recorded against the same first revision and step.
+2. For review, use `currentStepId` and `currentRevisionId` from the latest detail. Verify and approve accept the same request. Omit `changes` to keep the saved content. Supply a complete snapshot only with `letter.edit_review`:
+
+   ```json
+   {
+     "expectedStepId": "8f7a982a-b7d0-4553-8ace-8e23dfe47d1c",
+     "expectedRevisionId": "110ec710-3be6-415b-87a3-82a823a60650",
+     "changes": {
+       "title": "Updated subject",
+       "body": "Updated Letter text.",
+       "attachmentIds": []
+     }
+   }
+   ```
+
+3. The decision receipt contains `letterId`, `stepId`, `revisionId`, `decision`, and the resulting Letter `state`. An unchanged snapshot reuses the saved revision. A meaningful edit creates one revision and records the decision against it. Rejection accepts the two expected IDs and a nonblank `reason` of up to 1,000 characters. The receipt points to the saved revision even if the client sent extra unsaved editor data.
+4. For correction, POST to `/correct` without a body. The returned draft belongs to the caller and still needs a workflow selection on submission. Correction and acknowledgement are independent operations. An ordinary copy also starts a new draft with its own version and contains no source link.
+
+## Acknowledge an outcome
+
+`GET /me/acknowledgements` lists outstanding responsibilities for the caller. Use `completed=true` for tasks personally completed by the caller. The response is paginated. `inherited` identifies a task derived from a step that someone else performed. POST to `/acknowledgements/{ackId}/complete` without a body to record completion. An eligible current occupant can complete an outstanding task while the workflow is paused, blocked, draining, or closed.
+
+Super Users can GET `/settings/acknowledgement-policy` and PUT `{requireRejectionAck, requireApprovalAck, reason}` to the same path. Both switches default on and apply at the time of a future outcome. Each participating step contributes at most one task. The root-origin case contributes one task, even though it records two actions.
 
 ## Staging and saving
 
@@ -31,7 +67,7 @@ Drafts start at version 0. Each successful PUT increments the version. The serve
    }
    ```
 
-2. Preview through the upload Location if needed. PUT the draft with the entire attachment ID list in display order:
+2. Preview through the upload Location if needed. Draft authors and current actionable reviewers with edit permission can stage files. PUT drafts with the entire attachment ID list in display order. Reviewers send this list inside `changes` on verify or approve.
 
    ```json
    {
@@ -55,7 +91,11 @@ Errors use RFC 9457 with an application `code` and request ID.
 | 400 | `INVALID_REQUEST` | Invalid draft input, duplicate attachment IDs, or invalid multipart structure |
 | 403 | `FORBIDDEN` | Missing create or edit capability |
 | 404 | `RESOURCE_NOT_FOUND` | Missing or unreadable Letter/file context |
-| 409 | `STALE_VERSION` | The draft changed before save or while an upload was in progress |
+| 409 | `STALE_VERSION`, `ALREADY_SUBMITTED` | The draft version or submission state changed |
+| 409 | `STALE_STEP`, `STALE_REVISION` | The expected current step or revision changed |
+| 409 | `WORKFLOW_NOT_OPEN`, `WORKFLOW_PAUSED`, `ROUTE_UNAVAILABLE` | The workflow currently blocks submission or progression |
+| 409 | `INVALID_STATE` | The decision or acknowledgement is no longer available in the current state |
+| 422 | `LETTER_NOT_READY` | Submission or edited review content requires a nonblank title and body |
 | 413 | `FILE_TOO_LARGE` | File type or multipart request exceeded its byte cap |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Unsupported signature or explicit type mismatch |
 | 422 | `INVALID_FILE`, `MALWARE_DETECTED` | Malformed or disallowed bytes, or detection by the scanner |
@@ -77,4 +117,4 @@ Example response for a stale save:
 }
 ```
 
-Refresh the draft and reconcile the changes before retrying a stale PUT. [Media limits and retention](../project/MEDIA.md)
+After a stale response, reload the Letter if you still have access and reconcile your edits against the new saved state before retrying. [Media limits and retention](../project/MEDIA.md)

@@ -44,4 +44,25 @@ Default limits are 10 MiB per JPEG/PNG, 25 MiB per PDF, 10 attachments, 50 MiB a
 
 Deferred tests cover draft ownership, version and attachment scope, protected streaming, media validation limits, scanner rejection and protocol, cancellation, post-move database rollback/reconciliation, and historical retention. Java 25 main and test-source compilation, Spotless and static route/diff checks passed. No tests, migrations, service startup, scanner startup, scanner probe, actual scans or API smoke were run.
 
-Phase 05 owns submitted Letter reading, reviewer editor authorization, submit and review orchestration, copy/correction, and history. Phase 07 owns runtime verification and real scanner smoke.
+Phase 05 completed the submitted-Letter and reviewer-media paths described below. Phase 07 owns runtime verification and real scanner smoke.
+
+## Phase 05 — Workflow execution, Letter visibility and outcomes (static gate complete)
+
+Implemented the 13 assigned routes for submit, verify, approve, reject, copy, correction, revision list/detail, business history, acknowledgement list/completion, and policy read/update. The Phase 04 list, detail, staged-media, and attachment routes now support submitted Letters where authorized. The five existing execution tables retain the authoritative instance, exact structural route, decisions, policy, and acknowledgement records. No migration was required.
+
+### Consistency and access
+
+- Submission and decisions use a READ COMMITTED transaction with the shared authorization guard, workflow lock, Letter lock, existing instance/step rows as needed, and UUID-sorted file locks. Submission writes the initial immutable revision, route, Submit and any root Auto-approve, audit, and any outcome tasks together. A decision records the exact revision served or saved by that decision. Rejection only records the latest saved revision. Decision and policy audits preserve actor snapshots, and decision audit context includes the old and recorded revision IDs.
+- One SQL visibility projection filters Letter lists before count and pagination and authorizes detail, revisions, business history, media associations, copy, and correction. The projection uses the execution reader's first uncompleted non-origin step, with assignment based on the open occupancy. Read authorization includes paused or blocked current assignments. Actionable reviews require live eligibility across the remaining route. Source links use a separate evaluation of the same visibility rule. Action hints reflect current facts and every command validates them again.
+- Acknowledgements and rejected-origin responsibility resolve the historical step to a stable node and then the current eligible occupant. Outcome policy updates take the exclusive authorization guard and apply to future outcomes. Task creation uses actual actions to identify participating steps and records retired responsibility as no longer required. Completion takes the workflow, Letter, instance, and task locks and preserves the completer snapshot.
+- Media validation and scanning stay outside the transaction. The reservation and final promotion recheck the editor under the applicable locks and check the original draft version or reviewer step and revision. Ordered revision associations retain historical bytes when later revisions remove them.
+
+See [Letter and acknowledgement API](../api/LETTERS.md) and [media operations](MEDIA.md).
+
+### Verification
+
+Java 25 main and test-source compilation passed with Maven `-DskipTests test-compile`. Spotless and `git diff --check` passed. Static route comparison matched all 13 Phase 05 method/path pairs and found 22 unique pairs across the Letter and acknowledgement controllers, including the nine Phase 04 routes. Maven used an offline copy of the existing local dependency cache after the sandbox blocked Central. No tests, server startup, database migrations, scanner work, API requests, or runtime OpenAPI export were performed.
+
+The PostgreSQL fixtures exercise root and routed outcomes, exact revision and media history, contextual visibility and historical grants, pause and remaining-route restrictions, copy and successive correction handovers, outcome policy and task inheritance, and concurrent submissions and decisions. The concurrency scenarios wait for PostgreSQL to report the competing connection blocked before letting the winning transaction commit. MockMvc covers the rejection request with ignored editor fields.
+
+Phase 06 owns retirement cancellation, structural activation, termination and its race fixture, work queues and counts, notifications, and administrative audit reads. Phase 07 owns runtime SQL, security, integration tests, and real scanner verification.

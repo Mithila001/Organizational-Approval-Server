@@ -1,6 +1,6 @@
 # Letter media
 
-Phase 04 stores JPEG, PNG, and PDF attachments on one private filesystem. The Letter domain owns ordered draft and revision associations. The media domain owns validation, the file state and the bytes. The upload use case coordinates both domains.
+The server stores JPEG, PNG, and PDF attachments on one private filesystem. The Letter domain owns ordered draft and revision associations. The media domain owns validation, the file state and the bytes. The upload use case coordinates both domains.
 
 ## Limits and configuration
 
@@ -32,7 +32,7 @@ Media roots default to `server/storage/media` for native runs from `server/`. Se
 ## Transactions, retention and recovery
 
 1. Take the shared authorization guard and lock the Letter to verify the live account, draft ownership, edit capability and version. A short transaction reserves a `STAGING` row with a deterministic UUID path and reconciliation deadline. V3 allows hash and size to be populated during promotion and requires validated metadata for `READY`. The six baseline tables stay in place.
-2. Stream and hash the file in private storage. Validate its format and scan it outside the database transaction. In a final short transaction, recheck the same editor, Letter version and file state under the guard and locks. Move the file atomically and then commit `READY`, SHA-256, size and available dimensions. A failed atomic move fails the upload. A move followed by rollback leaves inaccessible bytes tracked by the reservation.
+2. Stream and hash the file in private storage. Validate its format and scan it outside the database transaction. In a final short transaction, recheck the editor and file state under the guard and locks. Draft uploads use the expected draft version. Review uploads also lock the workflow and recheck the step, revision, assignment, edit capability, pause, and remaining route. Move the file atomically and then commit `READY`, SHA-256, size and available dimensions. A failed atomic move fails the upload. A move followed by rollback leaves inaccessible bytes tracked by the reservation.
 3. Draft saves and revision snapshots take the Letter lock, then relevant file rows in PostgreSQL UUID order. They can retain authorized current attachments or add an unexpired READY upload from the same editor and Letter. Associating a staged upload clears its staging deadline. Removal schedules cleanup only after both current and historical references disappear. Appending a revision uses the exact ordered file IDs and the caller's actor and action time. A matching title, body and ordered file IDs reuse the latest revision.
 4. Cleanup takes file locks only. It checks both association tables after acquiring each lock, commits `DELETING`, unlinks temporary and ready bytes outside the transaction, then removes the row when both paths are absent. Failures retry after a delay. A cancelled upload becomes inaccessible immediately and is eligible for the next cleanup. An active local reservation is skipped. Keep one server writer and scheduler for this volume.
 5. Delivery opens the file while the contextual association or staged ownership is valid. An in-flight response can finish after a later authorization change. Missing or unreadable referenced bytes produce a generic 404 and an operational log by file UUID. Historical associations remain intact.

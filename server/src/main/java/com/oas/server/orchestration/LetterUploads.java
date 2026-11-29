@@ -1,10 +1,10 @@
 package com.oas.server.orchestration;
 
-import com.oas.server.letter.LetterService;
 import com.oas.server.letter.LetterService.Actor;
 import com.oas.server.media.MediaFiles;
 import com.oas.server.media.MediaProblem;
 import com.oas.server.media.MediaStaging;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
@@ -14,32 +14,39 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class LetterUploads {
-  private final LetterService letters;
+  private final LetterLifecycle lifecycle;
   private final MediaFiles files;
   private final MediaStaging staging;
   private final TransactionTemplate transactions;
 
   public LetterUploads(
-      LetterService letters,
+      LetterLifecycle lifecycle,
       MediaFiles files,
       MediaStaging staging,
       PlatformTransactionManager manager) {
-    this.letters = letters;
+    this.lifecycle = lifecycle;
     this.files = files;
     this.staging = staging;
     this.transactions = new TransactionTemplate(manager);
   }
 
   public MediaFiles.Upload upload(Actor actor, UUID letterId, Supplier<MultipartFile> request) {
-    long version =
-        transactions.execute(status -> letters.lockEditableDraft(actor, letterId).version());
+    var editor = transactions.execute(status -> lifecycle.lockEditor(actor, letterId));
     return staging.upload(
         actor.id(),
         letterId,
         request,
-        () ->
-            LetterService.checkVersion(
-                letters.lockEditableDraft(actor, letterId).version(), version));
+        () -> {
+          var current = lifecycle.lockEditor(actor, letterId);
+          if (editor.equals(current)) return;
+          String code =
+              editor.draftVersion() != null
+                  ? "STALE_VERSION"
+                  : !Objects.equals(editor.stepId(), current.stepId())
+                      ? "STALE_STEP"
+                      : "STALE_REVISION";
+          throw LetterLifecycle.conflict(code, "The editor context has changed.");
+        });
   }
 
   public MediaFiles.Download preview(Actor actor, UUID letterId, UUID fileId) {
@@ -56,7 +63,7 @@ public class LetterUploads {
 
   private MediaFiles.File staged(Actor actor, UUID letterId, UUID fileId) {
     try {
-      letters.lockEditableDraft(actor, letterId);
+      lifecycle.lockEditor(actor, letterId);
     } catch (SecurityException e) {
       throw MediaProblem.missing();
     }

@@ -4,14 +4,18 @@ import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.FoundationProperties;
 import com.oas.server.media.MediaFiles;
 import com.oas.server.media.MediaProblem;
+import com.oas.server.workflow.WorkflowQueries;
+import com.oas.server.workflow.execution.WorkflowExecutionReader;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -63,9 +67,15 @@ public class LetterService {
       String title,
       String body,
       Instant createdAt,
-      long draftVersion,
+      Long draftVersion,
       List<MediaFiles.Attachment> attachments,
-      List<String> allowedActions) {}
+      List<String> allowedActions,
+      UUID currentRevisionId,
+      UUID instanceId,
+      UUID currentStepId,
+      UUID rejectedSourceId,
+      String revisionsUrl,
+      String historyUrl) {}
 
   public record Summary(
       UUID id,
@@ -73,7 +83,7 @@ public class LetterService {
       String state,
       String title,
       Instant createdAt,
-      long draftVersion) {}
+      Long draftVersion) {}
 
   public enum View {
     mine,
@@ -100,7 +110,96 @@ public class LetterService {
       Instant createdAt,
       String actorSnapshot) {}
 
-  private record Access(boolean canCreate) {}
+  public record Access(
+      boolean canCreate,
+      boolean canSubmit,
+      boolean canEditReview,
+      boolean history,
+      boolean superUser) {}
+
+  private static final String VISIBLE =
+      """
+      WITH eligible AS (
+      """
+          + WorkflowQueries.ELIGIBLE_OCCUPANTS
+          + """
+      ), current_occupants AS (
+      """
+          + WorkflowQueries.CURRENT_ELIGIBLE_OCCUPANTS
+          + """
+      ), current_step AS (
+      """
+          + WorkflowExecutionReader.CURRENT_STEP
+          + """
+      ), remaining AS (
+      """
+          + WorkflowExecutionReader.UNCOMPLETED_STEPS
+          + """
+      ), viewer AS (SELECT ?::uuid AS id, ?::boolean AS history),
+      visible AS (
+        SELECT l.id,l.author_user_id,l.rejected_source_id,l.created_at,d.version,
+          coalesce(d.title,r.title) AS title,coalesce(d.body,r.body) AS body,
+          CASE i.state WHEN 'ACTIVE' THEN 'UNDER_APPROVAL' ELSE coalesce(i.state,'DRAFT') END AS state,
+          i.id AS instance_id,r.id AS revision_id,c.id AS step_id,
+          EXISTS(SELECT 1 FROM workflow_version_nodes n WHERE n.id=c.version_node_id
+                 AND n.parent_version_node_id IS NULL) AS root,
+          e.user_id IS NOT NULL AS reviewer,
+          (e.user_id IS NOT NULL AND w.mode IN ('OPEN','DRAINING')
+            AND NOT EXISTS (SELECT 1 FROM workflow_pauses p WHERE p.workflow_id=w.id AND p.lifted_at IS NULL)
+            AND NOT EXISTS (
+              SELECT 1 FROM remaining rem
+              WHERE rem.instance_id=i.id
+                AND NOT EXISTS (SELECT 1 FROM eligible occ WHERE occ.version_node_id=rem.version_node_id)
+            )) AS actionable,
+          (i.state='REJECTED' AND (l.author_user_id=v.id OR origin.user_id IS NOT NULL)) AS correction,
+          (v.history AND EXISTS (
+            SELECT 1 FROM review_actions a WHERE a.instance_id=i.id AND a.actor_user_id=v.id
+          )) AS historical
+        FROM letters l CROSS JOIN viewer v
+        LEFT JOIN letter_drafts d ON d.letter_id=l.id
+        LEFT JOIN workflow_instances i ON i.letter_id=l.id
+        LEFT JOIN workflow_versions version ON version.id=i.version_id
+        LEFT JOIN workflows w ON w.id=version.workflow_id
+        LEFT JOIN current_step c ON c.instance_id=i.id
+        LEFT JOIN eligible e ON e.version_node_id=c.version_node_id AND e.user_id=v.id
+        LEFT JOIN instance_steps first_step ON first_step.instance_id=i.id AND first_step.sequence_number=0
+        LEFT JOIN workflow_version_nodes first_node ON first_node.id=first_step.version_node_id
+        LEFT JOIN current_occupants origin ON origin.node_id=first_node.node_id AND origin.user_id=v.id
+        LEFT JOIN LATERAL (
+          SELECT id,title,body FROM letter_revisions WHERE letter_id=l.id AND i.id IS NOT NULL
+          ORDER BY revision_number DESC LIMIT 1
+        ) r ON true
+        WHERE l.author_user_id=v.id OR e.user_id IS NOT NULL
+          OR (i.state='REJECTED' AND origin.user_id IS NOT NULL)
+          OR (v.history AND EXISTS (
+            SELECT 1 FROM review_actions a WHERE a.instance_id=i.id AND a.actor_user_id=v.id
+          ))
+          OR EXISTS (
+            SELECT 1 FROM instance_steps s JOIN outcome_acknowledgements a
+              ON a.step_id=s.id AND a.state='OUTSTANDING'
+            JOIN workflow_version_nodes vn ON vn.id=s.version_node_id
+            JOIN current_occupants occ ON occ.node_id=vn.node_id AND occ.user_id=v.id
+            WHERE s.instance_id=i.id
+          )
+      )
+      """;
+
+  private record Visible(
+      UUID id,
+      UUID author,
+      UUID source,
+      Instant createdAt,
+      Long version,
+      String title,
+      String body,
+      String state,
+      UUID instance,
+      UUID revision,
+      UUID step,
+      boolean root,
+      boolean reviewer,
+      boolean actionable,
+      boolean correction) {}
 
   private static final String DRAFT =
       """
@@ -132,17 +231,25 @@ public class LetterService {
     return transactions.execute(
         status -> {
           guard.acquire(false);
-          if (!access(actor).canCreate())
-            throw new SecurityException("Letter creation requires capability");
-          UUID id = UUID.randomUUID();
-          jdbc.update("INSERT INTO letters(id,author_user_id) VALUES(?,?)", id, actor.id());
-          jdbc.update(
-              "INSERT INTO letter_drafts(letter_id,title,body) VALUES(?,?,?)",
-              id,
-              content.title(),
-              content.body());
-          return detail(draft(actor, id), true);
+          requireCreate(access(actor));
+          return createDraft(actor, content, null);
         });
+  }
+
+  private Detail createDraft(Actor actor, Content content, UUID source) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO letters(id,author_user_id,rejected_source_id) VALUES(?,?,?)",
+        id,
+        actor.id(),
+        source);
+    jdbc.update(
+        "INSERT INTO letter_drafts(letter_id,title,body) VALUES(?,?,?)",
+        id,
+        content.title(),
+        content.body());
+    attachDraft(id, content.attachmentIds());
+    return detail(actor, access(actor), visible(actor, access(actor), id));
   }
 
   public Page list(Actor actor, View view, State state, String search, int page, int size) {
@@ -151,37 +258,45 @@ public class LetterService {
     return transactions.execute(
         status -> {
           guard.acquire(false);
-          access(actor);
-          if (view == View.history || (state != null && state != State.DRAFT))
-            return new Page(List.of(), page, size, 0, 0);
+          var access = access(actor);
           String filter =
               """
-          FROM letters l JOIN letter_drafts d ON d.letter_id=l.id
-          WHERE l.author_user_id=?
-          AND NOT EXISTS (SELECT 1 FROM workflow_instances i WHERE i.letter_id=l.id)
-          AND position(lower(?) in lower(d.title))>0
-          """;
+          FROM visible
+          WHERE (?::text IS NULL OR state=?)
+            AND position(lower(?) in lower(title))>0
+          """
+                  + switch (view) {
+                    case mine -> " AND author_user_id=?";
+                    case history -> " AND historical";
+                    case accessible -> "";
+                  };
+          String stateName = state == null ? null : state.name();
           String term = search == null ? "" : search.strip();
-          // PostgreSQL position for an empty needle is 1.
+          var parameters =
+              new ArrayList<>(
+                  java.util.Arrays.asList(
+                      actor.id(), access.history(), stateName, stateName, term));
+          if (view == View.mine) parameters.add(actor.id());
           long count =
-              jdbc.queryForObject("SELECT count(*) " + filter, Long.class, actor.id(), term);
+              jdbc.queryForObject(
+                  VISIBLE + "SELECT count(*) " + filter, Long.class, parameters.toArray());
+          parameters.add(size);
+          parameters.add((long) page * size);
           var items =
               jdbc.query(
-                  "SELECT l.id,l.author_user_id,d.title,l.created_at,d.version "
+                  VISIBLE
+                      + "SELECT id,author_user_id,state,title,created_at,version "
                       + filter
-                      + " ORDER BY l.created_at DESC,l.id LIMIT ? OFFSET ?",
+                      + " ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
                   (rs, n) ->
                       new Summary(
                           rs.getObject(1, UUID.class),
                           rs.getObject(2, UUID.class),
-                          "DRAFT",
                           rs.getString(3),
-                          rs.getTimestamp(4).toInstant(),
-                          rs.getLong(5)),
-                  actor.id(),
-                  term,
-                  size,
-                  (long) page * size);
+                          rs.getString(4),
+                          rs.getTimestamp(5).toInstant(),
+                          rs.getObject(6, Long.class)),
+                  parameters.toArray());
           return new Page(items, page, size, count, (count + size - 1) / size);
         });
   }
@@ -189,11 +304,47 @@ public class LetterService {
   public Detail get(Actor actor, UUID id) {
     return transactions.execute(
         status -> {
-          guard.acquire(false);
-          Access access = access(actor);
-          lockOwnedLetter(actor, id, false);
-          return detail(draft(actor, id), access.canCreate());
+          Access access = lockReadable(actor, id);
+          return detail(actor, access, visible(actor, access, id));
         });
+  }
+
+  private Access lockReadable(Actor actor, UUID id) {
+    guard.acquire(false);
+    var access = access(actor);
+    jdbc.queryForObject(
+        VISIBLE
+            + "SELECT l.id FROM letters l JOIN visible v ON v.id=l.id WHERE l.id=? FOR SHARE OF l",
+        UUID.class,
+        actor.id(),
+        access.history(),
+        id);
+    return access;
+  }
+
+  public Detail copy(Actor actor, UUID id, boolean correct) {
+    return transactions.execute(
+        status -> {
+          var access = lockReadable(actor, id);
+          var source = visible(actor, access, id);
+          requireCreate(access);
+          if (correct && !source.correction())
+            throw new SecurityException(
+                "Correction requires responsibility for the rejected Letter");
+          var files = source.revision() == null ? draftIds(id) : revisionIds(source.revision());
+          checkFiles(actor, id, files, files);
+          return createDraft(
+              actor, new Content(source.title(), source.body(), files), correct ? id : null);
+        });
+  }
+
+  private void attachDraft(UUID id, List<UUID> files) {
+    for (int position = 0; position < files.size(); position++) {
+      UUID file = files.get(position);
+      jdbc.update(
+          "INSERT INTO draft_files(letter_id,file_id,position) VALUES(?,?,?)", id, file, position);
+      media.attached(file);
+    }
   }
 
   public Detail save(Actor actor, UUID id, long expectedVersion, Content content) {
@@ -214,18 +365,10 @@ public class LetterService {
                   expectedVersion)
               != 1) throw staleVersion();
           jdbc.update("DELETE FROM draft_files WHERE letter_id=?", id);
-          for (int position = 0; position < content.attachmentIds().size(); position++) {
-            UUID file = content.attachmentIds().get(position);
-            jdbc.update(
-                "INSERT INTO draft_files(letter_id,file_id,position) VALUES(?,?,?)",
-                id,
-                file,
-                position);
-            media.attached(file);
-          }
+          attachDraft(id, content.attachmentIds());
           var retained = new HashSet<>(content.attachmentIds());
           for (UUID removed : previous) if (!retained.contains(removed)) media.detached(removed);
-          return detail(draft(actor, id), true);
+          return detail(actor, access(actor), visible(actor, access(actor), id));
         });
   }
 
@@ -240,27 +383,119 @@ public class LetterService {
   }
 
   public MediaFiles.Download openCurrent(Actor actor, UUID id, UUID fileId) {
+    return openAttachment(actor, id, null, fileId);
+  }
+
+  public MediaFiles.Download openRevision(Actor actor, UUID id, UUID revisionId, UUID fileId) {
+    return openAttachment(actor, id, revisionId, fileId);
+  }
+
+  private MediaFiles.Download openAttachment(Actor actor, UUID id, UUID revisionId, UUID fileId) {
     return transactions.execute(
         status -> {
-          guard.acquire(false);
-          access(actor);
-          lockOwnedLetter(actor, id, false);
-          draft(actor, id);
-          if (!Boolean.TRUE.equals(
-              jdbc.queryForObject(
-                  """
-          SELECT EXISTS (SELECT 1 FROM draft_files WHERE letter_id=? AND file_id=?)
-          """,
-                  Boolean.class,
-                  id,
-                  fileId))) throw MediaProblem.missing();
+          var row = visible(actor, lockReadable(actor, id), id);
+          if (revisionId != null && row.revision() == null) throw MediaProblem.missing();
+          UUID revision = revisionId == null ? row.revision() : revisionId;
+          boolean associated =
+              revision == null
+                  ? draftIds(id).contains(fileId)
+                  : Boolean.TRUE.equals(
+                      jdbc.queryForObject(
+                          """
+              SELECT EXISTS(SELECT 1 FROM revision_files f JOIN letter_revisions r ON r.id=f.revision_id
+                            WHERE r.letter_id=? AND r.id=? AND f.file_id=?)
+              """,
+                          Boolean.class,
+                          id,
+                          revision,
+                          fileId));
+          if (!associated) throw MediaProblem.missing();
           return media.open(media.lock(fileId), true);
         });
   }
 
-  public MediaFiles.Download openRevision(Actor actor, UUID id, UUID revisionId, UUID fileId) {
-    // Submitted content has no supported reading basis during Phase 04.
-    throw MediaProblem.missing();
+  public record RevisionSummary(UUID id, int revisionNumber, UUID createdBy, Instant createdAt) {}
+
+  public record RevisionPage(
+      List<RevisionSummary> items, int page, int size, long totalItems, long totalPages) {}
+
+  public RevisionPage revisions(Actor actor, UUID id, int page, int size) {
+    if (page < 0 || size < 1 || size > 100)
+      throw new IllegalArgumentException("Invalid pagination");
+    return transactions.execute(
+        status -> {
+          var letter = visible(actor, lockReadable(actor, id), id);
+          if (letter.revision() == null) return new RevisionPage(List.of(), page, size, 0, 0);
+          long count =
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM letter_revisions WHERE letter_id=?", Long.class, id);
+          var rows =
+              jdbc.query(
+                  """
+          SELECT id,revision_number,created_by,created_at FROM letter_revisions
+          WHERE letter_id=? ORDER BY revision_number DESC LIMIT ? OFFSET ?
+          """,
+                  (rs, n) ->
+                      new RevisionSummary(
+                          rs.getObject(1, UUID.class),
+                          rs.getInt(2),
+                          rs.getObject(3, UUID.class),
+                          rs.getTimestamp(4).toInstant()),
+                  id,
+                  size,
+                  (long) page * size);
+          return new RevisionPage(rows, page, size, count, (count + size - 1) / size);
+        });
+  }
+
+  public record RevisionDetail(
+      UUID id,
+      int revisionNumber,
+      String title,
+      String body,
+      UUID createdBy,
+      Instant createdAt,
+      @com.fasterxml.jackson.annotation.JsonRawValue String actorSnapshot,
+      List<MediaFiles.Attachment> attachments) {}
+
+  public RevisionDetail revision(Actor actor, UUID id, UUID revision) {
+    return transactions.execute(
+        status -> {
+          if (visible(actor, lockReadable(actor, id), id).revision() == null)
+            throw MediaProblem.missing();
+          var row = readRevision(id, " AND id=?", revision);
+          if (row == null) throw MediaProblem.missing();
+          return new RevisionDetail(
+              row.id(),
+              row.revisionNumber(),
+              row.content().title(),
+              row.content().body(),
+              row.createdBy(),
+              row.createdAt(),
+              row.actorSnapshot(),
+              attachments(revision, true));
+        });
+  }
+
+  public void lockLetter(UUID id, boolean write) {
+    jdbc.queryForObject(
+        "SELECT id FROM letters WHERE id=? " + (write ? "FOR UPDATE" : "FOR SHARE"),
+        UUID.class,
+        id);
+  }
+
+  public void requireReadable(Actor actor, UUID id) {
+    jdbc.queryForObject(
+        VISIBLE + "SELECT id FROM visible WHERE id=?",
+        UUID.class,
+        actor.id(),
+        access(actor).history(),
+        id);
+  }
+
+  public void removeDraft(UUID id) {
+    jdbc.update("DELETE FROM draft_files WHERE letter_id=?", id);
+    jdbc.update("DELETE FROM letter_drafts WHERE letter_id=?", id);
   }
 
   /**
@@ -269,11 +504,14 @@ public class LetterService {
   @Transactional(propagation = Propagation.MANDATORY)
   public Revision snapshotInitial(Actor actor, UUID id, long expectedVersion, Instant time) {
     guard.acquire(false);
-    access(actor);
+    requireCreate(access(actor));
     lockOwnedLetter(actor, id, true);
+    if (latest(id) != null)
+      throw new MediaProblem(
+          HttpStatus.CONFLICT, "ALREADY_SUBMITTED", "The Letter was already submitted.");
     Draft draft = draft(actor, id);
     checkVersion(draft.version(), expectedVersion);
-    if (latest(id) != null) throw staleVersion();
+
     var files = draftIds(id);
     var content = new Content(draft.title(), draft.body(), files);
     content.requireReady();
@@ -293,8 +531,8 @@ public class LetterService {
       throw new MediaProblem(
           HttpStatus.CONFLICT, "STALE_REVISION", "The Letter revision has changed.");
     content.requireReady();
-    if (previous.content().equals(content)) return previous;
     checkFiles(actor, id, previous.content().attachmentIds(), content.attachmentIds());
+    if (previous.content().equals(content)) return previous;
     return insertRevision(actor, id, previous.revisionNumber() + 1, content, time);
   }
 
@@ -335,41 +573,113 @@ public class LetterService {
         rs.getLong("version"));
   }
 
-  private Detail detail(Draft draft, boolean canEdit) {
-    var attachments =
-        jdbc.query(
-            """
-        SELECT f.* FROM draft_files d JOIN media_files f ON f.id=d.file_id
-        WHERE d.letter_id=? ORDER BY d.position
-        """,
-            (rs, n) -> MediaFiles.attachment(rs),
-            draft.id());
-    return new Detail(
-        draft.id(),
-        draft.authorUserId(),
-        "DRAFT",
-        draft.title(),
-        draft.body(),
-        draft.createdAt(),
-        draft.version(),
-        attachments,
-        canEdit ? List.of("EDIT_DRAFT", "UPLOAD") : List.of());
+  private Visible visible(Actor actor, Access access, UUID id) {
+    return jdbc.queryForObject(
+        VISIBLE + "SELECT * FROM visible WHERE id=?",
+        (rs, n) ->
+            new Visible(
+                rs.getObject("id", UUID.class),
+                rs.getObject("author_user_id", UUID.class),
+                rs.getObject("rejected_source_id", UUID.class),
+                rs.getTimestamp("created_at").toInstant(),
+                rs.getObject("version", Long.class),
+                rs.getString("title"),
+                rs.getString("body"),
+                rs.getString("state"),
+                rs.getObject("instance_id", UUID.class),
+                rs.getObject("revision_id", UUID.class),
+                rs.getObject("step_id", UUID.class),
+                rs.getBoolean("root"),
+                rs.getBoolean("reviewer"),
+                rs.getBoolean("actionable"),
+                rs.getBoolean("correction")),
+        actor.id(),
+        access.history(),
+        id);
   }
 
-  private Access access(Actor actor) {
+  private List<MediaFiles.Attachment> attachments(UUID id, boolean revision) {
+    String association = revision ? "revision_files" : "draft_files";
+    String key = revision ? "revision_id" : "letter_id";
+    return jdbc.query(
+        "SELECT f.* FROM "
+            + association
+            + " a JOIN media_files f ON f.id=a.file_id WHERE a."
+            + key
+            + "=? ORDER BY a.position",
+        (rs, n) -> MediaFiles.attachment(rs),
+        id);
+  }
+
+  private Detail detail(Actor actor, Access access, Visible row) {
+    var actions = new ArrayList<String>();
+    boolean draft = row.revision() == null;
+    if (access.canCreate()) {
+      actions.add("COPY");
+      if (draft) {
+        actions.addAll(List.of("EDIT_DRAFT", "UPLOAD"));
+        if (access.canSubmit() && !row.title().isBlank() && !row.body().isBlank())
+          actions.add("SUBMIT");
+      }
+      if (row.correction()) actions.add("CORRECT");
+    }
+    if (row.actionable()) {
+      actions.add(row.root() ? "APPROVE" : "VERIFY");
+      actions.add("REJECT");
+      if (access.canEditReview()) actions.addAll(List.of("EDIT_REVIEW", "UPLOAD"));
+    }
+    UUID source = row.source();
+    if (source != null) {
+      try {
+        visible(actor, access, source);
+      } catch (EmptyResultDataAccessException e) {
+        source = null;
+      }
+    }
+    String path = "/api/v1/letters/" + row.id();
+    return new Detail(
+        row.id(),
+        row.author(),
+        row.state(),
+        row.title(),
+        row.body(),
+        row.createdAt(),
+        row.version(),
+        attachments(draft ? row.id() : row.revision(), !draft),
+        List.copyOf(actions),
+        row.revision(),
+        row.instance(),
+        row.reviewer() ? row.step() : null,
+        source,
+        draft ? null : path + "/revisions",
+        draft ? null : path + "/history");
+  }
+
+  private static void requireCreate(Access access) {
+    if (!access.canCreate()) throw new SecurityException("Letter creation requires capability");
+  }
+
+  public Access access(Actor actor) {
     return jdbc
         .query(
             """
-        SELECT EXISTS (
-          SELECT 1 FROM permissions p WHERE p.permission_key='letter.create'
-          AND (EXISTS(SELECT 1 FROM role_grants rg WHERE rg.role_id=u.role_id AND rg.permission_id=p.id)
-            OR EXISTS(SELECT 1 FROM individual_grants ig WHERE ig.user_id=u.id AND ig.permission_id=p.id))
-        )
+        SELECT r.role_key,
+          ARRAY(SELECT p.permission_key FROM permissions p
+            WHERE EXISTS(SELECT 1 FROM role_grants rg WHERE rg.role_id=u.role_id AND rg.permission_id=p.id)
+               OR EXISTS(SELECT 1 FROM individual_grants ig WHERE ig.user_id=u.id AND ig.permission_id=p.id))
         FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id
         WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password
           AND u.credential_version=? AND r.active AND o.active
         """,
-            (rs, n) -> new Access(rs.getBoolean(1)),
+            (rs, n) -> {
+              var grants = java.util.Arrays.asList((String[]) rs.getArray(2).getArray());
+              return new Access(
+                  grants.contains("letter.create"),
+                  grants.contains("letter.submit"),
+                  grants.contains("letter.edit_review"),
+                  grants.contains("letter.read_history"),
+                  rs.getString(1).equals("SUPER_USER"));
+            },
             actor.id(),
             actor.credentialVersion())
         .stream()
@@ -411,13 +721,21 @@ public class LetterService {
         "Attachment count or total size exceeds the limit.");
   }
 
-  private Revision latest(UUID letterId) {
+  public Revision latest(UUID letterId) {
+    return readRevision(letterId, " ORDER BY revision_number DESC LIMIT 1");
+  }
+
+  private Revision readRevision(UUID letterId, String selection, Object... extra) {
+    var args = new ArrayList<>();
+    args.add(letterId);
+    args.addAll(List.of(extra));
     var base =
         jdbc.query(
             """
         SELECT id,revision_number,title,body,created_by,created_at,actor_snapshot::text
-        FROM letter_revisions WHERE letter_id=? ORDER BY revision_number DESC LIMIT 1
-        """,
+        FROM letter_revisions WHERE letter_id=?
+        """
+                + selection,
             (rs, n) ->
                 new Revision(
                     rs.getObject(1, UUID.class),
@@ -427,14 +745,10 @@ public class LetterService {
                     rs.getObject(5, UUID.class),
                     rs.getTimestamp(6).toInstant(),
                     rs.getString(7)),
-            letterId);
+            args.toArray());
     if (base.isEmpty()) return null;
     Revision row = base.getFirst();
-    var files =
-        jdbc.queryForList(
-            "SELECT file_id FROM revision_files WHERE revision_id=? ORDER BY position",
-            UUID.class,
-            row.id());
+    var files = revisionIds(row.id());
     return new Revision(
         row.id(),
         letterId,
@@ -443,6 +757,11 @@ public class LetterService {
         row.createdBy(),
         row.createdAt(),
         row.actorSnapshot());
+  }
+
+  private List<UUID> revisionIds(UUID id) {
+    return jdbc.queryForList(
+        "SELECT file_id FROM revision_files WHERE revision_id=? ORDER BY position", UUID.class, id);
   }
 
   private Revision insertRevision(
