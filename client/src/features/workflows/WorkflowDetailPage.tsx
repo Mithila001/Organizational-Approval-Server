@@ -7,7 +7,7 @@ import { DataTable } from '../../components/DataTable'
 import { Pagination } from '../../components/Pagination'
 import { QueryState } from '../../components/QueryState'
 import { ReasonDialog } from '../../components/ReasonDialog'
-import { Button, Input, PageHeader, Panel, Select, StatusBadge } from '../../components/ui'
+import { Button, Input, PageHeader, Panel, PanelBody, PanelHeader, Select, StatusBadge } from '../../components/ui'
 import { allPages, identityApi } from '../organization/api'
 import { formatDate } from '../../utils/format'
 import { workflowApi } from './api'
@@ -106,22 +106,22 @@ function WorkflowEditor({ workflow }: { workflow: WorkflowDetail }) {
     <Panel className="mb-4 p-3"><div className="flex flex-wrap items-center gap-2">
       <span className="mr-2 text-muted">Structural version {workflow.structuralVersion.versionNumber}</span>
       {su && workflow.mode === 'CLOSED' && <Button variant="primary" onClick={() => setAction('reactivate')}>Open</Button>}
-      {su && workflow.mode === 'OPEN' && <Button onClick={() => setAction('drain')}>Drain</Button>}
+      {su && workflow.mode === 'OPEN' && <Button variant="warning" onClick={() => setAction('drain')}>Drain</Button>}
       {su && workflow.mode === 'DRAINING' && <Button onClick={() => setAction('end-draining')}>End draining</Button>}
-      {hasCapability(profile, 'workflow.pause') && workflow.mode !== 'CLOSED' && <Button onClick={() => setAction('pauses')}>Pause</Button>}
+      {hasCapability(profile, 'workflow.pause') && workflow.mode !== 'CLOSED' && <Button variant="warning" onClick={() => setAction('pauses')}>Pause</Button>}
       {su && <Button onClick={() => setAction('activate')}>New structural version</Button>}
       {su && workflow.mode !== 'CLOSED' && <Button variant="danger" onClick={() => setAction('terminate')}>Terminate</Button>}
     </div>
     {!!workflow.activePauses.length && <div className="mt-3 grid gap-2 border-t border-line pt-3">{workflow.activePauses.map(p => <div key={p.id} className="flex flex-wrap items-center gap-2"><StatusBadge tone="warning">{p.authorityClass} pause</StatusBadge><span className="text-muted">{formatDate(p.imposedAt)} {p.reason}</span>{(su || (hasCapability(profile,'workflow.pause') && p.authorityClass === 'HR')) && <Button onClick={() => { setPause(p.id); setAction('lift') }}>Lift pause</Button>}</div>)}</div>}
     </Panel>
     <div className="mb-4 grid gap-3 xl:grid-cols-[minmax(0,1fr)_19rem]">
-      <Panel><div className="flex items-center justify-between border-b border-line px-3 py-2"><h2 className="font-semibold">Approval tree</h2><span className="text-xs text-muted">Approval moves upward</span></div><WorkflowTree nodes={workflow.nodes} selected={selectedId} onSelect={setSelected} /></Panel>
-      <Panel className="p-3"><h2 className="mb-3 font-semibold">Node details</h2>{node ? <div className="grid gap-3"><p className="font-medium">{node.requiredRoleNameAtAdd}</p><p className="text-muted">{node.occupantDisplayName || 'Occupant unavailable or restricted'}</p><StatusBadge tone={node.available ? 'success' : 'warning'}>{node.available ? 'Available' : 'Unavailable'}</StatusBadge>
+      <Panel><PanelHeader title="Approval tree" actions={<span className="text-xs text-muted">Approval moves upward</span>} /><WorkflowTree nodes={workflow.nodes} selected={selectedId} onSelect={setSelected} /></Panel>
+      <Panel className="flex flex-col"><PanelHeader title="Node details" /><PanelBody>{node ? <div className="grid gap-3"><p className="font-medium">{node.requiredRoleNameAtAdd}</p><p className="text-muted">{node.occupantDisplayName || 'Occupant unavailable or restricted'}</p><StatusBadge tone={node.available ? 'success' : 'warning'}>{node.available ? 'Available' : 'Unavailable'}</StatusBadge>
         {hasCapability(profile,'workflow.occupant_manage') && (su || node.occupantUserId) && <Button onClick={() => setAction('replace')}>Replace occupant</Button>}
         {hasCapability(profile,'workflow.occupant_manage') && node.occupantUserId && <Button onClick={() => setAction('swap')}>Swap occupants</Button>}
         {hasCapability(profile,'workflow.leaf_manage') && <Button onClick={() => setAction('leaf')}>Add child node</Button>}
         {hasCapability(profile,'workflow.leaf_manage') && leaf && <Button variant="danger" onClick={() => setAction('retire')}>Retire leaf</Button>}
-      </div> : <p className="text-muted">Select a node.</p>}</Panel>
+      </div> : <p className="text-muted">Select a node.</p>}</PanelBody></Panel>
     </div>
     <History id={workflow.id} />
     {action && <ActionDialog key={action + selectedId} workflow={workflow} node={node} action={action} pauseId={pauseId} onClose={() => setAction(null)} />}

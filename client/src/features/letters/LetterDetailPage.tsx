@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { ArrowLeft, Copy, FileText, Paperclip, RefreshCw, Save, Send, Check, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useBeforeUnload, useNavigate, useParams } from 'react-router-dom'
-import { Button, Input, PageHeader, Panel, Select } from '../../components/ui'
+import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, Select, StatusBadge } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
 import { ErrorMessage, QueryState } from '../../components/QueryState'
 import { ReasonDialog } from '../../components/ReasonDialog'
@@ -98,30 +99,48 @@ function Editor({ initial }: { initial: LetterDetail }) {
   }
   const locked = busy || uploading
   return <>
-    <PageHeader title={letter.title || 'Untitled Letter'} actions={<><LetterStatus state={letter.state} /><Button disabled={locked} onClick={() => void run(async () => {
+    <PageHeader title={letter.title || 'Untitled Letter'} actions={<><ButtonLink to="/letters" variant="ghost"><ArrowLeft />Letters</ButtonLink><Button disabled={locked} onClick={() => void run(async () => {
       if (dirty && !window.confirm('Discard unsaved changes and reload the saved Letter?')) return
       apply(await letterApi.detail(letter.id))
-    })}>Reload</Button>{allowed('COPY') && <Button disabled={locked} onClick={() => void run(async () => { if (dirty && !window.confirm('Copy the saved Letter, ignoring unsaved changes?')) return; const value = await letterApi.copy(letter.id, false); await invalidate(); navigate('/letters/' + value.id) })}>Copy</Button>}{allowed('CORRECT') && <Button variant="primary" disabled={locked} onClick={() => void run(async () => { const value = await letterApi.copy(letter.id, true); await invalidate(); navigate('/letters/' + value.id) })}>Create correction</Button>}</>} />
+    })}><RefreshCw />Reload</Button>{allowed('COPY') && <Button disabled={locked} onClick={() => void run(async () => { if (dirty && !window.confirm('Copy the saved Letter, ignoring unsaved changes?')) return; const value = await letterApi.copy(letter.id, false); await invalidate(); navigate('/letters/' + value.id) })}><Copy />Copy</Button>}{allowed('CORRECT') && <Button variant="primary" disabled={locked} onClick={() => void run(async () => { const value = await letterApi.copy(letter.id, true); await invalidate(); navigate('/letters/' + value.id) })}>Create correction</Button>}</>} />
     {letter.rejectedSourceId && <p className="mb-3 text-sm text-muted">Correction of <Link className="text-primary underline" to={'/letters/' + letter.rejectedSourceId}>rejected Letter</Link></p>}
-    <div className={'grid gap-4 ' + (letter.instanceId ? 'xl:grid-cols-[minmax(0,1fr)_21rem]' : '')}>
-      <Panel className="p-4">
-        <div className="grid gap-4">
-          <p className="text-xs text-muted">Created {formatDate(letter.createdAt)}{dirty ? ' · Unsaved changes' : ''}</p>
+    <div className="letter-workspace">
+      <Panel className="flex flex-col">
+        <PanelHeader title={editable ? 'Letter content' : 'Letter'} icon={<FileText size={18} />} actions={dirty && <StatusBadge tone="warning">Unsaved changes</StatusBadge>} />
+        <PanelBody className="grid gap-4">
           {editable ? <>
-            <Input label="Title" value={title} maxLength={250} disabled={locked} onChange={e => setTitle(e.target.value)} />
-            <div className="grid gap-1"><span className="font-medium">Body</span><div className={locked ? 'pointer-events-none opacity-70' : ''}><RichTextEditor key={editorEpoch} initialBody={body} onChange={setBody} disabled={locked} /></div>{body.length > 100000 && <p className="text-danger">Content exceeds 100,000 characters.</p>}</div>
-          </> : <LetterBody body={letter.body} />}
-          <div className="border-t border-line pt-3"><Attachments letterId={letter.id} files={files} staged={staged} editable={allowed('UPLOAD')} busy={locked} onAdd={addUploads} onRemove={removeFile} /></div>
+            <Input label="Title" placeholder="Enter Letter title" value={title} maxLength={250} disabled={locked} onChange={e => setTitle(e.target.value)} />
+            <div className="grid gap-1.5">
+              <span className="text-[13px] font-medium">Body</span>
+              <RichTextEditor key={editorEpoch} initialBody={body} onChange={setBody} disabled={locked} />
+              {body.length > 100000 && <p className="text-danger">Content exceeds 100,000 characters.</p>}
+            </div>
+          </> : <div className="letter-document"><LetterBody body={letter.body} /></div>}
           <ErrorMessage error={error} />
-          {(draftEdit || allowed('VERIFY') || allowed('APPROVE') || allowed('REJECT')) && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
-            {draftEdit && <><Button disabled={locked || !dirty || body.length > 100000} onClick={() => void run(save)}>Save draft</Button><Button variant="primary" disabled={locked || dirty || !ready || !allowed('SUBMIT')} onClick={() => setDialog('submit')}>Submit</Button>{dirty && <span className="text-xs text-muted">Save before submitting.</span>}</>}
-            {allowed('REJECT') && <Button variant="danger" disabled={locked} onClick={() => setDialog('reject')}>Reject</Button>}
-            {allowed('VERIFY') && <Button variant="primary" disabled={locked || (dirty && !ready)} onClick={() => setDialog('verify')}>Verify</Button>}
-            {allowed('APPROVE') && <Button variant="primary" disabled={locked || (dirty && !ready)} onClick={() => setDialog('approve')}>Approve</Button>}
-          </div>}
-        </div>
+        </PanelBody>
+        {(draftEdit || allowed('VERIFY') || allowed('APPROVE') || allowed('REJECT')) && <PanelFooter>
+          {draftEdit && dirty && <span className="mr-auto text-xs text-muted">Save before submitting.</span>}
+          {draftEdit && <><Button disabled={locked || !dirty || body.length > 100000} onClick={() => void run(save)}><Save />Save draft</Button><Button variant="primary" disabled={locked || dirty || !ready || !allowed('SUBMIT')} onClick={() => setDialog('submit')}><Send />Submit</Button></>}
+          {allowed('REJECT') && <Button variant="danger" disabled={locked} onClick={() => setDialog('reject')}><X />Reject</Button>}
+          {allowed('VERIFY') && <Button variant="primary" disabled={locked || (dirty && !ready)} onClick={() => setDialog('verify')}><Check />Verify</Button>}
+          {allowed('APPROVE') && <Button variant="success" disabled={locked || (dirty && !ready)} onClick={() => setDialog('approve')}><Check />Approve</Button>}
+        </PanelFooter>}
       </Panel>
-      {letter.instanceId && <LetterHistoryPanel letterId={letter.id} currentStepId={letter.currentStepId} />}
+      <aside className="letter-side">
+        <Panel>
+          <PanelHeader title="Letter details" />
+          <PanelBody className="grid gap-3">
+            <div className="flex items-center justify-between gap-3"><span className="text-muted">State</span><LetterStatus state={letter.state} /></div>
+            <div className="flex items-center justify-between gap-3"><span className="text-muted">Created</span><span className="font-medium">{formatDate(letter.createdAt)}</span></div>
+            {letter.draftVersion !== null && <div className="flex items-center justify-between gap-3"><span className="text-muted">Draft version</span><span className="font-medium">{letter.draftVersion}</span></div>}
+          </PanelBody>
+        </Panel>
+        <Panel>
+          <PanelHeader title={'Attachments (' + files.length + ')'} icon={<Paperclip size={18} />} />
+          <PanelBody><Attachments letterId={letter.id} files={files} staged={staged} editable={allowed('UPLOAD')} busy={locked} onAdd={addUploads} onRemove={removeFile} hideHeading /></PanelBody>
+        </Panel>
+        {letter.instanceId && <LetterHistoryPanel letterId={letter.id} currentStepId={letter.currentStepId} />}
+      </aside>
     </div>
     {dialog === 'submit' && <SubmitDialog letter={letter} onClose={() => setDialog(null)} onDone={value => { apply(value); void invalidate() }} />}
     {dialog === 'reject' && <ReasonDialog title="Reject Letter" danger onClose={() => setDialog(null)} onSubmit={reject}>{dirty && <p className="text-warning">Unsaved edits will be ignored. Rejection is recorded against the saved revision.</p>}</ReasonDialog>}

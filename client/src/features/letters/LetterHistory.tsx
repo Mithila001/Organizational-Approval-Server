@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Circle, XCircle } from 'lucide-react'
-import { Button, Panel, StatusBadge } from '../../components/ui'
+import { Button, Panel, PanelHeader, StatusBadge } from '../../components/ui'
 import { QueryState } from '../../components/QueryState'
 import { Pagination } from '../../components/Pagination'
 import { DataTable } from '../../components/DataTable'
@@ -45,7 +45,8 @@ export function LetterHistoryPanel({ letterId, currentStepId }: { letterId: stri
   const history = useQuery({ queryKey: ['letters', letterId, 'history'], queryFn: () => letterApi.history(letterId) })
   const revisions = useQuery({ queryKey: ['letters', letterId, 'revisions', page], queryFn: () => letterApi.revisions(letterId, page), enabled: tab === 'revisions' })
   return <Panel className="min-w-0">
-    <div className="flex flex-wrap gap-1 border-b border-line p-2">{([{ key: 'progress', label: 'Progress' },{ key: 'actions', label: 'History' },{ key: 'revisions', label: 'Revisions' },{ key: 'acks', label: 'Outcomes' }] as const).map(t => <Button key={t.key} className="px-2 text-xs" variant={tab === t.key ? 'primary' : 'ghost'} onClick={() => setTab(t.key)}>{t.label}</Button>)}</div>
+    <PanelHeader title="Approval history" />
+    <div className="grid grid-cols-2 gap-1 border-b border-line bg-muted-surface/40 p-2">{([{ key: 'progress', label: 'Progress' },{ key: 'actions', label: 'History' },{ key: 'revisions', label: 'Revisions' },{ key: 'acks', label: 'Outcomes' }] as const).map(t => <Button key={t.key} size="compact" aria-pressed={tab === t.key} variant={tab === t.key ? 'primary' : 'ghost'} onClick={() => setTab(t.key)}>{t.label}</Button>)}</div>
     {tab === 'revisions' ? <QueryState pending={revisions.isPending} error={revisions.error}>{revisions.data && <><div className="grid gap-2 p-3">{revisions.data.items.map(r => <button key={r.id} className="rounded border border-line p-2 text-left hover:bg-hover" onClick={() => setRevision(r.id)}><p className="font-medium text-primary">Revision {r.revisionNumber}</p><p className="text-xs text-muted">{formatDate(r.createdAt)}</p></button>)}</div><Pagination {...revisions.data} onChange={setPage} /></>}</QueryState> :
       <QueryState pending={history.isPending} error={history.error} retry={() => void history.refetch()}>{history.data && <>
         {tab === 'progress' && <div className="p-3"><ApprovalProgress history={history.data} currentStepId={currentStepId} /></div>}
