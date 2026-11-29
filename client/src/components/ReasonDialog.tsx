@@ -4,11 +4,11 @@ import { Button, Input } from './ui'
 import { ErrorMessage } from './QueryState'
 import type { ReactNode } from 'react'
 
-export function ReasonDialog({ title, onClose, onSubmit, danger = false, children }: { title: string; onClose: () => void; onSubmit: (reason: string) => Promise<unknown>; danger?: boolean; children?: ReactNode }) {
+export function ReasonDialog({ title, onClose, onSubmit, danger = false, children, wide = false }: { title: string; onClose: () => void; onSubmit: (reason: string) => Promise<unknown>; danger?: boolean; children?: ReactNode; wide?: boolean }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  return <Dialog open onClose={() => { if (!busy) onClose() }} title={title} footer={<>
+  return <Dialog open wide={wide} onClose={() => { if (!busy) onClose() }} title={title} footer={<>
     <Button disabled={busy} onClick={onClose}>Cancel</Button>
     <Button disabled={busy || !reason.trim()} variant={danger ? 'danger' : 'primary'} onClick={async () => {
       setBusy(true); setError(null)

@@ -8,6 +8,8 @@ import { UsersPage } from '../features/users/UsersPage'
 import { NewUserPage, UserDetailPage } from '../features/users/UserPages'
 import { UnitsPage } from '../features/organization/UnitsPage'
 import { RoleDetailPage, RolesPage } from '../features/access/RolesPage'
+import { MyWorkflowsPage, NewWorkflowPage, WorkflowsPage } from '../features/workflows/WorkflowsPage'
+import { WorkflowDetailPage } from '../features/workflows/WorkflowDetailPage'
 import { PendingPage } from '../components/PendingPage'
 
 function Protected({ theme }: { theme: ThemeControls }) {
@@ -36,7 +38,7 @@ function AppRoutes({ theme }: { theme: ThemeControls }) {
       <Route index element={<PendingPage title="Dashboard" />} />
       <Route path="work-queue" element={<PendingPage title="Work Queue" />} />
       <Route path="letters/*" element={<PendingPage title="Letters" />} />
-      <Route path="my-workflows" element={<PendingPage title="My Workflows" />} />
+      <Route path="my-workflows" element={<MyWorkflowsPage />} />
       <Route element={<Gate keys={['user.manage']} />}>
         <Route path="users" element={<UsersPage />} />
         <Route path="users/new" element={<NewUserPage />} />
@@ -50,7 +52,9 @@ function AppRoutes({ theme }: { theme: ThemeControls }) {
         <Route path="roles/:roleId" element={<RoleDetailPage />} />
       </Route>
       <Route element={<Gate keys={['workflow.occupant_manage','workflow.leaf_manage','workflow.pause']} />}>
-        <Route path="workflows/*" element={<PendingPage title="Workflows" />} />
+        <Route path="workflows" element={<WorkflowsPage />} />
+        <Route path="workflows/:workflowId" element={<WorkflowDetailPage />} />
+        <Route element={<Gate superOnly />}><Route path="workflows/new" element={<NewWorkflowPage />} /></Route>
       </Route>
       <Route path="audit" element={<PendingPage title="Audit History" />} />
       <Route path="settings" element={<PendingPage title="Settings" />} />
