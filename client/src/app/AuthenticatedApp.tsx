@@ -1,0 +1,65 @@
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { AuthProvider, hasCapability, useAuth } from '../auth/AuthContext'
+import { LoginPage, PasswordPage } from '../auth/AuthPages'
+import { AppLayout } from '../layouts/AppLayout'
+import { State } from '../components/ui'
+import type { ThemeControls } from '../styles/useTheme'
+import { UsersPage } from '../features/users/UsersPage'
+import { NewUserPage, UserDetailPage } from '../features/users/UserPages'
+import { UnitsPage } from '../features/organization/UnitsPage'
+import { RoleDetailPage, RolesPage } from '../features/access/RolesPage'
+import { PendingPage } from '../components/PendingPage'
+
+function Protected({ theme }: { theme: ThemeControls }) {
+  const { profile, loading, signOut } = useAuth()
+  if (loading) return <State title="Loading session" loading />
+  if (!profile) return <Navigate to="/login" replace />
+  if (profile.mustChangePassword) return <Navigate to="/change-password" replace />
+  return <AppLayout theme={theme} profile={profile} onLogout={signOut} />
+}
+function Gate({ keys = [], superOnly = false }: { keys?: string[]; superOnly?: boolean }) {
+  const { profile } = useAuth()
+  const allowed = superOnly ? profile?.roleKey === 'SUPER_USER' : hasCapability(profile, ...keys)
+  return allowed ? <Outlet /> : <State title="Access unavailable" description="Your account does not have access to this page." />
+}
+function Account() {
+  const { profile, signOut } = useAuth()
+  return <div className="grid max-w-xl gap-3"><h1 className="text-xl font-semibold">Account</h1><p>{profile?.displayName} · {profile?.roleName}</p><p className="text-muted">{profile?.username} · {profile?.unitName}</p><a className="text-primary underline" href="/change-password">Change password</a><button className="w-fit rounded border border-line px-3 py-2" onClick={() => void signOut().catch(() => undefined)}>Sign out</button></div>
+}
+function AppRoutes({ theme }: { theme: ThemeControls }) {
+  const { loading } = useAuth()
+  if (loading) return <State title="Loading session" loading />
+  return <Routes>
+    <Route path="/login" element={<LoginPage />} />
+    <Route path="/change-password" element={<PasswordPage />} />
+    <Route element={<Protected theme={theme} />}>
+      <Route index element={<PendingPage title="Dashboard" />} />
+      <Route path="work-queue" element={<PendingPage title="Work Queue" />} />
+      <Route path="letters/*" element={<PendingPage title="Letters" />} />
+      <Route path="my-workflows" element={<PendingPage title="My Workflows" />} />
+      <Route element={<Gate keys={['user.manage']} />}>
+        <Route path="users" element={<UsersPage />} />
+        <Route path="users/new" element={<NewUserPage />} />
+        <Route path="users/:userId" element={<UserDetailPage />} />
+      </Route>
+      <Route element={<Gate superOnly />}>
+        <Route path="units" element={<UnitsPage />} />
+      </Route>
+      <Route element={<Gate keys={['user.manage', 'access.historical_read_manage']} />}>
+        <Route path="roles" element={<RolesPage />} />
+        <Route path="roles/:roleId" element={<RoleDetailPage />} />
+      </Route>
+      <Route element={<Gate keys={['workflow.occupant_manage','workflow.leaf_manage','workflow.pause']} />}>
+        <Route path="workflows/*" element={<PendingPage title="Workflows" />} />
+      </Route>
+      <Route path="audit" element={<PendingPage title="Audit History" />} />
+      <Route path="settings" element={<PendingPage title="Settings" />} />
+      <Route path="notifications" element={<PendingPage title="Notifications" />} />
+      <Route path="account" element={<Account />} />
+      <Route path="*" element={<State title="Page not found" />} />
+    </Route>
+  </Routes>
+}
+export default function AuthenticatedApp({ theme }: { theme: ThemeControls }) {
+  return <AuthProvider><AppRoutes theme={theme} /></AuthProvider>
+}

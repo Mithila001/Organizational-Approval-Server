@@ -1,0 +1,49 @@
+import { createContext, useContext, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import type { Profile } from '../api/types'
+import { queryClient } from '../api/queryClient'
+import { login, logout, restoreSession, subscribeSession } from './session'
+
+interface AuthState {
+  profile: Profile | null
+  loading: boolean
+  signIn: (username: string, password: string) => Promise<void>
+  signOut: () => Promise<void>
+}
+const AuthContext = createContext<AuthState | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    const unsubscribe = subscribeSession(() => {
+      queryClient.clear()
+      if (active) setProfile(null)
+    })
+    void restoreSession().then(value => {
+      if (active) { setProfile(value); setLoading(false) }
+    })
+    return () => { active = false; unsubscribe() }
+  }, [])
+
+  async function signIn(username: string, password: string) {
+    queryClient.clear()
+    setProfile(await login(username, password))
+  }
+  async function signOut() {
+    await logout()
+  }
+  return <AuthContext.Provider value={{ profile, loading, signIn, signOut }}>{children}</AuthContext.Provider>
+}
+
+export function useAuth() {
+  const value = useContext(AuthContext)
+  if (!value) throw new Error('AuthProvider is missing.')
+  return value
+}
+
+export function hasCapability(profile: Profile | null, ...keys: string[]) {
+  return !!profile && (profile.roleKey === 'SUPER_USER' || keys.some(key => profile.capabilities.includes(key)))
+}

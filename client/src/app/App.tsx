@@ -3,21 +3,12 @@ import { BrowserRouter } from 'react-router-dom'
 import { useTheme } from '../styles/useTheme'
 import { State } from '../components/ui'
 
-// Never mount the preview router or fixtures in a production build.
-const PreviewApp = import.meta.env.DEV ? lazy(() => import('../dev/PreviewApp')) : null
+const PreviewApp = import.meta.env.DEV && import.meta.env.VITE_DEV_PREVIEW === 'true' ? lazy(() => import('../dev/PreviewApp')) : null
+const AuthenticatedApp = lazy(() => import('./AuthenticatedApp'))
 
 export function App() {
   const theme = useTheme()
-
-  if (!PreviewApp) {
-    return <main className="grid min-h-screen place-items-center p-6">
-      <State title="Application setup incomplete" description="Sign-in and authenticated application routes are not connected yet." />
-    </main>
-  }
-
-  return <BrowserRouter>
-    <Suspense fallback={<State title="Loading application" loading />}>
-      <PreviewApp theme={theme} />
-    </Suspense>
-  </BrowserRouter>
+  return <BrowserRouter><Suspense fallback={<State title="Loading application" loading />}>
+    {PreviewApp ? <PreviewApp theme={theme} /> : <AuthenticatedApp theme={theme} />}
+  </Suspense></BrowserRouter>
 }
