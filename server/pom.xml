@@ -10,12 +10,12 @@
 	</parent>
 	<groupId>com.oas</groupId>
 	<artifactId>server</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.1.0-alpha.1</version>
 	<name/>
 	<description/>
 	<url/>
 	<licenses>
-		<license/>
+		<license><name>MIT</name><url>https://opensource.org/license/mit</url></license>
 	</licenses>
 	<developers>
 		<developer/>

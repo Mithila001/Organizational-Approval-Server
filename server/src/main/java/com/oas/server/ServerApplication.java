@@ -5,6 +5,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+@io.swagger.v3.oas.annotations.OpenAPIDefinition(
+    info =
+        @io.swagger.v3.oas.annotations.info.Info(
+            title = "OpenAPI definition",
+            version = "0.1.0-alpha.1"))
 @io.swagger.v3.oas.annotations.security.SecurityScheme(
     name = "bearerAuth",
     type = io.swagger.v3.oas.annotations.enums.SecuritySchemeType.HTTP,

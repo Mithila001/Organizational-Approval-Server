@@ -1,16 +1,18 @@
 param(
     [switch]$Seed,
-    [string[]]$MavenOptions = @()
+    [string[]]$MavenOptions = @(),
+    [switch]$Prepare
 )
 
 $ErrorActionPreference = 'Stop'
 $server = Split-Path -Parent $PSScriptRoot
 $runtime = Join-Path (Split-Path -Parent $server) 'runtime'
-if (-not $env:SPRING_DATASOURCE_PASSWORD) {
+if (-not $Prepare -and -not $env:SPRING_DATASOURCE_PASSWORD) {
     throw 'Set SPRING_DATASOURCE_PASSWORD to the private password for the local oas_dev role.'
 }
 
 $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' } else { 'java.exe' }
+if (-not (Get-Command $java -ErrorAction SilentlyContinue)) { throw 'Install a Java 25 JDK and set JAVA_HOME to its installation directory.' }
 $javaVersion = & $java --version
 if ($javaVersion[0] -notmatch '^(?:openjdk|java) 25(?:\.|\s)') { throw 'Set JAVA_HOME to a Java 25 JDK.' }
 
@@ -36,6 +38,10 @@ if ($env:OAS_JWT_PRIVATE_KEY -or $env:OAS_JWT_PUBLIC_KEY) {
 }
 if (-not (Test-Path -LiteralPath $privateKey -PathType Leaf)) {
     throw 'JWT public key exists without its private key. Supply the matching pair.'
+}
+if ($Prepare) {
+    New-Item -ItemType Directory -Force -Path $runtime | Out-Null
+    return
 }
 
 $settings = @{

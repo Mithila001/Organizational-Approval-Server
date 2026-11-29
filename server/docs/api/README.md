@@ -1,5 +1,7 @@
 # API
 
+Application release `0.1.0-alpha.1` uses the v1 HTTP API.
+
 Base path is `/api/v1`. The backend implements all 82 baseline operations. The [runtime OpenAPI export](openapi.json) includes success responses and common authentication and problem responses; use the narrative API documentation for operation-specific error codes and behavior. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
 
 ## Public and authentication routes
