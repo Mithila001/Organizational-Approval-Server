@@ -8,6 +8,9 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class WorkflowMembershipReader {
+  public record RouteNode(
+      UUID versionNodeId, UUID nodeId, UUID requiredRoleId, UUID occupantUserId) {}
+
   private final JdbcTemplate jdbc;
 
   public WorkflowMembershipReader(JdbcTemplate jdbc) {
@@ -41,5 +44,18 @@ public class WorkflowMembershipReader {
         "SELECT id FROM workflows WHERE id IN (SELECT no.workflow_id FROM node_occupancies no JOIN users u ON u.id=no.user_id WHERE u.role_id=? AND no.ended_at IS NULL) ORDER BY id FOR UPDATE",
         (rs, n) -> rs.getObject(1, UUID.class),
         role);
+  }
+
+  public List<RouteNode> routeToRoot(UUID versionId, UUID nodeId) {
+    return jdbc.query(
+        "WITH RECURSIVE route AS (SELECT id,node_id,parent_version_node_id,required_role_id,workflow_id,version_id,0 AS depth FROM workflow_version_nodes WHERE version_id=? AND node_id=? UNION ALL SELECT p.id,p.node_id,p.parent_version_node_id,p.required_role_id,p.workflow_id,p.version_id,r.depth+1 FROM route r JOIN workflow_version_nodes p ON p.id=r.parent_version_node_id AND p.version_id=r.version_id) SELECT r.id,r.node_id,r.required_role_id,o.user_id FROM route r LEFT JOIN node_occupancies o ON o.node_id=r.node_id AND o.workflow_id=r.workflow_id AND o.ended_at IS NULL ORDER BY r.depth",
+        (rs, n) ->
+            new RouteNode(
+                rs.getObject(1, UUID.class),
+                rs.getObject(2, UUID.class),
+                rs.getObject(3, UUID.class),
+                rs.getObject(4, UUID.class)),
+        versionId,
+        nodeId);
   }
 }

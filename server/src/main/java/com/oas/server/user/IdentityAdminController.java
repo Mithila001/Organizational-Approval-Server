@@ -141,12 +141,6 @@ public class IdentityAdminController {
     return org.springframework.http.ResponseEntity.noContent().build();
   }
 
-  @GetMapping("/roles/{roleId}/historical-reading")
-  java.util.Map<String, Boolean> roleHistoricalReading(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID roleId) {
-    return java.util.Map.of("enabled", service.roleHistoricalReading(actor(jwt), roleId));
-  }
-
   @org.springframework.web.bind.annotation.PutMapping("/roles/{roleId}/historical-reading")
   org.springframework.http.ResponseEntity<Void> setRoleHistoricalReading(
       @AuthenticationPrincipal Jwt jwt,

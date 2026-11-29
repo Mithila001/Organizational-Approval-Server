@@ -261,26 +261,6 @@ public class IdentityAdminService {
         role);
   }
 
-  public boolean roleHistoricalReading(UUID actor, UUID role) {
-    return tx.execute(
-        status -> {
-          guard.acquire(false);
-          requireHistoryGrantAuthority(actor, null, true);
-          if (jdbc.queryForObject(
-                  "SELECT count(*) FROM roles WHERE id=? AND role_key<>'SUPER_USER' AND active=true",
-                  Integer.class,
-                  role)
-              == 0) throw new MissingIdentity();
-          UUID permission = permissionId("letter.read_history");
-          return jdbc.queryForObject(
-                  "SELECT count(*) FROM role_grants WHERE role_id=? AND permission_id=?",
-                  Integer.class,
-                  role,
-                  permission)
-              > 0;
-        });
-  }
-
   public void setRoleHistoricalReading(UUID actor, UUID role, boolean enabled) {
     tx.executeWithoutResult(
         s -> {
@@ -320,7 +300,7 @@ public class IdentityAdminService {
         s -> {
           guard.acquire(true);
           if (jdbc.queryForObject(
-                  "SELECT count(*) FROM users u JOIN organizational_units o ON o.id=u.unit_id WHERE u.id=? AND u.account_status='ACTIVE' AND o.is_hr=false",
+                  "SELECT count(*) FROM users u JOIN organizational_units o ON o.id=u.unit_id JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND o.is_hr=false AND r.role_key<>'SUPER_USER'",
                   Integer.class,
                   user)
               == 0) throw new MissingIdentity();
@@ -382,7 +362,7 @@ public class IdentityAdminService {
       if (!kind.equals("ALL_UNITS")) throw new SecurityException("Forbidden");
     } else {
       if (jdbc.queryForObject(
-              "SELECT count(*) FROM users u JOIN organizational_units o ON o.id=u.unit_id WHERE u.id=? AND u.account_status='ACTIVE' AND o.is_hr=false",
+              "SELECT count(*) FROM users u JOIN organizational_units o ON o.id=u.unit_id JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND o.is_hr=false AND r.role_key<>'SUPER_USER'",
               Integer.class,
               target)
           == 0) throw new SecurityException("Forbidden");
@@ -429,7 +409,7 @@ public class IdentityAdminService {
           UUID review = permissionId("letter.review");
           if (!permissions.contains(review)
               && jdbc.queryForObject(
-                      "SELECT count(*) FROM node_occupancies no JOIN users u ON u.id=no.user_id JOIN workflow_version_nodes vn ON vn.node_id=no.node_id AND vn.workflow_id=no.workflow_id JOIN instance_steps st ON st.version_node_id=vn.id JOIN workflow_instances wi ON wi.id=st.instance_id AND wi.version_id=vn.version_id AND wi.state='ACTIVE' WHERE u.role_id=? AND no.ended_at IS NULL",
+                      "SELECT count(*) FROM node_occupancies no JOIN users u ON u.id=no.user_id WHERE u.role_id=? AND no.ended_at IS NULL",
                       Integer.class,
                       role)
                   > 0)
@@ -437,7 +417,7 @@ public class IdentityAdminService {
           UUID acknowledge = permissionId("letter.acknowledge");
           if (!permissions.contains(acknowledge)
               && jdbc.queryForObject(
-                      "SELECT count(*) FROM outcome_acknowledgements aa JOIN instance_steps st ON st.id=aa.step_id JOIN workflow_version_nodes vn ON vn.id=st.version_node_id JOIN node_occupancies no ON no.node_id=vn.node_id AND no.workflow_id=vn.workflow_id AND no.ended_at IS NULL JOIN users u ON u.id=no.user_id WHERE aa.state='OUTSTANDING' AND u.role_id=?",
+                      "SELECT count(*) FROM node_occupancies no JOIN users u ON u.id=no.user_id WHERE no.ended_at IS NULL AND u.role_id=?",
                       Integer.class,
                       role)
                   > 0)
@@ -498,8 +478,9 @@ public class IdentityAdminService {
                   (rs, n) -> rs.getObject(1, UUID.class),
                   user);
           jdbc.update(
-              "DELETE FROM individual_grants WHERE user_id=? AND permission_id IN (SELECT id FROM permissions WHERE individual_grantable OR permission_key IN ('user.manage','user.transfer','access.grant_individual','access.historical_read_manage','workflow.occupant_manage','workflow.leaf_manage','workflow.pause','audit.read'))",
-              user);
+              "DELETE FROM individual_grants WHERE user_id=? AND permission_id IN (SELECT id FROM permissions WHERE individual_grantable OR (? AND permission_key IN ('user.manage','user.transfer','access.grant_individual','access.historical_read_manage','workflow.occupant_manage','workflow.leaf_manage','workflow.pause','audit.read')))",
+              user,
+              targetHr);
           for (UUID permission : permissions)
             jdbc.update(
                 "INSERT INTO individual_grants(user_id,permission_id) VALUES (?,?)",
@@ -752,7 +733,7 @@ public class IdentityAdminService {
                   roleId)
               == 0) throw new IllegalArgumentException("Role unavailable");
           if (jdbc.queryForObject(
-                  "SELECT count(*) FROM node_occupancies no JOIN workflow_version_nodes vn ON vn.node_id=no.node_id AND vn.workflow_id=no.workflow_id JOIN instance_steps st ON st.version_node_id=vn.id JOIN workflow_instances wi ON wi.id=st.instance_id AND wi.version_id=vn.version_id AND wi.state='ACTIVE' WHERE no.user_id=? AND no.ended_at IS NULL AND vn.required_role_id<>?",
+                  "SELECT count(*) FROM node_occupancies no JOIN workflow_version_nodes vn ON vn.node_id=no.node_id AND vn.workflow_id=no.workflow_id JOIN workflow_versions v ON v.id=vn.version_id WHERE no.user_id=? AND no.ended_at IS NULL AND vn.required_role_id<>? AND (v.ended_at IS NULL OR EXISTS(SELECT 1 FROM instance_steps st JOIN workflow_instances wi ON wi.id=st.instance_id WHERE st.version_node_id=vn.id AND wi.state='ACTIVE'))",
                   Integer.class,
                   id,
                   roleId)
@@ -760,7 +741,7 @@ public class IdentityAdminService {
             throw new IllegalArgumentException(
                 "Role change would invalidate an active workflow membership");
           if (jdbc.queryForObject(
-                      "SELECT count(*) FROM node_occupancies no JOIN workflow_version_nodes vn ON vn.node_id=no.node_id AND vn.workflow_id=no.workflow_id JOIN instance_steps st ON st.version_node_id=vn.id JOIN workflow_instances wi ON wi.id=st.instance_id AND wi.version_id=vn.version_id AND wi.state='ACTIVE' WHERE no.user_id=? AND no.ended_at IS NULL",
+                      "SELECT count(*) FROM node_occupancies no WHERE no.user_id=? AND no.ended_at IS NULL",
                       Integer.class,
                       id)
                   > 0
@@ -772,7 +753,7 @@ public class IdentityAdminService {
                   > 0)
             throw new IllegalArgumentException("Role change removes required review capability");
           if (jdbc.queryForObject(
-                      "SELECT count(*) FROM outcome_acknowledgements aa JOIN instance_steps st ON st.id=aa.step_id JOIN workflow_version_nodes vn ON vn.id=st.version_node_id JOIN node_occupancies no ON no.node_id=vn.node_id AND no.workflow_id=vn.workflow_id AND no.ended_at IS NULL WHERE aa.state='OUTSTANDING' AND no.user_id=?",
+                      "SELECT count(*) FROM node_occupancies no WHERE no.ended_at IS NULL AND no.user_id=?",
                       Integer.class,
                       id)
                   > 0
@@ -826,7 +807,7 @@ public class IdentityAdminService {
               json(Map.of("beforeUnitId", sourceUnit, "afterUnitId", unitId)),
               reason,
               List.of(sourceUnit));
-          return byId(actor, id);
+          return jdbc.queryForObject(userSelect() + " WHERE u.id=?", (rs, n) -> user(rs), id);
         });
   }
 
@@ -959,10 +940,17 @@ public class IdentityAdminService {
   }
 
   private void requireGrantEditAuthority(UUID actor, UUID target) {
-    if (isSuperUser(actor)) return;
+    if (isSuperUser(actor)) {
+      if (Boolean.TRUE.equals(
+          jdbc.queryForObject(
+              "SELECT EXISTS(SELECT 1 FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND r.role_key='SUPER_USER')",
+              Boolean.class,
+              target))) throw new SecurityException("Protected account");
+      return;
+    }
     Integer allowed =
         jdbc.queryForObject(
-            "SELECT count(*) FROM users a JOIN organizational_units au ON au.id=a.unit_id JOIN users t ON t.id=? JOIN organizational_units tu ON tu.id=t.unit_id WHERE a.id=? AND a.account_status='ACTIVE' AND au.is_hr=true AND tu.is_hr=false AND (EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=a.role_id AND p.permission_key='access.grant_individual') OR EXISTS(SELECT 1 FROM individual_grants ig JOIN permissions p ON p.id=ig.permission_id WHERE ig.user_id=a.id AND p.permission_key='access.grant_individual')) AND (EXISTS(SELECT 1 FROM hr_scopes hs WHERE hs.hr_user_id=a.id AND hs.scope_kind='ALL_UNITS') OR EXISTS(SELECT 1 FROM hr_scopes hs JOIN hr_scope_units hu ON hu.hr_user_id=hs.hr_user_id WHERE hs.hr_user_id=a.id AND hs.scope_kind='SELECTED_UNITS' AND hu.unit_id=t.unit_id))",
+            "SELECT count(*) FROM users a JOIN organizational_units au ON au.id=a.unit_id JOIN users t ON t.id=? JOIN organizational_units tu ON tu.id=t.unit_id JOIN roles tr ON tr.id=t.role_id WHERE a.id=? AND a.account_status='ACTIVE' AND au.is_hr=true AND tu.is_hr=false AND tr.role_key<>'SUPER_USER' AND (EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=a.role_id AND p.permission_key='access.grant_individual') OR EXISTS(SELECT 1 FROM individual_grants ig JOIN permissions p ON p.id=ig.permission_id WHERE ig.user_id=a.id AND p.permission_key='access.grant_individual')) AND (EXISTS(SELECT 1 FROM hr_scopes hs WHERE hs.hr_user_id=a.id AND hs.scope_kind='ALL_UNITS') OR EXISTS(SELECT 1 FROM hr_scopes hs JOIN hr_scope_units hu ON hu.hr_user_id=hs.hr_user_id WHERE hs.hr_user_id=a.id AND hs.scope_kind='SELECTED_UNITS' AND hu.unit_id=t.unit_id))",
             Integer.class,
             target,
             actor);

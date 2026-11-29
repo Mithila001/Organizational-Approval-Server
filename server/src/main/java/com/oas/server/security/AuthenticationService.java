@@ -114,7 +114,7 @@ public class AuthenticationService {
               "INSERT INTO refresh_sessions(id,user_id,absolute_expires_at) VALUES (?,?,?)",
               session,
               user.id(),
-              now.plus(properties.jwt().refreshAbsolute()));
+              java.sql.Timestamp.from(now.plus(properties.jwt().refreshAbsolute())));
           String refresh = newRefresh();
           insertRefresh(session, refresh, now);
           return new LoginResult(access(user), refresh);
@@ -166,14 +166,17 @@ public class AuthenticationService {
               if (token[2] != null) {
                 jdbc.update(
                     "UPDATE refresh_sessions SET revoked_at=?,revocation_reason='REPLAY' WHERE id=? AND revoked_at IS NULL",
-                    now,
+                    java.sql.Timestamp.from(now),
                     sessionId);
                 return new Rotation(null, null, true);
               }
               if (!Instant.EPOCH.equals(session.get("revoked"))
                   || now.isAfter((Instant) session.get("expires"))
                   || now.isAfter((Instant) token[1])) return new Rotation(null, null, true);
-              jdbc.update("UPDATE refresh_tokens SET used_at=? WHERE id=?", now, token[0]);
+              jdbc.update(
+                  "UPDATE refresh_tokens SET used_at=? WHERE id=?",
+                  java.sql.Timestamp.from(now),
+                  token[0]);
               var users =
                   jdbc.query(
                       "SELECT id,password_hash,credential_version,must_change_password,account_status FROM users WHERE id=?",
@@ -188,7 +191,7 @@ public class AuthenticationService {
               if (users.isEmpty() || !"ACTIVE".equals(users.getFirst().status())) {
                 jdbc.update(
                     "UPDATE refresh_sessions SET revoked_at=?,revocation_reason='ACCOUNT_UNAVAILABLE' WHERE id=?",
-                    now,
+                    java.sql.Timestamp.from(now),
                     sessionId);
                 return new Rotation(null, null, true);
               }
@@ -320,7 +323,7 @@ public class AuthenticationService {
         UUID.randomUUID(),
         session,
         hash(raw),
-        now.plus(properties.jwt().refreshIdle()));
+        java.sql.Timestamp.from(now.plus(properties.jwt().refreshIdle())));
   }
 
   private String newRefresh() {

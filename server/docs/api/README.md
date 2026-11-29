@@ -22,7 +22,7 @@ Login, refresh, and logout require the CSRF cookie/header flow. Business APIs us
 - `POST /roles` accepts `{ "key", "displayName" }` and returns `201` with a `Location`; `PATCH /roles/{roleId}` accepts `{ "displayName?", "active?" }`. Super User only; role keys are stable and `SUPER_USER` is protected.
 - `GET /permissions` returns the fixed permission catalogue. Super User only.
 - `GET /roles/{roleId}/permissions` returns permission IDs; `PUT` accepts `{ "permissionIds": [...] }` and replaces ordinary grants atomically. Super User only.
-- `GET` and `PUT /roles/{roleId}/historical-reading` read or set `{ "enabled" }`. Super User, or organization-wide HR with `access.historical_read_manage`.
+- `PUT /roles/{roleId}/historical-reading` sets `{ "enabled" }`. Super User, or organization-wide HR with `access.historical_read_manage`.
 - `GET /users` returns a paged, scope-filtered list. `GET /users/{userId}` returns a scoped user summary.
 - `POST /users` accepts `{ "username", "displayName", "unitId", "roleId", "temporaryPassword" }` and returns `201` with a `Location` for the forced-change account.
 - `PATCH /users/{userId}` accepts `{ "displayName", "expectedVersion" }`.
@@ -34,8 +34,37 @@ Login, refresh, and logout require the CSRF cookie/header flow. Business APIs us
 - `PUT /users/{userId}/historical-reading` accepts `{ "enabled" }`; Super Users or scoped HR with `access.historical_read_manage` may change a regular user's individual historical grant. Removing that grant does not remove an inherited role grant.
 - `GET /users/{userId}/hr-scope` returns `{ "kind", "unitIds" }`; `PUT` accepts `{ "kind": "ALL_UNITS" | "SELECTED_UNITS", "unitIds": [...] }`; `DELETE` removes the scope. Super User only. Selected scopes must contain active ordinary units; all-units scope has no child IDs.
 
-Super User authority is a protected role classification and is never a grantable permission. HR accounts must belong to the designated HR unit and have explicit capabilities. HR operations require both the relevant capability and scope. HR cannot manage Super User or HR accounts, extend scope, assign protected delegations, or grant outside the caller-editable individual permission set. Passwords must be 12–128 characters. Temporary passwords are never returned.
+Super User authority is a protected role classification and is never a grantable permission. HR accounts must belong to the designated HR unit and have explicit capabilities. HR operations require both the relevant capability and scope. HR cannot manage Super User or HR accounts, extend scope, assign protected delegations, or grant outside the caller-editable individual permission set. Passwords must be 12â€“128 characters. Temporary passwords are never returned.
 
-Errors use RFC 9457 `application/problem+json` with stable `code` and request ID; they do not include SQL, submitted secrets, or stack traces. Common codes include `AUTH_REQUIRED`, `FORBIDDEN`, `PASSWORD_CHANGE_REQUIRED`, `RATE_LIMITED`, `INVALID_REQUEST`, `STALE_VERSION`, `CONFLICT`, and `RESOURCE_NOT_FOUND`. No Phase 03 workflow configuration or later Letter operations are exposed by this phase.
+Errors use RFC 9457 `application/problem+json` with stable `code` and request ID; they do not include SQL, submitted secrets, or stack traces. Common codes include `AUTH_REQUIRED`, `FORBIDDEN`, `PASSWORD_CHANGE_REQUIRED`, `RATE_LIMITED`, `INVALID_REQUEST`, `STALE_VERSION`, `CONFLICT`, and `RESOURCE_NOT_FOUND`. Workflow configuration is covered below.
 
 See [Authentication and security](AUTHENTICATION.md) for key, bootstrap, rate-limit, and cookie configuration details. The implementation follows the request and authorization rules in `planning/baseline/API_CONTRACT.md`.
+
+## Workflow configuration
+
+All routes require a bearer token. Workflow lists, versions, changes and eligible memberships use the standard pagination envelope. Authorized HR can see workflows with an in-scope current occupant, or all workflows when their delegation covers all units. Out-of-scope occupant identities and privileged history details are omitted.
+
+| Method and path | Behavior |
+|---|---|
+| GET /workflows | Administrative list with mode, version and unfinished count |
+| POST /workflows | Super User creates a closed workflow. Returns 201 and Location |
+| GET /workflows/{id} | Current tree, structural version, version precondition and active pauses |
+| PATCH /workflows/{id} | Super User renames with name, expectedVersion and reason |
+| GET /workflows/{id}/versions | Structural versions and activation intervals |
+| GET /workflows/{id}/versions/{versionId} | Version tree with node addition and retirement times |
+| GET /workflows/{id}/changes | Configuration history |
+| POST /workflows/{id}/nodes | Add a leaf with parentNodeId, requiredRoleId and occupantUserId |
+| POST /workflows/{id}/nodes/{nodeId}/replace-occupant | Supply replacementUserId and expectedOccupantUserId. Use null for a vacancy |
+| POST /workflow-occupant-swaps | Supply first and second assignments, each with workflowId, nodeId, expectedOccupantId and expectedVersion, plus reason |
+| POST /workflows/{id}/drain | Super User changes OPEN to DRAINING |
+| POST /workflows/{id}/end-draining | Super User changes DRAINING to OPEN |
+| POST /workflows/{id}/pauses | Add a pause for the caller's authority class |
+| POST /workflows/{id}/pauses/{pauseId}/lift | Lift the named pause within the caller's authority |
+| POST /workflows/{id}/reactivate | Super User opens a clean CLOSED workflow with a valid staffed tree |
+| GET /me/eligible-workflows | Own submission memberships, availability and unavailableReason |
+
+Creation accepts a name and a nodes array. Each node has clientKey, requiredRoleId and occupantUserId. The root has a null parentClientKey. A child names its parent's clientKey. Keys and occupants must be distinct within the workflow. The server supplies stable node IDs.
+
+Mutations of existing workflows require expectedVersion and reason. Stale version or occupant preconditions return 409. Staffing and leaf changes preserve stable node IDs and the current structural version. Scoped HR needs the capability and scope over the affected units, including the parent occupant for leaf addition. Occupants require review and acknowledgement capabilities. Submission also requires create and submit permissions. A pause blocks progression and submission. Draining stops new submissions. Mode transitions preserve pauses. Eligible memberships report WORKFLOW_PAUSED, WORKFLOW_NOT_OPEN or ROUTE_UNAVAILABLE when applicable.
+
+Structural activation, retirement and termination belong to Phase 06.

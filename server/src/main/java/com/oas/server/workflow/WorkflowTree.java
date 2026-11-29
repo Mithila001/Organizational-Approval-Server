@@ -1,0 +1,45 @@
+package com.oas.server.workflow;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+public final class WorkflowTree {
+  public record Node(
+      String clientKey, String parentClientKey, UUID requiredRoleId, UUID occupantUserId) {}
+
+  private WorkflowTree() {}
+
+  public static void validate(List<Node> nodes) {
+    if (nodes == null || nodes.isEmpty()) throw new IllegalArgumentException("Tree is empty");
+    Map<String, Node> byKey = new HashMap<>();
+    Set<UUID> occupants = new HashSet<>();
+    int roots = 0;
+    for (Node node : nodes) {
+      if (node == null
+          || node.clientKey() == null
+          || node.clientKey().isBlank()
+          || node.requiredRoleId() == null
+          || node.occupantUserId() == null
+          || byKey.putIfAbsent(node.clientKey(), node) != null
+          || !occupants.add(node.occupantUserId()))
+        throw new IllegalArgumentException("Invalid node or duplicate key or occupant");
+      if (node.parentClientKey() == null) roots++;
+    }
+    if (roots != 1) throw new IllegalArgumentException("Tree must have exactly one root");
+    for (Node node : nodes) {
+      Set<String> path = new HashSet<>();
+      Node cursor = node;
+      while (cursor != null) {
+        if (!path.add(cursor.clientKey())) throw new IllegalArgumentException("Tree has a cycle");
+        String parent = cursor.parentClientKey();
+        if (parent == null) break;
+        cursor = byKey.get(parent);
+        if (cursor == null) throw new IllegalArgumentException("Unknown parent");
+      }
+    }
+  }
+}

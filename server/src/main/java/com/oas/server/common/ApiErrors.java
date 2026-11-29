@@ -3,6 +3,7 @@ package com.oas.server.common;
 import com.oas.server.security.AuthenticationService;
 import com.oas.server.security.LoginThrottle;
 import com.oas.server.user.IdentityAdminService;
+import com.oas.server.workflow.WorkflowConfigurationService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -62,9 +63,18 @@ public class ApiErrors {
     return problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Invalid request.", request);
   }
 
-  @ExceptionHandler(IdentityAdminService.StaleUser.class)
+  @ExceptionHandler({
+    IdentityAdminService.StaleUser.class,
+    WorkflowConfigurationService.StaleWorkflow.class
+  })
   ResponseEntity<ProblemDetail> staleUser(Exception exception, HttpServletRequest request) {
     return problem(HttpStatus.CONFLICT, "STALE_VERSION", "The resource has changed.", request);
+  }
+
+  @ExceptionHandler(WorkflowConfigurationService.InvalidMode.class)
+  ResponseEntity<ProblemDetail> invalidMode(Exception exception, HttpServletRequest request) {
+    return problem(
+        HttpStatus.CONFLICT, "INVALID_STATE", "The workflow state has changed.", request);
   }
 
   @ExceptionHandler(IdentityAdminService.MissingIdentity.class)
