@@ -237,7 +237,8 @@ final class MediaValidation {
         int pages = pdf.getNumberOfPages();
         if (pdf.isEncrypted() || pages < 1 || pages > 200) throw MediaProblem.invalid();
         int actualPages = 0;
-        for (var page : pdf.getPages()) {
+        for (var pagesIterator = pdf.getPages().iterator(); pagesIterator.hasNext(); ) {
+          pagesIterator.next();
           if (++actualPages > 200) throw MediaProblem.invalid();
         }
         if (pages != actualPages) throw MediaProblem.invalid();

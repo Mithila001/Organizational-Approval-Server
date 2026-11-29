@@ -1017,15 +1017,6 @@ public class IdentityAdminService {
     audit(actor, action, target, id, context, null, extraUnits);
   }
 
-  private void auditReason(UUID actor, String action, String target, UUID id, String reason) {
-    audit(actor, action, target, id, "{}", reason, List.of());
-  }
-
-  private void auditReason(
-      UUID actor, String action, String target, UUID id, String reason, List<UUID> extraUnits) {
-    audit(actor, action, target, id, "{}", reason, extraUnits);
-  }
-
   private void audit(
       UUID actor,
       String action,

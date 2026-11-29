@@ -1,0 +1,28 @@
+{
+  "groups": [{"name": "oas", "type": "com.oas.server.common.FoundationProperties"}],
+  "properties": [
+    {"name": "oas.allowed-origins", "type": "java.util.List<java.lang.String>"},
+    {"name": "oas.jwt.access-lifetime", "type": "java.time.Duration"},
+    {"name": "oas.jwt.audience", "type": "java.lang.String"},
+    {"name": "oas.jwt.enabled", "type": "java.lang.Boolean"},
+    {"name": "oas.jwt.issuer", "type": "java.lang.String"},
+    {"name": "oas.jwt.private-key", "type": "java.nio.file.Path"},
+    {"name": "oas.jwt.public-key", "type": "java.nio.file.Path"},
+    {"name": "oas.jwt.refresh-absolute", "type": "java.time.Duration"},
+    {"name": "oas.jwt.refresh-idle", "type": "java.time.Duration"},
+    {"name": "oas.limits.aggregate-bytes", "type": "java.lang.Long"},
+    {"name": "oas.limits.attachments", "type": "java.lang.Integer"},
+    {"name": "oas.limits.image-bytes", "type": "java.lang.Long"},
+    {"name": "oas.limits.pdf-bytes", "type": "java.lang.Long"},
+    {"name": "oas.media.cleanup-delay", "type": "java.time.Duration", "defaultValue": "PT5M"},
+    {"name": "oas.media.grace-seconds", "type": "java.lang.Integer", "defaultValue": 3600},
+    {"name": "oas.media.staging-seconds", "type": "java.lang.Integer", "defaultValue": 86400},
+    {"name": "oas.scanner.enabled", "type": "java.lang.Boolean"},
+    {"name": "oas.scanner.host", "type": "java.lang.String"},
+    {"name": "oas.scanner.port", "type": "java.lang.Integer"},
+    {"name": "oas.scanner.scan-timeout", "type": "java.time.Duration"},
+    {"name": "oas.scanner.timeout", "type": "java.time.Duration"},
+    {"name": "oas.storage.media-root", "type": "java.nio.file.Path"},
+    {"name": "oas.storage.minimum-free-bytes", "type": "java.lang.Long"}
+  ]
+}

@@ -1,3 +1,4 @@
+# cSpell:words hikari logback rollingpolicy
 spring:
   application:
     name: server
@@ -6,7 +7,11 @@ spring:
     hibernate:
       ddl-auto: validate
     properties:
-      hibernate.jdbc.time_zone: UTC
+      "[hibernate.jdbc.time_zone]": UTC
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
   datasource:
     hikari:
       maximum-pool-size: 10
@@ -24,12 +29,12 @@ spring:
         max-size: 4
         queue-capacity: 100
 server:
-  forward-headers-strategy: ${OAS_FORWARD_HEADERS_STRATEGY:none}
+  request:
+    header:
+      forwarded:
+        strategy: ${OAS_FORWARD_HEADERS_STRATEGY:none}
   tomcat:
     max-part-count: 4
-  error:
-    include-message: never
-    include-stacktrace: never
 management:
   endpoints:
     web:

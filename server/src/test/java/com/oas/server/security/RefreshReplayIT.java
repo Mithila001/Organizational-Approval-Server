@@ -24,7 +24,6 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -40,7 +39,6 @@ class RefreshReplayIT {
             DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
     Flyway.configure().dataSource(dataSource).load().migrate();
     var jdbc = new JdbcTemplate(dataSource);
-    var transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
     UUID unit = UUID.randomUUID();
     UUID role = UUID.randomUUID();
     UUID user = UUID.randomUUID();
