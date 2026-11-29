@@ -10,6 +10,8 @@ import { UnitsPage } from '../features/organization/UnitsPage'
 import { RoleDetailPage, RolesPage } from '../features/access/RolesPage'
 import { MyWorkflowsPage, NewWorkflowPage, WorkflowsPage } from '../features/workflows/WorkflowsPage'
 import { WorkflowDetailPage } from '../features/workflows/WorkflowDetailPage'
+import { LettersPage } from '../features/letters/LettersPage'
+import { LetterDetailPage } from '../features/letters/LetterDetailPage'
 import { PendingPage } from '../components/PendingPage'
 
 function Protected({ theme }: { theme: ThemeControls }) {
@@ -37,7 +39,8 @@ function AppRoutes({ theme }: { theme: ThemeControls }) {
     <Route element={<Protected theme={theme} />}>
       <Route index element={<PendingPage title="Dashboard" />} />
       <Route path="work-queue" element={<PendingPage title="Work Queue" />} />
-      <Route path="letters/*" element={<PendingPage title="Letters" />} />
+      <Route path="letters" element={<LettersPage />} />
+      <Route path="letters/:letterId" element={<LetterDetailPage />} />
       <Route path="my-workflows" element={<MyWorkflowsPage />} />
       <Route element={<Gate keys={['user.manage']} />}>
         <Route path="users" element={<UsersPage />} />

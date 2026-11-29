@@ -99,3 +99,13 @@ button:disabled { cursor: not-allowed; }
   .app-shell .nav-group { border-bottom: 1px solid var(--ui-border); padding-bottom: 10px; }
   .sidebar-toggle { display: none !important; }
 }
+
+.letter-prose { overflow-wrap: anywhere; line-height: 1.65; }
+.letter-prose p { margin: 0 0 .65rem; }
+.letter-prose h2 { font-size: 1.25rem; font-weight: 650; margin: 1rem 0 .5rem; }
+.letter-prose h3 { font-size: 1.1rem; font-weight: 600; margin: .8rem 0 .4rem; }
+.letter-prose ul, .letter-prose ol { padding-inline-start: 1.5rem; margin-bottom: .65rem; }
+.letter-prose ul { list-style: disc; }
+.letter-prose ol { list-style: decimal; }
+.letter-prose li p { margin-bottom: .25rem; }
+.letter-prose blockquote { border-left: 3px solid var(--ui-border); padding-left: .75rem; margin: .75rem 0; color: var(--ui-muted); }
