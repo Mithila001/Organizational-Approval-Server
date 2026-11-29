@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, getApiProblem } from '../../api/client'
 import type { Employee, HrScope, Permission } from '../../api/types'
 import { useAuth, hasCapability } from '../../auth/AuthContext'
-import { Button, Input, PageHeader, Panel, Select, StatusBadge } from '../../components/ui'
+import { Button, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, Select, StatusBadge } from '../../components/ui'
 import { ErrorMessage, QueryState } from '../../components/QueryState'
 import { ReasonDialog } from '../../components/ReasonDialog'
 import { identityApi, allPages } from '../organization/api'
@@ -43,9 +43,9 @@ function GrantEditor({ user, isHr }: { user: Employee; isHr: boolean }) {
   const values = selected ?? grants.data ?? []
   const allowed = (p: Permission) => p.individualGrantable || (isHr && delegatedKeys.includes(p.key))
   const mutation = useMutation({ mutationFn: () => api.put('/users/' + user.id + '/individual-permissions', { permissionIds: values }), onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['user-grants', user.id] }); setSelected(null) } })
-  return <Panel className="p-4"><h2 className="mb-3 font-semibold">Individual permissions</h2><QueryState pending={catalogue.isPending || grants.isPending} error={catalogue.error || grants.error}>
-    <div className="grid gap-2">{catalogue.data?.filter(allowed).map(p => <label key={p.id} className="flex gap-2 border-b border-line py-2"><input type="checkbox" checked={values.includes(p.id)} onChange={e => setSelected(e.target.checked ? [...values, p.id] : values.filter(id => id !== p.id))} />{p.key}</label>)}</div>
-    <Button variant="primary" className="mt-3" disabled={selected === null || mutation.isPending} onClick={() => mutation.mutate()}>Save grants</Button><ErrorMessage error={mutation.error} />
+  return <Panel><PanelHeader title="Individual permissions" /><QueryState pending={catalogue.isPending || grants.isPending} error={catalogue.error || grants.error}>
+    <PanelBody><div className="grid gap-1">{catalogue.data?.filter(allowed).map(p => <label key={p.id} className="flex gap-2 border-b border-line py-2"><input type="checkbox" checked={values.includes(p.id)} onChange={e => setSelected(e.target.checked ? [...values, p.id] : values.filter(id => id !== p.id))} />{p.key}</label>)}</div>
+    <ErrorMessage error={mutation.error} /></PanelBody><PanelFooter><Button variant="primary" disabled={selected === null || mutation.isPending} onClick={() => mutation.mutate()}>Save grants</Button></PanelFooter>
   </QueryState></Panel>
 }
 
@@ -55,14 +55,14 @@ function ScopeForm({ userId, initial }: { userId: string; initial: HrScope | nul
   const [kind, setKind] = useState<HrScope['kind']>(initial?.kind ?? 'SELECTED_UNITS')
   const [ids, setIds] = useState(initial?.unitIds ?? [])
   const mutation = useMutation({ mutationFn: (remove: boolean) => remove ? api.delete('/users/' + userId + '/hr-scope') : api.put('/users/' + userId + '/hr-scope', { kind, unitIds: kind === 'ALL_UNITS' ? [] : ids }), onSuccess: () => cache.invalidateQueries({ queryKey: ['hr-scope', userId] }) })
-  return <div className="grid gap-3"><Select label="Scope" value={kind} onChange={e => setKind(e.target.value as HrScope['kind'])}><option value="SELECTED_UNITS">Selected units</option><option value="ALL_UNITS">All units</option></Select>
+  return <><PanelBody className="grid content-start gap-3"><Select label="Scope" value={kind} onChange={e => setKind(e.target.value as HrScope['kind'])}><option value="SELECTED_UNITS">Selected units</option><option value="ALL_UNITS">All units</option></Select>
     {kind === 'SELECTED_UNITS' && <QueryState pending={units.isPending} error={units.error}><div className="grid gap-2">{units.data?.filter(u => u.active && !u.isHr).map(u => <label key={u.id} className="flex gap-2"><input type="checkbox" checked={ids.includes(u.id)} onChange={e => setIds(e.target.checked ? [...ids, u.id] : ids.filter(id => id !== u.id))} />{u.name}</label>)}</div></QueryState>}
-    <div className="flex gap-2"><Button variant="primary" disabled={mutation.isPending || (kind === 'SELECTED_UNITS' && !ids.length)} onClick={() => mutation.mutate(false)}>Save scope</Button>{initial && <Button variant="danger" disabled={mutation.isPending} onClick={() => mutation.mutate(true)}>Remove scope</Button>}</div><ErrorMessage error={mutation.error} />
-  </div>
+    <ErrorMessage error={mutation.error} /></PanelBody><PanelFooter><Button variant="primary" disabled={mutation.isPending || (kind === 'SELECTED_UNITS' && !ids.length)} onClick={() => mutation.mutate(false)}>Save scope</Button>{initial && <Button variant="danger" disabled={mutation.isPending} onClick={() => mutation.mutate(true)}>Remove scope</Button>}</PanelFooter>
+  </>
 }
 function ScopeEditor({ userId }: { userId: string }) {
   const scope = useQuery({ queryKey: ['hr-scope', userId], queryFn: async () => { try { return await identityApi.scope(userId) } catch (e) { if (getApiProblem(e).status === 404) return null; throw e } } })
-  return <Panel className="p-4"><h2 className="mb-3 font-semibold">HR administrative scope</h2><QueryState pending={scope.isPending} error={scope.error}>{scope.data !== undefined && <ScopeForm key={JSON.stringify(scope.data)} userId={userId} initial={scope.data} />}</QueryState></Panel>
+  return <Panel><PanelHeader title="HR administrative scope" /><QueryState pending={scope.isPending} error={scope.error}>{scope.data !== undefined && <ScopeForm key={JSON.stringify(scope.data)} userId={userId} initial={scope.data} />}</QueryState></Panel>
 }
 
 type Operation = 'change-role' | 'transfer-unit' | 'disable' | 'enable' | 'reset-password'
@@ -84,19 +84,19 @@ function UserEditor({ user }: { user: Employee }) {
   function start(operation: Operation) { setValue(''); setOpVersion(user.version); setOp(operation) }
   const labels: Record<Operation, string> = { 'change-role': 'Change role', 'transfer-unit': 'Transfer unit', disable: 'Disable account', enable: 'Enable account', 'reset-password': 'Reset password' }
   return <>
-    <div className="grid gap-4 xl:grid-cols-2">
-      <Panel className="p-4"><h2 className="mb-3 font-semibold">Account</h2><div className="grid gap-3 md:grid-cols-2">
+    <div className="ui-panel-grid">
+      <Panel><PanelHeader title="Account" /><PanelBody className="grid content-start gap-3 md:grid-cols-2">
         <Input label="Username" value={user.username} readOnly /><Input label="Display name" value={name} onChange={e => setName(e.target.value)} disabled={!manage} />
         <Input label="Role" value={user.roleName} readOnly /><Input label="Unit" value={user.unitName} readOnly />
         <div className="md:col-span-2 flex flex-wrap gap-2"><StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>{user.status}</StatusBadge>{user.mustChange && <StatusBadge tone="warning">Password change required</StatusBadge>}</div>
-        {manage && <div className="md:col-span-2"><Button variant="primary" disabled={update.isPending || name === user.displayName || !name.trim() || editVersion !== user.version} onClick={() => update.mutate()}>Save profile</Button>{editVersion !== user.version && <Button className="ml-2" onClick={() => { setName(user.displayName); setEditVersion(user.version) }}>Reload profile</Button>}<ErrorMessage error={update.error} /></div>}
-      </div></Panel>
-      <Panel className="p-4"><h2 className="mb-3 font-semibold">Account actions</h2><div className="flex flex-wrap gap-2">
+        {manage && <div className="md:col-span-2"><ErrorMessage error={update.error} /></div>}</PanelBody>{manage && <PanelFooter><Button variant="primary" disabled={update.isPending || name === user.displayName || !name.trim() || editVersion !== user.version} onClick={() => update.mutate()}>Save profile</Button>{editVersion !== user.version && <Button className="ml-2" onClick={() => { setName(user.displayName); setEditVersion(user.version) }}>Reload profile</Button>}</PanelFooter>}
+      </Panel>
+      <Panel><PanelHeader title="Account actions" /><PanelBody><div className="flex flex-wrap gap-2">
         {manage && user.roleKey !== 'SUPER_USER' && <Button onClick={() => start('change-role')}>Change role</Button>}
         {transfer && !targetHr && user.roleKey !== 'SUPER_USER' && <Button onClick={() => start('transfer-unit')}>Transfer unit</Button>}
         {manage && <Button onClick={() => start('reset-password')}>Reset password</Button>}
         {manage && user.id !== profile?.id && <Button variant={user.status === 'ACTIVE' ? 'danger' : 'secondary'} onClick={() => start(user.status === 'ACTIVE' ? 'disable' : 'enable')}>{user.status === 'ACTIVE' ? 'Disable account' : 'Enable account'}</Button>}
-      </div>{!su && hasCapability(profile, 'access.historical_read_manage') && <div className="mt-4 border-t border-line pt-3"><h3 className="mb-2 font-medium">Individual historical reading</h3><div className="flex gap-2"><Button disabled={history.isPending} onClick={() => history.mutate(true)}>Enable</Button><Button disabled={history.isPending} onClick={() => history.mutate(false)}>Disable</Button></div><ErrorMessage error={history.error} />{history.isSuccess && <p className="text-success">Updated</p>}</div>}</Panel>
+      </div>{!su && hasCapability(profile, 'access.historical_read_manage') && <div className="mt-4 border-t border-line pt-3"><h3 className="mb-2 font-medium">Individual historical reading</h3><div className="flex gap-2"><Button disabled={history.isPending} onClick={() => history.mutate(true)}>Enable</Button><Button disabled={history.isPending} onClick={() => history.mutate(false)}>Disable</Button></div><ErrorMessage error={history.error} />{history.isSuccess && <p className="text-success">Updated</p>}</div>}</PanelBody></Panel>
       {su && user.roleKey !== 'SUPER_USER' && units.data && <GrantEditor user={user} isHr={targetHr} />}
       {su && targetHr && <ScopeEditor userId={user.id} />}
     </div>

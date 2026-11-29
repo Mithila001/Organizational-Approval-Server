@@ -13,7 +13,7 @@ import type { LetterState, LetterView } from './types'
 
 export const letterStates: LetterState[] = ['DRAFT','UNDER_APPROVAL','APPROVED','REJECTED','TERMINATED']
 export function LetterStatus({ state }: { state: LetterState }) {
-  return <StatusBadge tone={state === 'APPROVED' ? 'success' : state === 'REJECTED' || state === 'TERMINATED' ? 'danger' : state === 'UNDER_APPROVAL' ? 'info' : 'neutral'}>{state.replaceAll('_', ' ')}</StatusBadge>
+  return <StatusBadge tone={state === 'APPROVED' ? 'success' : state === 'REJECTED' || state === 'TERMINATED' ? 'danger' : state === 'UNDER_APPROVAL' ? 'info' : 'neutral'}>{({DRAFT:'Draft',UNDER_APPROVAL:'Under approval',APPROVED:'Approved',REJECTED:'Rejected',TERMINATED:'Terminated'})[state]}</StatusBadge>
 }
 export function NewLetterButton() {
   const { profile } = useAuth()
@@ -35,7 +35,7 @@ export function LettersPage() {
   const [term, setTerm] = useState('')
   const query = useQuery({ queryKey: ['letters', 'list', page, view, state, term], queryFn: () => letterApi.list({ page, view, state: state || undefined, search: term || undefined }) })
   return <><PageHeader title="Letters" actions={<NewLetterButton />} /><Panel>
-    <form className="flex flex-wrap items-end gap-3 p-3" onSubmit={e => { e.preventDefault(); setTerm(search.trim()); setPage(0) }}>
+    <form className="ui-filter-bar" onSubmit={e => { e.preventDefault(); setTerm(search.trim()); setPage(0) }}>
       <div className="w-52"><Select label="View" value={view} onChange={e => { setView(e.target.value as LetterView); setPage(0) }}><option value="accessible">Accessible Letters</option><option value="mine">My Letters</option>{profile?.capabilities.includes('letter.read_history') && <option value="history">Participation history</option>}</Select></div>
       <div className="w-44"><Select label="State" value={state} onChange={e => { setState(e.target.value as LetterState | ''); setPage(0) }}><option value="">All states</option>{letterStates.map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}</Select></div>
       <div className="w-64"><Input label="Title" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search Letters" /></div><Button type="submit">Search</Button>

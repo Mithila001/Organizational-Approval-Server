@@ -47,3 +47,10 @@ The server contract does not yet define this format or perform rich-text semanti
 ## Scope and remaining verification
 
 Administration, workflow configuration, Letter drafting/review, history, personal work, notifications, audit and settings have implementation code. Real runtime verification remains pending, including authentication/refresh, permissions, file scanning, workflow lifecycle and Letter decisions. The work queue only exposes Letter IDs, so the frontend resolves titles using authorized detail requests cached per Letter. Eligibility data lists submission memberships, not every reviewer-only membership. Scoped HR workflow operations can be limited by user/role discovery endpoints that require other administrative capabilities. The full individual-grant picker is Super User-only because the permission catalogue is not exposed to HR; scoped historical-reading toggles use their dedicated endpoints. Unsaved Letter content is not auto-saved; browser reload/close warns, but in-app route changes can discard edits; server-side permission checks remain intact. No backend changes were made by the frontend implementation.
+
+## UI conventions
+
+- Use shared Button, ButtonLink, IconButton, Input, Select and StatusBadge from src/components/ui.tsx. Icon buttons have a fixed 34px control and 18px non-shrinking icon; never combine text-button padding with icon-button dimensions.
+- Use PageHeader and Panel / PanelHeader / PanelBody / PanelFooter. Equal-height sibling panels use ui-panel-grid, flexible bodies and bottom-aligned action footers. Keep full-width list pages; use focused grids for detail workspaces.
+- Use ui-filter-bar for list filters and the shared DataTable/Pagination. Theme tokens are centralized in styles/index.css and reusable primitive styles in styles/components.css.
+- Motion is intentionally limited to short CSS transitions, page entrance and dialog entrance, respecting prefers-reduced-motion. No animation library is needed for these effects.

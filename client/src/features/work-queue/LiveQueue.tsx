@@ -55,8 +55,8 @@ export function LiveQueuePage() {
   const kind = workKinds.find(k => k.id === params.get('kind'))?.id ?? 'REVIEWS'
   const query = useQuery({ queryKey: ['work-queue', kind, page], queryFn: () => workApi.list(kind, page), enabled: !(kind === 'ACKNOWLEDGEMENTS' && completed) })
   return <><PageHeader title="Work Queue" /><Panel>
-    <div className="flex flex-wrap justify-between gap-2 border-b border-line p-3">
-      <div className="flex flex-wrap gap-1">{workKinds.map(k => <Button key={k.id} variant={k.id === kind ? 'primary' : 'ghost'} onClick={() => { setPage(0); setCompleted(false); setParams({ kind: k.id }) }}>{k.label}</Button>)}</div>
+    <div className="flex flex-wrap justify-between gap-2 border-b border-line bg-muted-surface/40 p-3">
+      <div className="flex flex-wrap gap-1">{workKinds.map(k => <Button key={k.id} variant={k.id === kind ? 'primary' : 'ghost'} aria-pressed={k.id === kind} onClick={() => { setPage(0); setCompleted(false); setParams({ kind: k.id }) }}>{k.label}</Button>)}</div>
       {kind === 'ACKNOWLEDGEMENTS' && <Button variant={completed ? 'primary' : 'secondary'} onClick={() => setCompleted(value => !value)}>{completed ? 'View outstanding' : 'View completed'}</Button>}
     </div>
     {kind === 'ACKNOWLEDGEMENTS' && completed ? <CompletedAcknowledgements /> : <QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>{query.data && <><LiveWorkTable items={query.data.items} kind={kind} /><Pagination {...query.data} onChange={setPage} /></>}</QueryState>}

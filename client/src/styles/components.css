@@ -77,8 +77,8 @@ input[type="checkbox"]:not(.sr-only) { width: 15px; height: 15px; flex-shrink: 0
 .nav-item[aria-current="page"]::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--ui-primary); }
 .app-header .ui-button[data-size="icon"] { color: var(--ui-text); }
 .app-header .ui-button[data-size="icon"]:hover { color: var(--ui-primary); }
-.ui-page-enter { min-width: 0; animation: ui-enter 160ms ease-out both; }
-.ui-dialog[open] { animation: ui-dialog-in 150ms ease-out both; }
+.ui-page-enter { min-width: 0; animation: ui-enter 160ms ease-out; }
+.ui-dialog[open] { animation: ui-dialog-in 150ms ease-out; }
 .ui-dialog::backdrop { background: #101b2b66; }
 @keyframes ui-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes ui-dialog-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
@@ -110,3 +110,10 @@ input[type="checkbox"]:not(.sr-only) { width: 15px; height: 15px; flex-shrink: 0
 .workflow-node { border-left: 3px solid var(--ui-primary); box-shadow: var(--ui-panel-shadow); transition: border-color 140ms ease, background-color 140ms ease; }
 .workflow-node[aria-pressed="true"] { border-color: var(--ui-primary); box-shadow: 0 0 0 2px color-mix(in srgb,var(--ui-primary) 17%,transparent); }
 @media (prefers-reduced-motion: reduce) { .ui-stat-card, .workflow-node { transition: none; } }
+
+/* Keep nested forms usable as the content region shrinks. */
+.ui-panel-header { flex-wrap: wrap; }
+.ui-panel-header > div:first-child { flex: 1 1 auto; }
+.ui-panel-header > div:last-child:not(:first-child) { max-width: 100%; }
+.ui-button:has(input:focus-visible) { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+.ui-button[data-variant="ghost"][aria-pressed="true"] { background: var(--ui-primary-soft); color: var(--ui-primary); }

@@ -9,7 +9,7 @@ import { DataTable } from '../../components/DataTable'
 import { Dialog } from '../../components/Dialog'
 import { Pagination } from '../../components/Pagination'
 import { ErrorMessage, QueryState } from '../../components/QueryState'
-import { Button, Input, PageHeader, Panel, StatusBadge } from '../../components/ui'
+import { Button, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, StatusBadge } from '../../components/ui'
 import { identityApi } from '../organization/api'
 
 export function RolesPage() {
@@ -52,18 +52,18 @@ function RoleEditor({ role }: { role: Role }) {
   const update = useMutation({ mutationFn: () => api.patch('/roles/' + role.id, { displayName, active }), onSuccess: () => cache.invalidateQueries({ queryKey: ['roles'] }) })
   const saveGrants = useMutation({ mutationFn: () => api.put('/roles/' + role.id + '/permissions', { permissionIds: values.filter(id => ordinary.some(p => p.id === id)) }), onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['role-grants', role.id] }); setSelected(null) } })
   const history = useMutation({ mutationFn: (enabled: boolean) => api.put('/roles/' + role.id + '/historical-reading', { enabled }), onSuccess: () => cache.invalidateQueries({ queryKey: ['role-grants', role.id] }) })
-  return <div className="grid gap-4 xl:grid-cols-2">
-    <Panel className="p-4">
-      <h2 className="mb-3 font-semibold">Role details</h2>
-      <div className="grid gap-3"><Input label="Key" value={role.key} readOnly /><Input label="Display name" value={displayName} onChange={e => setName(e.target.value)} disabled={!su || protectedRole} />
+  return <div className="ui-panel-grid">
+    <Panel>
+      <PanelHeader title="Role details" />
+      <PanelBody className="grid content-start gap-3"><Input label="Key" value={role.key} readOnly /><Input label="Display name" value={displayName} onChange={e => setName(e.target.value)} disabled={!su || protectedRole} />
         <label className="flex items-center gap-2"><input type="checkbox" checked={active} disabled={!su || protectedRole} onChange={e => setActive(e.target.checked)} /> Active</label>
-        {su && !protectedRole && <Button className="w-fit" variant="primary" disabled={update.isPending || !displayName.trim()} onClick={() => update.mutate()}>Save role</Button>}<ErrorMessage error={update.error} /></div>
+        <ErrorMessage error={update.error} /></PanelBody>{su && !protectedRole && <PanelFooter><Button variant="primary" disabled={update.isPending || !displayName.trim() || (displayName === role.displayName && active === role.active)} onClick={() => update.mutate()}>Save role</Button></PanelFooter>}
     </Panel>
-    {su && !protectedRole && <Panel className="p-4"><h2 className="mb-3 font-semibold">Role permissions</h2><QueryState pending={catalogue.isPending || grants.isPending} error={catalogue.error || grants.error}>
-      <div className="grid gap-2">{ordinary.map(p => <label key={p.id} className="flex items-center gap-2 border-b border-line py-2"><input type="checkbox" checked={values.includes(p.id)} onChange={e => setSelected(e.target.checked ? [...values, p.id] : values.filter(id => id !== p.id))} /><span>{p.key}</span></label>)}</div>
-      <Button className="mt-3" variant="primary" disabled={selected === null || saveGrants.isPending} onClick={() => saveGrants.mutate()}>Save permissions</Button><ErrorMessage error={saveGrants.error} />
+    {su && !protectedRole && <Panel><PanelHeader title="Role permissions" /><QueryState pending={catalogue.isPending || grants.isPending} error={catalogue.error || grants.error}>
+      <PanelBody><div className="grid gap-1">{ordinary.map(p => <label key={p.id} className="flex items-center gap-2 border-b border-line py-2"><input type="checkbox" checked={values.includes(p.id)} onChange={e => setSelected(e.target.checked ? [...values, p.id] : values.filter(id => id !== p.id))} /><span>{p.key}</span></label>)}</div>
+      <ErrorMessage error={saveGrants.error} /></PanelBody><PanelFooter><Button variant="primary" disabled={selected === null || saveGrants.isPending} onClick={() => saveGrants.mutate()}>Save permissions</Button></PanelFooter>
     </QueryState></Panel>}
-    {!su && !protectedRole && hasCapability(profile, 'access.historical_read_manage') && <Panel className="p-4"><h2 className="mb-3 font-semibold">Historical reading</h2><div className="flex gap-2"><Button disabled={history.isPending} onClick={() => history.mutate(true)}>Enable</Button><Button disabled={history.isPending} onClick={() => history.mutate(false)}>Disable</Button></div><ErrorMessage error={history.error} />{history.isSuccess && <p className="mt-2 text-success">Updated</p>}</Panel>}
+    {!su && !protectedRole && hasCapability(profile, 'access.historical_read_manage') && <Panel><PanelHeader title="Historical reading" /><PanelBody><div className="flex gap-2"><Button disabled={history.isPending} onClick={() => history.mutate(true)}>Enable</Button><Button disabled={history.isPending} onClick={() => history.mutate(false)}>Disable</Button></div><ErrorMessage error={history.error} />{history.isSuccess && <p className="mt-2 text-success">Updated</p>}</PanelBody></Panel>}
   </div>
 }
 

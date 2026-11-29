@@ -1,9 +1,9 @@
-import { Link, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { isMockMode } from '../api/client'
 import { AuthProvider, hasCapability, useAuth } from '../auth/AuthContext'
 import { LoginPage, PasswordPage } from '../auth/AuthPages'
 import { AppLayout } from '../layouts/AppLayout'
-import { State } from '../components/ui'
+import { Button, ButtonLink, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, State } from '../components/ui'
 import type { ThemeControls } from '../styles/useTheme'
 import { UsersPage } from '../features/users/UsersPage'
 import { NewUserPage, UserDetailPage } from '../features/users/UserPages'
@@ -33,7 +33,18 @@ function Gate({ keys = [], superOnly = false }: { keys?: string[]; superOnly?: b
 }
 function Account() {
   const { profile, signOut } = useAuth()
-  return <div className="grid max-w-xl gap-3"><h1 className="text-xl font-semibold">Account</h1><p>{profile?.displayName} · {profile?.roleName}</p><p className="text-muted">{profile?.username} · {profile?.unitName}</p>{!isMockMode && <><Link className="text-primary underline" to="/change-password">Change password</Link><button className="w-fit rounded border border-line px-3 py-2" onClick={() => void signOut().catch(() => window.alert('Local sign-out completed, but server sign-out could not be confirmed.'))}>Sign out</button></>}{isMockMode && <p className="text-muted">Local mock account. Authentication is disabled for this preview.</p>}</div>
+  return <>
+    <PageHeader title="Account" />
+    <Panel className="max-w-3xl flex flex-col">
+      <PanelHeader title="Profile" />
+      <PanelBody className="grid gap-4">
+        <div className="flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft text-lg font-bold text-primary">{profile?.displayName.trim().split(/\s+/).slice(0,2).map(p=>p[0]?.toUpperCase()).join('')}</span><div><p className="text-lg font-semibold">{profile?.displayName}</p><p className="text-muted">{profile?.roleName}</p></div></div>
+        <dl className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2"><div><dt className="text-xs text-muted">Username</dt><dd className="font-medium">{profile?.username}</dd></div><div><dt className="text-xs text-muted">Unit</dt><dd className="font-medium">{profile?.unitName}</dd></div></dl>
+        {isMockMode && <p className="text-sm text-muted">Local mock account. Authentication is disabled for this preview.</p>}
+      </PanelBody>
+      {!isMockMode && <PanelFooter><ButtonLink to="/change-password">Change password</ButtonLink><Button variant="danger" onClick={() => void signOut().catch(() => window.alert('Local sign-out completed, but server sign-out could not be confirmed.'))}>Sign out</Button></PanelFooter>}
+    </Panel>
+  </>
 }
 function AppRoutes({ theme }: { theme: ThemeControls }) {
   const { loading } = useAuth()

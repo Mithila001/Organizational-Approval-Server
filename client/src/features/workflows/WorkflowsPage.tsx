@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
-import { Button, Input, PageHeader, Panel, StatusBadge } from '../../components/ui'
+import { Button, ButtonLink, Input, PageHeader, Panel, PanelHeader, StatusBadge } from '../../components/ui'
 import { DataTable } from '../../components/DataTable'
 import { Pagination } from '../../components/Pagination'
 import { ErrorMessage, QueryState } from '../../components/QueryState'
@@ -18,7 +18,7 @@ export function WorkflowsPage() {
   const { profile } = useAuth()
   const [page, setPage] = useState(0)
   const query = useQuery({ queryKey: ['workflows', page], queryFn: () => workflowApi.list(page) })
-  return <><PageHeader title="Workflows" actions={profile?.roleKey === 'SUPER_USER' && <Link to="/workflows/new" className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 font-medium text-on-primary"><Plus size={16} /> New Workflow</Link>} />
+  return <><PageHeader title="Workflows" actions={profile?.roleKey === 'SUPER_USER' && <ButtonLink to="/workflows/new" variant="primary"><Plus />New Workflow</ButtonLink>} />
     <Panel><QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>{query.data && <>
       <DataTable label="Workflows" rows={query.data.items} rowKey={w => w.id} columns={[
         { id: 'name', label: 'Workflow', render: w => <Link to={'/workflows/' + w.id} className="font-medium text-primary hover:underline">{w.name}</Link> },
@@ -45,7 +45,7 @@ export function MyWorkflowsPage() {
   const { profile } = useAuth()
   const [page, setPage] = useState(0)
   const query = useQuery({ queryKey: ['eligible-workflows', page], queryFn: () => workflowApi.eligible(page) })
-  return <><PageHeader title="My Workflows" /><Panel className="mb-4"><div className="border-b border-line px-3 py-2 font-semibold">Workflow responsibilities</div><DataTable label="Active memberships" rows={profile?.memberships ?? []} rowKey={m => m.workflowId + m.nodeId} columns={[{ id: 'role', label: 'Required role', render: m => m.requiredRole }, { id: 'workflow', label: 'Workflow', render: m => query.data?.items.find(w => w.id === m.workflowId)?.name || m.workflowId }]} /></Panel><Panel><div className="border-b border-line px-3 py-2 font-semibold">Submission eligibility</div><QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>{query.data && <>
+  return <><PageHeader title="My Workflows" /><Panel className="mb-4"><PanelHeader title="Workflow responsibilities" /><DataTable label="Active memberships" rows={profile?.memberships ?? []} rowKey={m => m.workflowId + m.nodeId} columns={[{ id: 'role', label: 'Required role', render: m => m.requiredRole }, { id: 'workflow', label: 'Workflow', render: m => query.data?.items.find(w => w.id === m.workflowId)?.name || m.workflowId }]} /></Panel><Panel><PanelHeader title="Submission eligibility" /><QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>{query.data && <>
     <DataTable label="My workflow memberships" rows={query.data.items} rowKey={w => w.id} columns={[
       { id: 'name', label: 'Workflow', render: w => w.name },
       { id: 'mode', label: 'Mode', render: w => <WorkflowMode mode={w.mode} /> },

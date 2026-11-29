@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { DataTable } from '../../components/DataTable'
 import { Pagination } from '../../components/Pagination'
 import { QueryState } from '../../components/QueryState'
-import { Input, PageHeader, Panel, Select, StatusBadge } from '../../components/ui'
+import { Button, ButtonLink, Input, PageHeader, Panel, Select, StatusBadge } from '../../components/ui'
 import { identityApi, allPages } from '../organization/api'
 import { useAuth, hasCapability } from '../../auth/AuthContext'
 
@@ -19,11 +19,11 @@ export function UsersPage() {
   const units = useQuery({ queryKey: ['units', 'options'], queryFn: () => allPages(identityApi.units) })
   const query = useQuery({ queryKey: ['users', page, term, unit, status], queryFn: () => identityApi.users({ page, search: term || undefined, unitId: unit || undefined, status: status || undefined }) })
   return <>
-    <PageHeader title="Users" actions={hasCapability(profile, 'user.manage') && <Link to="/users/new" className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 font-medium text-on-primary"><Plus size={16} /> New User</Link>} />
+    <PageHeader title="Users" actions={hasCapability(profile, 'user.manage') && <ButtonLink to="/users/new" variant="primary"><Plus />New User</ButtonLink>} />
     <Panel>
-      <form className="flex flex-wrap items-end gap-3 p-3" onSubmit={e => { e.preventDefault(); setTerm(search.trim()); setPage(0) }}>
+      <form className="ui-filter-bar" onSubmit={e => { e.preventDefault(); setTerm(search.trim()); setPage(0) }}>
         <div className="w-64"><Input label="Search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Name or username" /></div>
-        <button className="h-9 rounded-md border border-line bg-surface px-3 hover:bg-hover" type="submit">Search</button>
+        <Button type="submit">Search</Button>
         <div className="w-56"><Select label="Unit" value={unit} onChange={e => { setUnit(e.target.value); setPage(0) }}><option value="">All units</option>{units.data?.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></div>
         <div className="w-40"><Select label="Status" value={status} onChange={e => { setStatus(e.target.value); setPage(0) }}><option value="">All</option><option value="ACTIVE">Active</option><option value="DISABLED">Disabled</option></Select></div>
       </form>

@@ -30,7 +30,7 @@ export function AuditPage() {
   const [selected,setSelected]=useState('')
   const query=useQuery({queryKey:['audit','list',page,filter],queryFn:()=>api.get<Page<AuditEvent>>('/audit-events',{params:{page,action:filter.action||undefined,targetKind:filter.targetKind||undefined}}).then(r=>r.data)})
   return <><PageHeader title="Audit History" /><Panel>
-    <form className="flex flex-wrap items-end gap-3 p-3" onSubmit={e=>{e.preventDefault();setFilter({action:action.trim(),targetKind:targetKind.trim()});setPage(0)}}>
+    <form className="ui-filter-bar" onSubmit={e=>{e.preventDefault();setFilter({action:action.trim(),targetKind:targetKind.trim()});setPage(0)}}>
       <div className="w-64"><Input label="Action" value={action} onChange={e=>setAction(e.target.value)} /></div><div className="w-52"><Input label="Target type" value={targetKind} onChange={e=>setTargetKind(e.target.value)} /></div><Button type="submit">Filter</Button>
     </form>
     <QueryState pending={query.isPending} error={query.error} retry={()=>void query.refetch()}>{query.data && <><DataTable label="Audit events" rows={query.data.items} rowKey={e=>e.id} columns={[
