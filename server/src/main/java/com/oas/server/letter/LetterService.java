@@ -99,6 +99,7 @@ public class LetterService {
     TERMINATED
   }
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "LetterPage")
   public record Page(List<Summary> items, int page, int size, long totalItems, long totalPages) {}
 
   public record Revision(

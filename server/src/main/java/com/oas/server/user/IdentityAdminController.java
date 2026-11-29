@@ -61,6 +61,10 @@ public class IdentityAdminController {
 
   public record Toggle(@jakarta.validation.constraints.NotNull Boolean enabled) {}
 
+  record PermissionSummary(UUID id, String key, boolean individualGrantable) {}
+
+  record HrScopeView(String kind, List<UUID> unitIds) {}
+
   public record PasswordReset(
       @NotBlank @Size(min = 12, max = 128) String temporaryPassword,
       @NotBlank @Size(max = 1000) String reason) {}
@@ -80,6 +84,9 @@ public class IdentityAdminController {
     return service.units(actor(jwt), page, size);
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "201",
+      description = "Created")
   @PostMapping("/units")
   org.springframework.http.ResponseEntity<IdentityAdminService.Unit> createUnit(
       @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NewUnit body) {
@@ -106,6 +113,9 @@ public class IdentityAdminController {
     return service.roles(actor(jwt), page, size);
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "201",
+      description = "Created")
   @PostMapping("/roles")
   org.springframework.http.ResponseEntity<IdentityAdminService.Role> createRole(
       @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NewRole body) {
@@ -123,6 +133,17 @@ public class IdentityAdminController {
     return service.updateRole(actor(jwt), roleId, body.displayName(), body.active());
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Permission catalogue",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              array =
+                  @io.swagger.v3.oas.annotations.media.ArraySchema(
+                      schema =
+                          @io.swagger.v3.oas.annotations.media.Schema(
+                              implementation = PermissionSummary.class))))
   @GetMapping("/permissions")
   List<java.util.Map<String, Object>> permissions(@AuthenticationPrincipal Jwt jwt) {
     return service.permissions(actor(jwt));
@@ -133,6 +154,9 @@ public class IdentityAdminController {
     return service.rolePermissions(actor(jwt), roleId);
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @org.springframework.web.bind.annotation.PutMapping("/roles/{roleId}/permissions")
   org.springframework.http.ResponseEntity<Void> setRolePermissions(
       @AuthenticationPrincipal Jwt jwt,
@@ -142,6 +166,9 @@ public class IdentityAdminController {
     return org.springframework.http.ResponseEntity.noContent().build();
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @org.springframework.web.bind.annotation.PutMapping("/roles/{roleId}/historical-reading")
   org.springframework.http.ResponseEntity<Void> setRoleHistoricalReading(
       @AuthenticationPrincipal Jwt jwt,
@@ -151,6 +178,9 @@ public class IdentityAdminController {
     return org.springframework.http.ResponseEntity.noContent().build();
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @org.springframework.web.bind.annotation.PutMapping("/users/{userId}/historical-reading")
   org.springframework.http.ResponseEntity<Void> setUserHistoricalReading(
       @AuthenticationPrincipal Jwt jwt,
@@ -165,6 +195,9 @@ public class IdentityAdminController {
     return service.individualPermissions(actor(jwt), userId);
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @org.springframework.web.bind.annotation.PutMapping("/users/{userId}/individual-permissions")
   org.springframework.http.ResponseEntity<Void> setIndividualPermissions(
       @AuthenticationPrincipal Jwt jwt,
@@ -174,12 +207,23 @@ public class IdentityAdminController {
     return org.springframework.http.ResponseEntity.noContent().build();
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "HR scope",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(implementation = HrScopeView.class)))
   @GetMapping("/users/{userId}/hr-scope")
   java.util.Map<String, Object> hrScope(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID userId) {
     return service.hrScope(actor(jwt), userId);
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @org.springframework.web.bind.annotation.PutMapping("/users/{userId}/hr-scope")
   org.springframework.http.ResponseEntity<Void> setHrScope(
       @AuthenticationPrincipal Jwt jwt,
@@ -189,6 +233,9 @@ public class IdentityAdminController {
     return org.springframework.http.ResponseEntity.noContent().build();
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @org.springframework.web.bind.annotation.DeleteMapping("/users/{userId}/hr-scope")
   org.springframework.http.ResponseEntity<Void> deleteHrScope(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID userId) {
@@ -216,6 +263,9 @@ public class IdentityAdminController {
     return service.byId(actor(jwt), userId);
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "201",
+      description = "Created")
   @PostMapping("/users")
   org.springframework.http.ResponseEntity<IdentityAdminService.User> createUser(
       @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NewUser body) {
@@ -258,6 +308,9 @@ public class IdentityAdminController {
         actor(jwt), userId, body.unitId(), body.expectedVersion(), body.reason());
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @PostMapping("/users/{userId}/disable")
   org.springframework.http.ResponseEntity<Void> disable(
       @AuthenticationPrincipal Jwt jwt,
@@ -267,6 +320,9 @@ public class IdentityAdminController {
     return org.springframework.http.ResponseEntity.noContent().build();
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @PostMapping("/users/{userId}/enable")
   org.springframework.http.ResponseEntity<Void> enable(
       @AuthenticationPrincipal Jwt jwt,
@@ -276,6 +332,9 @@ public class IdentityAdminController {
     return org.springframework.http.ResponseEntity.noContent().build();
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @PostMapping("/users/{userId}/reset-password")
   org.springframework.http.ResponseEntity<Void> resetPassword(
       @AuthenticationPrincipal Jwt jwt,

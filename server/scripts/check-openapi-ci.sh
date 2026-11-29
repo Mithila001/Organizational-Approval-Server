@@ -4,6 +4,10 @@ set -euo pipefail
 : "${PGPASSWORD:?Set the isolated PostgreSQL administrative password}"
 
 temp=$(mktemp -d)
+java_temp=$temp
+if command -v cygpath >/dev/null 2>&1; then
+  java_temp=$(cygpath -w "$temp")
+fi
 server_pid=
 cleanup() {
   if [[ -n "$server_pid" ]]; then
@@ -31,9 +35,9 @@ jar=(target/server-*.jar)
 SPRING_PROFILES_ACTIVE=dev \
 SPRING_DATASOURCE_URL="jdbc:postgresql://127.0.0.1:$OAS_CI_PG_PORT/oas_openapi" \
 SPRING_DATASOURCE_USERNAME=oas_export SPRING_DATASOURCE_PASSWORD="$db_password" \
-OAS_SCANNER_ENABLED=false OAS_MEDIA_ROOT="$temp/media" OAS_LOG_ROOT="$temp/logs" \
+OAS_SCANNER_ENABLED=false OAS_MEDIA_ROOT="$java_temp/media" OAS_LOG_ROOT="$java_temp/logs" \
 OAS_JWT_ENABLED=true OAS_JWT_ISSUER=oas-ci OAS_JWT_AUDIENCE=oas-ci \
-OAS_JWT_PRIVATE_KEY="$temp/private.pem" OAS_JWT_PUBLIC_KEY="$temp/public.pem" \
+OAS_JWT_PRIVATE_KEY="$java_temp/private.pem" OAS_JWT_PUBLIC_KEY="$java_temp/public.pem" \
 OAS_BOOTSTRAP_ENABLED=true OAS_BOOTSTRAP_USERNAME=openapi-operator \
 OAS_BOOTSTRAP_DISPLAY_NAME="OpenAPI CI operator" OAS_BOOTSTRAP_PASSWORD="$bootstrap" \
 java -jar "${jar[0]}" --server.address=127.0.0.1 --server.port="$port" >"$temp/server.log" 2>&1 &
@@ -50,20 +54,27 @@ done
 
 login() {
   local csrf
-  csrf=$(curl -fsS -b "$temp/cookies" -c "$temp/cookies" "$base/api/v1/auth/csrf" | jq -er .token)
+  csrf=$(curl -fsS -b "$temp/cookies" -c "$temp/cookies" "$base/api/v1/auth/csrf" | python -c 'import json,sys; print(json.load(sys.stdin)["token"])')
   curl -fsS -b "$temp/cookies" -c "$temp/cookies" -H "X-XSRF-TOKEN: $csrf" \
     -H 'Content-Type: application/json' \
-    --data "$(jq -nc --arg password "$1" '{username:"openapi-operator", $password}')" \
-    "$base/api/v1/auth/login" | jq -er .accessToken
+    --data "$(printf '{"username":"openapi-operator","password":"%s"}' "$1")" \
+    "$base/api/v1/auth/login" | python -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])'
 }
 
 token=$(login "$bootstrap")
 curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-  --data "$(jq -nc --arg currentPassword "$bootstrap" --arg newPassword "$changed" '{$currentPassword,$newPassword}')" \
+  --data "$(printf '{"currentPassword":"%s","newPassword":"%s"}' "$bootstrap" "$changed")" \
   "$base/api/v1/auth/change-password"
 token=$(login "$changed")
 curl -fsS -H "Authorization: Bearer $token" "$base/v3/api-docs" >"$temp/openapi.json"
 python scripts/verify_routes.py "$temp/openapi.json"
-jq -S 'del(.servers)' "$temp/openapi.json" >"$temp/runtime.json"
-jq -S 'del(.servers)' docs/api/openapi.json >"$temp/baseline.json"
+normalize() {
+  python -c 'import json,sys; data=json.load(open(sys.argv[1],encoding="utf-8")); data.pop("servers",None); print(json.dumps(data,sort_keys=True,indent=2))' "$1"
+}
+normalize "$temp/openapi.json" >"$temp/runtime.json"
+if [[ ${1:-} == --export ]]; then
+  cp "$temp/runtime.json" docs/api/openapi.json
+  exit 0
+fi
+normalize docs/api/openapi.json >"$temp/baseline.json"
 diff -u "$temp/baseline.json" "$temp/runtime.json"

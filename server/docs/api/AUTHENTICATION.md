@@ -11,7 +11,7 @@ openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem
 
 Access tokens use RS256, a fixed configured issuer and audience, a 10-minute lifetime, subject, token ID, expiry, issue time, and credential version. The refresh idle lifetime defaults to 7 days and the session family has a 30-day absolute expiry. The database stores only a SHA-256 hash of each 256-bit random refresh token. Refresh rotates the token atomically under the authorization guard and session/token locks. Reuse of a previously used token revokes the family and commits that revocation before returning the generic authentication failure. A scheduled cleanup removes token history in batches of 1,000 only after the session's absolute expiry.
 
-Configure `OAS_ALLOWED_ORIGINS` as a comma-separated list of exact origins, including scheme and port when needed. Wildcards are rejected. An empty value disables cross-origin access. Credentialed CORS allows the configured origins, API methods, and only `Authorization`, `Content-Type`, and `X-XSRF-TOKEN` request headers. Remote deployments require HTTPS and deployed profiles require malware scanning. The refresh cookie uses `HttpOnly`, `SameSite=Lax`, path `/api/v1/auth`, and `Secure` on HTTPS and deployed profiles. An explicitly enabled, loopback-only HTTP demo uses local cookie behavior.
+Configure `OAS_ALLOWED_ORIGINS` as a comma-separated list of exact origins, including scheme and port when needed. Wildcards are rejected. An empty value disables cross-origin access. Credentialed CORS allows the configured origins, API methods, and only `Authorization`, `Content-Type`, and `X-XSRF-TOKEN` request headers. Remote deployments require HTTPS; production requires malware scanning. Demo may use validation-only uploads for trusted files. The refresh cookie uses `HttpOnly`, `SameSite=Lax`, path `/api/v1/auth`, and `Secure` on HTTPS and deployed profiles. An explicitly enabled, loopback-only HTTP demo uses local cookie behavior.
 
 ## First account bootstrap
 
@@ -26,6 +26,8 @@ Bootstrap is an explicit one-time operator action, never an HTTP endpoint. Set `
 5. A forced-change account may call `/auth/me` and `/auth/change-password` only. After password change, sign in again; existing access and refresh credentials are invalidated.
 
 Normal logout revokes the refresh family and clears the cookie. The access token can remain valid until its short expiry unless the account's credential version changes. Password reset, password change, disable, and re-enable bump that version. Every authenticated request checks current account status and credential version; permission and scope facts are resolved live and are never trusted from JWT claims.
+
+The `/auth/me` response includes `memberships`, an array of objects containing `workflowId`, `nodeId`, and `requiredRole`. These identify active workflow responsibilities. The separate `/me/eligible-workflows` endpoint reports whether a membership can currently be used for submission.
 
 ## Password and rate limits
 

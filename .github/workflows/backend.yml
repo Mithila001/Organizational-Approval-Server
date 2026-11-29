@@ -2,14 +2,16 @@ name: Backend verification
 
 on:
   workflow_dispatch:
+  push:
+    paths: ['server/**', 'planning/backend/ENDPOINT_PHASE_MAP.md', 'planning/baseline/API_CONTRACT.md', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['server/**', 'planning/backend/ENDPOINT_PHASE_MAP.md', 'planning/baseline/API_CONTRACT.md', '.github/workflows/backend.yml']
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    # Phase 07 must authorize execution and commit the generated OpenAPI baseline.
-    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

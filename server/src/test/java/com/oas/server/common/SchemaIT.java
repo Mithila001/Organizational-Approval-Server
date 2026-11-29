@@ -18,6 +18,11 @@ class SchemaIT {
   void baselineMigratesAndRejectsSecondHrUnit() throws Exception {
     Flyway.configure()
         .dataSource(DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword())
+        .target("1")
+        .load()
+        .migrate();
+    Flyway.configure()
+        .dataSource(DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword())
         .load()
         .migrate();
     try (var connection =

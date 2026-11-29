@@ -21,6 +21,16 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice
 public class ApiErrors {
+  @io.swagger.v3.oas.annotations.media.Schema(description = "RFC 9457 error response")
+  public record Problem(
+      String type,
+      String title,
+      int status,
+      String detail,
+      String instance,
+      String code,
+      String requestId) {}
+
   private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ApiErrors.class);
 
   @ExceptionHandler(com.oas.server.media.MediaProblem.class)

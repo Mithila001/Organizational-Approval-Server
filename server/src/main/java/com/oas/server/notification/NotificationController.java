@@ -48,6 +48,9 @@ class NotificationController {
   @io.swagger.v3.oas.annotations.responses.ApiResponse(
       responseCode = "204",
       description = "Message marked read")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @PostMapping("/notifications/{notificationId}/read")
   ResponseEntity<Void> read(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID notificationId) {
     notifications.read(user(jwt), credentials(jwt), notificationId);

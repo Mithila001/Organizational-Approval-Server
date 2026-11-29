@@ -1,6 +1,6 @@
 oas:
   scanner:
-    enabled: ${OAS_SCANNER_ENABLED:true}
+    enabled: ${OAS_SCANNER_ENABLED:false}
 logging:
   structured:
     format:

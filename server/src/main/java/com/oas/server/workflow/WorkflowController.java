@@ -3,6 +3,7 @@ package com.oas.server.workflow;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1")
 class WorkflowController {
+  @io.swagger.v3.oas.annotations.media.Schema(name = "CreateWorkflow")
   record Create(@NotBlank String name, @NotEmpty @Size(max = 500) List<WorkflowTree.Node> nodes) {}
 
   record Change(
@@ -52,10 +54,81 @@ class WorkflowController {
       @NotBlank @Size(max = 1000) String reason,
       @NotNull @AssertTrue Boolean confirm) {}
 
+  record WorkflowListItem(UUID id, String name, String mode, long version, long unfinishedCount) {}
+
+  record WorkflowListPage(
+      List<WorkflowListItem> items, int page, int size, long totalItems, long totalPages) {}
+
+  record WorkflowVersionItem(UUID id, int versionNumber, Instant activatedAt, Instant endedAt) {}
+
+  record WorkflowVersionPage(
+      List<WorkflowVersionItem> items, int page, int size, long totalItems, long totalPages) {}
+
+  record WorkflowChangeItem(
+      UUID id,
+      String kind,
+      Instant occurredAt,
+      String reason,
+      String actorSnapshot,
+      String context) {}
+
+  record WorkflowChangePage(
+      List<WorkflowChangeItem> items, int page, int size, long totalItems, long totalPages) {}
+
+  record EligibleWorkflowItem(
+      UUID id,
+      String name,
+      String mode,
+      UUID versionId,
+      UUID nodeId,
+      boolean available,
+      String unavailableReason) {}
+
+  record EligibleWorkflowPage(
+      List<EligibleWorkflowItem> items, int page, int size, long totalItems, long totalPages) {}
+
+  record WorkflowNodeView(
+      UUID nodeId,
+      UUID versionNodeId,
+      UUID parentNodeId,
+      UUID requiredRoleId,
+      String requiredRoleNameAtAdd,
+      Instant addedAt,
+      Instant retiredAt,
+      UUID occupantUserId,
+      String occupantDisplayName,
+      Boolean available) {}
+
+  record WorkflowPauseView(
+      UUID id, String authorityClass, Instant imposedAt, UUID imposedBy, String reason) {}
+
+  record WorkflowVersionView(
+      UUID id,
+      int versionNumber,
+      Instant activatedAt,
+      Instant endedAt,
+      List<WorkflowNodeView> nodes) {}
+
+  record WorkflowDetail(
+      UUID id,
+      String name,
+      String mode,
+      long version,
+      WorkflowVersionItem structuralVersion,
+      List<WorkflowNodeView> nodes,
+      List<WorkflowPauseView> activePauses) {}
+
+  record LeafCreated(UUID nodeId, long version) {}
+
+  record PauseCreated(UUID pauseId, long version) {}
+
   @Operation(summary = "Activate a complete structural version as Super User on a clean workflow")
   @io.swagger.v3.oas.annotations.responses.ApiResponse(
       responseCode = "409",
       description = "Stale version or unfinished instances")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Completed")
   @PostMapping("/workflows/{workflowId}/activate-version")
   WorkflowConfigurationService.Created activate(
       @AuthenticationPrincipal Jwt jwt,
@@ -92,6 +165,9 @@ class WorkflowController {
   @io.swagger.v3.oas.annotations.responses.ApiResponse(
       responseCode = "409",
       description = "Stale version or concurrent workflow change")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Completed")
   @PostMapping("/workflows/{workflowId}/terminate")
   WorkflowConfigurationService.Termination terminate(
       @AuthenticationPrincipal Jwt jwt,
@@ -118,6 +194,9 @@ class WorkflowController {
   }
 
   @Operation(summary = "Create a closed workflow")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "201",
+      description = "Created")
   @PostMapping("/workflows")
   ResponseEntity<WorkflowConfigurationService.Created> create(
       @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Create body) {
@@ -128,7 +207,7 @@ class WorkflowController {
 
   @Operation(summary = "Rename workflow")
   @PatchMapping("/workflows/{workflowId}")
-  Object rename(
+  WorkflowConfigurationService.Workflow rename(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable("workflowId") UUID id,
       @Valid @RequestBody Rename body) {
@@ -137,7 +216,7 @@ class WorkflowController {
 
   @Operation(summary = "Begin draining")
   @PostMapping("/workflows/{workflowId}/drain")
-  Object drain(
+  WorkflowConfigurationService.Workflow drain(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable("workflowId") UUID id,
       @Valid @RequestBody Change body) {
@@ -146,7 +225,7 @@ class WorkflowController {
 
   @Operation(summary = "End draining")
   @PostMapping("/workflows/{workflowId}/end-draining")
-  Object endDrain(
+  WorkflowConfigurationService.Workflow endDrain(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable("workflowId") UUID id,
       @Valid @RequestBody Change body) {
@@ -155,7 +234,7 @@ class WorkflowController {
 
   @Operation(summary = "Reactivate a clean workflow")
   @PostMapping("/workflows/{workflowId}/reactivate")
-  Object reactivate(
+  WorkflowConfigurationService.Workflow reactivate(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable("workflowId") UUID id,
       @Valid @RequestBody Change body) {
@@ -163,6 +242,9 @@ class WorkflowController {
   }
 
   @Operation(summary = "Replace an occupant")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @PostMapping("/workflows/{workflowId}/nodes/{nodeId}/replace-occupant")
   ResponseEntity<Void> replace(
       @AuthenticationPrincipal Jwt jwt,
@@ -179,6 +261,9 @@ class WorkflowController {
   }
 
   @Operation(summary = "Swap occupants")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @PostMapping("/workflow-occupant-swaps")
   ResponseEntity<Void> swap(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Swap body) {
     staffing.swap(actor(jwt), body.first(), body.second(), body.reason());
@@ -186,8 +271,16 @@ class WorkflowController {
   }
 
   @Operation(summary = "Add a safe leaf")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "201",
+      description = "Created",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(implementation = LeafCreated.class)))
   @PostMapping("/workflows/{workflowId}/nodes")
-  Object leaf(
+  ResponseEntity<java.util.Map<String, Object>> leaf(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable("workflowId") UUID id,
       @Valid @RequestBody Leaf body) {
@@ -205,8 +298,16 @@ class WorkflowController {
   }
 
   @Operation(summary = "Impose a pause")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "201",
+      description = "Created",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(implementation = PauseCreated.class)))
   @PostMapping("/workflows/{workflowId}/pauses")
-  Object pause(
+  ResponseEntity<java.util.Map<String, Object>> pause(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable("workflowId") UUID id,
       @Valid @RequestBody Change body) {
@@ -217,6 +318,9 @@ class WorkflowController {
   }
 
   @Operation(summary = "Lift a pause")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @PostMapping("/workflows/{workflowId}/pauses/{pauseId}/lift")
   ResponseEntity<Void> lift(
       @AuthenticationPrincipal Jwt jwt,
@@ -228,8 +332,17 @@ class WorkflowController {
   }
 
   @Operation(summary = "List administrable workflows")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Workflow page",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(
+                      implementation = WorkflowListPage.class)))
   @GetMapping("/workflows")
-  Object list(
+  WorkflowQueries.Page list(
       @AuthenticationPrincipal Jwt jwt,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
@@ -237,14 +350,33 @@ class WorkflowController {
   }
 
   @Operation(summary = "Read current configuration")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Current workflow",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(
+                      implementation = WorkflowDetail.class)))
   @GetMapping("/workflows/{workflowId}")
-  Object detail(@AuthenticationPrincipal Jwt jwt, @PathVariable("workflowId") UUID id) {
+  java.util.Map<String, Object> detail(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable("workflowId") UUID id) {
     return queries.detail(actor(jwt), id);
   }
 
   @Operation(summary = "List structural versions")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Structural version page",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(
+                      implementation = WorkflowVersionPage.class)))
   @GetMapping("/workflows/{workflowId}/versions")
-  Object versions(
+  WorkflowQueries.Page versions(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable("workflowId") UUID id,
       @RequestParam(defaultValue = "0") int page,
@@ -253,8 +385,17 @@ class WorkflowController {
   }
 
   @Operation(summary = "Read a structural version")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Structural version",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(
+                      implementation = WorkflowVersionView.class)))
   @GetMapping("/workflows/{workflowId}/versions/{versionId}")
-  Object version(
+  java.util.Map<String, Object> version(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable("workflowId") UUID id,
       @PathVariable("versionId") UUID version) {
@@ -262,8 +403,17 @@ class WorkflowController {
   }
 
   @Operation(summary = "List configuration changes")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Configuration change page",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(
+                      implementation = WorkflowChangePage.class)))
   @GetMapping("/workflows/{workflowId}/changes")
-  Object changes(
+  WorkflowQueries.Page changes(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable("workflowId") UUID id,
       @RequestParam(defaultValue = "0") int page,
@@ -272,8 +422,17 @@ class WorkflowController {
   }
 
   @Operation(summary = "List own eligible workflows")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Eligible workflow page",
+      content =
+          @io.swagger.v3.oas.annotations.media.Content(
+              mediaType = "application/json",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(
+                      implementation = EligibleWorkflowPage.class)))
   @GetMapping("/me/eligible-workflows")
-  Object eligible(
+  WorkflowQueries.Page eligible(
       @AuthenticationPrincipal Jwt jwt,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {

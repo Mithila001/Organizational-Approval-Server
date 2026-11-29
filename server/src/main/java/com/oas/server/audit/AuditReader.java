@@ -26,6 +26,7 @@ public class AuditReader {
       @JsonRawValue String context,
       @JsonRawValue String affectedUnits) {}
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "AuditPage")
   public record Page(List<Event> items, int page, int size, long totalItems, long totalPages) {}
 
   private static final String SCOPE =

@@ -90,7 +90,7 @@ public class WorkflowQueries {
         append(visibleArgs(actor), workflow));
   }
 
-  Object list(UUID actor, int page, int size) {
+  Page list(UUID actor, int page, int size) {
     return read(
         () ->
             page(
@@ -105,7 +105,7 @@ public class WorkflowQueries {
                 visibleArgs(actor)));
   }
 
-  Object detail(UUID actor, UUID workflow) {
+  Map<String, Object> detail(UUID actor, UUID workflow) {
     return read(
         () -> {
           var summary = scoped(actor, workflow);
@@ -127,7 +127,7 @@ public class WorkflowQueries {
         });
   }
 
-  Object version(UUID actor, UUID workflow, UUID version) {
+  Map<String, Object> version(UUID actor, UUID workflow, UUID version) {
     return read(
         () -> {
           scoped(actor, workflow);
@@ -177,7 +177,7 @@ public class WorkflowQueries {
         version);
   }
 
-  Object history(UUID actor, UUID workflow, boolean changes, int page, int size) {
+  Page history(UUID actor, UUID workflow, boolean changes, int page, int size) {
     return read(
         () -> {
           boolean su = "SUPER_USER".equals(scoped(actor, workflow).get("authority"));
@@ -298,6 +298,7 @@ public class WorkflowQueries {
       ) occ JOIN workflow_versions v ON v.id=occ.version_id AND v.ended_at IS NULL
       """;
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "WorkflowPage")
   public record Page(
       List<Map<String, Object>> items, int page, int size, long totalItems, long totalPages) {}
 

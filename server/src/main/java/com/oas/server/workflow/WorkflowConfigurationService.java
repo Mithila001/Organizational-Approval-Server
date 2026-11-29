@@ -523,7 +523,7 @@ public class WorkflowConfigurationService {
                   """
               WITH RECURSIVE tree AS (
                 SELECT n.id,n.version_id FROM workflow_version_nodes n JOIN workflow_versions v ON v.id=n.version_id
-                WHERE v.workflow_id=? AND v.ended_at IS NULL AND EXISTS(SELECT 1 FROM workflow_nodes n WHERE n.id=vn.node_id AND n.retired_at IS NULL) AND n.parent_version_node_id IS NULL AND EXISTS(SELECT 1 FROM workflow_nodes st WHERE st.id=n.node_id AND st.retired_at IS NULL)
+                WHERE v.workflow_id=? AND v.ended_at IS NULL AND n.parent_version_node_id IS NULL AND EXISTS(SELECT 1 FROM workflow_nodes st WHERE st.id=n.node_id AND st.retired_at IS NULL)
                 UNION
                 SELECT n.id,n.version_id FROM workflow_version_nodes n JOIN tree t
                 ON n.version_id=t.version_id AND n.parent_version_node_id=t.id

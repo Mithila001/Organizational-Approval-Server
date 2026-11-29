@@ -36,6 +36,7 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 @RestController
 @RequestMapping("/api/v1/letters")
 class LetterController {
+  @Schema(name = "CreateLetter")
   record Create(@Size(max = 250) String title, @Size(max = 100_000) String body) {}
 
   record Save(
@@ -97,7 +98,7 @@ class LetterController {
   }
 
   @Operation(
-      summary = "Validate, scan, and stage one private attachment",
+      summary = "Validate and stage one private attachment; scan when enabled",
       requestBody =
           @io.swagger.v3.oas.annotations.parameters.RequestBody(
               required = true,
@@ -105,7 +106,11 @@ class LetterController {
                   @Content(
                       mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
                       schema = @Schema(implementation = UploadForm.class))))
-  @ApiResponse(responseCode = "201", description = "A clean attachment is staged")
+  @ApiResponse(responseCode = "201", description = "A validated attachment is staged")
+  @ApiResponse(responseCode = "413", description = "Upload exceeds the size limit")
+  @ApiResponse(responseCode = "415", description = "Unsupported multipart media type")
+  @ApiResponse(responseCode = "422", description = "Invalid file or malware detected")
+  @ApiResponse(responseCode = "429", description = "Upload rate limit exceeded")
   @ApiResponse(responseCode = "503", description = "Scanner or media storage unavailable")
   @PostMapping(path = "/{letterId}/uploads", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   ResponseEntity<MediaFiles.Upload> upload(
@@ -170,6 +175,16 @@ class LetterController {
   }
 
   @Operation(summary = "Read an attachment associated with an exact authorized revision")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Protected attachment bytes",
+      content = {
+        @Content(mediaType = "image/jpeg", schema = @Schema(type = "string", format = "binary")),
+        @Content(mediaType = "image/png", schema = @Schema(type = "string", format = "binary")),
+        @Content(
+            mediaType = "application/pdf",
+            schema = @Schema(type = "string", format = "binary"))
+      })
   @GetMapping("/{letterId}/revisions/{revisionId}/attachments/{fileId}")
   void revisionAttachment(
       @AuthenticationPrincipal Jwt jwt,
@@ -203,6 +218,9 @@ class LetterController {
 
   @Operation(summary = "Submit a draft to its current workflow route")
   @ApiResponse(responseCode = "409", description = "Stale draft or unavailable workflow")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Completed")
   @PostMapping("/{letterId}/submit")
   LetterService.Detail submit(
       @AuthenticationPrincipal Jwt jwt,
@@ -213,6 +231,9 @@ class LetterController {
 
   @Operation(summary = "Verify the current non-root step with optional content changes")
   @ApiResponse(responseCode = "409", description = "Stale step or revision, or workflow blocked")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Completed")
   @PostMapping("/{letterId}/verify")
   LetterLifecycle.DecisionResult verify(
       @AuthenticationPrincipal Jwt jwt,
@@ -223,6 +244,9 @@ class LetterController {
 
   @Operation(summary = "Approve at the current root step with optional content changes")
   @ApiResponse(responseCode = "409", description = "Stale step or revision, or workflow blocked")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Completed")
   @PostMapping("/{letterId}/approve")
   LetterLifecycle.DecisionResult approve(
       @AuthenticationPrincipal Jwt jwt,
@@ -247,6 +271,9 @@ class LetterController {
       summary = "Reject the current saved revision",
       description = "Additional editor fields are ignored.")
   @ApiResponse(responseCode = "409", description = "Stale step or revision, or workflow blocked")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "200",
+      description = "Completed")
   @PostMapping("/{letterId}/reject")
   LetterLifecycle.DecisionResult reject(
       @AuthenticationPrincipal Jwt jwt,

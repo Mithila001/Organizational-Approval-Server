@@ -28,9 +28,9 @@ public class FoundationHealth implements HealthIndicator {
         demo = env.matchesProfiles("demo"),
         prod = env.matchesProfiles("prod");
     if ((dev ? 1 : 0) + (demo ? 1 : 0) + (prod ? 1 : 0) != 1
-        || (!dev && !properties.scanner().enabled()))
+        || (prod && !properties.scanner().enabled()))
       throw new IllegalStateException(
-          "Select exactly one supported profile and enable deployed scanning");
+          "Select exactly one supported profile and enable production scanning");
     Path root = properties.storage().mediaRoot().toAbsolutePath().normalize();
     if (!dev
         && (!properties.storage().mediaRoot().isAbsolute()

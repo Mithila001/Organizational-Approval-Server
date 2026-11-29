@@ -1,6 +1,6 @@
 # API
 
-Base path is `/api/v1`. The backend implements all 82 baseline operations. The runtime OpenAPI export is scheduled for Phase 07. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
+Base path is `/api/v1`. The backend implements all 82 baseline operations. The [runtime OpenAPI export](openapi.json) includes success responses and common authentication and problem responses; use the narrative API documentation for operation-specific error codes and behavior. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
 
 ## Public and authentication routes
 
@@ -50,6 +50,8 @@ See [Authentication and security](AUTHENTICATION.md) for key, bootstrap, rate-li
 ## Workflow configuration
 
 All routes require a bearer token. Workflow lists, versions, changes and eligible memberships use the standard pagination envelope. Authorized HR can see workflows with an in-scope current occupant, or all workflows when their delegation covers all units. Out-of-scope occupant identities and privileged history details are omitted.
+
+Workflow list items contain `id`, `name`, `mode`, `version`, and `unfinishedCount`. Eligible membership items contain `id`, `name`, `mode`, `versionId`, `nodeId`, `available`, and nullable `unavailableReason`. Workflow detail includes `structuralVersion`, `nodes`, and `activePauses`; node occupant identities may be null when outside the reader's scope. Change history's `reason`, `actorSnapshot`, and `context`, and pause details' `imposedBy` and `reason`, are only included for Super Users. Historical version nodes do not include current occupant fields. The generated specification describes each of these response shapes separately.
 
 | Method and path | Behavior |
 |---|---|

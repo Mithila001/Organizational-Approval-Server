@@ -20,6 +20,7 @@ public class NotificationService {
   public record Message(
       UUID id, String eventKey, UUID letterId, Instant createdAt, Instant readAt) {}
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "NotificationPage")
   public record Page(List<Message> items, int page, int size, long totalItems, long totalPages) {}
 
   private final JdbcTemplate jdbc;

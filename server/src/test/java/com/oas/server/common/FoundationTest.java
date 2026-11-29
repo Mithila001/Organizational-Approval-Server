@@ -81,6 +81,18 @@ class FoundationTest {
     environment.setActiveProfiles("dev");
     var health = new FoundationHealth(db, environment, config, new ScannerConnection(config));
     assertEquals("UP", health.health().getStatus().getCode());
+    environment.setActiveProfiles("demo");
+    environment.setProperty("OAS_LOG_ROOT", root.resolve("logs").toString());
+    assertEquals(
+        "UP",
+        new FoundationHealth(db, environment, config, new ScannerConnection(config))
+            .health()
+            .getStatus()
+            .getCode());
+    environment.setActiveProfiles("prod");
+    assertThrows(
+        IllegalStateException.class,
+        () -> new FoundationHealth(db, environment, config, new ScannerConnection(config)));
     when(connection.isValid(2)).thenReturn(false);
     assertEquals("DOWN", health.health().getStatus().getCode());
   }

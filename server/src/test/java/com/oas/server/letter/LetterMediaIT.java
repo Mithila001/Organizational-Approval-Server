@@ -205,14 +205,13 @@ class LetterMediaIT {
             fixture.files,
             new MediaStaging(fixture.files, fixture.properties, disabled, fixture.manager),
             fixture.manager);
-    assertEquals(
-        "SCANNER_UNAVAILABLE",
-        assertThrows(
-                MediaProblem.class,
-                () ->
-                    dev.upload(
-                        fixture.author, draft.id(), () -> fail("Do not parse when disabled")))
-            .code);
+    var unscanned = dev.upload(fixture.author, draft.id(), () -> part(bytes));
+    try (var preview = dev.preview(fixture.author, draft.id(), unscanned.id())) {
+      assertArrayEquals(bytes, preview.input().readAllBytes());
+    }
+    assertThrows(
+        MediaProblem.class, () -> dev.upload(fixture.author, draft.id(), () -> part(new byte[8])));
+    dev.cancel(fixture.author, draft.id(), unscanned.id());
 
     when(fixture.scanner.scan(any())).thenReturn(ScannerConnection.Verdict.UNAVAILABLE);
     assertEquals(

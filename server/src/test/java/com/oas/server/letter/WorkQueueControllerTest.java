@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.oas.server.common.ApiErrors;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class WorkQueueControllerTest {
@@ -16,6 +17,7 @@ class WorkQueueControllerTest {
     var letters = mock(LetterService.class);
     var mvc =
         MockMvcBuilders.standaloneSetup(new WorkQueueController(letters))
+            .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setControllerAdvice(new ApiErrors())
             .build();
     mvc.perform(get("/api/v1/me/work-queue"))

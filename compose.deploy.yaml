@@ -10,7 +10,7 @@ services:
   clamav:
     image: ${OAS_CLAMAV_IMAGE:-clamav/clamav:stable}
     container_name: !reset null
-    profiles: !override [demo, prod]
+    profiles: !override [prod]
     ports: !reset []
     mem_limit: 3g
     cpus: 2
@@ -39,7 +39,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${OAS_DB_NAME:?Set application database}
       SPRING_DATASOURCE_USERNAME: ${OAS_DB_USER:?Set non-superuser application database role}
       SPRING_DATASOURCE_PASSWORD: ${OAS_DB_PASSWORD:?Set application database password}
-      OAS_SCANNER_ENABLED: "true"
+      OAS_SCANNER_ENABLED: ${OAS_SCANNER_ENABLED:-false}
       OAS_SCANNER_HOST: clamav
       OAS_MEDIA_ROOT: /app/storage/media
       OAS_LOG_ROOT: /app/storage/logs
@@ -74,8 +74,6 @@ services:
           create_host_path: false
     depends_on:
       postgres:
-        condition: service_healthy
-      clamav:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--max-time", "5", "http://127.0.0.1:8080/api/v1/health"]

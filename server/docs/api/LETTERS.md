@@ -17,7 +17,7 @@ Use bearer authentication on every route. Paths below are relative to `/api/v1`.
 | GET `/letters/{letterId}/revisions` | Page immutable revision summaries newest first. |
 | GET `/letters/{letterId}/revisions/{revisionId}` | Read an exact revision, its author snapshot, and ordered attachment metadata. |
 | GET `/letters/{letterId}/history` | Read the resolved route, recorded decisions, recorded actors, outcome, and acknowledgement history. |
-| POST `/letters/{letterId}/uploads` | Stage one scanned JPEG, PNG, or PDF in multipart field `file`. Returns 201 and a preview Location. |
+| POST `/letters/{letterId}/uploads` | Stage one validated JPEG, PNG, or PDF in multipart field `file`. Malware scanning occurs only when enabled. Returns 201 and a preview Location. |
 | GET or DELETE `/letters/{letterId}/uploads/{fileId}` | Preview or cancel your own unexpired, unattached staged file while you have edit authority. Cancellation returns 204. |
 | GET `/letters/{letterId}/attachments/{fileId}` | Stream a current saved attachment through its readable Letter. |
 | GET `/letters/{letterId}/revisions/{revisionId}/attachments/{fileId}` | Stream the file when it belongs to that exact revision of a readable Letter. |
@@ -101,7 +101,7 @@ Errors use RFC 9457 with an application `code` and request ID.
 | 422 | `INVALID_FILE`, `MALWARE_DETECTED` | Malformed or disallowed bytes, or detection by the scanner |
 | 422 | `INVALID_ATTACHMENT`, `ATTACHMENT_LIMIT` | File unavailable for this draft, or attachment count or aggregate exceeded |
 | 429 | `RATE_LIMITED` | Upload concurrency or request quota exceeded |
-| 503 | `SCANNER_UNAVAILABLE`, `STORAGE_UNAVAILABLE` | Scan disabled or unable to complete, or storage unavailable |
+| 503 | `SCANNER_UNAVAILABLE`, `STORAGE_UNAVAILABLE` | Enabled scan unable to complete, or storage unavailable |
 
 Example response for a stale save:
 

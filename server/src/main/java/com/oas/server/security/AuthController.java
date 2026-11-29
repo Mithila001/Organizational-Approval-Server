@@ -87,6 +87,9 @@ public class AuthController {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result.access());
   }
 
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @PostMapping("/logout")
   ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
     authentication.logout(cookie(request));
@@ -103,6 +106,9 @@ public class AuthController {
   }
 
   @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
+  @io.swagger.v3.oas.annotations.responses.ApiResponse(
+      responseCode = "204",
+      description = "Completed")
   @PostMapping("/change-password")
   ResponseEntity<Void> changePassword(
       @AuthenticationPrincipal Jwt jwt,

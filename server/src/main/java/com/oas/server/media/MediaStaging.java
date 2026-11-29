@@ -46,7 +46,6 @@ public class MediaStaging {
       UUID actor, UUID letterId, Supplier<MultipartFile> request, Runnable recheckLockedEditor) {
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Upload must run outside a transaction");
-    if (!scanner.enabled()) throw MediaProblem.unavailable();
     admit(actor);
     UUID id = UUID.randomUUID();
     files.begin(id);
@@ -97,14 +96,17 @@ public class MediaStaging {
         channel.force(true);
       }
       var dimensions = MediaValidation.validate(temp, kind);
-      switch (scanner.scan(temp)) {
-        case UNAVAILABLE -> throw MediaProblem.unavailable();
-        case INFECTED ->
-            throw new MediaProblem(
-                HttpStatus.UNPROCESSABLE_CONTENT,
-                "MALWARE_DETECTED",
-                "The file was rejected by scanning.");
-        case CLEAN -> {}
+      // ponytail: validation-only mode cannot detect malware; enable scanning before production.
+      if (scanner.enabled()) {
+        switch (scanner.scan(temp)) {
+          case UNAVAILABLE -> throw MediaProblem.unavailable();
+          case INFECTED ->
+              throw new MediaProblem(
+                  HttpStatus.UNPROCESSABLE_CONTENT,
+                  "MALWARE_DETECTED",
+                  "The file was rejected by scanning.");
+          case CLEAN -> {}
+        }
       }
       var bytes =
           new MediaFiles.Stored(total, HexFormat.of().formatHex(digest.digest()), dimensions);
