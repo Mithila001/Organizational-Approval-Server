@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { Page } from '../../api/types'
+import { FilterBar } from '../../components/FilterBar'
+import { useListFilters } from '../../components/useListFilters'
 import { DataTable } from '../../components/DataTable'
 import { Dialog } from '../../components/Dialog'
-import { Pagination } from '../../components/Pagination'
 import { QueryState } from '../../components/QueryState'
 import { Button, Input, PageHeader, Panel } from '../../components/ui'
 import { actorName } from '../letters/LetterHistory'
@@ -23,22 +24,19 @@ function AuditDetail({ id, onClose }: { id:string; onClose:()=>void }) {
   </Dialog>
 }
 export function AuditPage() {
-  const [page,setPage]=useState(0)
-  const [action,setAction]=useState('')
-  const [targetKind,setTargetKind]=useState('')
-  const [filter,setFilter]=useState({action:'',targetKind:''})
+  const { draft, applied, page, setPage, set, apply, reset } = useListFilters({ action: '', targetKind: '' })
   const [selected,setSelected]=useState('')
-  const query=useQuery({queryKey:['audit','list',page,filter],queryFn:()=>api.get<Page<AuditEvent>>('/audit-events',{params:{page,action:filter.action||undefined,targetKind:filter.targetKind||undefined}}).then(r=>r.data)})
+  const query=useQuery({queryKey:['audit','list',page,applied],queryFn:()=>api.get<Page<AuditEvent>>('/audit-events',{params:{page,action:applied.action.trim()||undefined,targetKind:applied.targetKind.trim()||undefined}}).then(r=>r.data)})
   return <><PageHeader title="Audit History" /><Panel>
-    <form className="ui-filter-bar" onSubmit={e=>{e.preventDefault();setFilter({action:action.trim(),targetKind:targetKind.trim()});setPage(0)}}>
-      <div className="w-64"><Input label="Action" value={action} onChange={e=>setAction(e.target.value)} /></div><div className="w-52"><Input label="Target type" value={targetKind} onChange={e=>setTargetKind(e.target.value)} /></div><Button type="submit">Filter</Button>
-    </form>
-    <QueryState pending={query.isPending} error={query.error} retry={()=>void query.refetch()}>{query.data && <><DataTable label="Audit events" rows={query.data.items} rowKey={e=>e.id} columns={[
+    <FilterBar applyLabel="Apply" search={{ value: draft.action, onChange: value => set('action', value), label: 'Action', placeholder: 'Exact action key' }}
+      advanced={<Input label="Target type" value={draft.targetKind} onChange={e => set('targetKind', e.target.value)} placeholder="Exact target type" />}
+      advancedCount={Number(!!applied.targetKind)} onApply={apply} onReset={reset} />
+    <QueryState pending={query.isPending} error={query.error} retry={()=>void query.refetch()}>{query.data && <><DataTable pagination={{ ...query.data, onChange: setPage }} label="Audit events" rows={query.data.items} rowKey={e=>e.id} columns={[
       {id:'action',label:'Action',render:e=><button className="text-primary hover:underline" onClick={()=>setSelected(e.id)}>{e.action}</button>},
       {id:'actor',label:'Actor',render:e=>actorName(e.actorSnapshot,e.actorId)},
       {id:'target',label:'Target',render:e=>e.targetKind},
       {id:'date',label:'Date',render:e=>formatDate(e.occurredAt)},
       {id:'reason',label:'Reason',render:e=>e.reason||'—'},
-    ]} /><Pagination {...query.data} onChange={setPage} /></>}</QueryState>
+    ]} /></>}</QueryState>
   </Panel>{selected && <AuditDetail id={selected} onClose={()=>setSelected('')} />}</>
 }

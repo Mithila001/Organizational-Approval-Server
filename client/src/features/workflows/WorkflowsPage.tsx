@@ -33,7 +33,7 @@ export function NewWorkflowPage() {
   const [nodes, setNodes] = useState<TreeInput[]>(() => [newNode()])
   const cache = useQueryClient()
   const navigate = useNavigate()
-  const mutation = useMutation({ mutationFn: () => workflowApi.create(name, nodes), onSuccess: async w => { await cache.invalidateQueries({ queryKey: ['workflows'] }); navigate('/workflows/' + w.id) } })
+  const mutation = useMutation({ meta: { successMessage: 'Workflow created' }, mutationFn: () => workflowApi.create(name, nodes), onSuccess: async w => { await cache.invalidateQueries({ queryKey: ['workflows'] }); navigate('/workflows/' + w.id) } })
   return <><PageHeader title="New Workflow" /><Panel className="p-4"><div className="grid gap-4">
     <div className="max-w-lg"><Input label="Name" value={name} onChange={e => setName(e.target.value)} /></div>
     <TreeEditor nodes={nodes} onChange={setNodes} />

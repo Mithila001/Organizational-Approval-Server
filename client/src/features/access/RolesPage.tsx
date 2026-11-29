@@ -21,7 +21,7 @@ export function RolesPage() {
   const [key, setKey] = useState('')
   const [displayName, setName] = useState('')
   const query = useQuery({ queryKey: ['roles', page], queryFn: () => identityApi.roles(page) })
-  const save = useMutation({ mutationFn: () => api.post('/roles', { key, displayName }), onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['roles'] }); setOpen(false) } })
+  const save = useMutation({ meta: { successMessage: 'Role created' }, mutationFn: () => api.post('/roles', { key, displayName }), onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['roles'] }); setOpen(false) } })
   return <>
     <PageHeader title="Roles & Permissions" actions={su && <Button variant="primary" onClick={() => { save.reset(); setKey(''); setName(''); setOpen(true) }}><Plus size={16} /> New Role</Button>} />
     <Panel><QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>
@@ -32,7 +32,7 @@ export function RolesPage() {
       ]} /><Pagination {...query.data} onChange={setPage} /></>}
     </QueryState></Panel>
     {open && <Dialog open title="New role" onClose={() => { if (!save.isPending) setOpen(false) }} footer={<><Button onClick={() => setOpen(false)} disabled={save.isPending}>Cancel</Button><Button variant="primary" disabled={!key.trim() || !displayName.trim() || save.isPending} onClick={() => save.mutate()}>Create</Button></>}>
-      <div className="grid gap-3"><Input label="Stable key" value={key} onChange={e => setKey(e.target.value)} /><Input label="Display name" value={displayName} onChange={e => setName(e.target.value)} /><ErrorMessage error={save.error} /></div>
+      <div className="grid gap-3"><Input label="Stable key" hint="The stable key identifies the role. Use the agreed naming convention." value={key} onChange={e => setKey(e.target.value)} /><Input label="Display name" value={displayName} onChange={e => setName(e.target.value)} /><ErrorMessage error={save.error} /></div>
     </Dialog>}
   </>
 }
@@ -49,9 +49,9 @@ function RoleEditor({ role }: { role: Role }) {
   const grants = useQuery({ queryKey: ['role-grants', role.id], queryFn: () => identityApi.rolePermissions(role.id), enabled: su && !protectedRole })
   const values = selected ?? grants.data ?? []
   const ordinary = catalogue.data?.filter(p => p.key.startsWith('letter.')) ?? []
-  const update = useMutation({ mutationFn: () => api.patch('/roles/' + role.id, { displayName, active }), onSuccess: () => cache.invalidateQueries({ queryKey: ['roles'] }) })
-  const saveGrants = useMutation({ mutationFn: () => api.put('/roles/' + role.id + '/permissions', { permissionIds: values.filter(id => ordinary.some(p => p.id === id)) }), onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['role-grants', role.id] }); setSelected(null) } })
-  const history = useMutation({ mutationFn: (enabled: boolean) => api.put('/roles/' + role.id + '/historical-reading', { enabled }), onSuccess: () => cache.invalidateQueries({ queryKey: ['role-grants', role.id] }) })
+  const update = useMutation({ meta: { successMessage: 'Role saved' }, mutationFn: () => api.patch('/roles/' + role.id, { displayName, active }), onSuccess: () => cache.invalidateQueries({ queryKey: ['roles'] }) })
+  const saveGrants = useMutation({ meta: { successMessage: 'Role permissions saved' }, mutationFn: () => api.put('/roles/' + role.id + '/permissions', { permissionIds: values.filter(id => ordinary.some(p => p.id === id)) }), onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['role-grants', role.id] }); setSelected(null) } })
+  const history = useMutation({ meta: { successMessage: 'Historical reading updated' }, mutationFn: (enabled: boolean) => api.put('/roles/' + role.id + '/historical-reading', { enabled }), onSuccess: () => cache.invalidateQueries({ queryKey: ['role-grants', role.id] }) })
   return <div className="ui-panel-grid">
     <Panel>
       <PanelHeader title="Role details" />

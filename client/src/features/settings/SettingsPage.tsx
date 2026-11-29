@@ -13,7 +13,7 @@ interface Preference { inAppEnabled: boolean }
 function PreferenceEditor({ initial }: { initial: Preference }) {
   const cache = useQueryClient()
   const [enabled, setEnabled] = useState(initial.inAppEnabled)
-  const mutation = useMutation({ mutationFn: () => api.put<Preference>('/me/notification-preferences', { inAppEnabled: enabled }).then(r => r.data), onSuccess: value => cache.setQueryData(['notification-preferences'], value) })
+  const mutation = useMutation({ meta: { successMessage: 'Preferences saved' }, mutationFn: () => api.put<Preference>('/me/notification-preferences', { inAppEnabled: enabled }).then(r => r.data), onSuccess: value => cache.setQueryData(['notification-preferences'], value) })
   return <>
     <PanelBody className="grid content-start gap-3">
       <SettingSwitch label="In-app notifications" checked={enabled} onChange={setEnabled} disabled={mutation.isPending} />
@@ -35,7 +35,7 @@ function PolicyEditor({ initial }: { initial: Policy }) {
       <p className="text-[13px] leading-relaxed text-muted">Changes apply to future outcomes only.</p>
     </PanelBody>
     <PanelFooter><Button variant="primary" disabled={!changed} onClick={() => setOpen(true)}><Save />Save policy</Button></PanelFooter>
-    {open && <ReasonDialog title="Update acknowledgement policy" onClose={() => setOpen(false)} onSubmit={async reason => {
+    {open && <ReasonDialog successMessage="Acknowledgement policy saved" title="Update acknowledgement policy" onClose={() => setOpen(false)} onSubmit={async reason => {
       const result = await api.put<Policy>('/settings/acknowledgement-policy', { ...value, reason })
       cache.setQueryData(['acknowledgement-policy'], result.data)
     }} />}

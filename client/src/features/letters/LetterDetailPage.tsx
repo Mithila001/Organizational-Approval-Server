@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useBeforeUnload, useNavigate, useParams } from 'react-router-dom'
 import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, Select, StatusBadge } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
+import { toast } from '../../components/toastStore'
 import { ErrorMessage, QueryState } from '../../components/QueryState'
 import { ReasonDialog } from '../../components/ReasonDialog'
 import { allPages } from '../organization/api'
@@ -20,7 +21,7 @@ import type { Attachment, LetterContent, LetterDetail } from './types'
 function SubmitDialog({ letter, onClose, onDone }: { letter: LetterDetail; onClose: () => void; onDone: (value: LetterDetail) => void }) {
   const [workflowId, setWorkflowId] = useState('')
   const query = useQuery({ queryKey: ['eligible-workflows', 'options'], queryFn: () => allPages(workflowApi.eligible), staleTime: 0 })
-  const mutation = useMutation({ mutationFn: () => {
+  const mutation = useMutation({ meta: { successMessage: 'Letter submitted' }, mutationFn: () => {
     if (letter.draftVersion == null) throw new Error('Draft version is unavailable.')
     return letterApi.submit(letter.id, letter.draftVersion, workflowId)
   }, onSuccess: value => { onDone(value); onClose() } })
@@ -84,13 +85,13 @@ function Editor({ initial }: { initial: LetterDetail }) {
   async function save() {
     if (letter.draftVersion == null) throw new Error('Draft version is unavailable.')
     if (title.length > 250 || body.length > 100000) throw new Error('Title or content exceeds the allowed length.')
-    apply(await letterApi.save(letter.id, letter.draftVersion, content)); await invalidate()
+    apply(await letterApi.save(letter.id, letter.draftVersion, content)); await invalidate(); toast.success('Draft saved')
   }
   async function decide(action: 'verify' | 'approve') {
     if (!letter.currentStepId || !letter.currentRevisionId) throw new Error('Review preconditions are unavailable.')
     if (dirty && !ready) throw new Error('Enter a valid title and body.')
     await letterApi.decide(letter.id, action, letter.currentStepId, letter.currentRevisionId, dirty ? content : undefined)
-    await invalidate(); navigate('/work-queue?kind=REVIEWS')
+    await invalidate(); toast.success(action === 'approve' ? 'Letter approved' : 'Letter verified'); navigate('/work-queue?kind=REVIEWS')
   }
   async function reject(reason: string) {
     if (!letter.currentStepId || !letter.currentRevisionId) throw new Error('Review preconditions are unavailable.')
@@ -102,7 +103,7 @@ function Editor({ initial }: { initial: LetterDetail }) {
     <PageHeader title={letter.title || 'Untitled Letter'} actions={<><ButtonLink to="/letters" variant="ghost"><ArrowLeft />Letters</ButtonLink><Button disabled={locked} onClick={() => void run(async () => {
       if (dirty && !window.confirm('Discard unsaved changes and reload the saved Letter?')) return
       apply(await letterApi.detail(letter.id))
-    })}><RefreshCw />Reload</Button>{allowed('COPY') && <Button disabled={locked} onClick={() => void run(async () => { if (dirty && !window.confirm('Copy the saved Letter, ignoring unsaved changes?')) return; const value = await letterApi.copy(letter.id, false); await invalidate(); navigate('/letters/' + value.id) })}><Copy />Copy</Button>}{allowed('CORRECT') && <Button variant="primary" disabled={locked} onClick={() => void run(async () => { const value = await letterApi.copy(letter.id, true); await invalidate(); navigate('/letters/' + value.id) })}>Create correction</Button>}</>} />
+    })}><RefreshCw />Reload</Button>{allowed('COPY') && <Button disabled={locked} onClick={() => void run(async () => { if (dirty && !window.confirm('Copy the saved Letter, ignoring unsaved changes?')) return; const value = await letterApi.copy(letter.id, false); await invalidate(); toast.success('Draft created'); navigate('/letters/' + value.id) })}><Copy />Copy</Button>}{allowed('CORRECT') && <Button variant="primary" disabled={locked} onClick={() => void run(async () => { const value = await letterApi.copy(letter.id, true); await invalidate(); navigate('/letters/' + value.id) })}>Create correction</Button>}</>} />
     {letter.rejectedSourceId && <p className="mb-3 text-sm text-muted">Correction of <Link className="text-primary underline" to={'/letters/' + letter.rejectedSourceId}>rejected Letter</Link></p>}
     <div className="letter-workspace">
       <Panel className="flex flex-col">
@@ -143,7 +144,7 @@ function Editor({ initial }: { initial: LetterDetail }) {
       </aside>
     </div>
     {dialog === 'submit' && <SubmitDialog letter={letter} onClose={() => setDialog(null)} onDone={value => { apply(value); void invalidate() }} />}
-    {dialog === 'reject' && <ReasonDialog title="Reject Letter" danger onClose={() => setDialog(null)} onSubmit={reject}>{dirty && <p className="text-warning">Unsaved edits will be ignored. Rejection is recorded against the saved revision.</p>}</ReasonDialog>}
+    {dialog === 'reject' && <ReasonDialog successMessage="Letter rejected" title="Reject Letter" danger onClose={() => setDialog(null)} onSubmit={reject}>{dirty && <p className="text-warning">Unsaved edits will be ignored. Rejection is recorded against the saved revision.</p>}</ReasonDialog>}
     {(dialog === 'verify' || dialog === 'approve') && <Dialog open title={dialog === 'verify' ? 'Verify Letter' : 'Approve Letter'} onClose={() => { if (!busy) setDialog(null) }} footer={<><Button disabled={busy} onClick={() => setDialog(null)}>Cancel</Button><Button variant="primary" disabled={busy} onClick={() => void run(() => decide(dialog))}>{dialog === 'verify' ? 'Verify' : 'Approve'}</Button></>}>
       <div className="grid gap-2"><p>{dirty ? 'Your edits and the decision will be saved together.' : 'Record the decision against the current saved revision.'}</p><ErrorMessage error={error} /></div>
     </Dialog>}

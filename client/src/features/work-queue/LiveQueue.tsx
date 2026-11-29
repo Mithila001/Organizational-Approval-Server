@@ -20,7 +20,7 @@ export function QueueLetterLink({ id }: { id: string }) {
 function AcknowledgeDialog({ item, onClose }: { item: WorkItem; onClose: () => void }) {
   const cache = useQueryClient()
   const detail = useQuery({ queryKey: ['letters', item.letterId], queryFn: () => letterApi.detail(item.letterId) })
-  const mutation = useMutation({ mutationFn: () => letterApi.acknowledge(item.id), onSuccess: async () => {
+  const mutation = useMutation({ meta: { successMessage: 'Outcome acknowledged' }, mutationFn: () => letterApi.acknowledge(item.id), onSuccess: async () => {
     await Promise.all([cache.invalidateQueries({ queryKey: ['work-queue'] }), cache.invalidateQueries({ queryKey: ['acknowledgements'] }), cache.invalidateQueries({ queryKey: ['letters'] })])
     onClose()
   } })
