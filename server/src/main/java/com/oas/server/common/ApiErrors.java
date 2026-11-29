@@ -1,9 +1,13 @@
 package com.oas.server.common;
 
+import com.oas.server.security.AuthenticationService;
+import com.oas.server.security.LoginThrottle;
+import com.oas.server.user.IdentityAdminService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +40,42 @@ public class ApiErrors {
   @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
   ResponseEntity<ProblemDetail> stale(Exception exception, HttpServletRequest request) {
     return problem(HttpStatus.CONFLICT, "STALE_VERSION", "The resource has changed.", request);
+  }
+
+  @ExceptionHandler(LoginThrottle.Throttled.class)
+  ResponseEntity<ProblemDetail> throttled(Exception exception, HttpServletRequest request) {
+    return problem(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "Try again later.", request);
+  }
+
+  @ExceptionHandler(AuthenticationService.AuthenticationFailure.class)
+  ResponseEntity<ProblemDetail> authFailure(Exception exception, HttpServletRequest request) {
+    return problem(HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED", "Authentication failed.", request);
+  }
+
+  @ExceptionHandler(SecurityException.class)
+  ResponseEntity<ProblemDetail> forbidden(Exception exception, HttpServletRequest request) {
+    return problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied.", request);
+  }
+
+  @ExceptionHandler(IllegalArgumentException.class)
+  ResponseEntity<ProblemDetail> badRequest(Exception exception, HttpServletRequest request) {
+    return problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Invalid request.", request);
+  }
+
+  @ExceptionHandler(IdentityAdminService.StaleUser.class)
+  ResponseEntity<ProblemDetail> staleUser(Exception exception, HttpServletRequest request) {
+    return problem(HttpStatus.CONFLICT, "STALE_VERSION", "The resource has changed.", request);
+  }
+
+  @ExceptionHandler(IdentityAdminService.MissingIdentity.class)
+  ResponseEntity<ProblemDetail> missing(Exception exception, HttpServletRequest request) {
+    return problem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found.", request);
+  }
+
+  @ExceptionHandler(EmptyResultDataAccessException.class)
+  ResponseEntity<ProblemDetail> missingRow(
+      EmptyResultDataAccessException exception, HttpServletRequest request) {
+    return problem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found.", request);
   }
 
   @ExceptionHandler(Exception.class)

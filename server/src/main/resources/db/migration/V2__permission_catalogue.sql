@@ -1,0 +1,15 @@
+INSERT INTO permissions (id, permission_key, individual_grantable) VALUES
+  ('10000000-0000-0000-0000-000000000001', 'letter.create', false),
+  ('10000000-0000-0000-0000-000000000002', 'letter.submit', false),
+  ('10000000-0000-0000-0000-000000000003', 'letter.review', false),
+  ('10000000-0000-0000-0000-000000000004', 'letter.edit_review', true),
+  ('10000000-0000-0000-0000-000000000005', 'letter.read_history', true),
+  ('10000000-0000-0000-0000-000000000006', 'letter.acknowledge', false),
+  ('10000000-0000-0000-0000-000000000007', 'user.manage', false),
+  ('10000000-0000-0000-0000-000000000008', 'user.transfer', false),
+  ('10000000-0000-0000-0000-000000000009', 'access.grant_individual', false),
+  ('10000000-0000-0000-0000-000000000010', 'access.historical_read_manage', false),
+  ('10000000-0000-0000-0000-000000000011', 'workflow.occupant_manage', false),
+  ('10000000-0000-0000-0000-000000000012', 'workflow.leaf_manage', false),
+  ('10000000-0000-0000-0000-000000000013', 'workflow.pause', false),
+  ('10000000-0000-0000-0000-000000000014', 'audit.read', false);
