@@ -54,3 +54,13 @@ Administration, workflow configuration, Letter drafting/review, history, persona
 - Use PageHeader and Panel / PanelHeader / PanelBody / PanelFooter. Equal-height sibling panels use ui-panel-grid, flexible bodies and bottom-aligned action footers. Keep full-width list pages; use focused grids for detail workspaces.
 - Use ui-filter-bar for list filters and the shared DataTable/Pagination. Theme tokens are centralized in styles/index.css and reusable primitive styles in styles/components.css.
 - Motion is intentionally limited to short CSS transitions, page entrance and dialog entrance, respecting prefers-reduced-motion. No animation library is needed for these effects.
+
+## Shared interactive components
+
+- components/buttons.tsx: button, link and icon variants, including loading state. Existing ui.tsx imports remain supported.
+- components/fields.tsx: Input, Select and Textarea with optional inline errors, help text and accessible expandable hints.
+- components/SearchInput.tsx, FilterBar.tsx and useListFilters.ts: composable basic/advanced filters with explicit apply and reset. Advanced filters start collapsed and retain values until reset. Used in Users, Letters and Audit History.
+- DataTable accepts optional pagination, column width/header classes and an accessible horizontally scrolling region.
+- ToastViewport and toastStore provide compact action feedback independently of page rendering. Success/info messages last 3.8s, errors/warnings 6.5s; hover/focus pauses automatic dismissal. Eight recent toasts are retained at most. Mutations opt in with meta.successMessage; direct async operations use toast.success. Keep actionable errors inline, including inside native modal dialogs.
+- Editor toolbar subscribes only to relevant state. Rich-text sanitization is performed before persistence and before HTML rendering; unsaved editor HTML stays local. The workflow tree indexes children rather than scanning all nodes for each node.
+- Queries use a short cache lifetime and explicit invalidation. Automatic tab-focus refetch is disabled to avoid bursts; Letter detail refreshes on entry, and versioned mutations still require server preconditions. The queue currently needs individual authorized Letter detail calls because its API exposes IDs but no titles; a small title field in the queue API would remove this remaining overhead.

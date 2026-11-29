@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Profile } from '../api/types'
 import { isMockMode } from '../api/client'
+import { clearToasts } from '../components/toastStore'
 import { queryClient } from '../api/queryClient'
 import { login, logout, restoreSession, subscribeSession } from './session'
 
@@ -22,11 +23,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (import.meta.env.DEV && isMockMode) {
       void import('../dev/mockData').then(({ profile: previewProfile }) => {
         if (active) { setProfile(previewProfile); setLoading(false) }
-      })
+      }).catch(() => { if (active) setLoading(false) })
       return () => { active = false }
     }
     const unsubscribe = subscribeSession(value => {
-      if (value === null) queryClient.clear()
+      if (value === null) { queryClient.clear(); clearToasts() }
       if (active) setProfile(value)
     })
     void restoreSession().then(value => {
@@ -37,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signIn(username: string, password: string) {
     if (isMockMode) return
-    queryClient.clear()
+    queryClient.clear(); clearToasts()
     setProfile(await login(username, password))
   }
   async function signOut() {

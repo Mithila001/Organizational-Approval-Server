@@ -13,15 +13,15 @@ import type { WorkKind, WorkItem } from './api'
 
 export function QueueLetterLink({ id }: { id: string }) {
   // The work queue returns IDs only. Reuse the authorized detail cache to resolve visible titles.
-  const query = useQuery({ queryKey: ['letters', id], queryFn: () => letterApi.detail(id), retry: false })
-  return <Link to={'/letters/' + id} className="font-medium text-primary hover:underline">{query.data?.title || (query.isPending ? 'Loading Letter…' : query.error ? 'Open Letter' : 'Untitled Letter')}</Link>
+  const query = useQuery({ queryKey: ['letters', id], queryFn: ({ signal }) => letterApi.detail(id, signal), select: value => value.title, retry: false })
+  return <Link to={'/letters/' + id} className="font-medium text-primary hover:underline">{query.data || (query.isPending ? 'Loading Letter…' : query.error ? 'Open Letter' : 'Untitled Letter')}</Link>
 }
 
 function AcknowledgeDialog({ item, onClose }: { item: WorkItem; onClose: () => void }) {
   const cache = useQueryClient()
-  const detail = useQuery({ queryKey: ['letters', item.letterId], queryFn: () => letterApi.detail(item.letterId) })
+  const detail = useQuery({ queryKey: ['letters', item.letterId], queryFn: ({ signal }) => letterApi.detail(item.letterId, signal) })
   const mutation = useMutation({ meta: { successMessage: 'Outcome acknowledged' }, mutationFn: () => letterApi.acknowledge(item.id), onSuccess: async () => {
-    await Promise.all([cache.invalidateQueries({ queryKey: ['work-queue'] }), cache.invalidateQueries({ queryKey: ['acknowledgements'] }), cache.invalidateQueries({ queryKey: ['letters'] })])
+    await Promise.all([cache.invalidateQueries({ queryKey: ['work-queue'] }), cache.invalidateQueries({ queryKey: ['acknowledgements'] }), cache.invalidateQueries({ queryKey: ['letters', 'list'] }), cache.invalidateQueries({ queryKey: ['letters', item.letterId], refetchType: 'none' })])
     onClose()
   } })
   return <Dialog open title="Acknowledge outcome" onClose={() => { if (!mutation.isPending) onClose() }} footer={<><Button disabled={mutation.isPending} onClick={onClose}>Cancel</Button><Button variant="primary" disabled={mutation.isPending || !detail.data} onClick={() => mutation.mutate()}>Acknowledge</Button></>}>

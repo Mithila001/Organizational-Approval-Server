@@ -4,7 +4,7 @@ import type { Acknowledgement, LetterContent, LetterDetail, LetterHistory, Lette
 
 export const letterApi = {
   list: (params: { page: number; view: LetterView; state?: LetterState; search?: string; size?: number }) => api.get<Page<LetterSummary>>('/letters', { params }).then(r => r.data),
-  detail: (id: string) => api.get<LetterDetail>('/letters/' + id).then(r => r.data),
+  detail: (id: string, signal?: AbortSignal) => api.get<LetterDetail>('/letters/' + id, { signal }).then(r => r.data),
   create: () => api.post<LetterDetail>('/letters', { title: '', body: '' }).then(r => r.data),
   save: (id: string, expectedVersion: number, content: LetterContent) => api.put<LetterDetail>('/letters/' + id + '/draft', { expectedVersion, ...content }).then(r => r.data),
   submit: (id: string, expectedVersion: number, workflowId: string) => api.post<LetterDetail>('/letters/' + id + '/submit', { expectedVersion, workflowId }).then(r => r.data),

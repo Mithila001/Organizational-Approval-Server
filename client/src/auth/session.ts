@@ -143,9 +143,11 @@ export async function changePassword(currentPassword: string, newPassword: strin
 
 api.interceptors.request.use(async config => {
   if (isMockMode) return config
+  const epoch = sessionEpoch
   if (!accessToken) throw new Error('Sign in to continue.')
   if (!generationMatches()) { clearSession(); throw new Error('Session changed. Sign in again.') }
   if (Date.now() >= expiresAt - 15_000) await refresh()
+  assertSession(epoch)
   if (!accessToken) throw new Error('Sign in to continue.')
   config.headers.set('Authorization', 'Bearer ' + accessToken)
   return config

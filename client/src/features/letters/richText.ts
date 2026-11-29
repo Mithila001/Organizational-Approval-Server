@@ -15,7 +15,11 @@ export function bodyToHtml(body: string) {
   return '<p>' + escaped.replaceAll('\r\n', '\n').replaceAll('\n', '<br>') + '</p>'
 }
 export function encodeBody(html: string, empty: boolean) {
-  return empty ? '' : PREFIX + sanitizeRichText(html)
+  // Editor output stays local until a save or review decision. Sanitize at the persistence boundary.
+  return empty ? '' : PREFIX + html
+}
+export function normalizeBodyForSave(body: string) {
+  return isRichText(body) ? PREFIX + sanitizeRichText(body.slice(PREFIX.length)) : body
 }
 export function hasBody(body: string) {
   if (!isRichText(body)) return !!body.trim()
