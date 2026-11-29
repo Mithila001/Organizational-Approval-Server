@@ -219,6 +219,7 @@
           }
         },
         "required": [
+          "expectedVersion",
           "reason",
           "roleId"
         ],
@@ -1473,6 +1474,7 @@
           }
         },
         "required": [
+          "expectedVersion",
           "reason"
         ],
         "type": "object"
@@ -1614,6 +1616,7 @@
           }
         },
         "required": [
+          "expectedVersion",
           "reason",
           "unitId"
         ],
@@ -1765,7 +1768,8 @@
           }
         },
         "required": [
-          "displayName"
+          "displayName",
+          "expectedVersion"
         ],
         "type": "object"
       },

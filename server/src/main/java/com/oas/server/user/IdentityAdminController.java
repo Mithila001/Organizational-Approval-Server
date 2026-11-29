@@ -3,6 +3,7 @@ package com.oas.server.user;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
@@ -39,21 +40,20 @@ public class IdentityAdminController {
 
   public record UserUpdate(
       @NotBlank @Size(max = 250) String displayName,
-      @jakarta.validation.constraints.PositiveOrZero long expectedVersion) {}
+      @NotNull @PositiveOrZero Long expectedVersion) {}
 
   public record ChangeRole(
       @NotNull UUID roleId,
-      @jakarta.validation.constraints.PositiveOrZero long expectedVersion,
+      @NotNull @PositiveOrZero Long expectedVersion,
       @NotBlank @Size(max = 1000) String reason) {}
 
   public record Transfer(
       @NotNull UUID unitId,
-      @jakarta.validation.constraints.PositiveOrZero long expectedVersion,
+      @NotNull @PositiveOrZero Long expectedVersion,
       @NotBlank @Size(max = 1000) String reason) {}
 
   public record StatusChange(
-      @jakarta.validation.constraints.PositiveOrZero long expectedVersion,
-      @NotBlank @Size(max = 1000) String reason) {}
+      @NotNull @PositiveOrZero Long expectedVersion, @NotBlank @Size(max = 1000) String reason) {}
 
   public record PermissionSet(@NotNull @Size(max = 14) List<UUID> permissionIds) {}
 
