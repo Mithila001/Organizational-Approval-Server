@@ -1,4 +1,4 @@
-package Organizational.Approval.Server;
+package com.oas.server;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,3 +11,5 @@ class ServerApplicationTests {
 	}
 
 }
+
+
