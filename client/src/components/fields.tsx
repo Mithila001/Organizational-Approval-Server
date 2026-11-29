@@ -1,0 +1,55 @@
+import { CircleHelp } from 'lucide-react'
+import { useId, useState } from 'react'
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+
+export type FieldOptions = {
+  label: string
+  error?: string
+  helperText?: string
+  hint?: string
+  hideLabel?: boolean
+}
+type FieldFrameProps = FieldOptions & { id: string; required?: boolean; children: ReactNode }
+
+function FieldFrame({ id, label, required, error, helperText, hint, hideLabel, children }: FieldFrameProps) {
+  const [hintOpen, setHintOpen] = useState(false)
+  return <div className="grid min-w-0 gap-1.5">
+    <div className={'flex min-w-0 items-center gap-1.5 ' + (hideLabel ? 'sr-only' : '')}>
+      <label htmlFor={id} className="text-[13px] font-medium">{label}{required && <span aria-hidden="true" className="ml-0.5 text-danger">*</span>}</label>
+      {hint && !hideLabel && <button type="button" className="ui-field-hint" title="Field help" aria-label={'Help for ' + label} aria-expanded={hintOpen} aria-controls={id + '-hint'} onClick={() => setHintOpen(v => !v)}><CircleHelp size={15} /></button>}
+    </div>
+    {children}
+    {hint && <p id={id + '-hint'} hidden={!hintOpen} className="rounded-md bg-muted-surface px-2.5 py-1.5 text-xs text-muted">{hint}</p>}
+    {error ? <p id={id + '-error'} className="text-xs text-danger" role="alert">{error}</p> : helperText && <p id={id + '-help'} className="text-xs leading-relaxed text-muted">{helperText}</p>}
+  </div>
+}
+function describedBy(id: string, options: FieldOptions, existing?: string) {
+  return [existing, options.error ? id + '-error' : options.helperText ? id + '-help' : undefined, options.hint ? id + '-hint' : undefined].filter(Boolean).join(' ') || undefined
+}
+
+export function Input({ label, id, error, helperText, hint, hideLabel, className = '', required, 'aria-describedby': description, ...props }: InputHTMLAttributes<HTMLInputElement> & FieldOptions) {
+  const generatedId = useId()
+  const fieldId = id || generatedId
+  const options = { label, error, helperText, hint, hideLabel }
+  return <FieldFrame id={fieldId} required={required} {...options}>
+    <input {...props} id={fieldId} required={required} className={'ui-field ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
+  </FieldFrame>
+}
+
+export function Select({ label, id, error, helperText, hint, hideLabel, className = '', required, 'aria-describedby': description, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & FieldOptions) {
+  const generatedId = useId()
+  const fieldId = id || generatedId
+  const options = { label, error, helperText, hint, hideLabel }
+  return <FieldFrame id={fieldId} required={required} {...options}>
+    <select {...props} id={fieldId} required={required} className={'ui-field ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)}>{children}</select>
+  </FieldFrame>
+}
+
+export function Textarea({ label, id, error, helperText, hint, hideLabel, className = '', required, 'aria-describedby': description, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & FieldOptions) {
+  const generatedId = useId()
+  const fieldId = id || generatedId
+  const options = { label, error, helperText, hint, hideLabel }
+  return <FieldFrame id={fieldId} required={required} {...options}>
+    <textarea {...props} id={fieldId} required={required} className={'ui-field min-h-20 resize-y ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
+  </FieldFrame>
+}

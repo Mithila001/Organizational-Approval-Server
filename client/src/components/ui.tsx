@@ -1,44 +1,9 @@
 import { LoaderCircle } from 'lucide-react'
-import { useId } from 'react'
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
-import { Link } from 'react-router-dom'
-import type { LinkProps } from 'react-router-dom'
+import type { ReactNode } from 'react'
+export { Button, ButtonLink, IconButton } from './buttons'
+export { Input, Select, Textarea } from './fields'
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'warning'
-type ButtonSize = 'default' | 'compact' | 'icon'
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
-type ButtonStyle = { variant?: ButtonVariant; size?: ButtonSize }
-
-export function Button({ variant = 'secondary', size = 'default', className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & ButtonStyle) {
-  return <button type={type} className={'ui-button ' + className} data-variant={variant} data-size={size} {...props} />
-}
-
-export function ButtonLink({ variant = 'secondary', size = 'default', className = '', ...props }: LinkProps & ButtonStyle) {
-  return <Link className={'ui-button ' + className} data-variant={variant} data-size={size} {...props} />
-}
-
-export function IconButton({ label, children, className = '', variant = 'ghost', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode; variant?: ButtonVariant }) {
-  return <Button variant={variant} size="icon" className={className} title={label} aria-label={label} {...props}>{children}</Button>
-}
-
-export function Input({ label, id, error, className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
-  const generatedId = useId()
-  const fieldId = id || generatedId
-  return <div className="grid min-w-0 gap-1.5">
-    <label htmlFor={fieldId} className="text-[13px] font-medium">{label}</label>
-    <input id={fieldId} className={'ui-field ' + className} aria-invalid={!!error} aria-describedby={error ? fieldId + '-error' : undefined} {...props} />
-    {error && <span id={fieldId + '-error'} className="text-xs text-danger">{error}</span>}
-  </div>
-}
-
-export function Select({ label, id, className = '', children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
-  const generatedId = useId()
-  const fieldId = id || generatedId
-  return <div className="grid min-w-0 gap-1.5">
-    <label htmlFor={fieldId} className="text-[13px] font-medium">{label}</label>
-    <select id={fieldId} className={'ui-field ' + className} {...props}>{children}</select>
-  </div>
-}
 
 const tones: Record<Tone, string> = {
   neutral: 'bg-muted-surface text-muted',

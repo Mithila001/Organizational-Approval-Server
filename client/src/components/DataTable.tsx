@@ -1,26 +1,32 @@
 import type { Key, ReactNode } from 'react'
 import { State } from './ui'
+import { Pagination } from './Pagination'
+import type { ComponentProps } from 'react'
 
 export interface Column<T> {
   id: string
   label: string
   render: (row: T) => ReactNode
   className?: string
+  headerClassName?: string
+  width?: string | number
 }
 
-export function DataTable<T>({ columns, rows, rowKey, label, emptyMessage = 'No records found.' }: {
+export function DataTable<T>({ columns, rows, rowKey, label, emptyMessage = 'No records found.', pagination, busy = false }: {
   columns: Column<T>[]
   rows: T[]
   rowKey: (row: T) => Key
   label: string
   emptyMessage?: string
+  pagination?: ComponentProps<typeof Pagination>
+  busy?: boolean
 }) {
-  return <div className="ui-table-wrap">
+  return <div className="min-w-0" aria-busy={busy || undefined}><div className="ui-table-wrap" role="region" aria-label={label} tabIndex={0}>
     <table className="ui-table">
       <caption className="sr-only">{label}</caption>
       <thead>
         <tr>
-          {columns.map(column => <th key={column.id} scope="col" className={column.className || ''}>{column.label}</th>)}
+          {columns.map(column => <th key={column.id} scope="col" className={column.headerClassName || column.className || ''} style={{ width: column.width }}>{column.label}</th>)}
         </tr>
       </thead>
       <tbody>
@@ -30,5 +36,5 @@ export function DataTable<T>({ columns, rows, rowKey, label, emptyMessage = 'No 
         {!rows.length && <tr><td colSpan={columns.length}><State title={emptyMessage} /></td></tr>}
       </tbody>
     </table>
-  </div>
+  </div>{pagination && <Pagination {...pagination} />}</div>
 }
