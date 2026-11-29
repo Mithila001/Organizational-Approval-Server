@@ -1,10 +1,10 @@
 # Organizational Approval — client
 
-React + TypeScript + Vite, Tailwind CSS 4, React Router, Axios, TanStack Query and Lucide.
+React + TypeScript + Vite, Tailwind CSS 4, React Router, Axios, TanStack Query, Lucide and TipTap.
 
 ## Local development
 
-Use Node.js 22.12 or newer (an active LTS version is recommended). From the repository root:
+Use Node.js 22.12 or newer (an active LTS version is recommended).
 
 ```powershell
 cd client
@@ -12,7 +12,11 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. Stage 01 does not require the backend to run. The dashboard, work queue filters, sample Letter detail, personal memberships, navigation, and light/dark theme use development-only fixtures. The other routes are intentionally marked as pending.
+Open http://127.0.0.1:5173. The application uses the real backend by default. Start the Spring Boot server with the configured PostgreSQL database, JWT key pair and bootstrap account. Follow ../server/docs/api/AUTHENTICATION.md for setup. First sign-in with a temporary password requires changing the password and signing in again. A Super User can administer the organization, but is not a Letter participant.
+
+The API defaults to /api/v1, proxied to http://127.0.0.1:8080 during development. Copy .env.example to .env.local to change the proxy target. Do not put credentials in VITE_* variables.
+
+For an isolated layout preview only, set VITE_DEV_PREVIEW=true in .env.local and restart Vite. It displays development fixtures; it does not authenticate, contact the backend or simulate successful mutations. Disable the flag for real application usage. Preview routes are excluded from production builds.
 
 ```powershell
 npm run typecheck
@@ -20,22 +24,26 @@ npm run lint
 npm run build
 ```
 
-The initial install generates package-lock.json; commit that file after successful local checks. The dependency install/build could not be executed in the authoring environment.
+The initial install generates package-lock.json; commit it after successful local checks. Installation, compilation and browser integration have not been verified in the authoring environment.
 
-## API integration
+## Architecture
 
-The default API base is /api/v1, with a development proxy to http://127.0.0.1:8080. For a different local backend, copy .env.example to .env.local and set OAS_API_PROXY_TARGET. Production hosting must route /api/v1 to the backend or configure VITE_API_BASE_URL for an authorized origin.
+- src/app: application routing and navigation.
+- src/auth: in-memory access tokens, cookie/CSRF authentication, Web Locks coordination and route guards.
+- src/api: Axios transport, Problem Details mapping, shared DTOs and TanStack Query configuration.
+- src/components: shared forms, dialogs, tables, pagination and states.
+- src/features: domain-specific API adapters and screens.
+- src/styles: semantic theme tokens, layout and document typography.
+- src/dev: isolated development preview.
+- Backend authorization is authoritative. Frontend capability gates and allowedActions are presentation hints.
+- Mutations are not automatically retried. Version conflicts require an explicit reload/review.
 
-No requests are sent by the preview UI. No mock credentials or backend authorization bypass are present. Production builds intentionally do not mount the development preview. Authentication and authorized routes must be implemented before deployment. Follow ../server/docs/api/AUTHENTICATION.md, including in-memory access tokens, CSRF, credentialed refresh cookies, cross-tab refresh serialization, and forced password change.
+## Rich text and media
 
-## Design and implementation
+The existing backend accepts an opaque body string. The frontend uses a client format, oas-richtext-v1 followed by a newline and restricted HTML, to distinguish formatted content from existing plain-text bodies. DOMPurify allowlists only basic document tags and no attributes. Plain text is escaped; formatted content is sanitized before rendering and storage. Links, embedded images, scripts, inline styles and arbitrary HTML are not supported. Attachments are staged and scanned through authorized API routes, and downloaded through authenticated blob requests. The backend's body size limit includes the format marker and markup.
 
-- Full-width desktop workspace, 48px header, 210px collapsible sidebar (56px collapsed).
-- Central semantic CSS variables and Tailwind color aliases in src/styles/index.css.
-- Shared controls, table, dialog, page header and states in src/components.
-- Feature pages under src/features; development fixtures and preview routes under src/dev.
-- Do not add a UI Lab or Playwright at this stage.
-- The backend remains the source of authorization and workflow truth. UI action visibility is not security enforcement.
-- Rich-text storage/sanitization must be agreed with the backend before submitting rich text.
+The server contract does not yet define this format or perform rich-text semantic validation. Review and formally document it before other clients, exports, previews or backend rendering rely on it. All consumers must treat body content as untrusted; never directly inject it as HTML.
 
-Stage 01 is the foundation only. Next: actual organization, user and access management pages; workflow configuration; Letter editor and review; real queues and acknowledgements; sign-in and integration.
+## Scope and remaining verification
+
+Administration, workflow configuration, Letter drafting/review, history, personal work, notifications, audit and settings have implementation code. Real runtime verification remains pending, including authentication/refresh, permissions, file scanning, workflow lifecycle and Letter decisions. The work queue only exposes Letter IDs, so the frontend resolves titles using authorized detail requests cached per Letter. Eligibility data lists submission memberships, not every reviewer-only membership. Scoped HR workflow operations can be limited by user/role discovery endpoints that require other administrative capabilities; server-side permission checks remain intact. No backend changes were made by the frontend implementation.

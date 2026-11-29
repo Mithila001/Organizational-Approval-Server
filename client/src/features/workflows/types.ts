@@ -30,5 +30,5 @@ export interface WorkflowDetail extends Workflow {
   activePauses: WorkflowPause[]
 }
 export interface WorkflowChange { id: string; kind: string; occurredAt: string; reason?: string }
-export interface EligibleWorkflow { id: string; name: string; mode: Workflow['mode']; nodeId: string; versionId: string; paused: boolean; available: boolean; unavailableReason: string | null }
+export interface EligibleWorkflow { id: string; name: string; mode: Workflow['mode']; nodeId: string; versionId: string; available: boolean; unavailableReason: string | null }
 export interface TreeInput { clientKey: string; parentClientKey: string | null; requiredRoleId: string; occupantUserId: string; nodeId?: string }

@@ -23,7 +23,7 @@ export function NewLetterButton() {
     await cache.invalidateQueries({ queryKey: ['letters'] }); await cache.invalidateQueries({ queryKey: ['work-queue'] })
     navigate('/letters/' + letter.id)
   } })
-  if (!profile?.capabilities.includes('letter.create') && profile?.roleKey !== 'SUPER_USER') return null
+  if (!profile?.capabilities.includes('letter.create')) return null
   return <div className="flex flex-wrap items-center gap-2"><ErrorMessage error={create.error} /><Button variant="primary" disabled={create.isPending} onClick={() => create.mutate()}><Plus size={16} /> New Letter</Button></div>
 }
 export function LettersPage() {

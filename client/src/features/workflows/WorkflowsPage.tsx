@@ -42,9 +42,10 @@ export function NewWorkflowPage() {
   </div></Panel></>
 }
 export function MyWorkflowsPage() {
+  const { profile } = useAuth()
   const [page, setPage] = useState(0)
   const query = useQuery({ queryKey: ['eligible-workflows', page], queryFn: () => workflowApi.eligible(page) })
-  return <><PageHeader title="My Workflows" /><Panel><QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>{query.data && <>
+  return <><PageHeader title="My Workflows" /><Panel className="mb-4"><div className="border-b border-line px-3 py-2 font-semibold">Workflow responsibilities</div><DataTable label="Active memberships" rows={profile?.memberships ?? []} rowKey={m => m.workflowId + m.nodeId} columns={[{ id: 'role', label: 'Required role', render: m => m.requiredRole }, { id: 'workflow', label: 'Workflow ID', render: m => m.workflowId }]} /></Panel><Panel><div className="border-b border-line px-3 py-2 font-semibold">Submission eligibility</div><QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>{query.data && <>
     <DataTable label="My workflow memberships" rows={query.data.items} rowKey={w => w.id} columns={[
       { id: 'name', label: 'Workflow', render: w => w.name },
       { id: 'mode', label: 'Mode', render: w => <WorkflowMode mode={w.mode} /> },

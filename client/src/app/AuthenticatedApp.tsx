@@ -1,4 +1,4 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider, hasCapability, useAuth } from '../auth/AuthContext'
 import { LoginPage, PasswordPage } from '../auth/AuthPages'
 import { AppLayout } from '../layouts/AppLayout'
@@ -12,7 +12,11 @@ import { MyWorkflowsPage, NewWorkflowPage, WorkflowsPage } from '../features/wor
 import { WorkflowDetailPage } from '../features/workflows/WorkflowDetailPage'
 import { LettersPage } from '../features/letters/LettersPage'
 import { LetterDetailPage } from '../features/letters/LetterDetailPage'
-import { PendingPage } from '../components/PendingPage'
+import { LiveDashboard } from '../features/dashboard/LiveDashboard'
+import { LiveQueuePage } from '../features/work-queue/LiveQueue'
+import { NotificationsPage } from '../features/notifications/NotificationsPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
+import { AuditPage } from '../features/audit/AuditPage'
 
 function Protected({ theme }: { theme: ThemeControls }) {
   const { profile, loading, signOut } = useAuth()
@@ -28,7 +32,7 @@ function Gate({ keys = [], superOnly = false }: { keys?: string[]; superOnly?: b
 }
 function Account() {
   const { profile, signOut } = useAuth()
-  return <div className="grid max-w-xl gap-3"><h1 className="text-xl font-semibold">Account</h1><p>{profile?.displayName} · {profile?.roleName}</p><p className="text-muted">{profile?.username} · {profile?.unitName}</p><a className="text-primary underline" href="/change-password">Change password</a><button className="w-fit rounded border border-line px-3 py-2" onClick={() => void signOut().catch(() => undefined)}>Sign out</button></div>
+  return <div className="grid max-w-xl gap-3"><h1 className="text-xl font-semibold">Account</h1><p>{profile?.displayName} · {profile?.roleName}</p><p className="text-muted">{profile?.username} · {profile?.unitName}</p><Link className="text-primary underline" to="/change-password">Change password</Link><button className="w-fit rounded border border-line px-3 py-2" onClick={() => void signOut().catch(() => undefined)}>Sign out</button></div>
 }
 function AppRoutes({ theme }: { theme: ThemeControls }) {
   const { loading } = useAuth()
@@ -37,8 +41,8 @@ function AppRoutes({ theme }: { theme: ThemeControls }) {
     <Route path="/login" element={<LoginPage />} />
     <Route path="/change-password" element={<PasswordPage />} />
     <Route element={<Protected theme={theme} />}>
-      <Route index element={<PendingPage title="Dashboard" />} />
-      <Route path="work-queue" element={<PendingPage title="Work Queue" />} />
+      <Route index element={<LiveDashboard />} />
+      <Route path="work-queue" element={<LiveQueuePage />} />
       <Route path="letters" element={<LettersPage />} />
       <Route path="letters/:letterId" element={<LetterDetailPage />} />
       <Route path="my-workflows" element={<MyWorkflowsPage />} />
@@ -59,9 +63,9 @@ function AppRoutes({ theme }: { theme: ThemeControls }) {
         <Route path="workflows/:workflowId" element={<WorkflowDetailPage />} />
         <Route element={<Gate superOnly />}><Route path="workflows/new" element={<NewWorkflowPage />} /></Route>
       </Route>
-      <Route path="audit" element={<PendingPage title="Audit History" />} />
-      <Route path="settings" element={<PendingPage title="Settings" />} />
-      <Route path="notifications" element={<PendingPage title="Notifications" />} />
+      <Route element={<Gate keys={['audit.read']} />}><Route path="audit" element={<AuditPage />} /></Route>
+      <Route path="settings" element={<SettingsPage />} />
+      <Route path="notifications" element={<NotificationsPage />} />
       <Route path="account" element={<Account />} />
       <Route path="*" element={<State title="Page not found" />} />
     </Route>
