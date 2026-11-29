@@ -2,6 +2,8 @@
 
 ## Start the backend
 
+For the native Windows startup script and opt-in sample accounts, see [Native development on Windows](DEVELOPMENT.md).
+
 1. Use Java 25 and PostgreSQL 18. For DB-only development run `docker compose up -d postgres` from the repository root. Confirm the intended development database and a non-superuser application role before startup.
 2. In the backend PowerShell session set `SPRING_PROFILES_ACTIVE=dev`, `SPRING_DATASOURCE_URL` (for the root Compose setup, `jdbc:postgresql://127.0.0.1:5433/oas_dev`), `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. Native Java uses the process environment. Generate a private RSA pair outside source control and set `OAS_JWT_ENABLED=true`, `OAS_JWT_ISSUER`, `OAS_JWT_AUDIENCE`, `OAS_JWT_PRIVATE_KEY` and `OAS_JWT_PUBLIC_KEY` using absolute PEM paths for the keys.
 3. Set `OAS_ALLOWED_ORIGINS` to the exact frontend origin for direct cross-origin requests. Use the same hostname for frontend and backend in local development, or route the API through the frontend's same-origin development proxy.

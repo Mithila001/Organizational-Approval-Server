@@ -161,7 +161,7 @@ public class WorkflowQueries {
                     + SCOPE
                     + " THEN u.display_name END AS \"occupantDisplayName\", COALESCE(("
                     + USABLE
-                    + "),false) AS available"
+                    + "),false) AS available\n"
                 : "")
             + """
         FROM workflow_version_nodes vn CROSS JOIN actor a JOIN workflow_nodes n ON n.id=vn.node_id

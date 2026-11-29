@@ -17,7 +17,10 @@ export function UnitsPage() {
   const [name, setName] = useState('')
   const [active, setActive] = useState(true)
   const query = useQuery({ queryKey: ['units', page], queryFn: () => identityApi.units(page) })
-  const save = useMutation({ meta: { successMessage: 'Unit saved' }, mutationFn: () => editor === 'new' ? api.post('/units', { name }) : api.patch('/units/' + (editor as Unit).id, { name, active }), onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['units'] }); setEditor(null) } })
+  const save = useMutation({ meta: { successMessage: 'Unit saved' }, mutationFn: async () => {
+    if (editor === 'new') await api.post('/units', { name })
+    else if (editor) await api.patch('/units/' + editor.id, { name, active })
+  }, onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['units'] }); setEditor(null) } })
   function open(unit: Unit | 'new') { save.reset(); setEditor(unit); setName(unit === 'new' ? '' : unit.name); setActive(unit === 'new' || unit.active) }
   return <>
     <PageHeader title="Organizational Units" actions={<Button variant="primary" onClick={() => open('new')}><Plus size={16} /> New Unit</Button>} />

@@ -43,6 +43,11 @@ public class IdentityBootstrap implements ApplicationRunner {
       throw new IllegalStateException("Bootstrap password must have 12 to 128 characters");
     String hrName = env.getProperty("OAS_BOOTSTRAP_HR_UNIT", "Human Resources").trim();
     String suUnitName = env.getProperty("OAS_BOOTSTRAP_SU_UNIT", "Executive").trim();
+    createInitialIdentity(username, displayName, password, hrName, suUnitName);
+  }
+
+  void createInitialIdentity(
+      String username, String displayName, String password, String hrName, String suUnitName) {
     tx.executeWithoutResult(
         status -> {
           new com.oas.server.common.AuthorizationGuard(jdbc).lock(true);

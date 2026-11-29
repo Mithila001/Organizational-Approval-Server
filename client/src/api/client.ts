@@ -2,12 +2,13 @@ import axios from 'axios'
 import type { CreateAxiosDefaults } from 'axios'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-// Development defaults to an offline preview; production can never select it.
-export const isMockMode = import.meta.env.DEV && import.meta.env.VITE_DEV_PREVIEW !== 'false'
+export const isMockMode = import.meta.env.DEV && import.meta.env.VITE_DEV_PREVIEW === 'true'
 const config: CreateAxiosDefaults = {
   baseURL, timeout: 30_000, withCredentials: !isMockMode,
+  // The auth flow sends Spring's masked JSON token explicitly.
+  withXSRFToken: false,
   headers: { Accept: 'application/json, application/problem+json' },
-  adapter: import.meta.env.DEV && import.meta.env.VITE_DEV_PREVIEW !== 'false'
+  adapter: isMockMode
     ? async request => (await import('../dev/mockApi')).mockAdapter(request)
     : undefined,
 }

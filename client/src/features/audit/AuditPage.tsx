@@ -26,7 +26,7 @@ function AuditDetail({ id, onClose }: { id:string; onClose:()=>void }) {
 export function AuditPage() {
   const { draft, applied, page, setPage, set, apply, reset } = useListFilters({ action: '', targetKind: '' })
   const [selected,setSelected]=useState('')
-  const query=useQuery({queryKey:['audit','list',page,applied],placeholderData:keepPreviousData,queryFn:({signal})=>api.get<Page<AuditEvent>>('/audit-events',{params:{page,action:applied.action.trim()||undefined,targetKind:applied.targetKind.trim()||undefined},signal}).then(r=>r.data)})
+  const query=useQuery<Page<AuditEvent>>({queryKey:['audit','list',page,applied],placeholderData:keepPreviousData,queryFn:({signal})=>api.get<Page<AuditEvent>>('/audit-events',{params:{page,action:applied.action.trim()||undefined,targetKind:applied.targetKind.trim()||undefined},signal}).then(r=>r.data)})
   return <><PageHeader title="Audit History" /><Panel>
     <FilterBar applyLabel="Apply" search={{ value: draft.action, onChange: value => set('action', value), label: 'Action', placeholder: 'Exact action key' }}
       advanced={<Input label="Target type" value={draft.targetKind} onChange={e => set('targetKind', e.target.value)} placeholder="Exact target type" />}
