@@ -1,6 +1,6 @@
 # API
 
-Base path is `/api/v1`. The implemented Phase 02 endpoints are listed below. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
+Base path is `/api/v1`. The routes below cover Phases 01 through 04. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
 
 ## Public and authentication routes
 
@@ -68,3 +68,7 @@ Creation accepts a name and a nodes array. Each node has clientKey, requiredRole
 Mutations of existing workflows require expectedVersion and reason. Stale version or occupant preconditions return 409. Staffing and leaf changes preserve stable node IDs and the current structural version. Scoped HR needs the capability and scope over the affected units, including the parent occupant for leaf addition. Occupants require review and acknowledgement capabilities. Submission also requires create and submit permissions. A pause blocks progression and submission. Draining stops new submissions. Mode transitions preserve pauses. Eligible memberships report WORKFLOW_PAUSED, WORKFLOW_NOT_OPEN or ROUTE_UNAVAILABLE when applicable.
 
 Structural activation, retirement and termination belong to Phase 06.
+
+## Letter drafts and private media
+
+Phase 04 adds nine Letter and attachment routes. See [Letter drafts and attachments](LETTERS.md) for the draft version precondition, upload and preview flow, content limits and errors.

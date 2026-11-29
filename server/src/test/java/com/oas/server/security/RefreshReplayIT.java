@@ -68,7 +68,8 @@ class RefreshReplayIT {
     var encoder = new NimbusJwtEncoder(new ImmutableJWKSet<SecurityContext>(new JWKSet(key)));
     var properties =
         new FoundationProperties(
-            new FoundationProperties.Scanner(false, "127.0.0.1", 3310, Duration.ofSeconds(1)),
+            new FoundationProperties.Scanner(
+                false, "127.0.0.1", 3310, Duration.ofSeconds(1), Duration.ofSeconds(20)),
             new FoundationProperties.Storage(Path.of("."), 1),
             new FoundationProperties.Limits(1, 1, 1, 1),
             new FoundationProperties.Jwt(

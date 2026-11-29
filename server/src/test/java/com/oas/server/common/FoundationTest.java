@@ -19,7 +19,8 @@ class FoundationTest {
   void disabledScannerIsNeverReady() {
     var config =
         new FoundationProperties(
-            new FoundationProperties.Scanner(false, "127.0.0.1", 3310, Duration.ofSeconds(2)),
+            new FoundationProperties.Scanner(
+                false, "127.0.0.1", 3310, Duration.ofSeconds(2), Duration.ofSeconds(20)),
             null,
             null,
             null,
@@ -52,7 +53,8 @@ class FoundationTest {
   void devHealthUsesDatabaseAndStorageWithoutScanner(@TempDir Path root) throws Exception {
     var config =
         new FoundationProperties(
-            new FoundationProperties.Scanner(false, "127.0.0.1", 3310, Duration.ofSeconds(2)),
+            new FoundationProperties.Scanner(
+                false, "127.0.0.1", 3310, Duration.ofSeconds(2), Duration.ofSeconds(20)),
             new FoundationProperties.Storage(root, 1),
             null,
             null,

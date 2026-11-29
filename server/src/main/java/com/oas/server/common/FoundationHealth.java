@@ -27,32 +27,51 @@ public class FoundationHealth implements HealthIndicator {
     boolean dev = env.matchesProfiles("dev"),
         demo = env.matchesProfiles("demo"),
         prod = env.matchesProfiles("prod");
-    if (properties.jwt().enabled())
-      throw new IllegalStateException("Authentication is not implemented in Phase 01");
     if ((dev ? 1 : 0) + (demo ? 1 : 0) + (prod ? 1 : 0) != 1
         || (!dev && !properties.scanner().enabled()))
       throw new IllegalStateException(
           "Select exactly one supported profile and enable deployed scanning");
-    Path root = properties.storage().mediaRoot();
-    if (!dev && (!root.isAbsolute() || env.getProperty("OAS_LOG_ROOT", "").isBlank()))
+    Path root = properties.storage().mediaRoot().toAbsolutePath().normalize();
+    if (!dev
+        && (!properties.storage().mediaRoot().isAbsolute()
+            || env.getProperty("OAS_LOG_ROOT", "").isBlank()))
       throw new IllegalStateException("Deployed media and log roots must be configured");
-    for (String dir : new String[] {"incoming", "quarantine", "ready/images", "ready/documents"}) {
-      Path path = Files.createDirectories(root.resolve(dir));
+    var privatePermissions =
+        java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
+            java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+    java.nio.file.attribute.FileAttribute<?>[] directoryAttributes =
+        root.getFileSystem().supportedFileAttributeViews().contains("posix")
+            ? new java.nio.file.attribute.FileAttribute<?>[] {privatePermissions}
+            : new java.nio.file.attribute.FileAttribute<?>[0];
+    Files.createDirectories(root, directoryAttributes);
+    requirePrivateDirectory(root);
+    for (String dir :
+        new String[] {"incoming", "quarantine", "ready", "ready/images", "ready/documents"}) {
+      Path path = Files.createDirectories(root.resolve(dir), directoryAttributes);
+      requirePrivateDirectory(path);
       if (!Files.getFileStore(path).equals(Files.getFileStore(root)))
         throw new IOException("Media directories must use the same filesystem");
     }
   }
 
+  public static Path requirePrivateDirectory(Path path) throws IOException {
+    if (!Files.isDirectory(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+        || !path.equals(path.toRealPath())) throw new IOException("Unsafe media directory");
+    return path;
+  }
+
   @Override
   public Health health() {
     try (var connection = dataSource.getConnection()) {
-      Path root = properties.storage().mediaRoot();
+      Path root =
+          requirePrivateDirectory(properties.storage().mediaRoot().toAbsolutePath().normalize());
       if (!connection.isValid(2)
           || Files.getFileStore(root).getUsableSpace() < properties.storage().minimumFreeBytes())
         return Health.down().build();
       for (String dir :
           new String[] {"incoming", "quarantine", "ready/images", "ready/documents"}) {
-        Path probe = Files.createTempFile(root.resolve(dir), ".health-", ".tmp");
+        Path probe =
+            Files.createTempFile(requirePrivateDirectory(root.resolve(dir)), ".health-", ".tmp");
         Files.delete(probe);
       }
       return properties.scanner().enabled() && !scanner.ready()

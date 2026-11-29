@@ -23,11 +23,18 @@ public record FoundationProperties(
       boolean enabled,
       @NotBlank String host,
       @Min(1) @Max(65535) int port,
-      @NotNull Duration timeout) {
+      @NotNull Duration timeout,
+      @NotNull Duration scanTimeout) {
+
     @jakarta.validation.constraints.AssertTrue(
         message = "scanner timeout must be between 1ms and 30s")
     public boolean isTimeoutValid() {
-      return timeout != null && timeout.toMillis() >= 1 && timeout.toMillis() <= 30000;
+      return timeout != null
+          && timeout.toMillis() >= 1
+          && timeout.toMillis() <= 30000
+          && scanTimeout != null
+          && scanTimeout.toMillis() >= 1
+          && scanTimeout.toMillis() <= 30000;
     }
   }
 

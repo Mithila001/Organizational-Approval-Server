@@ -23,6 +23,35 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class ApiErrors {
   private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ApiErrors.class);
 
+  @ExceptionHandler(com.oas.server.media.MediaProblem.class)
+  ResponseEntity<ProblemDetail> media(
+      com.oas.server.media.MediaProblem error, HttpServletRequest request) {
+    return problem(error.status, error.code, error.getMessage(), request);
+  }
+
+  @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+  ResponseEntity<ProblemDetail> uploadSize(Exception error, HttpServletRequest request) {
+    return problem(
+        HttpStatus.CONTENT_TOO_LARGE,
+        "FILE_TOO_LARGE",
+        "The upload exceeds the permitted size.",
+        request);
+  }
+
+  @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+  ResponseEntity<ProblemDetail> unsupportedType(Exception error, HttpServletRequest request) {
+    return problem(
+        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+        "UNSUPPORTED_MEDIA_TYPE",
+        "The request media type is not supported.",
+        request);
+  }
+
+  @ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
+  ResponseEntity<ProblemDetail> multipart(Exception error, HttpServletRequest request) {
+    return invalid(error, request);
+  }
+
   @ExceptionHandler({
     MethodArgumentNotValidException.class,
     MethodArgumentTypeMismatchException.class,

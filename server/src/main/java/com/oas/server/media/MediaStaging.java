@@ -1,0 +1,178 @@
+package com.oas.server.media;
+
+import com.oas.server.common.FoundationProperties;
+import com.oas.server.common.ScannerConnection;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
+
+@Service
+public class MediaStaging {
+  private final MediaFiles files;
+  private final FoundationProperties.Limits limits;
+  private final ScannerConnection scanner;
+  private final TransactionTemplate transactions;
+  private final HashMap<UUID, Integer> requests = new HashMap<>();
+  private final java.util.Set<UUID> processing = new java.util.HashSet<>();
+  private long windowStarted = System.nanoTime();
+  private int globalRequests;
+
+  public MediaStaging(
+      MediaFiles files,
+      FoundationProperties properties,
+      ScannerConnection scanner,
+      PlatformTransactionManager manager) {
+    this.files = files;
+    this.limits = properties.limits();
+    this.scanner = scanner;
+    this.transactions = new TransactionTemplate(manager);
+  }
+
+  public MediaFiles.Upload upload(
+      UUID actor, UUID letterId, Supplier<MultipartFile> request, Runnable recheckLockedEditor) {
+    if (TransactionSynchronizationManager.isActualTransactionActive())
+      throw new IllegalStateException("Upload must run outside a transaction");
+    if (!scanner.enabled()) throw MediaProblem.unavailable();
+    admit(actor);
+    UUID id = UUID.randomUUID();
+    files.begin(id);
+    boolean reserved = false;
+    try {
+      files.requireSpace(files.root(), Math.max(limits.imageBytes(), limits.pdfBytes()));
+      MultipartFile part = request.get();
+      if (part.getSize() == 0) throw MediaProblem.invalid();
+      Path temp = files.temp(id);
+      var digest = sha256();
+      MediaValidation.Kind kind;
+      long total;
+      try (var source = part.getInputStream()) {
+        byte[] header = source.readNBytes(8);
+        kind = MediaValidation.detect(header, part.getContentType());
+        long max = kind == MediaValidation.Kind.PDF ? limits.pdfBytes() : limits.imageBytes();
+        if (part.getSize() > max || header.length > max) throw MediaProblem.tooLarge();
+        String name = displayName(part.getOriginalFilename(), kind);
+        transactions.executeWithoutResult(
+            status -> {
+              recheckLockedEditor.run();
+              files.reserve(id, actor, letterId, name, kind);
+            });
+        reserved = true;
+
+        total = header.length;
+        try (var output =
+            Files.newOutputStream(
+                temp,
+                StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE,
+                LinkOption.NOFOLLOW_LINKS)) {
+          output.write(header);
+          digest.update(header);
+          byte[] buffer = new byte[8192];
+          for (int size; (size = source.read(buffer)) != -1; ) {
+            if (size > max - total) throw MediaProblem.tooLarge();
+            files.requireSpace(temp.getParent(), size);
+            output.write(buffer, 0, size);
+            digest.update(buffer, 0, size);
+            total += size;
+          }
+        }
+      }
+      try (var channel =
+          java.nio.channels.FileChannel.open(
+              temp, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+        channel.force(true);
+      }
+      var dimensions = MediaValidation.validate(temp, kind);
+      switch (scanner.scan(temp)) {
+        case UNAVAILABLE -> throw MediaProblem.unavailable();
+        case INFECTED ->
+            throw new MediaProblem(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "MALWARE_DETECTED",
+                "The file was rejected by scanning.");
+        case CLEAN -> {}
+      }
+      var bytes =
+          new MediaFiles.Stored(total, HexFormat.of().formatHex(digest.digest()), dimensions);
+      return transactions.execute(
+          status -> {
+            recheckLockedEditor.run();
+            return files.promote(id, actor, letterId, bytes);
+          });
+    } catch (IOException e) {
+      MediaProblem error = MediaProblem.storageUnavailable();
+      if (reserved) failed(id, error);
+      throw error;
+    } catch (RuntimeException error) {
+      if (reserved) failed(id, error);
+      throw error;
+    } finally {
+      files.end(id);
+      release(actor);
+    }
+  }
+
+  private void failed(UUID id, RuntimeException original) {
+    try {
+      files.fail(
+          id,
+          original instanceof MediaProblem problem
+              ? problem.code
+              : original.getClass().getSimpleName());
+    } catch (RuntimeException failure) {
+      original.addSuppressed(failure); // The STAGING reservation still gives cleanup a deadline.
+    }
+  }
+
+  private synchronized void admit(UUID actor) {
+    long now = System.nanoTime();
+    if (now - windowStarted >= java.util.concurrent.TimeUnit.MINUTES.toNanos(1)) {
+      requests.clear();
+      globalRequests = 0;
+      windowStarted = now;
+    }
+    if (globalRequests >= 60
+        || requests.getOrDefault(actor, 0) >= 6
+        || processing.size() >= 2
+        || processing.contains(actor))
+      throw new MediaProblem(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "Try again later.");
+    processing.add(actor);
+    requests.merge(actor, 1, Integer::sum);
+    globalRequests++;
+  }
+
+  private synchronized void release(UUID actor) {
+    processing.remove(actor);
+  }
+
+  private static MessageDigest sha256() {
+    try {
+      return MessageDigest.getInstance("SHA-256");
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  static String displayName(String filename, MediaValidation.Kind kind) {
+    String name = filename == null ? "" : filename;
+    name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+    name = name.replaceAll("[^a-zA-Z0-9 _.-]", "_").strip();
+    return name.isBlank() || name.equals(".") || name.equals("..")
+        ? "attachment." + kind.name().toLowerCase(java.util.Locale.ROOT)
+        : name.substring(0, Math.min(120, name.length()));
+  }
+}

@@ -33,3 +33,15 @@ Scope uses an occupant's current unit. A vacancy uses the most recent recorded a
 Deferred test sources cover tree validation, current-occupant grant protection, protected-account scope, creation and audit, route ancestry, stale rename, reactivation, drain, overlapping pauses, scoped leaf addition and swaps.
 
 Verification is limited to clean Java and test-source compilation, Spotless, and static route and diff checks. Test execution, server startup, database migrations and scanner startup are deferred. No Phase 03 migration was required.
+
+## Phase 04 — Letter drafts, revisions and private media
+
+Implemented the nine assigned method/path pairs for draft creation, list, detail and complete versioned save, as well as staged upload, preview and cancellation and contextual current and historical attachment delivery. The historical attachment route returns 404 for Phase 04. Current Letter and attachment reads cover authored drafts only. Letter ownership, content and ordered file references are independent of workflow. Revision services write immutable snapshots inside an orchestration transaction and reuse the latest revision for unchanged content.
+
+The six baseline Letter and media tables remain in use. V3 allows a STAGING reservation before file I/O, enforces complete READY metadata, and adds a reconciliation deadline and index. Draft/reference writes acquire the authorization guard, Letter lock and sorted file locks. Validation and ClamAV I/O run outside database transactions. READY publication requires a second live authorization/version check and successful atomic file promotion. Cleanup is bounded and preserves every draft or historical reference. See [technical media limits and failure handling](MEDIA.md) and the [Letter API workflow](../api/LETTERS.md).
+
+Default limits are 10 MiB per JPEG/PNG, 25 MiB per PDF, 10 attachments, 50 MiB aggregate, a 26 MiB multipart cap and a 20-second scan deadline. The initial PDF policy accepts single-table, non-incremental PDFs within the documented structural and page bounds. Dev scanning defaults to disabled and actual uploads fail closed while it is disabled or unavailable. Demo and prod require scanning.
+
+Deferred tests cover draft ownership, version and attachment scope, protected streaming, media validation limits, scanner rejection and protocol, cancellation, post-move database rollback/reconciliation, and historical retention. Java 25 main and test-source compilation, Spotless and static route/diff checks passed. No tests, migrations, service startup, scanner startup, scanner probe, actual scans or API smoke were run.
+
+Phase 05 owns submitted Letter reading, reviewer editor authorization, submit and review orchestration, copy/correction, and history. Phase 07 owns runtime verification and real scanner smoke.
