@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Profile } from '../api/types'
 import { isMockMode } from '../api/client'
+import { Button, State } from '../components/ui'
 import { clearToasts } from '../components/toastStore'
 import { queryClient } from '../api/queryClient'
 import { login, logout, restoreSession, subscribeSession } from './session'
@@ -17,13 +18,14 @@ const AuthContext = createContext<AuthState | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [previewError, setPreviewError] = useState(false)
 
   useEffect(() => {
     let active = true
     if (import.meta.env.DEV && isMockMode) {
       void import('../dev/mockData').then(({ profile: previewProfile }) => {
         if (active) { setProfile(previewProfile); setLoading(false) }
-      }).catch(() => { if (active) setLoading(false) })
+      }).catch(() => { if (active) { setPreviewError(true); setLoading(false) } })
       return () => { active = false }
     }
     const unsubscribe = subscribeSession(value => {
@@ -44,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signOut() {
     if (!isMockMode) await logout()
   }
+  if (previewError) return <State title="Unable to load mock preview" action={<Button onClick={() => window.location.reload()}>Reload</Button>} />
   return <AuthContext.Provider value={{ profile, loading, signIn, signOut }}>{children}</AuthContext.Provider>
 }
 

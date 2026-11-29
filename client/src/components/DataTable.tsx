@@ -21,7 +21,7 @@ export function DataTable<T>({ columns, rows, rowKey, label, emptyMessage = 'No 
   pagination?: ComponentProps<typeof Pagination>
   busy?: boolean
 }) {
-  return <div className="min-w-0" aria-busy={busy || undefined}><div className="ui-table-wrap" role="region" aria-label={label} tabIndex={0}>
+  return <div className="min-w-0" aria-busy={busy || undefined}><div className="ui-table-wrap" data-updating={busy} role="region" aria-label={label} tabIndex={0}>
     <table className="ui-table">
       <caption className="sr-only">{label}</caption>
       <thead>
@@ -36,5 +36,5 @@ export function DataTable<T>({ columns, rows, rowKey, label, emptyMessage = 'No 
         {!rows.length && <tr><td colSpan={columns.length}><State title={emptyMessage} /></td></tr>}
       </tbody>
     </table>
-  </div>{pagination && <Pagination {...pagination} />}</div>
+  </div>{pagination && <Pagination {...pagination} disabled={busy || pagination.disabled} />}</div>
 }

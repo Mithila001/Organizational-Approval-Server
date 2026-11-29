@@ -4,7 +4,7 @@ import type { Employee, HrScope, Page, Permission, Role, Unit } from '../../api/
 export const identityApi = {
   units: (page = 0, size = 20) => api.get<Page<Unit>>('/units', { params: { page, size } }).then(r => r.data),
   roles: (page = 0, size = 20) => api.get<Page<Role>>('/roles', { params: { page, size } }).then(r => r.data),
-  users: (params: { page?: number; size?: number; search?: string; unitId?: string; roleId?: string; status?: string }) => api.get<Page<Employee>>('/users', { params }).then(r => r.data),
+  users: (params: { page?: number; size?: number; search?: string; unitId?: string; roleId?: string; status?: string }, signal?: AbortSignal) => api.get<Page<Employee>>('/users', { params, signal }).then(r => r.data),
   user: (id: string) => api.get<Employee>('/users/' + id).then(r => r.data),
   permissions: () => api.get<Permission[]>('/permissions').then(r => r.data),
   rolePermissions: (id: string) => api.get<string[]>('/roles/' + id + '/permissions').then(r => r.data),

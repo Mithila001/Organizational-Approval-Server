@@ -15,7 +15,7 @@ export function NotificationsPage() {
   const cache = useQueryClient()
   const [page, setPage] = useState(0)
   const [unread, setUnread] = useState(false)
-  const query = useQuery({ queryKey: ['notifications', page, unread], queryFn: () => api.get<Page<Notice>>('/me/notifications', { params: { page, unread: unread ? true : undefined } }).then(r => r.data) })
+  const query = useQuery({ queryKey: ['notifications', page, unread], refetchOnWindowFocus: true, queryFn: () => api.get<Page<Notice>>('/me/notifications', { params: { page, unread: unread ? true : undefined } }).then(r => r.data) })
   const mark = useMutation({ meta: { successMessage: 'Notification marked as read' }, mutationFn: (id: string) => api.post('/me/notifications/' + id + '/read'), onSuccess: () => cache.invalidateQueries({ queryKey: ['notifications'] }) })
   return <><PageHeader title="Notifications" actions={<Button variant={unread ? 'primary' : 'secondary'} onClick={() => { setUnread(value => !value); setPage(0) }}>{unread ? 'Show all' : 'Unread only'}</Button>} /><Panel>
     <QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>{query.data && <>

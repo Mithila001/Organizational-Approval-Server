@@ -3,7 +3,7 @@ import type { Page } from '../../api/types'
 import type { Acknowledgement, LetterContent, LetterDetail, LetterHistory, LetterState, LetterSummary, LetterView, RevisionDetail, RevisionSummary, StagedAttachment } from './types'
 
 export const letterApi = {
-  list: (params: { page: number; view: LetterView; state?: LetterState; search?: string; size?: number }) => api.get<Page<LetterSummary>>('/letters', { params }).then(r => r.data),
+  list: (params: { page: number; view: LetterView; state?: LetterState; search?: string; size?: number }, signal?: AbortSignal) => api.get<Page<LetterSummary>>('/letters', { params, signal }).then(r => r.data),
   detail: (id: string, signal?: AbortSignal) => api.get<LetterDetail>('/letters/' + id, { signal }).then(r => r.data),
   create: () => api.post<LetterDetail>('/letters', { title: '', body: '' }).then(r => r.data),
   save: (id: string, expectedVersion: number, content: LetterContent) => api.put<LetterDetail>('/letters/' + id + '/draft', { expectedVersion, ...content }).then(r => r.data),

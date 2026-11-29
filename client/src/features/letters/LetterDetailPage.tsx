@@ -13,7 +13,7 @@ import { formatDate } from '../../utils/format'
 import { Attachments } from './Attachments'
 import { letterApi } from './api'
 import { LetterHistoryPanel } from './LetterHistory'
-import { LetterStatus } from './LettersPage'
+import { LetterStatus } from './LetterStatus'
 import { LetterBody, RichTextEditor } from './RichTextEditor'
 import { hasBody, normalizeBodyForSave } from './richText'
 import type { Attachment, LetterContent, LetterDetail } from './types'
@@ -64,7 +64,7 @@ function Editor({ initial }: { initial: LetterDetail }) {
   }
   async function run(task: () => Promise<void>) {
     setBusy(true); setError(null)
-    try { await task() } catch (e) { setError(e) } finally { setBusy(false) }
+    try { await task() } catch (e) { setError(e); if (!dialog) toast.error('Action not completed', 'Review the error in the Letter editor.') } finally { setBusy(false) }
   }
   async function addUploads(selected: File[]) {
     if (!selected.length) return

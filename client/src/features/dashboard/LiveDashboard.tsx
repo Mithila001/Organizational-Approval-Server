@@ -3,20 +3,20 @@ import { ArrowRight, Building2, ClipboardCheck, FileText, ListChecks, ShieldChec
 import { Link } from 'react-router-dom'
 import { ButtonLink, PageHeader, Panel, PanelBody, PanelHeader } from '../../components/ui'
 import { QueryState } from '../../components/QueryState'
-import { NewLetterButton } from '../letters/LettersPage'
+import { NewLetterButton } from '../letters/NewLetterButton'
 import { useAuth } from '../../auth/AuthContext'
 import { workApi, workKinds } from '../work-queue/api'
 import type { WorkKind } from '../work-queue/api'
-import { LiveWorkTable } from '../work-queue/LiveQueue'
+import { LiveWorkTable } from '../work-queue/LiveWorkTable'
 
 const icons = { DRAFTS: FileText, REVIEWS: ClipboardCheck, ACKNOWLEDGEMENTS: ListChecks }
 function QueueSection({ kind, label }: { kind: WorkKind; label: string }) {
-  const query = useQuery({ queryKey: ['work-queue', kind, 'dashboard'], queryFn: () => workApi.list(kind, 0, 5) })
+  const query = useQuery({ queryKey: ['work-queue', kind, 'dashboard'], queryFn: () => workApi.list(kind, 0, 5), refetchOnWindowFocus: true })
   return <Panel><PanelHeader title={label} actions={<ButtonLink size="compact" variant="ghost" to={'/work-queue?kind=' + kind}>View queue <ArrowRight /></ButtonLink>} /><QueryState pending={query.isPending} error={query.error}>{query.data && <LiveWorkTable items={query.data.items} kind={kind} />}</QueryState></Panel>
 }
 export function LiveDashboard() {
   const { profile } = useAuth()
-  const counts = useQuery({ queryKey: ['work-queue', 'counts'], queryFn: workApi.counts })
+  const counts = useQuery({ queryKey: ['work-queue', 'counts'], queryFn: workApi.counts, refetchOnWindowFocus: true })
   const su = profile?.roleKey === 'SUPER_USER'
   return <>
     <PageHeader title="Dashboard" actions={<NewLetterButton />} />

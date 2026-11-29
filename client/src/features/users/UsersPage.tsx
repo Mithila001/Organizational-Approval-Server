@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { FilterBar } from '../../components/FilterBar'
@@ -15,7 +15,7 @@ export function UsersPage() {
   const { draft, applied, page, setPage, set, apply, reset } = filters
   const units = useQuery({ queryKey: ['units', 'options'], queryFn: () => allPages(identityApi.units), staleTime: 120_000 })
   const roles = useQuery({ queryKey: ['roles', 'options'], queryFn: () => allPages(identityApi.roles), staleTime: 120_000 })
-  const query = useQuery({ queryKey: ['users', page, applied], queryFn: () => identityApi.users({ page, search: applied.search.trim() || undefined, unitId: applied.unitId || undefined, status: applied.status || undefined, roleId: applied.roleId || undefined }) })
+  const query = useQuery({ queryKey: ['users', page, applied], placeholderData: keepPreviousData, queryFn: ({ signal }) => identityApi.users({ page, search: applied.search.trim() || undefined, unitId: applied.unitId || undefined, status: applied.status || undefined, roleId: applied.roleId || undefined }, signal) })
   return <>
     <PageHeader title="Users" actions={hasCapability(profile, 'user.manage') && <ButtonLink to="/users/new" variant="primary"><Plus />New User</ButtonLink>} />
     <Panel>
@@ -25,7 +25,7 @@ export function UsersPage() {
         advancedCount={Number(!!applied.status) + Number(!!applied.roleId)} onApply={apply} onReset={reset} />
       {(units.error || roles.error) && <p className="px-4 py-2 text-xs text-danger">Some filter options could not be loaded.</p>}
       <QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>
-        {query.data && <><DataTable pagination={{ ...query.data, onChange: setPage }} label="Users" rows={query.data.items} rowKey={u => u.id} columns={[
+        {query.data && <><DataTable busy={query.isFetching} pagination={{ ...query.data, onChange: setPage }} label="Users" rows={query.data.items} rowKey={u => u.id} columns={[
           { id: 'name', label: 'Name', render: u => <Link to={'/users/' + u.id} className="font-medium text-primary hover:underline">{u.displayName}</Link> },
           { id: 'username', label: 'Username', render: u => u.username },
           { id: 'role', label: 'Role', render: u => u.roleName },
