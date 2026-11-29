@@ -64,6 +64,7 @@ public class ApiErrors {
 
   @ExceptionHandler({
     MethodArgumentNotValidException.class,
+    org.springframework.web.method.annotation.HandlerMethodValidationException.class,
     org.springframework.web.bind.MissingServletRequestParameterException.class,
     MethodArgumentTypeMismatchException.class,
     HttpMessageNotReadableException.class

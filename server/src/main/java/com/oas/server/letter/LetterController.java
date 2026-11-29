@@ -45,7 +45,9 @@ class LetterController {
       @NotNull @Size(max = 100_000) String body,
       @NotNull List<@NotNull UUID> attachmentIds) {}
 
-  record UploadForm(@Schema(type = "string", format = "binary") MultipartFile file) {}
+  record UploadForm(
+      @Schema(type = "string", format = "binary", requiredMode = Schema.RequiredMode.REQUIRED)
+          MultipartFile file) {}
 
   private final LetterService letters;
   private final LetterUploads uploads;
@@ -72,7 +74,9 @@ class LetterController {
       @AuthenticationPrincipal Jwt jwt,
       @RequestParam(defaultValue = "accessible") LetterService.View view,
       @RequestParam(required = false) LetterService.State state,
-      @RequestParam(required = false) String search,
+      @io.swagger.v3.oas.annotations.Parameter(schema = @Schema(maxLength = 250))
+          @RequestParam(required = false)
+          String search,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "" + PageParameters.DEFAULT_SIZE) int size) {
     return letters.list(actor(jwt), view, state, search, page, size);

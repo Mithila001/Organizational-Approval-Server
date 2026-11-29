@@ -35,6 +35,14 @@ public class SecurityConfiguration {
   @Bean
   SecurityFilterChain security(HttpSecurity http, LiveAccountFilter liveAccountFilter)
       throws Exception {
+    var bearer =
+        new org.springframework.security.oauth2.server.resource.web
+            .BearerTokenAuthenticationEntryPoint();
+    org.springframework.security.web.AuthenticationEntryPoint unauthorized =
+        (request, response, exception) -> {
+          bearer.commence(request, response, exception);
+          writeError(response, 401, "AUTH_REQUIRED", (String) request.getAttribute("requestId"));
+        };
     return http.cors(org.springframework.security.config.Customizer.withDefaults())
         .csrf(
             csrf ->
@@ -62,7 +70,10 @@ public class SecurityConfiguration {
                     .anyRequest()
                     .authenticated())
         .oauth2ResourceServer(
-            resource -> resource.jwt(org.springframework.security.config.Customizer.withDefaults()))
+            resource ->
+                resource
+                    .authenticationEntryPoint(unauthorized)
+                    .jwt(org.springframework.security.config.Customizer.withDefaults()))
         .addFilterAfter(
             liveAccountFilter,
             org.springframework.security.oauth2.server.resource.web.authentication
@@ -70,13 +81,7 @@ public class SecurityConfiguration {
         .exceptionHandling(
             errors ->
                 errors
-                    .authenticationEntryPoint(
-                        (request, response, exception) ->
-                            writeError(
-                                response,
-                                401,
-                                "AUTH_REQUIRED",
-                                (String) request.getAttribute("requestId")))
+                    .authenticationEntryPoint(unauthorized)
                     .accessDeniedHandler(
                         (request, response, exception) ->
                             writeError(

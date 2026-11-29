@@ -35,7 +35,7 @@ public class AuthenticationService {
       String unitName,
       boolean mustChangePassword,
       java.util.List<String> capabilities,
-      java.util.List<Map<String, Object>> memberships) {}
+      java.util.List<WorkflowMembershipReader.Membership> memberships) {}
 
   private record User(
       UUID id, String hash, int credentialVersion, boolean mustChange, String status) {}

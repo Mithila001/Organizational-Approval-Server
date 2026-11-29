@@ -1,11 +1,11 @@
 package com.oas.server.security;
 
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import java.util.Map;
 import org.springframework.core.env.Environment;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -41,11 +41,13 @@ public class AuthController {
     this.environment = environment;
   }
 
+  public record CsrfResponse(String token) {}
+
   @GetMapping("/csrf")
-  ResponseEntity<Map<String, String>> csrf(CsrfToken token) {
+  ResponseEntity<CsrfResponse> csrf(@Parameter(hidden = true) CsrfToken token) {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
-        .body(Map.of("token", token.getToken()));
+        .body(new CsrfResponse(token.getToken()));
   }
 
   @PostMapping("/login")

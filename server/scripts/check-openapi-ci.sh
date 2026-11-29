@@ -61,11 +61,29 @@ login() {
     "$base/api/v1/auth/login" | python -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])'
 }
 
+expect_problem() {
+  local status=$1 code=$2 actual
+  shift 2
+  actual=$(curl -sS --max-time 10 -o "$temp/problem.json" -w '%{http_code} %{content_type}' "$@")
+  if [[ "$actual" != "$status application/problem+json"* ]]; then
+    echo "Expected HTTP $status Problem Details, received $actual" >&2
+    exit 1
+  fi
+  python -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["status"] == int(sys.argv[2]) and p["code"] == sys.argv[3] and p.get("requestId"), (p.get("status"), p.get("code"))' "$temp/problem.json" "$status" "$code"
+}
+
+expect_problem 401 AUTH_REQUIRED "$base/v3/api-docs"
+expect_problem 401 AUTH_REQUIRED -H 'Authorization: Bearer invalid-jwt' "$base/api/v1/auth/me"
+expect_problem 403 FORBIDDEN -X POST "$base/api/v1/auth/logout"
 token=$(login "$bootstrap")
+expect_problem 403 PASSWORD_CHANGE_REQUIRED -H "Authorization: Bearer $token" "$base/v3/api-docs"
 curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
   --data "$(printf '{"currentPassword":"%s","newPassword":"%s"}' "$bootstrap" "$changed")" \
   "$base/api/v1/auth/change-password"
+expect_problem 401 AUTH_REQUIRED -H "Authorization: Bearer $token" "$base/api/v1/auth/me"
 token=$(login "$changed")
+expect_problem 400 INVALID_REQUEST -H "Authorization: Bearer $token" "$base/api/v1/users?search=$(printf '%0130d' 0)"
+expect_problem 404 RESOURCE_NOT_FOUND -H "Authorization: Bearer $token" "$base/api/v1/letters/00000000-0000-0000-0000-000000000001"
 curl -fsS -H "Authorization: Bearer $token" "$base/v3/api-docs" >"$temp/openapi.json"
 python scripts/verify_routes.py "$temp/openapi.json"
 normalize() {

@@ -56,10 +56,10 @@ public class LetterLifecycle {
     var workflow = workflows.lockForExecution(workflowId);
     var membership =
         memberships.activeMemberships(actor.id()).stream()
-            .filter(row -> workflowId.equals(row.get("workflowId")))
+            .filter(row -> workflowId.equals(row.workflowId()))
             .findFirst()
             .orElseThrow(MediaProblem::missing);
-    var route = memberships.routeToRoot(workflow.versionId(), (UUID) membership.get("nodeId"));
+    var route = memberships.routeToRoot(workflow.versionId(), membership.nodeId());
     if (route.isEmpty() || !actor.id().equals(route.getFirst().occupantUserId()))
       throw MediaProblem.missing();
     if (!workflow.mode().equals("OPEN"))

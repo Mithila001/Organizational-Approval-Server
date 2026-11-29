@@ -61,7 +61,7 @@ if len(sys.argv) > 1:
             responses = operation["responses"]
             if not any(status.startswith("2") for status in responses):
                 sys.exit(f"Missing success response: {method.upper()} {route}")
-            if operation.get("security"):
+            if any("bearerAuth" in requirement for requirement in operation.get("security", [])):
                 for status in ("401", "403"):
                     content = responses.get(status, {}).get("content", {})
                     if "application/problem+json" not in content:
@@ -70,6 +70,25 @@ if len(sys.argv) > 1:
                 for status, response in responses.items():
                     if status.startswith(("4", "5")) and "application/problem+json" not in response.get("content", {}):
                         sys.exit(f"Invalid {status} error content: {method.upper()} {route}")
+    csrf = spec["paths"]["/api/v1/auth/csrf"]["get"]
+    if csrf.get("parameters"):
+        sys.exit("CSRF endpoint must not declare a token query parameter")
+    for route in ("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout"):
+        if not any("csrfHeader" in requirement for requirement in spec["paths"][route]["post"].get("security", [])):
+            sys.exit(f"Missing CSRF requirement for {route}")
+    if "refreshCookie" not in spec["paths"]["/api/v1/auth/refresh"]["post"]["security"][0]:
+        sys.exit("Missing refresh cookie requirement")
+    for name, fields in (("CsrfResponse", {"token"}), ("HealthStatus", {"status"}),
+                         ("Membership", {"workflowId", "nodeId", "requiredRole"})):
+        if set(spec["components"]["schemas"][name]["properties"]) != fields:
+            sys.exit(f"Incorrect fields in {name}")
+    for item in spec["paths"].values():
+        for operation in item.values():
+            for parameter in operation.get("parameters", []):
+                if parameter["name"] == "page" and parameter["schema"].get("minimum") != 0:
+                    sys.exit("Incorrect page minimum")
+                if parameter["name"] == "size" and (parameter["schema"].get("minimum"), parameter["schema"].get("maximum")) != (1, 100):
+                    sys.exit("Incorrect page size bounds")
     for route, schema in (("/api/v1/letters", "CreateLetter"), ("/api/v1/workflows", "CreateWorkflow")):
         actual_ref = spec["paths"][route]["post"]["requestBody"]["content"]["application/json"]["schema"].get("$ref")
         if actual_ref != f"#/components/schemas/{schema}":

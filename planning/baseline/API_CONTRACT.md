@@ -1,5 +1,7 @@
 # Hierarchical Approval System — API contract
 
+> **Temporary policy amendment, 29 November 2026.** The owner approved validation-only uploads in dev and demo when scanning is disabled. These uploads are not malware-scanned and are limited to trusted development/demo data. Production must enable a real scanner. An enabled scanner that is unavailable or fails rejects uploads and makes readiness DOWN. This amendment supersedes conflicting scanner requirements below while in effect. Real-scanner deployment verification remains required. See `server/docs/project/MEDIA.md` and `server/docs/project/PHASE_07_ACCEPTANCE.md`.
+
 **Version:** 0.1 · Design, 29 November 2026  
 **Audience:** React client developers, API consumers and server implementers.  
 **Companion:** `approval-server-database-design.md`  

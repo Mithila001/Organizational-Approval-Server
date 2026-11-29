@@ -1,5 +1,7 @@
 # Implementation status
 
+**Phase 07 follow-up, 29 November 2026.** GitHub Actions run 46275020278 passed for commit `df5d28d`. The runtime OpenAPI export and local drift check passed after security and schema corrections. The scanner policy amendment is recorded in the original planning documents. Frontend integration can use the current API while remaining contract and scenario review continues. Production deployment acceptance, real ClamAV, image deployment and restart persistence remain unverified. See [Phase 07 acceptance](PHASE_07_ACCEPTANCE.md) for coverage and limitations.
+
 ## Phase 07 — verification in progress; acceptance not granted
 
 Owner-approved temporary change: dev and demo accept files after the existing strict format and active-content validation without malware scanning when `OAS_SCANNER_ENABLED=false`. This is not an antivirus substitute. Production still requires a real scanner, and enabled scanner errors fail closed. The demo Compose profile no longer starts ClamAV. After this change, the full offline suite passed 13 Surefire and 13 Failsafe tests without failures or skips. Native HTTP checks also confirmed unauthenticated profile and API-doc access return 401 and logout without CSRF returns 403. The actual OpenAPI export was refreshed and its 82 method/path pairs checked; success responses, common Problem Details and security errors are now included, while operation-specific contract review remains incomplete.

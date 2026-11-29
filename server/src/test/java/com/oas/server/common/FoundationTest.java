@@ -25,7 +25,7 @@ class FoundationTest {
     when(endpoint.health()).thenReturn(internal);
     var response = new HealthController(endpoint).health();
     assertEquals(503, response.getStatusCode().value());
-    assertEquals(java.util.Map.of("status", "DOWN"), response.getBody());
+    assertEquals(new HealthController.HealthStatus("DOWN"), response.getBody());
     assertEquals("no-store", response.getHeaders().getCacheControl());
   }
 
@@ -90,6 +90,14 @@ class FoundationTest {
             .getStatus()
             .getCode());
     environment.setActiveProfiles("prod");
+    assertThrows(
+        IllegalStateException.class,
+        () -> new FoundationHealth(db, environment, config, new ScannerConnection(config)));
+    environment.setActiveProfiles("dev", "prod");
+    assertThrows(
+        IllegalStateException.class,
+        () -> new FoundationHealth(db, environment, config, new ScannerConnection(config)));
+    environment.setActiveProfiles("dev", "demo");
     assertThrows(
         IllegalStateException.class,
         () -> new FoundationHealth(db, environment, config, new ScannerConnection(config)));

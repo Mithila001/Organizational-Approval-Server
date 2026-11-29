@@ -1,5 +1,7 @@
 # Phase 07 — Final integration testing, corrections and server acceptance
 
+> **Temporary policy amendment, 29 November 2026.** The owner approved validation-only uploads in dev and demo when scanning is disabled. These uploads are not malware-scanned and are limited to trusted development/demo data. Production must enable a real scanner. An enabled scanner that is unavailable or fails rejects uploads and makes readiness DOWN. This amendment supersedes conflicting scanner requirements below while in effect. Real-scanner deployment verification remains required. See `server/docs/project/MEDIA.md` and `server/docs/project/PHASE_07_ACCEPTANCE.md`.
+
 **Prerequisite:** Phases 01–06 complete and static checks passed. Owner explicitly authorizes this phase. Read `MASTER_PLAN.md`, prior status, all relevant baseline sections and endpoint map. This is the single consolidated runtime verification phase, not a new feature phase. No frontend implementation.
 
 ## Objective

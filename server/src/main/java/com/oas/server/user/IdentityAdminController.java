@@ -250,7 +250,12 @@ public class IdentityAdminController {
       @RequestParam(defaultValue = "20") int size,
       @RequestParam(required = false) UUID unitId,
       @RequestParam(required = false) UUID roleId,
-      @RequestParam(required = false) String status,
+      @io.swagger.v3.oas.annotations.Parameter(
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(
+                      allowableValues = {"ACTIVE", "DISABLED"}))
+          @RequestParam(required = false)
+          String status,
       @RequestParam(required = false) @Size(max = 128) String search) {
     validatePage(page, size);
     if (status != null && !status.equals("ACTIVE") && !status.equals("DISABLED"))

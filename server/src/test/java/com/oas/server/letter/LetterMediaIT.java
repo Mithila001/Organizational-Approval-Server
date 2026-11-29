@@ -260,8 +260,20 @@ class LetterMediaIT {
     when(fixture.scanner.scan(any()))
         .thenAnswer(
             invocation -> {
-              fixture.letters.save(
-                  fixture.author, draft.id(), 0, new Content("Changed", "", List.of()));
+              assertFalse(
+                  org.springframework.transaction.support.TransactionSynchronizationManager
+                      .isActualTransactionActive());
+              try (var writer = Executors.newSingleThreadExecutor()) {
+                writer
+                    .submit(
+                        () ->
+                            fixture.letters.save(
+                                fixture.author,
+                                draft.id(),
+                                0,
+                                new Content("Changed", "", List.of())))
+                    .get(5, TimeUnit.SECONDS);
+              }
               return ScannerConnection.Verdict.CLEAN;
             });
     assertEquals(
@@ -528,7 +540,17 @@ class LetterMediaIT {
                 () ->
                     f.workflows.activate(
                         admin, workflow, f.version(workflow), "Replace structure", replacement)));
-    f.staffing.retire(admin, workflow, origin, f.version(workflow), "Retire completed origin");
+    UUID task =
+        f.tx(() -> f.lifecycle.acknowledgements(f.author, false, 0, 20)).items().getFirst().id();
+    f.race(
+        () -> {
+          f.staffing.retire(
+              admin, workflow, origin, f.version(workflow), "Retire completed origin");
+          return null;
+        },
+        () -> f.lifecycle.complete(f.author, task),
+        org.springframework.dao.EmptyResultDataAccessException.class);
+    assertEquals(0, f.tx(() -> f.lifecycle.acknowledgements(f.author, true, 0, 20)).totalItems());
     var firstHistory = f.tx(() -> f.lifecycle.history(f.author, first.id()));
     assertTrue(
         firstHistory.acknowledgements().stream()

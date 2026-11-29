@@ -19,6 +19,21 @@ public class ServerApplication {
   org.springdoc.core.customizers.OpenApiCustomizer problemResponses() {
     return api -> {
       api.getComponents()
+          .addSecuritySchemes(
+              "csrfHeader",
+              new io.swagger.v3.oas.models.security.SecurityScheme()
+                  .type(io.swagger.v3.oas.models.security.SecurityScheme.Type.APIKEY)
+                  .in(io.swagger.v3.oas.models.security.SecurityScheme.In.HEADER)
+                  .name("X-XSRF-TOKEN")
+                  .description(
+                      "Token returned by GET /auth/csrf. Send its matching XSRF-TOKEN cookie."))
+          .addSecuritySchemes(
+              "refreshCookie",
+              new io.swagger.v3.oas.models.security.SecurityScheme()
+                  .type(io.swagger.v3.oas.models.security.SecurityScheme.Type.APIKEY)
+                  .in(io.swagger.v3.oas.models.security.SecurityScheme.In.COOKIE)
+                  .name("oas_refresh"));
+      api.getComponents()
           .getSchemas()
           .putAll(
               io.swagger.v3.core.converter.ModelConverters.getInstance()
@@ -26,9 +41,50 @@ public class ServerApplication {
       api.getPaths()
           .forEach(
               (path, item) ->
-                  item.readOperations()
+                  item.readOperationsMap()
                       .forEach(
-                          operation -> {
+                          (method, operation) -> {
+                            var responses = operation.getResponses();
+                            if (operation.getParameters() != null)
+                              for (var parameter : operation.getParameters()) {
+                                if ("page".equals(parameter.getName()))
+                                  parameter.getSchema().setMinimum(java.math.BigDecimal.ZERO);
+                                if ("size".equals(parameter.getName())) {
+                                  parameter.getSchema().setMinimum(java.math.BigDecimal.ONE);
+                                  parameter
+                                      .getSchema()
+                                      .setMaximum(java.math.BigDecimal.valueOf(100));
+                                }
+                              }
+                            if (path.contains("{")
+                                || java.util.Set.of(
+                                            "/api/v1/users",
+                                            "/api/v1/workflows",
+                                            "/api/v1/workflow-occupant-swaps")
+                                        .contains(path)
+                                    && method == io.swagger.v3.oas.models.PathItem.HttpMethod.POST)
+                              responses.putIfAbsent(
+                                  "404", problem("Resource not found or not visible"));
+                            if (method != io.swagger.v3.oas.models.PathItem.HttpMethod.GET)
+                              responses.putIfAbsent(
+                                  "409",
+                                  problem(
+                                      "Resource state changed or operation conflicts with current data"));
+                            if (operation.getRequestBody() != null)
+                              responses.putIfAbsent(
+                                  "415", problem("Unsupported request media type"));
+                            if (path.contains("/attachments/")
+                                || (path.endsWith("/uploads/{fileId}")
+                                    && method == io.swagger.v3.oas.models.PathItem.HttpMethod.GET))
+                              responses.putIfAbsent("503", problem("Media storage unavailable"));
+                            responses.forEach(
+                                (status, response) -> {
+                                  var content = response.getContent();
+                                  if ((status.startsWith("2") || path.equals("/api/v1/health"))
+                                      && content != null
+                                      && content.containsKey("*/*"))
+                                    content.addMediaType("application/json", content.remove("*/*"));
+                                });
                             if (operation.getRequestBody() != null
                                 || (operation.getParameters() != null
                                     && !operation.getParameters().isEmpty()))
@@ -59,12 +115,18 @@ public class ServerApplication {
                                   .getResponses()
                                   .putIfAbsent("429", problem("Rate limit exceeded"));
                             }
-                            if (path.equals("/api/v1/auth/login")
-                                || path.equals("/api/v1/auth/refresh")
-                                || path.equals("/api/v1/auth/logout"))
-                              operation
-                                  .getResponses()
-                                  .putIfAbsent("403", problem("CSRF validation failed"));
+                            if (java.util.Set.of(
+                                    "/api/v1/auth/login",
+                                    "/api/v1/auth/refresh",
+                                    "/api/v1/auth/logout")
+                                .contains(path)) {
+                              var requirement =
+                                  new io.swagger.v3.oas.models.security.SecurityRequirement()
+                                      .addList("csrfHeader");
+                              if (path.endsWith("/refresh")) requirement.addList("refreshCookie");
+                              operation.addSecurityItem(requirement);
+                              responses.putIfAbsent("403", problem("CSRF validation failed"));
+                            }
                             if (!path.equals("/api/v1/health"))
                               operation
                                   .getResponses()

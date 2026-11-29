@@ -1,5 +1,7 @@
 # Phase 01 — Backend foundation and database baseline
 
+> **Temporary policy amendment, 29 November 2026.** The owner approved validation-only uploads in dev and demo when scanning is disabled. These uploads are not malware-scanned and are limited to trusted development/demo data. Production must enable a real scanner. An enabled scanner that is unavailable or fails rejects uploads and makes readiness DOWN. This amendment supersedes conflicting scanner requirements below while in effect. Real-scanner deployment verification remains required. See `server/docs/project/MEDIA.md` and `server/docs/project/PHASE_07_ACCEPTANCE.md`.
+
 **Prerequisite:** Owner completed base setup; generated Maven server at `server/`. Read the owner's ignored root `DEV_LOCAL.txt` (if supplied) for local configuration, and preserve existing root Compose/.env configuration. Owner's dev PostgreSQL 18.4 container is healthy on `127.0.0.1:5433`; verify application role/database and credentials before running the smoke. No business controllers yet. Read `MASTER_PLAN.md`, database design §§1–5, API contract §§1–2. Implement only this phase.
 
 ## Objective
