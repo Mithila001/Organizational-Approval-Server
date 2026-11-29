@@ -72,14 +72,16 @@ function UserEditor({ user }: { user: Employee }) {
   const cache = useQueryClient()
   const { units, roles } = useOptions()
   const [name, setName] = useState(user.displayName)
+  const [editVersion, setEditVersion] = useState(user.version)
+  const [opVersion, setOpVersion] = useState(user.version)
   const [op, setOp] = useState<Operation | null>(null)
   const [value, setValue] = useState('')
   const targetHr = units.data?.find(u => u.id === user.unitId)?.isHr === true
   const manage = hasCapability(profile, 'user.manage')
   const transfer = hasCapability(profile, 'user.transfer')
-  const update = useMutation({ mutationFn: () => api.patch('/users/' + user.id, { displayName: name, expectedVersion: user.version }), onSuccess: () => cache.invalidateQueries({ queryKey: ['users'] }) })
+  const update = useMutation({ mutationFn: () => api.patch<Employee>('/users/' + user.id, { displayName: name, expectedVersion: editVersion }).then(r => r.data), onSuccess: async updated => { setName(updated.displayName); setEditVersion(updated.version); await cache.invalidateQueries({ queryKey: ['users'] }) } })
   const history = useMutation({ mutationFn: (enabled: boolean) => api.put('/users/' + user.id + '/historical-reading', { enabled }) })
-  function start(operation: Operation) { setValue(''); setOp(operation) }
+  function start(operation: Operation) { setValue(''); setOpVersion(user.version); setOp(operation) }
   const labels: Record<Operation, string> = { 'change-role': 'Change role', 'transfer-unit': 'Transfer unit', disable: 'Disable account', enable: 'Enable account', 'reset-password': 'Reset password' }
   return <>
     <div className="grid gap-4 xl:grid-cols-2">
@@ -87,7 +89,7 @@ function UserEditor({ user }: { user: Employee }) {
         <Input label="Username" value={user.username} readOnly /><Input label="Display name" value={name} onChange={e => setName(e.target.value)} disabled={!manage} />
         <Input label="Role" value={user.roleName} readOnly /><Input label="Unit" value={user.unitName} readOnly />
         <div className="md:col-span-2 flex flex-wrap gap-2"><StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>{user.status}</StatusBadge>{user.mustChange && <StatusBadge tone="warning">Password change required</StatusBadge>}</div>
-        {manage && <div className="md:col-span-2"><Button variant="primary" disabled={update.isPending || name === user.displayName || !name.trim()} onClick={() => update.mutate()}>Save profile</Button><ErrorMessage error={update.error} /></div>}
+        {manage && <div className="md:col-span-2"><Button variant="primary" disabled={update.isPending || name === user.displayName || !name.trim() || editVersion !== user.version} onClick={() => update.mutate()}>Save profile</Button>{editVersion !== user.version && <Button className="ml-2" onClick={() => { setName(user.displayName); setEditVersion(user.version) }}>Reload profile</Button>}<ErrorMessage error={update.error} /></div>}
       </div></Panel>
       <Panel className="p-4"><h2 className="mb-3 font-semibold">Account actions</h2><div className="flex flex-wrap gap-2">
         {manage && user.roleKey !== 'SUPER_USER' && <Button onClick={() => start('change-role')}>Change role</Button>}
@@ -100,7 +102,7 @@ function UserEditor({ user }: { user: Employee }) {
     </div>
     {op && <ReasonDialog title={labels[op]} danger={op === 'disable'} onClose={() => setOp(null)} onSubmit={async reason => {
       const body: Record<string, unknown> = { reason }
-      if (op !== 'reset-password') body.expectedVersion = user.version
+      if (op !== 'reset-password') body.expectedVersion = opVersion
       if (op === 'change-role') { if (!value) throw new Error('Select a role.'); body.roleId = value }
       if (op === 'transfer-unit') { if (!value) throw new Error('Select a unit.'); body.unitId = value }
       if (op === 'reset-password') { if (value.length < 12 || value.length > 128) throw new Error('Password must contain 12–128 characters.'); body.temporaryPassword = value }

@@ -18,9 +18,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
-    const unsubscribe = subscribeSession(() => {
-      queryClient.clear()
-      if (active) setProfile(null)
+    const unsubscribe = subscribeSession(value => {
+      if (value === null) queryClient.clear()
+      if (active) setProfile(value)
     })
     void restoreSession().then(value => {
       if (active) { setProfile(value); setLoading(false) }

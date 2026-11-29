@@ -4,19 +4,32 @@ import type { Profile } from '../api/types'
 interface TokenResponse { accessToken: string; expiresIn: number; mustChangePassword: boolean }
 let accessToken: string | null = null
 let expiresAt = 0
-let refreshPending: Promise<void> | null = null
+let refreshPending: Promise<Profile> | null = null
 let sessionEpoch = 0
 let profileId: string | null = null
-const listeners = new Set<() => void>()
+let knownGeneration: string | null = null
+const listeners = new Set<(profile: Profile | null) => void>()
 const lockName = 'oas-auth-session-v1'
-const marker = 'oas-session-present'
+const marker = 'oas-session-generation'
 
-// The marker is not a credential. Tokens are never stored on disk.
-function markSession(present: boolean) {
-  try { if (present) localStorage.setItem(marker, '1'); else localStorage.removeItem(marker) } catch { /* storage optional */ }
+// A random generation marker identifies a browser session change, not an identity or credential.
+function readGeneration(): string | null {
+  try { return localStorage.getItem(marker) } catch { return null }
 }
-function hasSessionMarker() {
-  try { return localStorage.getItem(marker) === '1' } catch { return false }
+function publishGeneration() {
+  try {
+    const value = crypto.randomUUID()
+    localStorage.setItem(marker, value)
+    knownGeneration = value
+  } catch { knownGeneration = null }
+}
+function removeOwnedGeneration() {
+  try {
+    if (knownGeneration && readGeneration() === knownGeneration) localStorage.removeItem(marker)
+  } catch { /* storage optional */ }
+}
+function generationMatches() {
+  return knownGeneration === null || readGeneration() === knownGeneration
 }
 function setToken(data: TokenResponse) {
   accessToken = data.accessToken
@@ -27,89 +40,121 @@ function clearSession(notify = true) {
   accessToken = null
   expiresAt = 0
   profileId = null
-  if (notify) listeners.forEach(listener => listener())
+  knownGeneration = null
+  if (notify) listeners.forEach(listener => listener(null))
 }
-export function subscribeSession(listener: () => void) {
+export function subscribeSession(listener: (profile: Profile | null) => void) {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
 window.addEventListener('storage', event => {
-  if (event.key === marker && event.newValue !== '1') clearSession()
+  if (event.key === marker && event.newValue !== knownGeneration && knownGeneration !== null) clearSession()
 })
 
 async function locked<T>(operation: () => Promise<T>): Promise<T> {
-  // Without a cross-tab lock, do not rotate the shared refresh cookie.
-  if (!navigator.locks) throw new Error('Authentication requires a secure browser context with Web Locks support.')
+  // The refresh cookie is shared between tabs. Never rotate it without a cross-tab lock.
+  if (!navigator.locks) throw new Error('Authentication requires HTTPS or localhost and a browser with Web Locks support.')
   return navigator.locks.request(lockName, operation)
 }
 async function csrfPost<T>(path: string, body?: object): Promise<T> {
   const { data } = await authTransport.get<{ token: string }>('/auth/csrf')
   return (await authTransport.post<T>(path, body, { headers: { 'X-XSRF-TOKEN': data.token } })).data
 }
-async function fetchProfile(): Promise<Profile> {
-  const { data } = await authTransport.get<Profile>('/auth/me', { headers: { Authorization: 'Bearer ' + accessToken } })
-  return data
+async function fetchProfile(token: string): Promise<Profile> {
+  return (await authTransport.get<Profile>('/auth/me', { headers: { Authorization: 'Bearer ' + token } })).data
 }
-async function refresh(): Promise<void> {
+function assertSession(epoch: number) {
+  if (epoch !== sessionEpoch || !generationMatches()) throw new Error('Session changed. Sign in again.')
+}
+async function refresh(): Promise<Profile> {
   if (refreshPending) return refreshPending
   const epoch = sessionEpoch
   refreshPending = locked(async () => {
-    if (epoch !== sessionEpoch) throw new Error('Session changed.')
+    assertSession(epoch)
     const token = await csrfPost<TokenResponse>('/auth/refresh')
-    if (epoch !== sessionEpoch) throw new Error('Session changed.')
-    setToken(token)
-    const profile = await fetchProfile()
+    assertSession(epoch)
+    const profile = await fetchProfile(token.accessToken)
+    assertSession(epoch)
     if (profileId && profile.id !== profileId) throw new Error('Account changed in another tab. Sign in again.')
+    setToken(token)
     profileId = profile.id
+    listeners.forEach(listener => listener(profile))
+    return profile
   }).catch(error => {
-    clearSession()
+    if (epoch === sessionEpoch) {
+      removeOwnedGeneration()
+      clearSession()
+    }
     throw error
   }).finally(() => { refreshPending = null })
   return refreshPending
 }
 
 export async function restoreSession(): Promise<Profile | null> {
-  if (!hasSessionMarker()) return null
-  try {
-    await refresh()
-    return await fetchProfile()
-  } catch { return null }
+  const generation = readGeneration()
+  if (!generation) return null
+  knownGeneration = generation
+  try { return await refresh() } catch { return null }
 }
 export async function login(username: string, password: string): Promise<Profile> {
   return locked(async () => {
     clearSession(false)
     const token = await csrfPost<TokenResponse>('/auth/login', { username, password })
-    setToken(token)
+    // Login replaced the shared cookie; invalidate other tabs before fetching the new profile.
+    publishGeneration()
     try {
-      const profile = await fetchProfile()
+      const profile = await fetchProfile(token.accessToken)
+      setToken(token)
       profileId = profile.id
-      markSession(true)
       return profile
     } catch (error) {
+      removeOwnedGeneration()
       clearSession()
       throw error
     }
   })
 }
 export async function logout() {
-  try { await locked(() => csrfPost('/auth/logout')) }
-  finally { markSession(false); clearSession() }
+  const epoch = sessionEpoch
+  try {
+    await locked(async () => {
+      if (epoch !== sessionEpoch || !generationMatches()) return
+      await csrfPost('/auth/logout')
+    })
+  } finally {
+    if (epoch === sessionEpoch) {
+      removeOwnedGeneration()
+      clearSession()
+    }
+  }
 }
 export async function changePassword(currentPassword: string, newPassword: string) {
-  await api.post('/auth/change-password', { currentPassword, newPassword })
-  markSession(false)
-  clearSession()
+  if (!accessToken) throw new Error('Sign in to continue.')
+  if (Date.now() >= expiresAt - 15_000) await refresh()
+  const epoch = sessionEpoch
+  await locked(async () => {
+    assertSession(epoch)
+    if (!accessToken) throw new Error('Sign in to continue.')
+    await authTransport.post('/auth/change-password', { currentPassword, newPassword }, { headers: { Authorization: 'Bearer ' + accessToken } })
+    removeOwnedGeneration()
+    clearSession()
+  })
 }
 
 api.interceptors.request.use(async config => {
   if (!accessToken) throw new Error('Sign in to continue.')
+  if (!generationMatches()) { clearSession(); throw new Error('Session changed. Sign in again.') }
   if (Date.now() >= expiresAt - 15_000) await refresh()
   if (!accessToken) throw new Error('Sign in to continue.')
   config.headers.set('Authorization', 'Bearer ' + accessToken)
   return config
 })
 api.interceptors.response.use(response => response, error => {
-  if (error?.response?.status === 401) clearSession()
-  // Never automatically replay a mutation.
+  // Do not let an old response invalidate a newer session.
+  if (error?.response?.status === 401 && accessToken && error.config?.headers?.Authorization === 'Bearer ' + accessToken) {
+    removeOwnedGeneration()
+    clearSession()
+  }
+  // Mutations are never automatically replayed.
   return Promise.reject(error)
 })

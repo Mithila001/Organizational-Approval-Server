@@ -32,7 +32,7 @@ function Gate({ keys = [], superOnly = false }: { keys?: string[]; superOnly?: b
 }
 function Account() {
   const { profile, signOut } = useAuth()
-  return <div className="grid max-w-xl gap-3"><h1 className="text-xl font-semibold">Account</h1><p>{profile?.displayName} · {profile?.roleName}</p><p className="text-muted">{profile?.username} · {profile?.unitName}</p><Link className="text-primary underline" to="/change-password">Change password</Link><button className="w-fit rounded border border-line px-3 py-2" onClick={() => void signOut().catch(() => undefined)}>Sign out</button></div>
+  return <div className="grid max-w-xl gap-3"><h1 className="text-xl font-semibold">Account</h1><p>{profile?.displayName} · {profile?.roleName}</p><p className="text-muted">{profile?.username} · {profile?.unitName}</p><Link className="text-primary underline" to="/change-password">Change password</Link><button className="w-fit rounded border border-line px-3 py-2" onClick={() => void signOut().catch(() => window.alert('Local sign-out completed, but server sign-out could not be confirmed.'))}>Sign out</button></div>
 }
 function AppRoutes({ theme }: { theme: ThemeControls }) {
   const { loading } = useAuth()

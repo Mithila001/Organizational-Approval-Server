@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useBeforeUnload, useNavigate, useParams } from 'react-router-dom'
 import { Button, Input, PageHeader, Panel, Select } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
 import { ErrorMessage, QueryState } from '../../components/QueryState'
@@ -48,6 +48,7 @@ function Editor({ initial }: { initial: LetterDetail }) {
   const ids = files.map(f => f.id)
   const content: LetterContent = { title, body, attachmentIds: ids }
   const dirty = title !== letter.title || body !== letter.body || ids.join(',') !== letter.attachments.map(f => f.id).join(',')
+  useBeforeUnload(event => { if (dirty) { event.preventDefault(); event.returnValue = '' } })
   const ready = !!title.trim() && hasBody(body) && title.length <= 250 && body.length <= 100000
   async function invalidate() {
     await Promise.all([cache.invalidateQueries({ queryKey: ['letters'] }), cache.invalidateQueries({ queryKey: ['work-queue'] }), cache.invalidateQueries({ queryKey: ['acknowledgements'] }), cache.invalidateQueries({ queryKey: ['eligible-workflows'] })])
@@ -108,7 +109,7 @@ function Editor({ initial }: { initial: LetterDetail }) {
           <p className="text-xs text-muted">Created {formatDate(letter.createdAt)}{dirty ? ' · Unsaved changes' : ''}</p>
           {editable ? <>
             <Input label="Title" value={title} maxLength={250} disabled={locked} onChange={e => setTitle(e.target.value)} />
-            <div className="grid gap-1"><span className="font-medium">Body</span><div className={locked ? 'pointer-events-none opacity-70' : ''}><RichTextEditor key={editorEpoch} initialBody={body} onChange={setBody} /></div>{body.length > 100000 && <p className="text-danger">Content exceeds 100,000 characters.</p>}</div>
+            <div className="grid gap-1"><span className="font-medium">Body</span><div className={locked ? 'pointer-events-none opacity-70' : ''}><RichTextEditor key={editorEpoch} initialBody={body} onChange={setBody} disabled={locked} /></div>{body.length > 100000 && <p className="text-danger">Content exceeds 100,000 characters.</p>}</div>
           </> : <LetterBody body={letter.body} />}
           <div className="border-t border-line pt-3"><Attachments letterId={letter.id} files={files} staged={staged} editable={allowed('UPLOAD')} busy={locked} onAdd={addUploads} onRemove={removeFile} /></div>
           <ErrorMessage error={error} />

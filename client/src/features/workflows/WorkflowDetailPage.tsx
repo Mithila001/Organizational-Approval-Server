@@ -44,13 +44,16 @@ function History({ id }: { id: string }) {
   </Panel>
 }
 
-function ActionDialog({ workflow, node, action, pauseId, onClose }: { workflow: WorkflowDetail; node?: WorkflowNode; action: Action; pauseId: string; onClose: () => void }) {
+function ActionDialog({ workflow: currentWorkflow, node: currentNode, action, pauseId, onClose }: { workflow: WorkflowDetail; node?: WorkflowNode; action: Action; pauseId: string; onClose: () => void }) {
   const cache = useQueryClient()
+  const [workflow] = useState(currentWorkflow)
+  const [node] = useState(currentNode)
   const [value, setValue] = useState(action === 'rename' ? workflow.name : '')
   const [role, setRole] = useState('')
   const [secondWorkflow, setSecondWorkflow] = useState(workflow.id)
   const [secondNodeId, setSecondNode] = useState('')
-  const [confirmed, setConfirmed] = useState(false)
+  const [confirmedImpact, setConfirmedImpact] = useState<{ version: number; affectedInstances: number } | null>(null)
+  const [secondAssignment, setSecondAssignment] = useState<{ workflowId: string; nodeId: string; expectedOccupantId: string; expectedVersion: number } | null>(null)
   const [nodes, setNodes] = useState<TreeInput[]>(() => workflow.nodes.filter(n => !n.retiredAt).map(n => ({ clientKey: n.nodeId, parentClientKey: n.parentNodeId, nodeId: n.nodeId, requiredRoleId: n.requiredRoleId, occupantUserId: n.occupantUserId ?? '' })))
   const staffing = action === 'replace' || action === 'leaf'
   const users = useQuery({ queryKey: ['users', 'options'], queryFn: () => allPages((page, size) => identityApi.users({ page, size, status: 'ACTIVE' })), enabled: staffing })
@@ -69,11 +72,10 @@ function ActionDialog({ workflow, node, action, pauseId, onClose }: { workflow: 
       case 'leaf': if (!node || !role || !value) throw new Error('Select a role and occupant.'); await api.post(url + '/nodes', { ...body, parentNodeId: node.nodeId, requiredRoleId: role, occupantUserId: value }); break
       case 'retire': if (!node) throw new Error('Select a node.'); await api.post(url + '/nodes/' + node.nodeId + '/retire', body); break
       case 'activate': if (!completeTree(nodes)) throw new Error('Provide a complete valid tree.'); await workflowApi.activate(workflow.id, workflow.version, reason, nodes); break
-      case 'terminate': if (!confirmed || !impact.data) throw new Error('Review and confirm the termination impact.'); await api.post(url + '/terminate', { expectedVersion: impact.data.version, reason, confirm: true }); break
+      case 'terminate': if (!confirmedImpact || !impact.data || confirmedImpact.version !== impact.data.version || confirmedImpact.affectedInstances !== impact.data.affectedInstances) throw new Error('Review and confirm the current termination impact.'); await api.post(url + '/terminate', { expectedVersion: confirmedImpact.version, reason, confirm: true }); break
       case 'swap': {
-        const other = target?.nodes.find(n => n.nodeId === secondNodeId)
-        if (!node?.occupantUserId || !target || !other?.occupantUserId || other.nodeId === node.nodeId) throw new Error('Select two occupied nodes.')
-        await api.post('/workflow-occupant-swaps', { first: { workflowId: workflow.id, nodeId: node.nodeId, expectedOccupantId: node.occupantUserId, expectedVersion: workflow.version }, second: { workflowId: target.id, nodeId: other.nodeId, expectedOccupantId: other.occupantUserId, expectedVersion: target.version }, reason }); break
+        if (!node?.occupantUserId || !secondAssignment || secondAssignment.nodeId === node.nodeId) throw new Error('Select two occupied nodes.')
+        await api.post('/workflow-occupant-swaps', { first: { workflowId: workflow.id, nodeId: node.nodeId, expectedOccupantId: node.occupantUserId, expectedVersion: workflow.version }, second: secondAssignment, reason }); break
       }
       default: await api.post(url + '/' + action, body)
     }
@@ -83,9 +85,9 @@ function ActionDialog({ workflow, node, action, pauseId, onClose }: { workflow: 
     {action === 'rename' && <Input label="Name" value={value} onChange={e => setValue(e.target.value)} />}
     {action === 'leaf' && <Select label="Required role" value={role} onChange={e => { setRole(e.target.value); setValue('') }}><option value="">Select role</option>{roles.data?.filter(r => r.active && r.key !== 'SUPER_USER').map(r => <option key={r.id} value={r.id}>{r.displayName}</option>)}</Select>}
     {staffing && <QueryState pending={users.isPending} error={users.error || roles.error}><Select label="Occupant" value={value} onChange={e => setValue(e.target.value)}><option value="">Select user</option>{users.data?.filter(u => !u.mustChange && u.roleId === (action === 'leaf' ? role : node?.requiredRoleId) && !workflow.nodes.some(n => !n.retiredAt && n.occupantUserId === u.id)).map(u => <option key={u.id} value={u.id}>{u.displayName} · {u.unitName}</option>)}</Select></QueryState>}
-    {action === 'swap' && <><Select label="Other workflow" value={secondWorkflow} onChange={e => { setSecondWorkflow(e.target.value); setSecondNode('') }}><option value={workflow.id}>{workflow.name}</option>{workflows.data?.filter(w => w.id !== workflow.id).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</Select><Select label="Other node" value={secondNodeId} onChange={e => setSecondNode(e.target.value)}><option value="">Select node</option>{target?.nodes.filter(n => !n.retiredAt && n.occupantUserId && n.nodeId !== node?.nodeId).map(n => <option key={n.nodeId} value={n.nodeId}>{n.requiredRoleNameAtAdd} · {n.occupantDisplayName}</option>)}</Select></>}
+    {action === 'swap' && <><Select label="Other workflow" value={secondWorkflow} onChange={e => { setSecondWorkflow(e.target.value); setSecondNode(''); setSecondAssignment(null) }}><option value={workflow.id}>{workflow.name}</option>{workflows.data?.filter(w => w.id !== workflow.id).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</Select><Select label="Other node" value={secondNodeId} onChange={e => { const id = e.target.value; setSecondNode(id); const other = target?.nodes.find(n => n.nodeId === id); setSecondAssignment(target && other?.occupantUserId ? { workflowId: target.id, nodeId: other.nodeId, expectedOccupantId: other.occupantUserId, expectedVersion: target.version } : null) }}><option value="">Select node</option>{target?.nodes.filter(n => !n.retiredAt && n.occupantUserId && n.nodeId !== node?.nodeId).map(n => <option key={n.nodeId} value={n.nodeId}>{n.requiredRoleNameAtAdd} · {n.occupantDisplayName}</option>)}</Select></>}
     {action === 'activate' && <TreeEditor nodes={nodes} onChange={setNodes} />}
-    {action === 'terminate' && <QueryState pending={impact.isPending} error={impact.error}><p className="text-danger">{impact.data?.affectedInstances} unfinished Letters may be permanently terminated.</p><label className="flex gap-2"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> I confirm emergency termination.</label></QueryState>}
+    {action === 'terminate' && <QueryState pending={impact.isPending} error={impact.error}><p className="text-danger">{impact.data?.affectedInstances} unfinished Letters may be permanently terminated.</p><label className="flex gap-2"><input type="checkbox" checked={!!confirmedImpact && confirmedImpact.version === impact.data?.version && confirmedImpact.affectedInstances === impact.data?.affectedInstances} onChange={e => setConfirmedImpact(e.target.checked && impact.data ? { ...impact.data } : null)} /> I confirm emergency termination.</label></QueryState>}
     {action === 'retire' && <p className="text-sm text-muted">Pending acknowledgements for this node may become no longer required. The server checks unfinished dependencies.</p>}
     {action === 'drain' && <p className="text-sm text-muted">Stops new submissions while existing Letters continue.</p>}
     {action === 'pauses' && <p className="text-sm text-muted">Stops submission and review progression. Acknowledgements remain available.</p>}

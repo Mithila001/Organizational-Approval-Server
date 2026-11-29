@@ -28,7 +28,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
         <Link to="/notifications" aria-label="Notifications" title="Notifications" className="grid h-8 w-8 place-items-center rounded-md hover:bg-hover"><Bell size={17} /></Link>
         <div className="mx-1 h-6 border-l border-line" />
         <Link to="/account" aria-label="Account" className="flex h-8 items-center gap-2 rounded-md px-2 hover:bg-hover"><UserRound size={17} /><span className="hidden max-w-40 truncate text-sm font-medium lg:inline">{profile?.displayName ?? 'Preview user'}</span></Link>
-        {onLogout && <IconButton label="Sign out" disabled={signingOut} onClick={async () => { setSigningOut(true); try { await onLogout() } catch { /* local session is cleared even if the server is unreachable */ } finally { setSigningOut(false) } }}><LogOut size={17} /></IconButton>}
+        {onLogout && <IconButton label="Sign out" disabled={signingOut} onClick={async () => { setSigningOut(true); try { await onLogout() } catch { window.alert('Local sign-out completed, but server sign-out could not be confirmed.') } finally { setSigningOut(false) } }}><LogOut size={17} /></IconButton>}
       </div>
     </header>
     <aside id="application-sidebar" className="app-sidebar flex flex-col border-r border-line bg-sidebar px-2 py-3">
