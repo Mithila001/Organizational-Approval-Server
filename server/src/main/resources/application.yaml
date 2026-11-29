@@ -1,3 +1,75 @@
 spring:
   application:
     name: server
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+      validation-timeout: 2000
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
+  task:
+    execution:
+      pool:
+        core-size: 2
+        max-size: 4
+        queue-capacity: 100
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,foundation,db
+logging:
+  file:
+    name: ${OAS_LOG_ROOT:storage/logs}/server.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 14
+      total-size-cap: 200MB
+  pattern:
+    correlation: '[requestId=%X{requestId}] '
+oas:
+  allowed-origins: ${OAS_ALLOWED_ORIGINS:}
+  scanner:
+    enabled: ${OAS_SCANNER_ENABLED:false}
+    host: ${OAS_SCANNER_HOST:127.0.0.1}
+    port: ${OAS_SCANNER_PORT:3310}
+    timeout: 2s
+  storage:
+    media-root: ${OAS_MEDIA_ROOT:storage/media}
+    minimum-free-bytes: ${OAS_MINIMUM_FREE_BYTES:104857600}
+  limits:
+    image-bytes: 10485760
+    pdf-bytes: 26214400
+    attachments: 10
+    aggregate-bytes: 52428800
+  jwt:
+    enabled: ${OAS_JWT_ENABLED:false}
+    issuer: ${OAS_JWT_ISSUER:}
+    audience: ${OAS_JWT_AUDIENCE:}
+    private-key: ${OAS_JWT_PRIVATE_KEY:}
+    public-key: ${OAS_JWT_PUBLIC_KEY:}
+    access-lifetime: 10m
+    refresh-idle: 7d
+    refresh-absolute: 30d

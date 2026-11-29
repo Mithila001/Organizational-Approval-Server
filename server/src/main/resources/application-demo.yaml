@@ -1,0 +1,8 @@
+oas:
+  scanner:
+    enabled: ${OAS_SCANNER_ENABLED:true}
+logging:
+  structured:
+    format:
+      console: ecs
+      file: ecs

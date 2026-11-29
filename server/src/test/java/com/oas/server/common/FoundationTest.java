@@ -1,0 +1,71 @@
+package com.oas.server.common;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.time.Duration;
+import java.util.List;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.env.MockEnvironment;
+
+class FoundationTest {
+  @Test
+  void disabledScannerIsNeverReady() {
+    var config =
+        new FoundationProperties(
+            new FoundationProperties.Scanner(false, "127.0.0.1", 3310, Duration.ofSeconds(2)),
+            null,
+            null,
+            null,
+            null);
+    assertFalse(new ScannerConnection(config).ready());
+  }
+
+  @Test
+  void authorizationGuardRequiresTransaction() {
+    var guard = new AuthorizationGuard(mock(JdbcTemplate.class));
+    assertThrows(IllegalStateException.class, () -> guard.acquire(false));
+  }
+
+  @Test
+  void enabledJwtRequiresKeysAndClaims() {
+    var jwt =
+        new FoundationProperties.Jwt(
+            true,
+            "",
+            "",
+            null,
+            null,
+            Duration.ofMinutes(10),
+            Duration.ofDays(7),
+            Duration.ofDays(30));
+    assertFalse(jwt.isValid());
+  }
+
+  @Test
+  void devHealthUsesDatabaseAndStorageWithoutScanner(@TempDir Path root) throws Exception {
+    var config =
+        new FoundationProperties(
+            new FoundationProperties.Scanner(false, "127.0.0.1", 3310, Duration.ofSeconds(2)),
+            new FoundationProperties.Storage(root, 1),
+            null,
+            null,
+            List.of());
+    var db = mock(DataSource.class);
+    var connection = mock(Connection.class);
+    when(db.getConnection()).thenReturn(connection);
+    when(connection.isValid(2)).thenReturn(true);
+    var environment = new MockEnvironment();
+    environment.setActiveProfiles("dev");
+    var health = new FoundationHealth(db, environment, config, new ScannerConnection(config));
+    assertEquals("UP", health.health().getStatus().getCode());
+    when(connection.isValid(2)).thenReturn(false);
+    assertEquals("DOWN", health.health().getStatus().getCode());
+  }
+}

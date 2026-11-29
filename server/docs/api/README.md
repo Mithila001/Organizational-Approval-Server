@@ -1,0 +1,5 @@
+# API
+
+Only `GET /api/v1/health` is intended as a public endpoint in Phase 01. It returns HTTP 200 with `{ "status": "UP" }` or HTTP 503 with `{ "status": "DOWN" }`, with `Cache-Control: no-store`. It reports aggregate required DB and storage readiness, plus scanner readiness when scanning is enabled. Dev health UP with scanning disabled does not mean antivirus is available. No dependency details are returned. Other paths, including actuator and Swagger endpoints, are denied until appropriate authorization is implemented.
+
+Requests receive a server-generated `X-Request-Id`. Errors use RFC 9457 `application/problem+json` with a stable `code` and request ID, without SQL, rejected values or stack traces. No business routes are implemented. Future list responses use zero-based `page`, `size` default 20/max 100 and authorization before pagination; UUIDs are opaque and timestamps UTC. Future endpoints are documented only as they are implemented; the baseline API contract is a design reference rather than a working route catalogue.
