@@ -1,33 +1,32 @@
 import { LoaderCircle } from 'lucide-react'
 import { useId } from 'react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import { Link } from 'react-router-dom'
+import type { LinkProps } from 'react-router-dom'
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'warning'
+type ButtonSize = 'default' | 'compact' | 'icon'
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
+type ButtonStyle = { variant?: ButtonVariant; size?: ButtonSize }
 
-const buttonVariants: Record<ButtonVariant, string> = {
-  primary: 'border-primary bg-primary text-on-primary hover:opacity-90',
-  secondary: 'border-line bg-surface text-ink hover:bg-hover',
-  ghost: 'border-transparent bg-transparent text-ink hover:bg-hover',
-  danger: 'border-transparent bg-danger-soft text-danger hover:opacity-80',
+export function Button({ variant = 'secondary', size = 'default', className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & ButtonStyle) {
+  return <button type={type} className={'ui-button ' + className} data-variant={variant} data-size={size} {...props} />
 }
 
-export function Button({ variant = 'secondary', className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
-  return <button type={type} className={'inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium whitespace-nowrap disabled:opacity-50 ' + buttonVariants[variant] + ' ' + className} {...props} />
+export function ButtonLink({ variant = 'secondary', size = 'default', className = '', ...props }: LinkProps & ButtonStyle) {
+  return <Link className={'ui-button ' + className} data-variant={variant} data-size={size} {...props} />
 }
 
-export function IconButton({ label, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode }) {
-  return <Button variant="ghost" className="h-8 min-h-8 w-8 shrink-0 p-0" title={label} aria-label={label} {...props}>{children}</Button>
+export function IconButton({ label, children, className = '', variant = 'ghost', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode; variant?: ButtonVariant }) {
+  return <Button variant={variant} size="icon" className={className} title={label} aria-label={label} {...props}>{children}</Button>
 }
-
-const fieldClass = 'min-h-9 w-full min-w-0 rounded-md border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted disabled:opacity-50'
 
 export function Input({ label, id, error, className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
   const generatedId = useId()
   const fieldId = id || generatedId
-  return <div className="grid min-w-0 gap-1">
-    <label htmlFor={fieldId} className="text-sm font-medium">{label}</label>
-    <input id={fieldId} className={fieldClass + ' ' + className} aria-invalid={!!error} aria-describedby={error ? fieldId + '-error' : undefined} {...props} />
+  return <div className="grid min-w-0 gap-1.5">
+    <label htmlFor={fieldId} className="text-[13px] font-medium">{label}</label>
+    <input id={fieldId} className={'ui-field ' + className} aria-invalid={!!error} aria-describedby={error ? fieldId + '-error' : undefined} {...props} />
     {error && <span id={fieldId + '-error'} className="text-xs text-danger">{error}</span>}
   </div>
 }
@@ -35,9 +34,9 @@ export function Input({ label, id, error, className = '', ...props }: InputHTMLA
 export function Select({ label, id, className = '', children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
   const generatedId = useId()
   const fieldId = id || generatedId
-  return <div className="grid min-w-0 gap-1">
-    <label htmlFor={fieldId} className="text-sm font-medium">{label}</label>
-    <select id={fieldId} className={fieldClass + ' ' + className} {...props}>{children}</select>
+  return <div className="grid min-w-0 gap-1.5">
+    <label htmlFor={fieldId} className="text-[13px] font-medium">{label}</label>
+    <select id={fieldId} className={'ui-field ' + className} {...props}>{children}</select>
   </div>
 }
 
@@ -50,18 +49,41 @@ const tones: Record<Tone, string> = {
 }
 
 export function StatusBadge({ children, tone = 'neutral' }: { children: ReactNode; tone?: Tone }) {
-  return <span className={'inline-flex w-fit items-center whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ' + tones[tone]}>{children}</span>
+  return <span className={'ui-status w-fit ' + tones[tone]}>{children}</span>
 }
 
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
-  return <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-    <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+  return <header className="ui-page-header">
+    <h1 className="min-w-0">{title}</h1>
     {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
   </header>
 }
 
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={'min-w-0 rounded-md border border-line bg-surface ' + className}>{children}</section>
+  return <section className={'ui-panel ' + className}>{children}</section>
+}
+
+export function PanelHeader({ title, icon, actions }: { title: string; icon?: ReactNode; actions?: ReactNode }) {
+  return <header className="ui-panel-header">
+    <div className="flex min-w-0 items-center gap-2.5">{icon && <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary-soft text-primary">{icon}</span>}<h2>{title}</h2></div>
+    {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+  </header>
+}
+
+export function PanelBody({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={'ui-panel-body ' + className}>{children}</div>
+}
+
+export function PanelFooter({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <footer className={'ui-panel-footer ' + className}>{children}</footer>
+}
+
+export function SettingSwitch({ label, checked, onChange, disabled = false }: { label: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
+  return <label className="ui-setting-row">
+    <span className="font-medium">{label}</span>
+    <input type="checkbox" role="switch" className="sr-only" checked={checked} onChange={e => onChange(e.target.checked)} disabled={disabled} />
+    <span className="ui-switch-track" aria-hidden="true" />
+  </label>
 }
 
 export function State({ title, description, loading = false, action }: { title: string; description?: string; loading?: boolean; action?: ReactNode }) {

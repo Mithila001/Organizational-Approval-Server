@@ -15,17 +15,17 @@ export function DataTable<T>({ columns, rows, rowKey, label, emptyMessage = 'No 
   label: string
   emptyMessage?: string
 }) {
-  return <div className="min-w-0 overflow-x-auto">
-    <table className="w-full border-collapse text-left text-sm">
+  return <div className="ui-table-wrap">
+    <table className="ui-table">
       <caption className="sr-only">{label}</caption>
-      <thead className="bg-muted-surface text-muted">
+      <thead>
         <tr>
-          {columns.map(column => <th key={column.id} scope="col" className={'whitespace-nowrap border-b border-line px-3 py-2 font-medium ' + (column.className || '')}>{column.label}</th>)}
+          {columns.map(column => <th key={column.id} scope="col" className={column.className || ''}>{column.label}</th>)}
         </tr>
       </thead>
       <tbody>
-        {rows.map(row => <tr key={rowKey(row)} className="border-b border-line last:border-b-0 hover:bg-hover">
-          {columns.map(column => <td key={column.id} className={'h-11 px-3 py-2 align-middle ' + (column.className || '')}>{column.render(row)}</td>)}
+        {rows.map(row => <tr key={rowKey(row)}>
+          {columns.map(column => <td key={column.id} className={column.className || ''}>{column.render(row)}</td>)}
         </tr>)}
         {!rows.length && <tr><td colSpan={columns.length}><State title={emptyMessage} /></td></tr>}
       </tbody>
