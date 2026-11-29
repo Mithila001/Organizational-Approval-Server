@@ -1,7 +1,16 @@
 import axios from 'axios'
+import type { CreateAxiosDefaults } from 'axios'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-const config = { baseURL, timeout: 30_000, withCredentials: true, headers: { Accept: 'application/json, application/problem+json' } }
+// Development defaults to an offline preview; production can never select it.
+export const isMockMode = import.meta.env.DEV && import.meta.env.VITE_DEV_PREVIEW !== 'false'
+const config: CreateAxiosDefaults = {
+  baseURL, timeout: 30_000, withCredentials: !isMockMode,
+  headers: { Accept: 'application/json, application/problem+json' },
+  adapter: import.meta.env.DEV && import.meta.env.VITE_DEV_PREVIEW !== 'false'
+    ? async request => (await import('../dev/mockApi')).mockAdapter(request)
+    : undefined,
+}
 export const api = axios.create(config)
 export const authTransport = axios.create(config)
 

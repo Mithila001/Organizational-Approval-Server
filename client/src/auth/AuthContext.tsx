@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Profile } from '../api/types'
+import { isMockMode } from '../api/client'
 import { queryClient } from '../api/queryClient'
 import { login, logout, restoreSession, subscribeSession } from './session'
 
@@ -18,6 +19,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
+    if (import.meta.env.DEV && isMockMode) {
+      void import('../dev/mockData').then(({ profile: previewProfile }) => {
+        if (active) { setProfile(previewProfile); setLoading(false) }
+      })
+      return () => { active = false }
+    }
     const unsubscribe = subscribeSession(value => {
       if (value === null) queryClient.clear()
       if (active) setProfile(value)
@@ -29,11 +36,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   async function signIn(username: string, password: string) {
+    if (isMockMode) return
     queryClient.clear()
     setProfile(await login(username, password))
   }
   async function signOut() {
-    await logout()
+    if (!isMockMode) await logout()
   }
   return <AuthContext.Provider value={{ profile, loading, signIn, signOut }}>{children}</AuthContext.Provider>
 }

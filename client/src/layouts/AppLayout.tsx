@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Bell, FileCheck2, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun, UserRound } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
+import { isMockMode } from '../api/client'
 import { visibleNavigation } from '../app/navigation'
 import { IconButton } from '../components/ui'
 import type { Profile } from '../api/types'
@@ -23,7 +24,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
         <Link to="/" className="flex min-w-0 items-center gap-2 font-semibold"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary text-on-primary"><FileCheck2 size={17} /></span><span className="truncate">Organizational Approval</span></Link>
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        {!profile && <span className="mr-2 hidden rounded border border-line px-2 py-0.5 text-xs text-muted sm:inline">Development preview</span>}
+        {isMockMode && <span className="mr-2 rounded bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">Mock mode</span>}
         <IconButton label={theme.theme === 'light' ? 'Use dark theme' : 'Use light theme'} onClick={theme.toggleTheme}>{theme.theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</IconButton>
         <Link to="/notifications" aria-label="Notifications" title="Notifications" className="grid h-8 w-8 place-items-center rounded-md hover:bg-hover"><Bell size={17} /></Link>
         <div className="mx-1 h-6 border-l border-line" />

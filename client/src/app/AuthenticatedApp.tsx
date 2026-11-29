@@ -1,4 +1,5 @@
 import { Link, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { isMockMode } from '../api/client'
 import { AuthProvider, hasCapability, useAuth } from '../auth/AuthContext'
 import { LoginPage, PasswordPage } from '../auth/AuthPages'
 import { AppLayout } from '../layouts/AppLayout'
@@ -23,7 +24,7 @@ function Protected({ theme }: { theme: ThemeControls }) {
   if (loading) return <State title="Loading session" loading />
   if (!profile) return <Navigate to="/login" replace />
   if (profile.mustChangePassword) return <Navigate to="/change-password" replace />
-  return <AppLayout theme={theme} profile={profile} onLogout={signOut} />
+  return <AppLayout theme={theme} profile={profile} onLogout={isMockMode ? undefined : signOut} />
 }
 function Gate({ keys = [], superOnly = false }: { keys?: string[]; superOnly?: boolean }) {
   const { profile } = useAuth()
@@ -32,14 +33,14 @@ function Gate({ keys = [], superOnly = false }: { keys?: string[]; superOnly?: b
 }
 function Account() {
   const { profile, signOut } = useAuth()
-  return <div className="grid max-w-xl gap-3"><h1 className="text-xl font-semibold">Account</h1><p>{profile?.displayName} · {profile?.roleName}</p><p className="text-muted">{profile?.username} · {profile?.unitName}</p><Link className="text-primary underline" to="/change-password">Change password</Link><button className="w-fit rounded border border-line px-3 py-2" onClick={() => void signOut().catch(() => window.alert('Local sign-out completed, but server sign-out could not be confirmed.'))}>Sign out</button></div>
+  return <div className="grid max-w-xl gap-3"><h1 className="text-xl font-semibold">Account</h1><p>{profile?.displayName} · {profile?.roleName}</p><p className="text-muted">{profile?.username} · {profile?.unitName}</p>{!isMockMode && <><Link className="text-primary underline" to="/change-password">Change password</Link><button className="w-fit rounded border border-line px-3 py-2" onClick={() => void signOut().catch(() => window.alert('Local sign-out completed, but server sign-out could not be confirmed.'))}>Sign out</button></>}{isMockMode && <p className="text-muted">Local mock account. Authentication is disabled for this preview.</p>}</div>
 }
 function AppRoutes({ theme }: { theme: ThemeControls }) {
   const { loading } = useAuth()
   if (loading) return <State title="Loading session" loading />
   return <Routes>
-    <Route path="/login" element={<LoginPage />} />
-    <Route path="/change-password" element={<PasswordPage />} />
+    <Route path="/login" element={isMockMode ? <Navigate to="/" replace /> : <LoginPage />} />
+    <Route path="/change-password" element={isMockMode ? <Navigate to="/account" replace /> : <PasswordPage />} />
     <Route element={<Protected theme={theme} />}>
       <Route index element={<LiveDashboard />} />
       <Route path="work-queue" element={<LiveQueuePage />} />

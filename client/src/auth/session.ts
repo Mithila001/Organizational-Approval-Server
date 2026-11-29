@@ -1,4 +1,4 @@
-import { api, authTransport } from '../api/client'
+import { api, authTransport, isMockMode } from '../api/client'
 import type { Profile } from '../api/types'
 
 interface TokenResponse { accessToken: string; expiresIn: number; mustChangePassword: boolean }
@@ -142,6 +142,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
 }
 
 api.interceptors.request.use(async config => {
+  if (isMockMode) return config
   if (!accessToken) throw new Error('Sign in to continue.')
   if (!generationMatches()) { clearSession(); throw new Error('Session changed. Sign in again.') }
   if (Date.now() >= expiresAt - 15_000) await refresh()

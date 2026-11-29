@@ -12,11 +12,11 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The application uses the real backend by default. Start the Spring Boot server with the configured PostgreSQL database, JWT key pair and bootstrap account. Follow ../server/docs/api/AUTHENTICATION.md for setup. Set the server's OAS_ALLOWED_ORIGINS to http://127.0.0.1:5173 if the frontend origin is not already allowed. Web Locks require a secure context (loopback localhost qualifies). First sign-in with a temporary password requires changing the password and signing in again. A Super User can administer the organization, but is not a Letter participant.
+Open http://127.0.0.1:5173. Development opens the full application in mock mode by default, without login or backend requests. To use the real backend, set VITE_DEV_PREVIEW=false in .env.local and restart Vite. Start the Spring Boot server with the configured PostgreSQL database, JWT key pair and bootstrap account. Follow ../server/docs/api/AUTHENTICATION.md for setup. Set the server's OAS_ALLOWED_ORIGINS to http://127.0.0.1:5173 if the frontend origin is not already allowed. Web Locks require a secure context (loopback localhost qualifies). First sign-in with a temporary password requires changing the password and signing in again. A Super User can administer the organization, but is not a Letter participant.
 
 The API defaults to /api/v1, proxied to http://127.0.0.1:8080 during development. Copy .env.example to .env.local to change the proxy target. Do not put credentials in VITE_* variables.
 
-For an isolated layout preview only, set VITE_DEV_PREVIEW=true in .env.local and restart Vite. It displays development fixtures; it does not authenticate, contact the backend or simulate successful mutations. Disable the flag for real application usage. Preview routes are excluded from production builds.
+Mock mode uses the same real screens and routes, with a development-only Axios adapter and a fictional combined-access profile. All responses and supported edits are held in memory; reload resets them. Some complex operations (including occupant swaps and emergency termination) return an explicit preview-not-supported error. Sample attachment metadata is illustrative; locally uploaded files can be downloaded in the preview. This is not a business-rule simulator and never falls back to the network for an unsupported endpoint. The mock profile is not a real account. Production builds always require real authentication, regardless of VITE_DEV_PREVIEW.
 
 ```powershell
 npm run typecheck
@@ -34,7 +34,7 @@ The initial install generates package-lock.json; commit it after successful loca
 - src/components: shared forms, dialogs, tables, pagination and states.
 - src/features: domain-specific API adapters and screens.
 - src/styles: semantic theme tokens, layout and document typography.
-- src/dev: isolated development preview.
+- src/dev: isolated mock fixtures and terminal API adapter; shared application routes are used in both modes.
 - Backend authorization is authoritative. Frontend capability gates and allowedActions are presentation hints.
 - Mutations are not automatically retried. Version conflicts require an explicit reload/review.
 
