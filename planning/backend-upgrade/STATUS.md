@@ -16,22 +16,36 @@ Implementation continued from remote commit `d13bb766c178582dca09b7c4967396b1db2
 - Updated permanent API, architecture, development, deployment, media and frontend handover docs. PowerShell helpers now support explicit initialization and backend-only smoke checks. No frontend implementation was performed.
 - Added isolated cross-platform runtime OpenAPI comparison/refresh and repaired source-route/report verification. The independent inventory contains **111 method/path pairs**. The committed OpenAPI export was generated from the running application, validated, and refreshed without hand-editing.
 
-## Phase 05 — verification evidence and remaining local check
+## Phase 05 — automated acceptance passed; Windows check remains
 
-Completed in the implementation environment:
+**Tested implementation commit:** [`90cb6e73d395a43811b648fa3127a42ba141e89a`](https://github.com/Mithila001/Organizational-Approval-Server/commit/90cb6e73d395a43811b648fa3127a42ba141e89a).
+**Canonical evidence:** [GitHub Actions run 46485396472](https://github.com/Mithila001/Organizational-Approval-Server/actions/runs/46485396472), job `142083469303`, **SUCCESS**. The run used Java 25 and real disposable PostgreSQL 18.4 Testcontainers. A later change only to this handoff file does not change the tested backend content.
 
-- Java 25 compilation of application and test sources.
-- Maven unit/package run: **31 tests in 16 Surefire classes; 0 failures, 0 errors, 0 skips**. The sandbox needed an explicit Mockito startup agent; that environment workaround is not a production dependency.
-- Python verifier tests: **7 passed**. Source-route inventory matched 111 operations.
-- Real isolated Java/PostgreSQL runtime contract helper: authentication/CSRF/forced-password/stale-token/setup/validation/overview checks passed; runtime OpenAPI matched the inventory and typed/security assertions and was used to refresh `server/docs/api/openapi.json`.
-- Supplemental native PostgreSQL 18.4 execution passed the actual test methods in `WorkspaceVisibilityIT`, `ScopedAuditIT`, `ProfileSetupPolicyIT`, `ProfilePhotoIT`, four `FactoryResetIT` scenarios and both `DevelopmentInitializationIT` scenarios. The reset tests subsequently gained explicit crash-lease assertions for the canonical run. Only the container connection discovery was adapted in scratch tooling; tracked tests retain normal Testcontainers behavior.
-- `BackendAcceptanceIT` passed against a real Spring/Tomcat/JWT/PostgreSQL runtime: exact profile decimals/privacy/target scopes, workflow submit/edit/approve and metadata-only acknowledgement, denied content/media, refresh rotation/replay, an HTTP reader waiting behind credential revocation, and real reset failure → old-token rejection → fresh protected login → successful same-operation recovery.
+| Check | Actual result |
+|---|---|
+| Fresh-checkout `bash ./mvnw spotless:check verify` | BUILD SUCCESS; formatting, compilation, packaging and both test suites passed |
+| Surefire | **31 tests in 16 classes; 0 failures, 0 errors, 0 skips** |
+| Failsafe | **28 tests in 15 classes; 0 failures, 0 errors, 0 skips** |
+| `python3 -m unittest discover -s scripts -p 'test_*.py'` | **7 passed** |
+| Source route inventory | **111 method/path pairs matched** |
+| `python3 scripts/check_openapi.py` | Runtime authentication/security/typed-contract checks passed; **111 operations matched** and committed OpenAPI matched the running application |
+| Final local `git diff --check` and uploaded-content comparison | Passed; all 89 uploaded files matched the prepared content |
 
-The canonical Docker/Testcontainers CI run for the implementation commit is being checked before the final handoff. Native probes are supplemental evidence, not a substitute for the standard Failsafe gate. The final entry will record its actual run/result/counts.
+The CI artifact `backend-verification` contains Surefire/Failsafe XML reports and the validated runtime OpenAPI export. The generated contract was refreshed once from the actual application during implementation; CI then independently compared it without rewriting it. The canonical run covers the final crash-lease assertions, legacy-media fixture correction, and the actual HTTP acceptance journey. That journey includes profile precision/privacy, review through personal acknowledgement, content/media denials, refresh replay, credential revocation while a reader waits, and failed reset followed by freshly authenticated recovery. Supplemental native PostgreSQL probes also passed before upload; the canonical CI result is the acceptance evidence to reuse.
+
+Phase 05 fixes included the stale legacy-media test setup, current route/DTO schemas, mapping/report verifier behavior and the bounded runtime contract helper. The scope and permanent test coverage map are recorded in `server/docs/project/VERIFICATION.md`. There is no known failing backend acceptance check.
 
 ### Local-only verification that remains
 
-Windows PowerShell 5.1 launcher and smoke-helper execution could not be performed here. Once identical-content CI is green, reuse that evidence and run the bounded Windows checks in `server/docs/project/VERIFICATION.md` and `DEVELOPMENT.md`; do not repeat the full suite merely for reassurance. Verify Docker once (the owner already started it), Java 25, local process configuration, backend health and authorized setup/overview. Run the cross-platform isolated API helper once on Windows if verifying its Docker/path handling. Do not install/start the frontend or launch ClamAV for this final credit-limited pass.
+Windows PowerShell 5.1 launcher and smoke-helper execution could not be performed here. Reuse the green CI evidence above while application/test/tool content remains identical. Read `server/docs/project/VERIFICATION.md` and `server/docs/project/DEVELOPMENT.md`; do not repeat the full suite merely for reassurance.
+
+1. Verify the local branch/content, Java 25 and Docker connectivity once. The owner already started Docker; ask for startup only if it is unavailable.
+2. Confirm the intended local PostgreSQL target before launch. `server/scripts/dev.ps1` fixes the URL to `jdbc:postgresql://127.0.0.1:5433/oas_dev` and the role to `oas_dev`; it does not honor datasource URL/username overrides. If the local configuration differs, report that mismatch instead of silently using another database.
+3. Privately supply the authorized database password. In the launch process explicitly set `OAS_BOOTSTRAP_ENABLED=false`, `OAS_DEV_INIT_ENABLED=false`, and `OAS_SCANNER_ENABLED=false`, then invoke `server/scripts/dev.ps1` without initialization switches. The helper preserves inherited enablement flags, so omission of `-Initialize` alone is insufficient. Use a separate owned process/session for the long-lived launcher; preserve existing processes and key material.
+4. Check backend health and run `server/scripts/check-dev-seed.ps1 -BaseUrl 'http://localhost:8080/api/v1' -Username $protectedUsername -Password $protectedSecurePassword` with the existing protected identity. It checks login/setup/readiness/runtime metadata/overview directly. It requires ACTIVE/readied setup and an already changed protected password; report an unmet prerequisite instead of changing setup or resetting working data to make a smoke test pass.
+5. Run `python scripts/check_openapi.py` once from `server/` for Windows Docker/path portability. Use the current packaged JAR, or build it once with `.\mvnw.cmd '-DskipTests' package` if missing/stale; that preparation is not new test evidence. Reuse CI for the suite. The helper is compare-only by default and owns disposable resources; do not pass `--refresh` for unchanged contracts. Python 3.10+ is required; pull only `postgres:18.4` once if the image is absent.
+
+Do not install/start the frontend, repeat broad suites, run load tests or launch ClamAV for this final credit-limited pass. Fix only a concrete failure and rerun its affected check. Keep full logs local and report actual command exits and remaining environment limitations.
 
 The ignored repository-root `helper.txt` may be read locally for authorized development connection details. Never print/copy its values into chat, tracked files or logs. No working database, real credentials or owner media were accessed in the implementation environment. Factory reset tests use isolated fixtures only; never invoke reset against the owner's development database.
 
