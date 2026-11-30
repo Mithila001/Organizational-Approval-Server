@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../api/client'
-import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, State } from '../../components/ui'
+import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, State, Textarea } from '../../components/ui'
 import { Pagination } from '../../components/Pagination'
 import { toast } from '../../components/toastStore'
-import { LetterBody, RichTextEditor } from '../letters/RichTextEditor'
-import { normalizeBodyForSave, hasBody } from '../letters/richText'
+function LetterBody({body}:{body:string}) { return <div className="letter-prose whitespace-pre-wrap">{body||'—'}</div> }
 import { Badge, CommandDialog, dateTime, downloadPrivate, ErrorLine, humanize, Loading, localLetterUrl, post, put, RecordLink, useAuthority, useData, useRefresh } from './shared'
 import type { Attachment, Delivery, DeliveryDetail, Draft, Entry, HistoryEvent, LetterDetail, Paged, Revision, RevisionRow } from './contracts'
 
@@ -46,8 +45,8 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
   const entries=useData<Entry[]>('/me/workspaces/'+workflowId+'/entries',undefined,draft&&!!workflowId&&actions.includes('SUBMIT'))
   const available=entries.data?.filter(e=>e.available)||[]
   const dirty=title!==detail.title||body!==detail.body||files.map(f=>f.id).join(',')!==detail.attachments.map(f=>f.id).join(',')
-  const content={title,body:normalizeBodyForSave(body),attachmentIds:files.map(f=>f.id)}
-  const validContent=!!title.trim()&&hasBody(body)&&title.length<=250&&content.body.length<=100000
+  const content={title,body,attachmentIds:files.map(f=>f.id)}
+  const validContent=!!title.trim()&&!!body.trim()&&title.length<=250&&content.body.length<=100000
   const mediaParams=task?{taskId:task,expectedRevisionId:detail.visibleRevisionId}:undefined
   const back='/work-queue'+(workflowId?'?workflowId='+workflowId:'')
   async function upload(file:File) {
@@ -73,7 +72,7 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
     <ErrorLine error={error}/>
     <div className="current-split">
       <Panel><PanelBody className="grid gap-4">
-      {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)}/><RichTextEditor initialBody={detail.body} disabled={busy} onChange={value=>setBody(value)}/></>:<><h2 className="text-lg font-semibold">{detail.title||'Untitled'}</h2><LetterBody body={detail.body}/></>}
+      {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)}/><Textarea label="Body" value={body} rows={18} maxLength={100000} disabled={busy} onChange={e=>setBody(e.target.value)}/></>:<><h2 className="text-lg font-semibold">{detail.title||'Untitled'}</h2><LetterBody body={detail.body}/></>}
       {editing&&<div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">{draft&&actions.includes('SAVE')&&<Button variant="primary" loading={busy} disabled={!dirty||title.length>250||content.body.length>100000} onClick={()=>void save()}>Save draft</Button>}{!draft&&<Button disabled={busy||staged.length>0} onClick={()=>{setEditing(false);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments)}}>Discard edits</Button>}</div>}
       </PanelBody></Panel>
       <div className="grid gap-4">
@@ -94,7 +93,7 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
       if(command==='resubmit'){const d=await post<Draft>(path+'/resubmissions',{sourceRevisionId:detail.visibleRevisionId});navigate('/letters/'+d.id+'?workflowId='+d.workflowId);return}
       if(command==='submit'){await post(path+'/submit',{expectedVersion:detail.draftVersion,entryId:entryId||available[0]?.id,reason});navigate(back);return}
       await post(path+'/actions',{action:command,taskId:task,expectedRevisionId:detail.visibleRevisionId,reason,...(editing&&dirty&&command!=='REJECT'?{content}:{})});navigate(back)
-    }}>{command==='submit'&&workflowId&&<>{entries.isPending||entries.error?<Loading error={entries.error} retry={()=>void entries.refetch()}/>:<label className="grid gap-1">Submission purpose<select className="ui-field" value={entryId||available[0]?.id||''} onChange={e=>setEntryId(e.target.value)}>{available.map(e=><option key={e.id} value={e.id}>{e.label}</option>)}</select>{!available.length&&<span className="text-warning">No available entry.</span>}</label>}</>}{command==='delete'&&<p>This permanently deletes the unsubmitted draft.</p>}{command==='REJECT'&&editing&&dirty&&<p>Unsaved content edits will not be included in the rejection.</p>}</CommandDialog>}
+    }}>{command==='submit'&&workflowId&&<>{entries.isPending||entries.error?<Loading error={entries.error} retry={()=>void entries.refetch()}/>:<label className="grid gap-1">Submission purpose<select className="ui-field" value={entryId|| (available.length===1?available[0].id:'')} onChange={e=>setEntryId(e.target.value)}>{available.length!==1&&<option value="">Select purpose</option>}{available.map(e=><option key={e.id} value={e.id}>{e.label}</option>)}</select>{!available.length&&<span className="text-warning">No available entry.</span>}</label>}</>}{command==='delete'&&<p>This permanently deletes the unsubmitted draft.</p>}{command==='REJECT'&&editing&&dirty&&<p>Unsaved content edits will not be included in the rejection.</p>}</CommandDialog>}
   </>
 }
 function LetterRecords({path,tab,workflowId}:{path:string;tab:'history'|'revisions'|'deliveries';workflowId:string}) {

@@ -76,7 +76,8 @@ export function PagedTable<T>({list, data, headings, render, rowKey, error, pend
   </Panel>
 }
 export function CommandDialog({title, operation, onClose, perform, children, danger = false, valid = true}: {title: string; operation?: string; onClose: () => void; perform: (reason?: string) => Promise<unknown>; children?: ReactNode; danger?: boolean; valid?: boolean}) {
-  const policy = useData<Metadata>('/me/runtime-metadata',undefined,!!operation)
+  const {system} = useAuthority()
+  const policy = useData<Metadata>(system?'/system/reason-policies':'/me/runtime-metadata',undefined,!!operation)
   const mode = operation ? policy.data?.operations[operation] : 'OFF'
   const [reason,setReason] = useState('')
   const [busy,setBusy] = useState(false)
