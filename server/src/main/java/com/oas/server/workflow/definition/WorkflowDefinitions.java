@@ -1,0 +1,1215 @@
+package com.oas.server.workflow.definition;
+
+import com.oas.server.audit.AuditWriter;
+import com.oas.server.common.AuthorizationGuard;
+import com.oas.server.common.ContractProblem;
+import com.oas.server.policy.ReasonPolicyService;
+import com.oas.server.security.AccountAuthorityReader;
+import com.oas.server.security.AdministrativeScope.WorkflowMode;
+import com.oas.server.security.EffectiveAuthority;
+import com.oas.server.workflow.validation.AuthorityChangeSet.Actor;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class WorkflowDefinitions {
+  public enum HistoryPolicy {
+    PARTICIPANT_REVISIONS,
+    FULL_COMMITTED_HISTORY
+  }
+
+  public enum ResubmissionPolicy {
+    CURRENT,
+    SOURCE
+  }
+
+  public enum ReferenceMode {
+    SNAPSHOT,
+    LIVE
+  }
+
+  public enum AcknowledgementMode {
+    INFORMATIONAL,
+    PERSONAL
+  }
+
+  public record Node(
+      WorkflowGraph.Checkpoint checkpoint,
+      String label,
+      UUID requiredRoleId,
+      boolean editingEnabled,
+      ReferenceMode referenceMode,
+      AcknowledgementMode acknowledgementMode,
+      String recipientSelector,
+      Set<UUID> occupants) {}
+
+  public record Primary(WorkflowGraph.RouteKey route, String edgeKey) {}
+
+  public record Definition(
+      List<Node> nodes,
+      List<WorkflowGraph.Edge> edges,
+      List<Primary> primaryRoutes,
+      HistoryPolicy historyPolicy,
+      ResubmissionPolicy resubmissionPolicy) {}
+
+  public record Diagnostic(
+      String code, String severity, String explanation, Map<String, Object> references) {}
+
+  public record Preview(
+      boolean valid, WorkflowGraph.Workload workload, List<Diagnostic> diagnostics) {}
+
+  public record Created(UUID workflowId, UUID versionId) {}
+
+  public record StaffingTarget(
+      UUID workflowId,
+      UUID versionId,
+      UUID checkpointId,
+      Long expectedVersion,
+      Set<UUID> userIds) {}
+
+  public record StaffingVersion(UUID versionId, long version) {}
+
+  public record VersionDefinition(
+      UUID id,
+      long version,
+      String lifecycle,
+      Map<String, UUID> checkpointIds,
+      Definition definition) {}
+
+  private record Assignment(UUID userId, UUID id) {}
+
+  private record Identity(long version, boolean terminated) {}
+
+  private record Draft(long version, String lifecycle) {}
+
+  private final JdbcTemplate jdbc;
+  private final AuthorizationGuard guard;
+  private final AccountAuthorityReader authority;
+  private final ReasonPolicyService reasons;
+  private final AuditWriter audit;
+
+  public WorkflowDefinitions(
+      JdbcTemplate jdbc,
+      AuthorizationGuard guard,
+      AccountAuthorityReader authority,
+      ReasonPolicyService reasons,
+      AuditWriter audit) {
+    this.jdbc = jdbc;
+    this.guard = guard;
+    this.authority = authority;
+    this.reasons = reasons;
+    this.audit = audit;
+  }
+
+  @Transactional
+  public Created create(UUID actorId, String name) {
+    authorize(actorId, null, "workflow.create");
+    if (name == null || name.isBlank() || name.length() > 250) throw invalid("INVALID_NAME");
+    UUID workflowId = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO workflows(id,name,mode,legacy_admission_blocked) VALUES (?,?,'OPEN',false)",
+        workflowId,
+        name.strip());
+    UUID versionId = insertDraft(workflowId, 1);
+    recordChange(actorId, workflowId, versionId, "workflow.create", null);
+    return new Created(workflowId, versionId);
+  }
+
+  @Transactional
+  public UUID createDraft(UUID actorId, UUID workflowId, UUID sourceVersionId) {
+    var actor = authorize(actorId, workflowId, "workflow.edit_draft");
+    lockIdentity(workflowId);
+    int next =
+        jdbc.queryForObject(
+            "SELECT COALESCE(max(version_number),0)+1 FROM workflow_versions WHERE workflow_id=?",
+            Integer.class,
+            workflowId);
+    UUID versionId = insertDraft(workflowId, next);
+    if (sourceVersionId != null) {
+      authorize(actorId, workflowId, "workflow.read_config");
+      if (!Boolean.TRUE.equals(
+          jdbc.queryForObject(
+              """
+          SELECT EXISTS(SELECT 1 FROM workflow_versions
+            WHERE id=? AND workflow_id=? AND definition_format='DAG')
+          """,
+              Boolean.class,
+              sourceVersionId,
+              workflowId))) throw missing();
+      Definition source = readDefinition(sourceVersionId);
+      checkSelectorScope(actor, source);
+      var unstaffed =
+          source.nodes().stream()
+              .map(
+                  node ->
+                      new Node(
+                          node.checkpoint(),
+                          node.label(),
+                          node.requiredRoleId(),
+                          node.editingEnabled(),
+                          node.referenceMode(),
+                          node.acknowledgementMode(),
+                          node.recipientSelector(),
+                          Set.of()))
+              .toList();
+      persist(
+          versionId,
+          new Definition(
+              unstaffed,
+              source.edges(),
+              source.primaryRoutes(),
+              source.historyPolicy(),
+              source.resubmissionPolicy()),
+          actorId);
+      jdbc.update(
+          "UPDATE workflow_versions SET history_policy=?,resubmission_policy=? WHERE id=?",
+          source.historyPolicy().name(),
+          source.resubmissionPolicy().name(),
+          versionId);
+    }
+    recordChange(actorId, workflowId, versionId, "workflow.edit_draft", null);
+    return versionId;
+  }
+
+  @Transactional
+  public long replaceDraft(
+      UUID actorId, UUID workflowId, UUID versionId, long expectedVersion, Definition definition) {
+    var actor = authorize(actorId, workflowId, "workflow.edit_draft");
+    lockIdentity(workflowId);
+    requireDraft(workflowId, versionId, expectedVersion);
+    checkShape(definition);
+    checkSelectorScope(actor, definition);
+    boolean previousStaffing =
+        Boolean.TRUE.equals(
+            jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM workflow_staffing WHERE version_id=?)",
+                Boolean.class,
+                versionId));
+    if (previousStaffing
+        || definition.nodes().stream().anyMatch(node -> !node.occupants().isEmpty())) {
+      authorize(actorId, workflowId, "workflow.staffing_manage");
+      validateStaffing(definition, false);
+    }
+
+    jdbc.update("DELETE FROM workflow_staffing WHERE version_id=?", versionId);
+    jdbc.update("DELETE FROM workflow_edges WHERE version_id=?", versionId);
+    jdbc.update("DELETE FROM workflow_checkpoint_actions WHERE version_id=?", versionId);
+    jdbc.update("DELETE FROM workflow_checkpoints WHERE version_id=?", versionId);
+    persist(versionId, definition, actorId);
+    jdbc.update(
+        """
+        UPDATE workflow_versions SET history_policy=?,resubmission_policy=?,version=version+1
+        WHERE id=?
+        """,
+        definition.historyPolicy().name(),
+        definition.resubmissionPolicy().name(),
+        versionId);
+    recordChange(actorId, workflowId, versionId, "workflow.edit_draft", null);
+    return expectedVersion + 1;
+  }
+
+  @Transactional
+  public VersionDefinition definition(UUID actorId, UUID workflowId, UUID versionId) {
+    authorize(actorId, workflowId, "workflow.read_config");
+    // Keep the multi-query representation consistent with concurrent draft/staffing saves.
+    var rows =
+        jdbc.query(
+            """
+        SELECT version,lifecycle FROM workflow_versions
+        WHERE id=? AND workflow_id=? AND definition_format='DAG' FOR SHARE
+        """,
+            (rs, n) -> new Draft(rs.getLong(1), rs.getString(2)),
+            versionId,
+            workflowId);
+    if (rows.isEmpty()) throw missing();
+    Map<String, UUID> checkpointIds = new HashMap<>();
+    jdbc.query(
+        "SELECT client_key,id FROM workflow_checkpoints WHERE version_id=?",
+        rs -> {
+          checkpointIds.put(rs.getString(1), rs.getObject(2, UUID.class));
+        },
+        versionId);
+    var row = rows.getFirst();
+    return new VersionDefinition(
+        versionId,
+        row.version(),
+        row.lifecycle(),
+        Map.copyOf(checkpointIds),
+        readDefinition(versionId));
+  }
+
+  @Transactional(readOnly = true)
+  public Preview preview(UUID actorId, UUID workflowId, Definition definition) {
+    var actor = authorize(actorId, workflowId, "workflow.validate");
+    if (!Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM workflows WHERE id=?)", Boolean.class, workflowId))) {
+      throw missing();
+    }
+    try {
+      return new Preview(true, validate(actor, definition), List.of());
+    } catch (ContractProblem problem) {
+      if (problem.status() != HttpStatus.BAD_REQUEST) throw problem;
+      return new Preview(
+          false,
+          null,
+          List.of(
+              new Diagnostic(problem.code(), "ERROR", problem.getMessage(), problem.properties())));
+    }
+  }
+
+  @Transactional
+  public long publish(
+      UUID actorId,
+      UUID workflowId,
+      UUID versionId,
+      long expectedIdentityVersion,
+      long expectedDraftVersion,
+      String rawReason) {
+    var actor = authorize(actorId, workflowId, "workflow.publish");
+    Identity identity = lockIdentity(workflowId);
+    if (identity.version() != expectedIdentityVersion) throw conflict("STALE_WORKFLOW");
+    requireDraft(workflowId, versionId, expectedDraftVersion);
+    String reason = reasons.check("workflow.publish", rawReason);
+    validate(actor, readDefinition(versionId));
+    jdbc.update(
+        """
+        UPDATE workflow_versions SET lifecycle='PUBLISHED',activated_at=clock_timestamp(),version=version+1
+        WHERE id=?
+        """,
+        versionId);
+    jdbc.update(
+        "UPDATE workflows SET current_version_id=?,version=version+1 WHERE id=?",
+        versionId,
+        workflowId);
+    recordChange(actorId, workflowId, versionId, "workflow.publish", reason);
+    return expectedIdentityVersion + 1;
+  }
+
+  @Transactional
+  public List<StaffingVersion> replaceStaffing(
+      UUID actorId, List<StaffingTarget> targets, String rawReason) {
+    if (targets == null || targets.isEmpty() || targets.size() > WorkflowGraph.MAX_CHECKPOINTS)
+      throw invalid("INVALID_STAFFING_BATCH");
+
+    Set<UUID> checkpoints = new HashSet<>();
+    Map<UUID, StaffingTarget> versions = new HashMap<>();
+    Set<UUID> workflows = new java.util.TreeSet<>();
+    for (StaffingTarget target : targets) {
+      if (target == null
+          || target.workflowId() == null
+          || target.versionId() == null
+          || target.checkpointId() == null
+          || target.expectedVersion() == null
+          || target.expectedVersion() < 0
+          || target.userIds() == null
+          || target.userIds().size() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS
+          || target.userIds().stream().anyMatch(java.util.Objects::isNull)
+          || !checkpoints.add(target.checkpointId())) throw invalid("INVALID_STAFFING_TARGET");
+      var previous = versions.putIfAbsent(target.versionId(), target);
+      if (previous != null
+          && (!previous.workflowId().equals(target.workflowId())
+              || !previous.expectedVersion().equals(target.expectedVersion())))
+        throw invalid("INCONSISTENT_STAFFING_VERSION");
+      workflows.add(target.workflowId());
+    }
+    for (UUID workflowId : workflows) authorize(actorId, workflowId, "workflow.staffing_manage");
+    for (UUID workflowId : workflows) lockIdentity(workflowId);
+
+    String reason = reasons.check("workflow.staffing_manage", rawReason);
+    var ordered = versions.keySet().stream().sorted().toList();
+    for (UUID versionId : ordered) {
+      var target = versions.get(versionId);
+      var version = lockVersion(target.workflowId(), versionId);
+      if (version.version() != target.expectedVersion()) throw conflict("STALE_VERSION");
+      if (!Set.of("DRAFT", "PUBLISHED").contains(version.lifecycle()))
+        throw conflict("VERSION_IMMUTABLE");
+    }
+
+    String snapshot = audit.actorSnapshot(actorId);
+    var coverage = new WorkflowCoverage(jdbc);
+    Map<UUID, Actor> accounts = new HashMap<>();
+    for (var target : targets) {
+      replaceCheckpointStaffing(target, actorId, snapshot, coverage, accounts);
+    }
+    for (UUID versionId : ordered) {
+      jdbc.update("UPDATE workflow_versions SET version=version+1 WHERE id=?", versionId);
+      recordChange(
+          actorId,
+          versions.get(versionId).workflowId(),
+          versionId,
+          "workflow.staffing_manage",
+          reason);
+    }
+    return ordered.stream()
+        .map(id -> new StaffingVersion(id, versions.get(id).expectedVersion() + 1))
+        .toList();
+  }
+
+  private void replaceCheckpointStaffing(
+      StaffingTarget target,
+      UUID actorId,
+      String snapshot,
+      WorkflowCoverage coverage,
+      Map<UUID, Actor> accounts) {
+    var settings =
+        jdbc.query(
+            """
+            SELECT c.checkpoint_type,c.required_role_id,c.editing_enabled,c.recipient_limit,
+              ARRAY(SELECT action_kind FROM workflow_checkpoint_actions a WHERE a.checkpoint_id=c.id)
+            FROM workflow_checkpoints c WHERE c.version_id=? AND c.id=?
+              AND c.checkpoint_type IN ('ENTRY','HUMAN','PASSIVE_DELIVERY')
+            """,
+            (rs, n) ->
+                new StaffingSettings(
+                    WorkflowGraph.Type.valueOf(rs.getString(1)),
+                    rs.getObject(2, UUID.class),
+                    rs.getBoolean(3),
+                    rs.getInt(4),
+                    Arrays.stream((String[]) rs.getArray(5).getArray())
+                        .map(WorkflowGraph.Action::valueOf)
+                        .collect(Collectors.toSet())),
+            target.versionId(),
+            target.checkpointId());
+    if (settings.isEmpty()) throw missing();
+    var setting = settings.getFirst();
+    boolean passive = setting.type() == WorkflowGraph.Type.PASSIVE_DELIVERY;
+    if (passive && target.userIds().size() > setting.recipientLimit())
+      throw invalid("RECIPIENT_LIMIT");
+    if (!passive && target.userIds().isEmpty() && coverage.requiresCoverage(target.checkpointId()))
+      throw conflict("MISSING_COVERAGE");
+    var required =
+        WorkflowEligibility.requiredCapabilities(
+            setting.type(), setting.actions(), setting.editingEnabled());
+    for (UUID id : target.userIds()) {
+      if (!WorkflowEligibility.eligible(
+          setting.roleId(), required, accounts.computeIfAbsent(id, this::staffingActor)))
+        throw invalid("INELIGIBLE_OCCUPANT");
+    }
+
+    var assigned =
+        jdbc.query(
+            "SELECT user_id,id FROM workflow_staffing WHERE checkpoint_id=? AND ended_at IS NULL",
+            (rs, n) -> new Assignment(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)),
+            target.checkpointId());
+    Set<UUID> retained = new HashSet<>();
+    for (var assignment : assigned) {
+      if (target.userIds().contains(assignment.userId())) retained.add(assignment.userId());
+      else
+        jdbc.update(
+            "UPDATE workflow_staffing SET ended_at=clock_timestamp(),ended_by=? WHERE id=?",
+            actorId,
+            assignment.id());
+    }
+    for (UUID id : target.userIds()) {
+      if (retained.contains(id)) continue;
+      jdbc.update(
+          """
+          INSERT INTO workflow_staffing(id,version_id,checkpoint_id,checkpoint_type,user_id,assigned_by,actor_snapshot)
+          VALUES (?,?,?,?,?,?,?::jsonb)
+          """,
+          UUID.randomUUID(),
+          target.versionId(),
+          target.checkpointId(),
+          setting.type().name(),
+          id,
+          actorId,
+          snapshot);
+    }
+  }
+
+  private record StaffingSettings(
+      WorkflowGraph.Type type,
+      UUID roleId,
+      boolean editingEnabled,
+      int recipientLimit,
+      Set<WorkflowGraph.Action> actions) {}
+
+  public record TerminationImpact(long version, long activeInstances, long pendingDispatches) {}
+
+  @Transactional
+  public long suspend(
+      UUID actorId,
+      UUID workflow,
+      UUID version,
+      long expected,
+      boolean suspended,
+      String rawReason) {
+    authorize(actorId, workflow, "workflow.suspend_resume");
+    Identity identity = lockIdentity(workflow);
+    String reason = reasons.check("workflow.suspend_resume", rawReason);
+    if (version == null) {
+      if (identity.version() != expected) throw conflict("STALE_WORKFLOW");
+      if (!suspended) for (UUID relevant : operationalVersions(workflow)) requireCoverage(relevant);
+      jdbc.update(
+          "UPDATE workflows SET suspended_at=CASE WHEN ? THEN COALESCE(suspended_at,clock_timestamp()) END,version=version+1 WHERE id=?",
+          suspended,
+          workflow);
+    } else {
+      requirePublished(workflow, version, expected);
+      if (!suspended && operationalVersions(workflow).contains(version)) requireCoverage(version);
+      jdbc.update(
+          "UPDATE workflow_versions SET suspended_at=CASE WHEN ? THEN COALESCE(suspended_at,clock_timestamp()) END,version=version+1 WHERE id=?",
+          suspended,
+          version);
+    }
+    recordChange(
+        actorId, workflow, version, suspended ? "workflow.suspend" : "workflow.resume", reason);
+    return expected + 1;
+  }
+
+  @Transactional
+  public long admission(
+      UUID actorId, UUID workflow, long expected, boolean enabled, String rawReason) {
+    authorize(actorId, workflow, "workflow.admission_manage");
+    Identity identity = lockIdentity(workflow);
+    if (identity.version() != expected) throw conflict("STALE_WORKFLOW");
+    String reason = reasons.check("workflow.admission_manage", rawReason);
+    if (enabled) {
+      UUID current =
+          jdbc.queryForObject(
+              "SELECT current_version_id FROM workflows WHERE id=?", UUID.class, workflow);
+      if (current == null) throw conflict("WORKFLOW_UNAVAILABLE");
+      Draft version = lockVersion(workflow, current);
+      if (!"PUBLISHED".equals(version.lifecycle())
+          || !Boolean.TRUE.equals(
+              jdbc.queryForObject(
+                  """
+          SELECT w.suspended_at IS NULL AND v.suspended_at IS NULL
+          FROM workflows w JOIN workflow_versions v ON v.id=w.current_version_id WHERE w.id=?
+          """,
+                  Boolean.class,
+                  workflow))) throw conflict("WORKFLOW_UNAVAILABLE");
+      validateStaffing(readDefinition(current), true);
+    }
+    jdbc.update(
+        "UPDATE workflows SET mode=?,version=version+1 WHERE id=?",
+        enabled ? "OPEN" : "DRAINING",
+        workflow);
+    recordChange(
+        actorId,
+        workflow,
+        null,
+        enabled ? "workflow.admission_open" : "workflow.admission_closed",
+        reason);
+    return expected + 1;
+  }
+
+  @Transactional
+  public long sourceAdmission(
+      UUID actorId, UUID workflow, UUID version, long expected, boolean enabled, String rawReason) {
+    authorize(actorId, workflow, "workflow.admission_manage");
+    lockIdentity(workflow);
+    requirePublished(workflow, version, expected);
+    String reason = reasons.check("workflow.admission_manage", rawReason);
+    if (enabled) {
+      if (!Boolean.TRUE.equals(
+          jdbc.queryForObject(
+              """
+          SELECT w.suspended_at IS NULL AND v.suspended_at IS NULL AND w.mode='OPEN'
+            AND v.resubmission_policy='SOURCE' FROM workflow_versions v
+          JOIN workflows w ON w.id=v.workflow_id WHERE v.id=?
+          """,
+              Boolean.class,
+              version))) throw conflict("RESUBMISSION_UNAVAILABLE");
+      validateStaffing(readDefinition(version), true);
+    }
+    jdbc.update(
+        "UPDATE workflow_versions SET source_admission=?,version=version+1 WHERE id=?",
+        enabled,
+        version);
+    recordChange(
+        actorId,
+        workflow,
+        version,
+        enabled ? "workflow.source_admission_open" : "workflow.source_admission_closed",
+        reason);
+    return expected + 1;
+  }
+
+  @Transactional
+  public long retire(UUID actorId, UUID workflow, UUID version, long expected, String rawReason) {
+    authorize(actorId, workflow, "workflow.retire");
+    lockIdentity(workflow);
+    requirePublished(workflow, version, expected);
+    String reason = reasons.check("workflow.retire", rawReason);
+    var impact = impact(workflow, version, expected);
+    boolean sourceOpen =
+        Boolean.TRUE.equals(
+            jdbc.queryForObject(
+                "SELECT source_admission FROM workflow_versions WHERE id=?",
+                Boolean.class,
+                version));
+    if (impact.activeInstances() != 0 || impact.pendingDispatches() != 0 || sourceOpen)
+      throw conflict("WORKFLOW_UNFINISHED");
+    jdbc.update(
+        "UPDATE workflows SET current_version_id=NULL,version=version+1 WHERE id=? AND current_version_id=?",
+        workflow,
+        version);
+    jdbc.update(
+        "UPDATE workflow_versions SET lifecycle='RETIRED',ended_at=clock_timestamp(),version=version+1 WHERE id=?",
+        version);
+    recordChange(actorId, workflow, version, "workflow.retire", reason);
+    return expected + 1;
+  }
+
+  @Transactional
+  public TerminationImpact terminationImpact(UUID actorId, UUID workflow, UUID version) {
+    requireSystem(actorId);
+    Identity identity = lockIdentity(workflow);
+    return impact(
+        workflow,
+        version,
+        version == null ? identity.version() : lockVersion(workflow, version).version());
+  }
+
+  @Transactional
+  public TerminationImpact terminate(
+      UUID actorId, UUID workflow, UUID version, long expected, boolean confirm, String rawReason) {
+    requireSystem(actorId);
+    if (!confirm) throw invalid("CONFIRMATION_REQUIRED");
+    Identity identity = lockIdentity(workflow);
+    if (version == null && identity.version() != expected) throw conflict("STALE_WORKFLOW");
+    if (version != null) requirePublished(workflow, version, expected);
+    String reason = reasons.check("system.workflow.terminate", rawReason);
+    var result = impact(workflow, version, expected);
+    UUID change = recordChange(actorId, workflow, version, "system.workflow.terminate", reason);
+    jdbc.update(
+        """
+        UPDATE workflow_tasks t SET state='TERMINATED',resolved_at=clock_timestamp(),version=t.version+1
+        FROM workflow_instances i WHERE i.id=t.instance_id AND i.workflow_id=?
+          AND (?::uuid IS NULL OR i.version_id=?) AND t.state='PENDING'
+        """,
+        workflow,
+        version,
+        version);
+    jdbc.update(
+        """
+        UPDATE workflow_dispatches d SET state='CANCELED',resolved_at=clock_timestamp(),diagnostic='WORKFLOW_TERMINATED'
+        FROM workflow_versions v WHERE v.id=d.version_id AND v.workflow_id=?
+          AND (?::uuid IS NULL OR v.id=?) AND d.state='PENDING'
+        """,
+        workflow,
+        version,
+        version);
+    jdbc.update(
+        """
+        UPDATE workflow_instances SET state='TERMINATED',ended_at=clock_timestamp(),termination_change_id=?
+        WHERE workflow_id=? AND (?::uuid IS NULL OR version_id=?) AND state IN ('ACTIVE','FINISHING')
+        """,
+        change,
+        workflow,
+        version,
+        version);
+    jdbc.update(
+        """
+        UPDATE execution_groups SET terminated_at=clock_timestamp()
+        WHERE workflow_id=? AND (?::uuid IS NULL OR version_id=?)
+          AND completed_at IS NULL AND terminated_at IS NULL
+        """,
+        workflow,
+        version,
+        version);
+    jdbc.update(
+        """
+        UPDATE workflow_versions SET lifecycle='TERMINATED',ended_at=clock_timestamp(),
+          source_admission=false,version=version+1
+        WHERE workflow_id=? AND (?::uuid IS NULL OR id=?) AND lifecycle IN ('DRAFT','PUBLISHED')
+        """,
+        workflow,
+        version,
+        version);
+    if (version == null) {
+      jdbc.update(
+          """
+          UPDATE workflows SET current_version_id=NULL,mode='CLOSED',terminated_at=clock_timestamp(),
+            version=version+1 WHERE id=?
+          """,
+          workflow);
+    } else {
+      jdbc.update(
+          "UPDATE workflows SET current_version_id=NULL,version=version+1 WHERE id=? AND current_version_id=?",
+          workflow,
+          version);
+    }
+    return new TerminationImpact(
+        expected + 1, result.activeInstances(), result.pendingDispatches());
+  }
+
+  public record VersionSummary(
+      UUID id,
+      int number,
+      long version,
+      String lifecycle,
+      boolean suspended,
+      boolean sourceAdmission) {}
+
+  @Transactional(readOnly = true)
+  public List<VersionSummary> versions(UUID actor, UUID workflow, int page, int size) {
+    authorize(actor, workflow, "workflow.read_config");
+    if (page < 0 || size < 1 || size > 100) throw invalid("INVALID_PAGE");
+    return jdbc.query(
+        """
+        SELECT id,version_number,version,lifecycle,suspended_at IS NOT NULL,source_admission
+        FROM workflow_versions WHERE workflow_id=? AND definition_format='DAG'
+        ORDER BY version_number DESC LIMIT ? OFFSET ?
+        """,
+        (rs, n) ->
+            new VersionSummary(
+                rs.getObject(1, UUID.class),
+                rs.getInt(2),
+                rs.getLong(3),
+                rs.getString(4),
+                rs.getBoolean(5),
+                rs.getBoolean(6)),
+        workflow,
+        size,
+        (long) page * size);
+  }
+
+  @Transactional
+  public TerminationImpact operations(UUID actor, UUID workflow, UUID version) {
+    authorize(actor, workflow, "workflow.execution_inspect");
+    lockIdentity(workflow);
+    return impact(workflow, version, lockVersion(workflow, version).version());
+  }
+
+  private void requireCoverage(UUID version) {
+    if (!new WorkflowCoverage(jdbc).uncoveredForVersion(version).isEmpty())
+      throw conflict("MISSING_COVERAGE");
+  }
+
+  private List<UUID> operationalVersions(UUID workflow) {
+    return jdbc.queryForList(
+        """
+        SELECT v.id FROM workflow_versions v JOIN workflows w ON w.id=v.workflow_id
+        WHERE v.workflow_id=? AND v.lifecycle='PUBLISHED' AND
+          (w.current_version_id=v.id OR v.source_admission OR EXISTS(
+            SELECT 1 FROM workflow_instances i WHERE i.version_id=v.id AND i.state='ACTIVE'))
+        ORDER BY v.id
+        """,
+        UUID.class,
+        workflow);
+  }
+
+  private void requirePublished(UUID workflow, UUID version, long expected) {
+    Draft row = lockVersion(workflow, version);
+    if (row.version() != expected) throw conflict("STALE_VERSION");
+    if (!"PUBLISHED".equals(row.lifecycle())) throw conflict("VERSION_UNAVAILABLE");
+  }
+
+  private TerminationImpact impact(UUID workflow, UUID version, long rowVersion) {
+    return jdbc.queryForObject(
+        """
+        SELECT (SELECT count(*) FROM workflow_instances i WHERE i.workflow_id=?
+                   AND (?::uuid IS NULL OR i.version_id=?) AND i.state IN ('ACTIVE','FINISHING')),
+               (SELECT count(*) FROM workflow_dispatches d JOIN workflow_versions v ON v.id=d.version_id
+                 WHERE v.workflow_id=? AND (?::uuid IS NULL OR v.id=?) AND d.state='PENDING')
+        """,
+        (rs, n) -> new TerminationImpact(rowVersion, rs.getLong(1), rs.getLong(2)),
+        workflow,
+        version,
+        version,
+        workflow,
+        version,
+        version);
+  }
+
+  private void requireSystem(UUID actorId) {
+    guard.acquire(false);
+    var actor = authority.read(actorId);
+    if (!actor.system() || !actor.available() || actor.mustChangePassword())
+      throw new ContractProblem(
+          HttpStatus.FORBIDDEN, "FORBIDDEN", "Workflow operation is forbidden.", Map.of());
+  }
+
+  private WorkflowGraph.Workload validate(EffectiveAuthority actor, Definition definition) {
+    checkShape(definition);
+    checkSelectorScope(actor, definition);
+    Map<WorkflowGraph.RouteKey, String> routes = new HashMap<>();
+    definition.primaryRoutes().forEach(primary -> routes.put(primary.route(), primary.edgeKey()));
+    WorkflowGraph graph;
+    try {
+      graph =
+          new WorkflowGraph(
+              definition.nodes().stream().map(Node::checkpoint).toList(),
+              definition.edges(),
+              routes);
+    } catch (IllegalArgumentException ex) {
+      throw invalid(ex.getMessage());
+    }
+    validateStaffing(definition, true);
+    return graph.workload();
+  }
+
+  private void validateStaffing(Definition definition, boolean requireCoverage) {
+    Map<UUID, Actor> actors = new HashMap<>();
+    for (Node node : definition.nodes()) {
+      var checkpoint = node.checkpoint();
+      boolean human =
+          checkpoint.type() == WorkflowGraph.Type.ENTRY
+              || checkpoint.type() == WorkflowGraph.Type.HUMAN;
+      var required =
+          WorkflowEligibility.requiredCapabilities(
+              checkpoint.type(), checkpoint.actions(), node.editingEnabled());
+      if (requireCoverage && human && node.occupants().isEmpty()) {
+        throw new ContractProblem(
+            HttpStatus.BAD_REQUEST,
+            "MISSING_COVERAGE",
+            "Assign at least one eligible occupant to this checkpoint.",
+            Map.of("checkpoint", checkpoint.key()));
+      }
+      for (UUID occupant : node.occupants()) {
+        Actor actor = actors.computeIfAbsent(occupant, this::staffingActor);
+        if (!WorkflowEligibility.eligible(node.requiredRoleId(), required, actor)) {
+          throw invalid("INELIGIBLE_OCCUPANT");
+        }
+      }
+    }
+  }
+
+  private Actor staffingActor(UUID id) {
+    try {
+      var account = authority.read(id);
+      return new Actor(
+          id,
+          !account.system(),
+          account.available() && !account.mustChangePassword(),
+          account.roleId(),
+          account.unitId(),
+          account.capabilities());
+    } catch (EmptyResultDataAccessException ex) {
+      throw invalid("INELIGIBLE_OCCUPANT");
+    }
+  }
+
+  private void checkShape(Definition definition) {
+    if (definition == null
+        || definition.nodes() == null
+        || definition.edges() == null
+        || definition.primaryRoutes() == null
+        || definition.historyPolicy() == null
+        || definition.resubmissionPolicy() == null
+        || definition.nodes().size() > WorkflowGraph.MAX_CHECKPOINTS
+        || definition.edges().size() > WorkflowGraph.MAX_EDGES
+        || definition.primaryRoutes().size()
+            > WorkflowGraph.MAX_CHECKPOINTS * WorkflowGraph.Action.values().length)
+      throw invalid("INVALID_DEFINITION");
+
+    Map<String, Node> nodes = new HashMap<>();
+    for (Node node : definition.nodes()) {
+      if (node == null
+          || node.checkpoint() == null
+          || node.checkpoint().type() == null
+          || node.checkpoint().key() == null
+          || node.checkpoint().key().isBlank()
+          || node.checkpoint().key().length() > 100
+          || node.label() == null
+          || node.label().isBlank()
+          || node.label().length() > 250
+          || node.occupants() == null
+          || node.occupants().stream().anyMatch(java.util.Objects::isNull)
+          || nodes.putIfAbsent(node.checkpoint().key(), node) != null)
+        throw invalid("INVALID_CHECKPOINT");
+      var checkpoint = node.checkpoint();
+      boolean passive = checkpoint.type() == WorkflowGraph.Type.PASSIVE_DELIVERY;
+      boolean notification = checkpoint.type() == WorkflowGraph.Type.WORKFLOW_NOTIFICATION;
+      boolean manned =
+          passive
+              || checkpoint.type() == WorkflowGraph.Type.ENTRY
+              || checkpoint.type() == WorkflowGraph.Type.HUMAN;
+      if ((node.requiredRoleId() != null) != manned
+          || (node.editingEnabled() && checkpoint.type() != WorkflowGraph.Type.HUMAN)
+          || (!passive
+              && !notification
+              && (node.referenceMode() != null || node.acknowledgementMode() != null))
+          || (node.acknowledgementMode() != null) != (passive || notification)
+          || (node.recipientSelector() != null) != notification
+          || (notification
+              && (node.recipientSelector().length() > 16_000
+                  || !validSelector(node.recipientSelector())))
+          || (!manned && !node.occupants().isEmpty())
+          || node.occupants().size() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS
+          || (passive && node.occupants().size() > checkpoint.recipientLimit())
+          || (notification && checkpoint.recipientLimit() != WorkflowGraph.MAX_SELECTOR_ACCOUNTS)
+          || (!notification && !passive && checkpoint.recipientLimit() != 0)
+          || (passive
+              && (checkpoint.recipientLimit() < 0
+                  || checkpoint.recipientLimit() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS)))
+        throw invalid("INVALID_CHECKPOINT_SETTINGS");
+      if (checkpoint.type() != WorkflowGraph.Type.HUMAN
+          && checkpoint.actions().stream()
+              .anyMatch(
+                  action ->
+                      checkpoint.type() != WorkflowGraph.Type.ENTRY
+                          || action != WorkflowGraph.Action.SUBMIT))
+        throw invalid("INVALID_CHECKPOINT_ACTION");
+    }
+
+    Map<String, WorkflowGraph.Edge> edges = new HashMap<>();
+    Set<List<String>> endpoints = new HashSet<>();
+    for (var edge : definition.edges()) {
+      if (edge == null
+          || edge.key() == null
+          || edge.key().isBlank()
+          || edge.key().length() > 100
+          || !nodes.containsKey(edge.source())
+          || !nodes.containsKey(edge.destination())
+          || edge.source().equals(edge.destination())
+          || edge.signals().isEmpty()
+          || nodes.get(edge.destination()).checkpoint().type() == WorkflowGraph.Type.ENTRY
+          || edges.putIfAbsent(edge.key(), edge) != null
+          || !endpoints.add(List.of(edge.source(), edge.destination()))
+          || edge.signals().stream()
+              .anyMatch(
+                  signal ->
+                      nodes.get(edge.source()).checkpoint().actions().stream()
+                          .noneMatch(action -> action.signal == signal)))
+        throw invalid("INVALID_EDGE");
+    }
+    Set<WorkflowGraph.RouteKey> routes = new HashSet<>();
+    for (var primary : definition.primaryRoutes()) {
+      if (primary == null || primary.route() == null || !routes.add(primary.route()))
+        throw invalid("INVALID_PRIMARY");
+      var edge = edges.get(primary.edgeKey());
+      if (edge == null
+          || !edge.source().equals(primary.route().checkpoint())
+          || !edge.signals().contains(primary.route().signal())) throw invalid("INVALID_PRIMARY");
+      var type = nodes.get(edge.destination()).checkpoint().type();
+      if (type != WorkflowGraph.Type.HUMAN && type != WorkflowGraph.Type.END)
+        throw invalid("INVALID_PRIMARY");
+    }
+  }
+
+  private void checkSelectorScope(EffectiveAuthority actor, Definition definition) {
+    var mapper = new tools.jackson.databind.json.JsonMapper();
+    Set<UUID> checked = new HashSet<>();
+    for (var node : definition.nodes()) {
+      if (node.recipientSelector() == null) continue;
+      var targets = mapper.readTree(node.recipientSelector()).get("accountIds");
+      if (targets == null) continue;
+      for (var id : targets) {
+        UUID accountId = UUID.fromString(id.stringValue());
+        if (!checked.add(accountId)) continue;
+        Actor recipient = staffingActor(accountId);
+        if (!recipient.ordinary()
+            || !actor.scope().includesUnit(actor.unitId(), recipient.unitId()))
+          throw invalid("RECIPIENT_OUT_OF_SCOPE");
+      }
+    }
+  }
+
+  private boolean validSelector(String selector) {
+    try {
+      var node = new tools.jackson.databind.json.JsonMapper().readTree(selector);
+      if (!node.isObject() || node.isEmpty()) return false;
+      for (String key : node.propertyNames()) {
+        var value = node.get(key);
+        switch (key) {
+          case "originatingCreator", "actualParticipants" -> {
+            if (!value.isBoolean() || !value.booleanValue()) return false;
+          }
+          case "accountIds", "roleIds" -> {
+            if (!value.isArray()
+                || value.isEmpty()
+                || value.size() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS) return false;
+            for (var id : value) {
+              if (!id.isString()) return false;
+              UUID.fromString(id.stringValue());
+            }
+          }
+          default -> {
+            return false;
+          }
+        }
+      }
+      return true;
+    } catch (RuntimeException ex) {
+      return false;
+    }
+  }
+
+  private void persist(UUID versionId, Definition definition, UUID actorId) {
+    var nodes = new HashMap<String, UUID>();
+    var types = new HashMap<String, String>();
+    var edges = new HashMap<String, WorkflowGraph.Edge>();
+    var edgeIds = new HashMap<String, UUID>();
+    String snapshot = audit.actorSnapshot(actorId);
+    for (Node node : definition.nodes()) {
+      var checkpoint = node.checkpoint();
+      UUID id = UUID.randomUUID();
+      String type = checkpoint.type().name();
+      nodes.put(checkpoint.key(), id);
+      types.put(checkpoint.key(), type);
+      jdbc.update(
+          """
+          INSERT INTO workflow_checkpoints(id,version_id,client_key,label,checkpoint_type,
+            required_role_id,editing_enabled,reference_mode,acknowledgement_mode,recipient_selector,recipient_limit)
+          VALUES (?,?,?,?,?,?,?,?,?,?::jsonb,?)
+          """,
+          id,
+          versionId,
+          checkpoint.key(),
+          node.label(),
+          type,
+          node.requiredRoleId(),
+          node.editingEnabled(),
+          enumName(node.referenceMode()),
+          enumName(node.acknowledgementMode()),
+          node.recipientSelector(),
+          checkpoint.recipientLimit());
+      for (var action : checkpoint.actions()) {
+        jdbc.update(
+            "INSERT INTO workflow_checkpoint_actions(checkpoint_id,version_id,checkpoint_type,action_kind) VALUES (?,?,?,?)",
+            id,
+            versionId,
+            type,
+            action.name());
+      }
+      for (UUID occupant : node.occupants()) {
+        jdbc.update(
+            """
+            INSERT INTO workflow_staffing(id,version_id,checkpoint_id,checkpoint_type,user_id,assigned_by,actor_snapshot)
+            VALUES (?,?,?,?,?,?,?::jsonb)
+            """,
+            UUID.randomUUID(),
+            versionId,
+            id,
+            type,
+            occupant,
+            actorId,
+            snapshot);
+      }
+    }
+    for (var edge : definition.edges()) {
+      UUID id = UUID.randomUUID();
+      edges.put(edge.key(), edge);
+      edgeIds.put(edge.key(), id);
+      UUID source = nodes.get(edge.source());
+      UUID target = nodes.get(edge.destination());
+      String type = types.get(edge.destination());
+      jdbc.update(
+          "INSERT INTO workflow_edges(id,version_id,source_id,destination_id,destination_type,client_key) VALUES (?,?,?,?,?,?)",
+          id,
+          versionId,
+          source,
+          target,
+          type,
+          edge.key());
+      for (var signal : edge.signals()) {
+        jdbc.update(
+            "INSERT INTO workflow_edge_signals(edge_id,version_id,source_id,destination_id,destination_type,signal) VALUES (?,?,?,?,?,?)",
+            id,
+            versionId,
+            source,
+            target,
+            type,
+            signal.name());
+      }
+    }
+    for (var primary : definition.primaryRoutes()) {
+      var edge = edges.get(primary.edgeKey());
+      jdbc.update(
+          "INSERT INTO workflow_primary_routes(source_id,version_id,signal,edge_id,destination_type) VALUES (?,?,?,?,?)",
+          nodes.get(edge.source()),
+          versionId,
+          primary.route().signal().name(),
+          edgeIds.get(primary.edgeKey()),
+          types.get(edge.destination()));
+    }
+  }
+
+  Definition readDefinition(UUID versionId) {
+    var nodes =
+        jdbc.query(
+            """
+            SELECT c.*,ARRAY(SELECT a.action_kind FROM workflow_checkpoint_actions a
+              WHERE a.checkpoint_id=c.id) AS actions,
+              ARRAY(SELECT user_id FROM workflow_staffing s WHERE s.checkpoint_id=c.id
+                AND s.ended_at IS NULL) AS occupants
+            FROM workflow_checkpoints c WHERE c.version_id=? ORDER BY c.client_key
+            """,
+            (rs, n) ->
+                new Node(
+                    new WorkflowGraph.Checkpoint(
+                        rs.getString("client_key"),
+                        WorkflowGraph.Type.valueOf(rs.getString("checkpoint_type")),
+                        Arrays.stream((String[]) rs.getArray("actions").getArray())
+                            .map(WorkflowGraph.Action::valueOf)
+                            .collect(Collectors.toSet()),
+                        rs.getInt("recipient_limit")),
+                    rs.getString("label"),
+                    rs.getObject("required_role_id", UUID.class),
+                    rs.getBoolean("editing_enabled"),
+                    enumValue(ReferenceMode.class, rs.getString("reference_mode")),
+                    enumValue(AcknowledgementMode.class, rs.getString("acknowledgement_mode")),
+                    rs.getString("recipient_selector"),
+                    Set.of((UUID[]) rs.getArray("occupants").getArray())),
+            versionId);
+    var edges =
+        jdbc.query(
+            """
+            SELECT e.client_key,s.client_key,d.client_key,ARRAY(SELECT es.signal
+              FROM workflow_edge_signals es WHERE es.edge_id=e.id)
+            FROM workflow_edges e JOIN workflow_checkpoints s ON s.id=e.source_id
+            JOIN workflow_checkpoints d ON d.id=e.destination_id WHERE e.version_id=? ORDER BY e.client_key
+            """,
+            (rs, n) ->
+                new WorkflowGraph.Edge(
+                    rs.getString(1),
+                    rs.getString(2),
+                    rs.getString(3),
+                    Arrays.stream((String[]) rs.getArray(4).getArray())
+                        .map(WorkflowGraph.Signal::valueOf)
+                        .collect(Collectors.toSet())),
+            versionId);
+    var primary =
+        jdbc.query(
+            """
+            SELECT s.client_key,p.signal,e.client_key FROM workflow_primary_routes p
+            JOIN workflow_edges e ON e.id=p.edge_id JOIN workflow_checkpoints s ON s.id=p.source_id
+            WHERE p.version_id=? ORDER BY s.client_key,p.signal
+            """,
+            (rs, n) ->
+                new Primary(
+                    new WorkflowGraph.RouteKey(
+                        rs.getString(1), WorkflowGraph.Signal.valueOf(rs.getString(2))),
+                    rs.getString(3)),
+            versionId);
+    return jdbc.queryForObject(
+        "SELECT history_policy,resubmission_policy FROM workflow_versions WHERE id=?",
+        (rs, n) ->
+            new Definition(
+                nodes,
+                edges,
+                primary,
+                HistoryPolicy.valueOf(rs.getString(1)),
+                ResubmissionPolicy.valueOf(rs.getString(2))),
+        versionId);
+  }
+
+  private UUID insertDraft(UUID workflowId, int number) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO workflow_versions(id,workflow_id,version_number,activated_at,definition_format,lifecycle)
+        VALUES (?,?,?,NULL,'DAG','DRAFT')
+        """,
+        id,
+        workflowId,
+        number);
+    return id;
+  }
+
+  private EffectiveAuthority authorize(UUID actorId, UUID workflowId, String capability) {
+    guard.acquire(false);
+    var actor = authority.read(actorId);
+    boolean scoped =
+        workflowId == null
+            ? actor.scope().workflowMode() == WorkflowMode.ALL_WORKFLOWS
+            : actor.scope().includesWorkflow(workflowId);
+    if (!actor.available()
+        || actor.mustChangePassword()
+        || actor.system()
+        || !actor.capabilities().contains(capability)
+        || !scoped)
+      throw new ContractProblem(
+          HttpStatus.FORBIDDEN, "FORBIDDEN", "Workflow operation is forbidden.", Map.of());
+    return actor;
+  }
+
+  private Identity lockIdentity(UUID workflowId) {
+    var identities =
+        jdbc.query(
+            "SELECT version,terminated_at IS NOT NULL FROM workflows WHERE id=? FOR UPDATE",
+            (rs, n) -> new Identity(rs.getLong(1), rs.getBoolean(2)),
+            workflowId);
+    if (identities.isEmpty()) throw missing();
+    Identity identity = identities.getFirst();
+    if (identity.terminated()) throw conflict("WORKFLOW_TERMINATED");
+    return identity;
+  }
+
+  private Draft lockVersion(UUID workflowId, UUID versionId) {
+    var drafts =
+        jdbc.query(
+            "SELECT version,lifecycle FROM workflow_versions WHERE id=? AND workflow_id=? AND definition_format='DAG' FOR UPDATE",
+            (rs, n) -> new Draft(rs.getLong(1), rs.getString(2)),
+            versionId,
+            workflowId);
+    if (drafts.isEmpty()) throw missing();
+    return drafts.getFirst();
+  }
+
+  private void requireDraft(UUID workflowId, UUID versionId, long expectedVersion) {
+    Draft draft = lockVersion(workflowId, versionId);
+    if (!"DRAFT".equals(draft.lifecycle())) throw conflict("VERSION_IMMUTABLE");
+    if (draft.version() != expectedVersion) throw conflict("STALE_VERSION");
+  }
+
+  private UUID recordChange(
+      UUID actorId, UUID workflowId, UUID versionId, String kind, String reason) {
+    String snapshot = audit.actorSnapshot(actorId);
+    UUID id = UUID.randomUUID();
+    String context = "{\"versionId\":\"" + versionId + "\"}";
+    jdbc.update(
+        """
+        INSERT INTO workflow_changes(id,workflow_id,version_id,actor_user_id,change_kind,reason,actor_snapshot,context)
+        VALUES (?,?,?,?,?,?,?::jsonb,?::jsonb)
+        """,
+        id,
+        workflowId,
+        versionId,
+        actorId,
+        kind,
+        reason,
+        snapshot,
+        context);
+    audit.append(
+        UUID.randomUUID(),
+        actorId,
+        false,
+        kind,
+        "workflow",
+        workflowId,
+        reason,
+        snapshot,
+        context,
+        List.of());
+    return id;
+  }
+
+  private static String enumName(Enum<?> value) {
+    return value == null ? null : value.name();
+  }
+
+  private static <T extends Enum<T>> T enumValue(Class<T> type, String value) {
+    return value == null ? null : Enum.valueOf(type, value);
+  }
+
+  private static ContractProblem invalid(String code) {
+    return new ContractProblem(
+        HttpStatus.BAD_REQUEST, code, "Invalid workflow definition.", Map.of());
+  }
+
+  private static ContractProblem conflict(String code) {
+    return new ContractProblem(
+        HttpStatus.CONFLICT, code, "Workflow state changed or is unavailable.", Map.of());
+  }
+
+  private static ContractProblem missing() {
+    return new ContractProblem(
+        HttpStatus.NOT_FOUND, "WORKFLOW_NOT_FOUND", "Workflow was not found.", Map.of());
+  }
+}

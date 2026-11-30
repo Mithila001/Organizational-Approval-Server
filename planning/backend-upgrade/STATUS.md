@@ -2,19 +2,21 @@
 
 ## Current state
 
-- Phase 02 **PASSED** on the staged Phase 01 working tree plus the Phase 02 changes, based on HEAD `b30409147951b299a0de0220da1a3a215032db37`.
-- Phase 03 is next, with the higher-intelligence implementation model, after the owner explicitly starts it.
+- Phase 03 **COMPLETE** on the local working tree. Phase 04 is the next authorized phase after a separate owner instruction.
+- V5 is `V5__workflow_graph_and_letter_engine.sql`. V1–V4 remain unchanged. Existing legacy workflow data is retained and non-admitting. Old operational instances require explicit reconfiguration and a supported data-handling decision before use with the new engine.
+- Published definitions use bounded DAG validation, explicit primary routes, per-version staffing and prospective coverage checks. Draft saves and publication use optimistic versions and current authority. Workflow identity and version suspension, admission, source admission, retirement and protected termination are implemented.
+- Letter drafts are workflow-bound. Submission creates a pinned instance and group. Task actions atomically commit revisions, actions, independent derived Letters, dispatches and audit. END finalizes the original Letter independently of pending delivery and siblings. Durable delivery retries, per-recipient grants, personal acknowledgements and revision-specific reads/uploads are implemented. Disabled scanning rejects uploads with `SCANNER_UNAVAILABLE`.
+- Workflow, Letter, media and personal delivery routes are enabled. Workspace/list projections, general notification and audit routes remain gated for Phase 04. The legacy tree, leaf, root-decision and global acknowledgement HTTP routes have been retired. Legacy service code remains available to historical integration fixtures and is not exposed through these routes.
+- DTO and route names are documented in `server/docs/api/README.md`, `LETTERS.md` and `ADMINISTRATION.md`. The checked-in `server/docs/api/openapi.json` still represents the earlier API. Regenerate it from the running server during the later API acceptance work.
 
-## Foundation evaluation
+## Verification
 
-- C2 passed with `spotless:check verify` using unit selectors `ArchitectureTest,FoundationTest,IdentityAdminControllerTest,LoginThrottleTest,AuthorizationPolicyTest` and integration selectors `SchemaIT,IdentityAdministrationIT,IdentityAuthorizationIT,RefreshReplayIT`. Report verification found 5 unit classes with 11 tests and 4 integration classes with 4 tests, no failures, errors or skips. Log: `runtime/backend-upgrade-checks/phase-02-final.log`.
-- Expanded `IdentityAuthorizationIT` for scope modes and transfer resets, privileged and system-target denial, delegation removal, stale-write rollback, existing JWT revocation, and advisory-lock ordering. Expanded `SchemaIT` for retained audit references and legacy grants/scopes. Targeted runs of the affected integration classes passed. The final authorization rerun, including capability rollback checks, passed. Log: `runtime/backend-upgrade-checks/phase-02-prerequisite.log`.
-- A first concurrency assertion using PostgreSQL activity snapshots failed to observe the waiter. The corrected test observes an ungranted advisory lock through `pg_locks`; its targeted rerun passed. Log: `runtime/backend-upgrade-checks/phase-02-auth.log`.
-- Fixed a missing identity invariant in `AuthorizationPolicy`, `AccountLifecycleService` and `IdentityConfigurationService`. Letter edit, submit, verify, approve, reject and resubmit require effective `letter.read`. Role updates validate affected accounts and override changes validate the resulting account inside the transaction. Acknowledgement stays independent. The unit and PostgreSQL checks pass, and `server/docs/api/ADMINISTRATION.md` records the contract.
-- Java 25 and Docker engine 28.1.1 were used. Docker and Maven required network-enabled execution because sandbox access was denied. Testcontainers used isolated PostgreSQL databases. No production database was modified.
+- Java 25. Final `spotless:apply test-compile` passed. Log: `runtime/backend-upgrade-checks/phase-03-final-compile.log`.
+- Isolated PostgreSQL/Testcontainers runs passed for `SchemaIT,WorkflowDefinitionIT,WorkflowRuntimeIT`, and targeted reruns of `IdentityAdministrationIT,IdentityAuthorizationIT,WorkflowDefinitionIT,WorkflowRuntimeIT`. V5 was applied only to temporary test databases. Logs: `phase-03-postgres.log`, `phase-03-coverage-final.log`, `phase-03-identity-final.log`, `phase-03-admission.log`, `phase-03-runtime-final.log`.
+- `WorkflowGraphTest,WorkflowEligibilityTest,ArchitectureTest,GraphLetterRoutesTest` and `LetterMediaIT` passed in focused runs. The runtime fixture combines delivery, access, administration and concurrency coverage. Logs: `phase-03-media.log`, `phase-03-rules-final.log`, `phase-03-graph-final.log`, `phase-03-routes.log`.
+- Full Maven verification, broad API/schema acceptance and real scanner integration remain for Phase 05. No user database was migrated and no real scanner was started.
 
 ## Carry forward
 
-- V4 retains legacy data and starts the organization in INITIALIZING. Incompatible legacy workflows remain gated. Phase 03 replaces the conservative legacy workflow integrity adapter and implements the graph and Letter engine.
-- Workflow, Letter/media, queue, acknowledgement, notification and audit routes remain gated pending their replacement phases. The unregistered legacy identity service remains for old LetterMediaIT fixtures.
-- Graph coverage, full workspace and Letter/media privacy acceptance remain scheduled for Phase 05. No full backend suite or frontend checks ran.
+- Use `LetterAccessPolicy` for Phase 04 lists, search, counts and previews. Do not reuse the old Letter list projection.
+- Existing organization data may include incompatible legacy workflows and Letters. No automatic tree-to-DAG or active-instance conversion is provided. Use a separately verified disposable development database for isolated initialization, or decide a supported migration for retained data.

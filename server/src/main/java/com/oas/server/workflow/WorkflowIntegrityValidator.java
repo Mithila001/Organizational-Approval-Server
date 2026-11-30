@@ -1,6 +1,7 @@
 package com.oas.server.workflow;
 
 import com.oas.server.common.ContractProblem;
+import com.oas.server.workflow.definition.WorkflowCoverage;
 import com.oas.server.workflow.validation.AuthorityChangeSet;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -10,31 +11,29 @@ import org.springframework.stereotype.Component;
 @Component
 public class WorkflowIntegrityValidator {
   private final JdbcTemplate jdbc;
+  private final WorkflowCoverage coverage;
+  private final com.oas.server.common.AuthorizationGuard guard;
 
   public WorkflowIntegrityValidator(JdbcTemplate jdbc) {
     this.jdbc = jdbc;
+    this.coverage = new WorkflowCoverage(jdbc);
+    this.guard = new com.oas.server.common.AuthorizationGuard(jdbc);
   }
 
   public void validateProspectiveChange(AuthorityChangeSet change) {
-    var workflows =
-        jdbc.queryForList(
-            """
-        SELECT id FROM workflows WHERE id IN (
-          SELECT n.workflow_id FROM node_occupancies n JOIN users u ON u.id=n.user_id
-          WHERE n.ended_at IS NULL AND (n.user_id=ANY(?::uuid[]) OR u.role_id=ANY(?::uuid[])))
-        ORDER BY id FOR UPDATE
-        """,
-            java.util.UUID.class,
-            pgArray(change.proposedActors().keySet()),
-            pgArray(change.affectedRoleIds()));
-    if (!workflows.isEmpty()) {
-      boolean reassign = change.kind() == AuthorityChangeSet.Kind.ROLE_CHANGE;
+    boolean reassign = change.kind() == AuthorityChangeSet.Kind.ROLE_CHANGE;
+    boolean graphConflict =
+        reassign
+            ? change.proposedActors().keySet().stream()
+                .anyMatch(coverage::hasOperationalAssignments)
+            : coverage.losesCoverage(change);
+    if (graphConflict) {
       throw new ContractProblem(
           HttpStatus.CONFLICT,
           reassign ? "ASSIGNMENTS_REQUIRE_REPLACEMENT" : "WORKFLOW_INTEGRITY_CONFLICT",
           reassign
               ? "Remove or replace operational assignments first."
-              : "Coverage cannot be verified for affected legacy assignments.",
+              : "Required workflow coverage would be lost.",
           Map.of());
     }
   }
@@ -45,16 +44,42 @@ public class WorkflowIntegrityValidator {
   @org.springframework.transaction.annotation.Transactional(
       propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
   public void recomputeAfterSuspension(SuspensionImpact impact) {
-    new com.oas.server.common.AuthorizationGuard(jdbc).lock(false);
-    // Legacy coverage cannot be proven for assigned accounts. Keep those markers for
-    // reconciliation.
-    jdbc.update(
-        """
-        DELETE FROM account_security_impacts i WHERE i.user_id=? AND i.account_version=?
-          AND NOT EXISTS(SELECT 1 FROM node_occupancies n WHERE n.user_id=i.user_id AND n.ended_at IS NULL)
+    guard.lock(false);
+    reconcile(impact);
+  }
+
+  @org.springframework.scheduling.annotation.Scheduled(
+      fixedDelayString = "${oas.workflow.coverage-delay:PT1M}")
+  @org.springframework.transaction.annotation.Transactional
+  public void reconcilePendingSuspensions() {
+    guard.lock(false);
+    var impacts =
+        jdbc.query(
+            """
+        SELECT user_id,account_version FROM account_security_impacts
+        ORDER BY coverage_checked_at NULLS FIRST,created_at LIMIT 20
         """,
-        impact.accountId(),
-        impact.version());
+            (rs, n) -> new SuspensionImpact(rs.getObject(1, java.util.UUID.class), rs.getLong(2)));
+    for (var impact : impacts) reconcile(impact);
+  }
+
+  private void reconcile(SuspensionImpact impact) {
+    var uncovered = coverage.uncoveredForAccount(impact.accountId());
+    if (uncovered.isEmpty()) {
+      jdbc.update(
+          "DELETE FROM account_security_impacts WHERE user_id=? AND account_version=?",
+          impact.accountId(),
+          impact.version());
+    } else {
+      jdbc.update(
+          """
+          UPDATE account_security_impacts SET coverage_checked_at=clock_timestamp(),
+            uncovered_checkpoint_ids=?::uuid[] WHERE user_id=? AND account_version=?
+          """,
+          pgArray(java.util.Set.copyOf(uncovered)),
+          impact.accountId(),
+          impact.version());
+    }
   }
 
   private static String pgArray(java.util.Set<java.util.UUID> ids) {

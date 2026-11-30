@@ -55,9 +55,39 @@ class SchemaIT {
         "INSERT INTO individual_grants SELECT ?,id FROM permissions WHERE permission_key='letter.create'",
         actor);
     jdbc.update("INSERT INTO hr_scopes VALUES (?,'ALL_UNITS')", actor);
+    var workflow = UUID.randomUUID();
+    var legacyVersion = UUID.randomUUID();
+    jdbc.update("INSERT INTO workflows(id,name,mode) VALUES (?,'Legacy','OPEN')", workflow);
+    jdbc.update(
+        "INSERT INTO workflow_versions(id,workflow_id,version_number) VALUES (?,?,1)",
+        legacyVersion,
+        workflow);
     var flyway = Flyway.configure().dataSource(source).load();
     flyway.migrate();
     flyway.validate();
+    assertEquals(
+        "LEGACY",
+        jdbc.queryForObject(
+            "SELECT definition_format FROM workflow_versions WHERE id=?",
+            String.class,
+            legacyVersion));
+    assertNull(
+        jdbc.queryForObject(
+            "SELECT current_version_id FROM workflows WHERE id=?", UUID.class, workflow));
+    assertThrows(
+        DataIntegrityViolationException.class,
+        () ->
+            jdbc.update(
+                "UPDATE workflows SET current_version_id=? WHERE id=?", legacyVersion, workflow));
+    for (int version = 2; version <= 3; version++) {
+      jdbc.update(
+          """
+          INSERT INTO workflow_versions(id,workflow_id,version_number,activated_at,definition_format,lifecycle)
+          VALUES (gen_random_uuid(),?,?,NULL,'DAG','DRAFT')
+          """,
+          workflow,
+          version);
+    }
     assertEquals(
         checksums,
         jdbc.queryForList(

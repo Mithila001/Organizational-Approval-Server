@@ -19,6 +19,12 @@ Routes below are relative to `/api/v1` and require a bearer session. Super User 
 
 Identity lists use zero-based `page`, `size` from 1 to 100 with default 20, `search` up to 250 characters, `sort` and `direction=ASC|DESC`. User sort keys are `displayName`, `username` and `createdAt`. User filters are `roleId`, `unitId` and `status`. Unit sorting uses `name`. Role sorting uses `displayName` or `key`.
 
-Versioned user authority changes return 204 on success. Errors use the shared problem response. Scoped-out records can return 404. A reason-policy mismatch includes the current `mode` and `policyRevision`. Legacy workflow, Letter, attachment, notification, acknowledgement, queue and audit routes return `503 BACKEND_UPGRADE_INCOMPLETE` to authenticated callers while those APIs are unavailable. The former HR-scope, historical-reading and additive individual-permission routes are unavailable.
+Versioned user authority changes return 204 on success. Errors use the shared problem response. Scoped-out records can return 404. A reason-policy mismatch includes the current `mode` and `policyRevision`. Workspace queue, notification, and audit routes return `503 BACKEND_UPGRADE_INCOMPLETE` while their replacement APIs are unavailable. The former HR-scope, historical-reading and additive individual-permission routes are unavailable.
 
 Role grants and effective user overrides require `letter.read` when they include `letter.edit`, `letter.submit`, `letter.verify`, `letter.approve`, `letter.reject` or `letter.resubmit`. Acknowledgement may be granted independently.
+
+## Workflow operations
+
+An authorized workflow manager can open or drain new admissions with `PUT /workflows/{workflowId}/admission`, and can suspend or resume the identity or a published version with an expected version and a policy-controlled reason. Resuming validates operational coverage. Source-version resubmission admission is controlled independently. Retirement requires closed source admission and no unfinished instances or dispatches.
+
+The protected Super User can inspect termination impact and terminate a workflow identity or one published version with an expected version, confirmation and reason. Termination ends unfinished tasks, instances and dispatches while retaining revisions, delivery grants and finalized outcomes. Version termination affects only that version.

@@ -44,8 +44,18 @@ public class MediaStaging {
 
   public MediaFiles.Upload upload(
       UUID actor, UUID letterId, Supplier<MultipartFile> request, Runnable recheckLockedEditor) {
+    return upload(actor, letterId, request, recheckLockedEditor, id -> {});
+  }
+
+  public MediaFiles.Upload upload(
+      UUID actor,
+      UUID letterId,
+      Supplier<MultipartFile> request,
+      Runnable recheckLockedEditor,
+      java.util.function.Consumer<UUID> afterReserve) {
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Upload must run outside a transaction");
+    if (!scanner.enabled()) throw MediaProblem.unavailable();
     admit(actor);
     UUID id = UUID.randomUUID();
     files.begin(id);
@@ -68,6 +78,7 @@ public class MediaStaging {
             status -> {
               recheckLockedEditor.run();
               files.reserve(id, actor, letterId, name, kind);
+              afterReserve.accept(id);
             });
         reserved = true;
 
@@ -96,8 +107,7 @@ public class MediaStaging {
         channel.force(true);
       }
       var dimensions = MediaValidation.validate(temp, kind);
-      // ponytail: validation-only mode cannot detect malware; enable scanning before production.
-      if (scanner.enabled()) {
+      {
         switch (scanner.scan(temp)) {
           case UNAVAILABLE -> throw MediaProblem.unavailable();
           case INFECTED ->

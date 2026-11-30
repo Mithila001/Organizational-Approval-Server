@@ -1,20 +1,15 @@
 package com.oas.server.letter;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.oas.server.common.PageParameters;
 import com.oas.server.media.MediaFiles;
-import com.oas.server.orchestration.LetterLifecycle;
+import com.oas.server.media.MediaProblem;
 import com.oas.server.orchestration.LetterUploads;
-import com.oas.server.workflow.execution.WorkflowExecution;
-import com.oas.server.workflow.execution.WorkflowExecution.Decision;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -36,9 +31,6 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 @RestController
 @RequestMapping("/api/v1/letters")
 class LetterController {
-  @Schema(name = "CreateLetter")
-  record Create(@Size(max = 250) String title, @Size(max = 100_000) String body) {}
-
   record Save(
       @NotNull @PositiveOrZero Long expectedVersion,
       @NotNull @Size(max = 250) String title,
@@ -51,21 +43,10 @@ class LetterController {
 
   private final LetterService letters;
   private final LetterUploads uploads;
-  private final LetterLifecycle lifecycle;
 
-  LetterController(LetterService letters, LetterUploads uploads, LetterLifecycle lifecycle) {
+  LetterController(LetterService letters, LetterUploads uploads) {
     this.letters = letters;
     this.uploads = uploads;
-    this.lifecycle = lifecycle;
-  }
-
-  @Operation(summary = "Create an independent Letter draft")
-  @ApiResponse(responseCode = "201", description = "Draft created")
-  @PostMapping
-  ResponseEntity<LetterService.Detail> create(
-      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Create request) {
-    var draft = letters.create(actor(jwt), request.title(), request.body());
-    return ResponseEntity.created(URI.create("/api/v1/letters/" + draft.id())).body(draft);
   }
 
   @Operation(summary = "List authorized Letters")
@@ -85,20 +66,8 @@ class LetterController {
   @Operation(summary = "Read a Letter and its current saved content")
   @GetMapping("/{letterId}")
   LetterService.Detail detail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID letterId) {
+    requireGraphLetter(letterId);
     return letters.get(actor(jwt), letterId);
-  }
-
-  @Operation(summary = "Replace the entire draft snapshot at the expected version")
-  @PutMapping("/{letterId}/draft")
-  LetterService.Detail save(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID letterId,
-      @Valid @RequestBody Save request) {
-    return letters.save(
-        actor(jwt),
-        letterId,
-        request.expectedVersion(),
-        new LetterService.Content(request.title(), request.body(), request.attachmentIds()));
   }
 
   @Operation(
@@ -120,8 +89,12 @@ class LetterController {
   ResponseEntity<MediaFiles.Upload> upload(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID letterId,
+      @RequestParam(required = false) UUID taskId,
+      @RequestParam(required = false) UUID expectedRevisionId,
       MultipartHttpServletRequest multipart) {
-    var upload = uploads.upload(actor(jwt), letterId, () -> oneFile(multipart));
+    requireGraphLetter(letterId);
+    var upload =
+        uploads.upload(actor(jwt), letterId, taskId, expectedRevisionId, () -> oneFile(multipart));
     return ResponseEntity.created(
             URI.create("/api/v1/letters/" + letterId + "/uploads/" + upload.id()))
         .body(upload);
@@ -131,8 +104,13 @@ class LetterController {
   @ApiResponse(responseCode = "204", description = "Upload cancelled")
   @DeleteMapping("/{letterId}/uploads/{fileId}")
   ResponseEntity<Void> cancel(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID letterId, @PathVariable UUID fileId) {
-    uploads.cancel(actor(jwt), letterId, fileId);
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID letterId,
+      @PathVariable UUID fileId,
+      @RequestParam(required = false) UUID taskId,
+      @RequestParam(required = false) UUID expectedRevisionId) {
+    requireGraphLetter(letterId);
+    uploads.cancel(actor(jwt), letterId, fileId, taskId, expectedRevisionId);
     return ResponseEntity.noContent().build();
   }
 
@@ -152,9 +130,12 @@ class LetterController {
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID letterId,
       @PathVariable UUID fileId,
+      @RequestParam(required = false) UUID taskId,
+      @RequestParam(required = false) UUID expectedRevisionId,
       HttpServletResponse response)
       throws IOException {
-    write(uploads.preview(actor(jwt), letterId, fileId), response);
+    requireGraphLetter(letterId);
+    write(uploads.preview(actor(jwt), letterId, fileId, taskId, expectedRevisionId), response);
   }
 
   @Operation(summary = "Download a current attachment through its Letter")
@@ -175,6 +156,7 @@ class LetterController {
       @PathVariable UUID fileId,
       HttpServletResponse response)
       throws IOException {
+    requireGraphLetter(letterId);
     write(letters.openCurrent(actor(jwt), letterId, fileId), response);
   }
 
@@ -197,10 +179,9 @@ class LetterController {
       @PathVariable UUID fileId,
       HttpServletResponse response)
       throws IOException {
+    requireGraphLetter(letterId);
     write(letters.openRevision(actor(jwt), letterId, revisionId, fileId), response);
   }
-
-  record Submit(@NotNull UUID workflowId, @NotNull @PositiveOrZero Long expectedVersion) {}
 
   record Changes(
       @NotNull @Size(max = 250) String title,
@@ -211,110 +192,6 @@ class LetterController {
     }
   }
 
-  record Review(
-      @NotNull UUID expectedStepId, @NotNull UUID expectedRevisionId, @Valid Changes changes) {}
-
-  @JsonIgnoreProperties(ignoreUnknown = true)
-  record Reject(
-      @NotNull UUID expectedStepId,
-      @NotNull UUID expectedRevisionId,
-      @NotBlank @Size(max = 1000) String reason) {}
-
-  @Operation(summary = "Submit a draft to its current workflow route")
-  @ApiResponse(responseCode = "409", description = "Stale draft or unavailable workflow")
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "200",
-      description = "Completed")
-  @PostMapping("/{letterId}/submit")
-  LetterService.Detail submit(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID letterId,
-      @Valid @RequestBody Submit request) {
-    return lifecycle.submit(actor(jwt), letterId, request.workflowId(), request.expectedVersion());
-  }
-
-  @Operation(summary = "Verify the current non-root step with optional content changes")
-  @ApiResponse(responseCode = "409", description = "Stale step or revision, or workflow blocked")
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "200",
-      description = "Completed")
-  @PostMapping("/{letterId}/verify")
-  LetterLifecycle.DecisionResult verify(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID letterId,
-      @Valid @RequestBody Review request) {
-    return decide(jwt, letterId, Decision.VERIFY, request);
-  }
-
-  @Operation(summary = "Approve at the current root step with optional content changes")
-  @ApiResponse(responseCode = "409", description = "Stale step or revision, or workflow blocked")
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "200",
-      description = "Completed")
-  @PostMapping("/{letterId}/approve")
-  LetterLifecycle.DecisionResult approve(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID letterId,
-      @Valid @RequestBody Review request) {
-    return decide(jwt, letterId, Decision.APPROVE, request);
-  }
-
-  private LetterLifecycle.DecisionResult decide(
-      Jwt jwt, UUID letter, Decision decision, Review request) {
-    return lifecycle.decide(
-        actor(jwt),
-        letter,
-        decision,
-        request.expectedStepId(),
-        request.expectedRevisionId(),
-        request.changes() == null ? null : request.changes().snapshot(),
-        null);
-  }
-
-  @Operation(
-      summary = "Reject the current saved revision",
-      description = "Additional editor fields are ignored.")
-  @ApiResponse(responseCode = "409", description = "Stale step or revision, or workflow blocked")
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "200",
-      description = "Completed")
-  @PostMapping("/{letterId}/reject")
-  LetterLifecycle.DecisionResult reject(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID letterId,
-      @Valid @RequestBody Reject request) {
-    return lifecycle.decide(
-        actor(jwt),
-        letterId,
-        Decision.REJECT,
-        request.expectedStepId(),
-        request.expectedRevisionId(),
-        null,
-        request.reason());
-  }
-
-  @Operation(summary = "Create a correction draft linked to a readable rejected Letter")
-  @ApiResponse(responseCode = "201", description = "Correction draft created")
-  @PostMapping("/{letterId}/correct")
-  ResponseEntity<LetterService.Detail> correct(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID letterId) {
-    return copied(jwt, letterId, true);
-  }
-
-  @Operation(
-      summary = "Copy the current saved content of a readable Letter into an independent draft")
-  @ApiResponse(responseCode = "201", description = "Independent draft created")
-  @PostMapping("/{letterId}/copy")
-  ResponseEntity<LetterService.Detail> copy(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID letterId) {
-    return copied(jwt, letterId, false);
-  }
-
-  private ResponseEntity<LetterService.Detail> copied(Jwt jwt, UUID letter, boolean correct) {
-    var draft = lifecycle.copy(actor(jwt), letter, correct);
-    return ResponseEntity.created(URI.create("/api/v1/letters/" + draft.id())).body(draft);
-  }
-
   @Operation(summary = "List immutable revision summaries for a readable Letter")
   @GetMapping("/{letterId}/revisions")
   LetterService.RevisionPage revisions(
@@ -322,6 +199,7 @@ class LetterController {
       @PathVariable UUID letterId,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "" + PageParameters.DEFAULT_SIZE) int size) {
+    requireGraphLetter(letterId);
     return letters.revisions(actor(jwt), letterId, page, size);
   }
 
@@ -331,13 +209,16 @@ class LetterController {
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID letterId,
       @PathVariable UUID revisionId) {
+    requireGraphLetter(letterId);
     return letters.revision(actor(jwt), letterId, revisionId);
   }
 
   @Operation(summary = "Read resolved route, decisions, outcome and acknowledgement history")
   @GetMapping("/{letterId}/history")
-  WorkflowExecution.History history(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID letterId) {
-    return lifecycle.history(actor(jwt), letterId);
+  List<LetterService.GraphEvent> history(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID letterId) {
+    requireGraphLetter(letterId);
+    return letters.graphHistory(actor(jwt), letterId);
   }
 
   private static MultipartFile oneFile(MultipartHttpServletRequest request) {
@@ -355,8 +236,11 @@ class LetterController {
     }
   }
 
-  private static void write(MediaFiles.Download download, HttpServletResponse response)
-      throws IOException {
+  private void requireGraphLetter(UUID letterId) {
+    if (!letters.isGraphLetter(letterId)) throw MediaProblem.missing();
+  }
+
+  static void write(MediaFiles.Download download, HttpServletResponse response) throws IOException {
     try (download) {
       var file = download.attachment();
       boolean pdf = file.mediaType().equals(MediaType.APPLICATION_PDF_VALUE);

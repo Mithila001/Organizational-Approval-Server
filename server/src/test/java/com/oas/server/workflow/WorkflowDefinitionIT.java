@@ -1,0 +1,256 @@
+package com.oas.server.workflow;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.oas.server.audit.AuditWriter;
+import com.oas.server.common.AuthorizationGuard;
+import com.oas.server.common.ContractProblem;
+import com.oas.server.common.FoundationProperties;
+import com.oas.server.letter.LetterService;
+import com.oas.server.media.MediaFiles;
+import com.oas.server.orchestration.GraphLetterActions;
+import com.oas.server.policy.ReasonPolicyService;
+import com.oas.server.security.AccountAuthorityReader;
+import com.oas.server.workflow.definition.WorkflowDefinitions;
+import com.oas.server.workflow.definition.WorkflowGraph;
+import com.oas.server.workflow.execution.GraphExecution;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+@Testcontainers
+class WorkflowDefinitionIT {
+  @Container static final PostgreSQLContainer DB = new PostgreSQLContainer("postgres:18.4");
+
+  @Test
+  void publicationRequiresStaffingAndKeepsThePreviousVersionPinned() {
+    var source = new DriverManagerDataSource(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword());
+    Flyway.configure().dataSource(source).load().migrate();
+    var jdbc = new JdbcTemplate(source);
+    var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+    var definitions =
+        new WorkflowDefinitions(
+            jdbc,
+            new AuthorizationGuard(jdbc),
+            new AccountAuthorityReader(jdbc),
+            new ReasonPolicyService(jdbc),
+            new AuditWriter(jdbc));
+    UUID unit = UUID.randomUUID();
+    UUID role = UUID.randomUUID();
+    UUID actor = UUID.randomUUID();
+    jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,'Office')", unit);
+    jdbc.update(
+        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'DESIGNER','Designer')", role);
+    jdbc.update(
+        """
+        INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,
+          account_status,must_change_password)
+        VALUES (?,?,?,'designer','Designer','unused','ACTIVE',false)
+        """,
+        actor,
+        role,
+        unit);
+    jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
+    jdbc.update("INSERT INTO user_workflow_scopes VALUES (?,'ALL_WORKFLOWS')", actor);
+    jdbc.update(
+        """
+        INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key IN
+          ('workflow.create','workflow.read_config','workflow.edit_draft','workflow.publish',
+           'workflow.staffing_manage','workflow.admission_manage','letter.read','letter.create','letter.edit','letter.submit')
+        """,
+        role);
+    var created = tx.execute(status -> definitions.create(actor, "Review"));
+    UUID workflow = created.workflowId();
+    UUID first = created.versionId();
+    tx.execute(
+        status -> definitions.replaceDraft(actor, workflow, first, 0, definition(role, actor)));
+    tx.execute(status -> definitions.publish(actor, workflow, first, 0, 1, null));
+    UUID second = tx.execute(status -> definitions.createDraft(actor, workflow, first));
+    var error =
+        assertThrows(
+            ContractProblem.class,
+            () -> tx.execute(status -> definitions.publish(actor, workflow, second, 1, 0, null)));
+    assertEquals("MISSING_COVERAGE", error.code());
+    assertEquals(
+        first,
+        jdbc.queryForObject(
+            "SELECT current_version_id FROM workflows WHERE id=?", UUID.class, workflow));
+    tx.execute(
+        status -> definitions.replaceDraft(actor, workflow, second, 0, definition(role, actor)));
+    tx.execute(status -> definitions.publish(actor, workflow, second, 1, 1, null));
+    assertEquals(
+        second,
+        jdbc.queryForObject(
+            "SELECT current_version_id FROM workflows WHERE id=?", UUID.class, workflow));
+    assertEquals(
+        "PUBLISHED",
+        jdbc.queryForObject(
+            "SELECT lifecycle FROM workflow_versions WHERE id=?", String.class, first));
+    var immutable =
+        assertThrows(
+            ContractProblem.class,
+            () ->
+                tx.execute(
+                    status ->
+                        definitions.replaceDraft(
+                            actor, workflow, first, 2, definition(role, actor))));
+    assertEquals("VERSION_IMMUTABLE", immutable.code());
+    var detail = tx.execute(status -> definitions.definition(actor, workflow, second));
+    UUID entry = detail.checkpointIds().get("entry");
+    UUID end = detail.checkpointIds().get("end");
+    UUID replacement = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,
+          account_status,must_change_password)
+        VALUES (?,?,?,'replacement','Replacement','unused','ACTIVE',false)
+        """,
+        replacement,
+        role,
+        unit);
+    var replace =
+        new WorkflowDefinitions.StaffingTarget(workflow, second, entry, 2L, Set.of(replacement));
+    var invalid = new WorkflowDefinitions.StaffingTarget(workflow, second, end, 2L, Set.of());
+    assertThrows(
+        ContractProblem.class,
+        () ->
+            tx.execute(
+                status ->
+                    definitions.replaceStaffing(actor, List.of(replace, invalid), "handover")));
+    assertEquals(
+        actor,
+        jdbc.queryForObject(
+            "SELECT user_id FROM workflow_staffing WHERE checkpoint_id=? AND ended_at IS NULL",
+            UUID.class,
+            entry));
+    tx.execute(status -> definitions.replaceStaffing(actor, List.of(replace), "handover"));
+    assertEquals(
+        replacement,
+        jdbc.queryForObject(
+            "SELECT user_id FROM workflow_staffing WHERE checkpoint_id=? AND ended_at IS NULL",
+            UUID.class,
+            entry));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM workflow_staffing WHERE checkpoint_id=? AND ended_at IS NOT NULL",
+            Integer.class,
+            entry));
+    var empty = new WorkflowDefinitions.StaffingTarget(workflow, second, entry, 3L, Set.of());
+    assertEquals(
+        "MISSING_COVERAGE",
+        assertThrows(
+                ContractProblem.class,
+                () ->
+                    tx.execute(
+                        status -> definitions.replaceStaffing(actor, List.of(empty), "handover")))
+            .code());
+    long closed = tx.execute(status -> definitions.admission(actor, workflow, 2, false, "Drain"));
+    assertEquals(
+        "DRAINING",
+        jdbc.queryForObject("SELECT mode FROM workflows WHERE id=?", String.class, workflow));
+    long opened =
+        tx.execute(status -> definitions.admission(actor, workflow, closed, true, "Reopen"));
+    assertEquals(4, opened);
+    assertEntrySubmissionResolvesOnce(jdbc, tx, source, workflow, entry, replacement);
+  }
+
+  private static void assertEntrySubmissionResolvesOnce(
+      JdbcTemplate jdbc,
+      TransactionTemplate tx,
+      DriverManagerDataSource source,
+      UUID workflow,
+      UUID entry,
+      UUID user) {
+    var guard = new AuthorizationGuard(jdbc);
+    var properties =
+        new FoundationProperties(
+            null, null, new FoundationProperties.Limits(1024, 4096, 10, 52428800), null, List.of());
+    var letters =
+        new LetterService(
+            jdbc,
+            guard,
+            org.mockito.Mockito.mock(MediaFiles.class),
+            properties,
+            new DataSourceTransactionManager(source));
+    var actions =
+        new GraphLetterActions(
+            jdbc,
+            guard,
+            new AccountAuthorityReader(jdbc),
+            new ReasonPolicyService(jdbc),
+            letters,
+            new GraphExecution(jdbc),
+            new AuditWriter(jdbc));
+    var actor = new LetterService.Actor(user, 0);
+    var content = new LetterService.Content("Title", "Body", List.of());
+
+    assertEquals(
+        List.of(new GraphLetterActions.Entry(entry, "Submit", true)),
+        tx.execute(status -> actions.entries(actor, workflow)));
+    var draft = tx.execute(status -> actions.createDraft(actor, workflow, content));
+    tx.execute(status -> actions.saveDraft(actor, draft.id(), 0, content));
+    assertThrows(
+        com.oas.server.media.MediaProblem.class,
+        () -> tx.execute(status -> actions.submit(actor, draft.id(), 0, null, null)));
+    var result = tx.execute(status -> actions.submit(actor, draft.id(), 1, null, null));
+    assertNull(result.taskId());
+    assertEquals("NEUTRAL", result.state());
+    assertThrows(
+        com.oas.server.media.MediaProblem.class,
+        () -> tx.execute(status -> actions.submit(actor, draft.id(), 1, null, null)));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM review_actions WHERE instance_id=?",
+            Integer.class,
+            result.instanceId()));
+    assertEquals(
+        "NEUTRAL",
+        jdbc.queryForObject(
+            "SELECT final_outcome FROM letters WHERE id=?", String.class, draft.id()));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM letter_drafts WHERE letter_id=?", Integer.class, draft.id()));
+  }
+
+  private static WorkflowDefinitions.Definition definition(UUID role, UUID actor) {
+    var submit = WorkflowGraph.Signal.SUBMITTED;
+    return new WorkflowDefinitions.Definition(
+        List.of(
+            new WorkflowDefinitions.Node(
+                new WorkflowGraph.Checkpoint(
+                    "entry", WorkflowGraph.Type.ENTRY, Set.of(WorkflowGraph.Action.SUBMIT), 0),
+                "Submit",
+                role,
+                false,
+                null,
+                null,
+                null,
+                Set.of(actor)),
+            new WorkflowDefinitions.Node(
+                new WorkflowGraph.Checkpoint("end", WorkflowGraph.Type.END, Set.of(), 0),
+                "Finish",
+                null,
+                false,
+                null,
+                null,
+                null,
+                Set.of())),
+        List.of(new WorkflowGraph.Edge("finish", "entry", "end", Set.of(submit))),
+        List.of(
+            new WorkflowDefinitions.Primary(new WorkflowGraph.RouteKey("entry", submit), "finish")),
+        WorkflowDefinitions.HistoryPolicy.PARTICIPANT_REVISIONS,
+        WorkflowDefinitions.ResubmissionPolicy.CURRENT);
+  }
+}

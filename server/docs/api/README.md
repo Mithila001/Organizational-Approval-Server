@@ -2,7 +2,7 @@
 
 Application release `0.1.0-alpha.1` uses the v1 HTTP API.
 
-Base path is `/api/v1`. The backend implements all 82 baseline operations. The [runtime OpenAPI export](openapi.json) includes success responses and common authentication and problem responses; use the narrative API documentation for operation-specific error codes and behavior. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
+Base path is `/api/v1`. The running server exposes its OpenAPI document at `/v3/api-docs`. The checked-in `openapi.json` describes the earlier API and is awaiting regeneration. Use the narrative documentation for the current workflow and Letter contracts. JSON uses camelCase and UUID identifiers. Unit, role and user list routes accept zero-based `page` (default `0`) and `size` (default `20`, maximum `100`); responses contain `items`, `page`, `size`, `totalItems`, and `totalPages`. User filters are `unitId`, `roleId`, `status` (`ACTIVE` or `DISABLED`), and case-insensitive `search` over username/display name. Authorization and HR scope are applied before counting or paging.
 
 ## Public and authentication routes
 
@@ -47,38 +47,26 @@ See [Authentication and security](AUTHENTICATION.md) for key, bootstrap, rate-li
 1. Sign in as the bootstrapped Super User and change the temporary password. Sign in again for a fresh token.
 2. Create the ordinary units and roles. Read `/permissions` to get permission IDs. Assign `letter.review` and `letter.acknowledge` to participant roles, and `letter.create` and `letter.submit` to roles that originate Letters. Grant `letter.edit_review` to eligible roles or users that can edit during review.
 3. Create ordinary users with temporary passwords. Users sign in and change their password before they become eligible occupants.
-4. Create the workflow with a complete tree and use the returned version to reactivate it. Each participant can check their current submission memberships at `/me/eligible-workflows`.
+4. Create a workflow identity, save its draft definition and staffing, then publish it.
 
-## Workflow configuration
+## Workflow definitions and staffing
 
-All routes require a bearer token. Workflow lists, versions, changes and eligible memberships use the standard pagination envelope. Authorized HR can see workflows with an in-scope current occupant, or all workflows when their delegation covers all units. Out-of-scope occupant identities and privileged history details are omitted.
+All paths are relative to `/api/v1` and require a bearer token. Ordinary managers need the operation capability and explicit workflow scope. Workflow creation requires all-workflows scope.
 
-Workflow list items contain `id`, `name`, `mode`, `version`, and `unfinishedCount`. Eligible membership items contain `id`, `name`, `mode`, `versionId`, `nodeId`, `available`, and nullable `unavailableReason`. Workflow detail includes `structuralVersion`, `nodes`, and `activePauses`; node occupant identities may be null when outside the reader's scope. Change history's `reason`, `actorSnapshot`, and `context`, and pause details' `imposedBy` and `reason`, are only included for Super Users. Historical version nodes do not include current occupant fields. The generated specification describes each of these response shapes separately.
-
-| Method and path | Behavior |
+| Method and path | Request and result |
 |---|---|
-| GET /workflows | Administrative list with mode, version and unfinished count |
-| POST /workflows | Super User creates a closed workflow. Returns 201 and Location |
-| GET /workflows/{id} | Current tree, structural version, version precondition and active pauses |
-| PATCH /workflows/{id} | Super User renames with name, expectedVersion and reason |
-| GET /workflows/{id}/versions | Structural versions and activation intervals |
-| GET /workflows/{id}/versions/{versionId} | Version tree with node addition and retirement times |
-| GET /workflows/{id}/changes | Configuration history |
-| POST /workflows/{id}/nodes | Add a leaf with parentNodeId, requiredRoleId and occupantUserId |
-| POST /workflows/{id}/nodes/{nodeId}/replace-occupant | Supply replacementUserId and expectedOccupantUserId. Use null for a vacancy |
-| POST /workflow-occupant-swaps | Supply first and second assignments, each with workflowId, nodeId, expectedOccupantId and expectedVersion, plus reason |
-| POST /workflows/{id}/drain | Super User changes OPEN to DRAINING |
-| POST /workflows/{id}/end-draining | Super User changes DRAINING to OPEN |
-| POST /workflows/{id}/pauses | Add a pause for the caller's authority class |
-| POST /workflows/{id}/pauses/{pauseId}/lift | Lift the named pause within the caller's authority |
-| POST /workflows/{id}/reactivate | Super User opens a clean CLOSED workflow with a valid staffed tree |
-| GET /me/eligible-workflows | Own submission memberships, availability and unavailableReason |
+| POST /workflows | Send `name`. Returns 201 with `workflowId` and the initial `versionId`. |
+| POST /workflows/{workflowId}/versions | Optionally send `sourceVersionId` from the same workflow. Returns 201 with a new draft ID. Cloning copies the definition and leaves staffing empty. |
+| GET /workflows/{workflowId}/versions/{versionId} | Returns the version lifecycle, optimistic version, checkpoint IDs by client key, and definition with active staffing. |
+| PUT /workflows/{workflowId}/versions/{versionId}/definition | Send `expectedVersion` and `definition`. Replaces the draft and returns the new optimistic version. |
+| POST /workflows/{workflowId}/validate | Send an unsaved definition and proposed staffing. Returns `valid`, diagnostics and upper bounds for Letter instances and recipient records when validation succeeds. |
+| POST /workflows/{workflowId}/versions/{versionId}/publish | Send `expectedWorkflowVersion`, `expectedDraftVersion`, and a policy-compliant `reason`. Returns the new workflow version counter. |
+| PUT /workflows/{workflowId}/versions/{versionId}/checkpoints/{checkpointId}/staffing | Send `expectedVersion`, the complete desired `userIds` set and `reason`. Returns the new version counter. |
+| POST /workflow-staffing/replacements | Send `targets` and `reason`. Each target contains `workflowId`, `versionId`, `checkpointId`, `expectedVersion` and `userIds`. Returns each updated version counter. |
 
-Creation accepts a name and a nodes array. Each node has clientKey, requiredRoleId and occupantUserId. The root has a null parentClientKey. A child names its parent's clientKey. Keys and occupants must be distinct within the workflow. The server supplies stable node IDs.
+Definitions contain typed checkpoints, allowed actions, edges, explicit primary routes, a history policy, and a resubmission policy. Publication checks bounded graph rules and validates staffing against current authority. It atomically switches the workflow's current pointer. Existing instances retain their pinned versions and published definitions remain immutable.
 
-Mutations of existing workflows require expectedVersion and reason. Stale version or occupant preconditions return 409. Staffing and leaf changes preserve stable node IDs and the current structural version. Scoped HR needs the capability and scope over the affected units, including the parent occupant for leaf addition. Occupants require review and acknowledgement capabilities. Submission also requires create and submit permissions. A pause blocks progression and submission. Draining stops new submissions. Mode transitions preserve pauses. Eligible memberships report WORKFLOW_PAUSED, WORKFLOW_NOT_OPEN or ROUTE_UNAVAILABLE when applicable.
-
-See [Workflow lifecycle, queues, notifications and audit](ADMINISTRATION.md) for the remaining administrative and personal routes.
+Each named occupant must match the checkpoint's required role and individually hold the entire capability set for that checkpoint. A staffing change preserves ended assignments and commits only if each affected required checkpoint retains coverage. A stale version or inadequate operational coverage returns 409. Bulk requests apply atomically.
 
 ## Letters, private media and acknowledgements
 

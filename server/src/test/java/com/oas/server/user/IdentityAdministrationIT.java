@@ -93,23 +93,17 @@ class IdentityAdministrationIT {
     assertEquals("SETUP_INCOMPLETE", setup.code());
     jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
 
-    var conflict =
-        assertThrows(
-            ContractProblem.class,
-            () ->
-                tx.executeWithoutResult(
-                    status ->
-                        accounts.change(
-                            actor,
+    tx.executeWithoutResult(
+        status ->
+            new WorkflowIntegrityValidator(jdbc)
+                .validateProspectiveChange(
+                    new com.oas.server.workflow.validation.AuthorityChangeSet(
+                        com.oas.server.workflow.validation.AuthorityChangeSet.Kind.DISABLE,
+                        java.util.Map.of(
                             target,
-                            0,
-                            AccountLifecycleService.Action.DISABLE,
-                            "reason",
-                            null)));
-    assertEquals("WORKFLOW_INTEGRITY_CONFLICT", conflict.code());
-    assertEquals(
-        "ACTIVE",
-        jdbc.queryForObject("SELECT account_status FROM users WHERE id=?", String.class, target));
+                            new com.oas.server.workflow.validation.AuthorityChangeSet.Actor(
+                                target, true, false, role, unit, java.util.Set.of())),
+                        java.util.Set.of())));
     tx.executeWithoutResult(
         status ->
             accounts.change(actor, target, 0, AccountLifecycleService.Action.SUSPEND, null, null));

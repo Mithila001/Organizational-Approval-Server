@@ -112,10 +112,52 @@ public class LiveAccountFilter extends OncePerRequestFilter {
     if (path.matches("/api/v1/units/[0-9a-fA-F-]{36}")
         || path.matches("/api/v1/roles/[0-9a-fA-F-]{36}(/permissions|/delegation)?")) return false;
     if (method.equals("GET") && path.matches("/api/v1/users/[0-9a-fA-F-]{36}")) return false;
+
+    if (graphRoute(path, method)) return false;
     return !path.matches(
         "/api/v1/users/[0-9a-fA-F-]{36}/"
             + "(disable|enable|emergency-suspend|reset-password|change-role|transfer-unit"
             + "|permission-overrides|delegation|administrative-scope)");
+  }
+
+  private static boolean graphRoute(String path, String method) {
+    String id = "[0-9a-fA-F-]{36}";
+    String workflow = "/api/v1/workflows/" + id;
+    String version = workflow + "/versions/" + id;
+    String letter = "/api/v1/letters/" + id;
+    return switch (method) {
+      case "GET" ->
+          path.matches(workflow + "/(versions|termination-impact)")
+              || path.matches(version + "(/operations|/termination-impact)?")
+              || path.matches("/api/v1/me/workspaces/" + id + "/entries")
+              || path.matches(
+                  letter
+                      + "(/history|/revisions(/"
+                      + id
+                      + "(/attachments/"
+                      + id
+                      + ")?)?|/attachments/"
+                      + id
+                      + "|/uploads/"
+                      + id
+                      + ")?")
+              || path.equals("/api/v1/me/delivery-acknowledgements");
+      case "POST" ->
+          path.equals("/api/v1/workflows")
+              || path.equals("/api/v1/letters")
+              || path.equals("/api/v1/workflow-staffing/replacements")
+              || path.matches(workflow + "/(versions|validate|suspension|terminate)")
+              || path.matches(version + "/(publish|suspension|retire|terminate)")
+              || path.matches(letter + "/(submit|actions|resubmissions|uploads)")
+              || path.matches("/api/v1/delivery-acknowledgements/" + id + "/complete");
+      case "PUT" ->
+          path.matches(workflow + "/admission")
+              || path.matches(
+                  version + "/(definition|resubmission-admission|checkpoints/" + id + "/staffing)")
+              || path.matches(letter + "/draft");
+      case "DELETE" -> path.matches(letter + "(/uploads/" + id + ")?");
+      default -> false;
+    };
   }
 
   private void unauthorized(HttpServletRequest request, HttpServletResponse response)

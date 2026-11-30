@@ -70,9 +70,9 @@ public class LetterService {
       Long draftVersion,
       List<MediaFiles.Attachment> attachments,
       List<String> allowedActions,
-      UUID currentRevisionId,
+      @com.fasterxml.jackson.annotation.JsonProperty("visibleRevisionId") UUID currentRevisionId,
       UUID instanceId,
-      UUID currentStepId,
+      @com.fasterxml.jackson.annotation.JsonProperty("taskId") UUID currentStepId,
       UUID rejectedSourceId,
       String revisionsUrl,
       String historyUrl) {}
@@ -313,6 +313,7 @@ public class LetterService {
   private final AuthorizationGuard guard;
   private final MediaFiles media;
   private final FoundationProperties.Limits limits;
+  private final LetterAccessPolicy graphAccess;
   private final TransactionTemplate transactions;
 
   public LetterService(
@@ -325,6 +326,7 @@ public class LetterService {
     this.guard = guard;
     this.media = media;
     this.limits = properties.limits();
+    this.graphAccess = new LetterAccessPolicy(jdbc);
     this.transactions = new TransactionTemplate(manager);
   }
 
@@ -406,9 +408,114 @@ public class LetterService {
   public Detail get(Actor actor, UUID id) {
     return transactions.execute(
         status -> {
+          if (isGraphLetter(id)) return graphDetail(actor, id);
           Access access = lockReadable(actor, id);
           return detail(actor, access, visible(actor, access, id));
         });
+  }
+
+  public boolean isGraphLetter(UUID letter) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM letters WHERE id=? AND workflow_id IS NOT NULL)",
+            Boolean.class,
+            letter));
+  }
+
+  private void lockGraphRead(UUID letter) {
+    guard.acquire(false);
+    lockLetter(letter, false);
+  }
+
+  private Detail graphDetail(Actor actor, UUID letter) {
+    lockGraphRead(letter);
+    var grant = graphAccess.visible(actor, letter, null);
+    var metadata =
+        jdbc.queryForObject(
+            """
+        SELECT l.author_user_id,l.created_at,i.id FROM letters l
+        LEFT JOIN workflow_instances i ON i.letter_id=l.id WHERE l.id=?
+        """,
+            (rs, n) ->
+                new GraphMetadata(
+                    rs.getObject(1, UUID.class),
+                    rs.getTimestamp(2).toInstant(),
+                    rs.getObject(3, UUID.class)),
+            letter);
+    UUID revision = grant.revisionId();
+    if (revision == null) {
+      var draft = draft(actor, letter);
+      return new Detail(
+          letter,
+          metadata.author(),
+          "DRAFT",
+          draft.title(),
+          draft.body(),
+          metadata.created(),
+          draft.version(),
+          attachments(letter, false),
+          draftActions(actor),
+          null,
+          null,
+          null,
+          null,
+          null,
+          null);
+    }
+    var content = readRevision(letter, " AND id=?", revision).content();
+    var responsibility = graphAccess.responsibility(actor, letter);
+    String path = "/api/v1/letters/" + letter;
+    return new Detail(
+        letter,
+        metadata.author(),
+        grant.state(),
+        content.title(),
+        content.body(),
+        metadata.created(),
+        null,
+        attachments(revision, true),
+        responsibility.actions(),
+        revision,
+        metadata.instance(),
+        responsibility.taskId(),
+        null,
+        path + "/revisions",
+        path + "/history");
+  }
+
+  private List<String> draftActions(Actor actor) {
+    List<String> capabilities =
+        jdbc.queryForList(
+            "SELECT permission_key FROM effective_capabilities WHERE user_id=?",
+            String.class,
+            actor.id());
+    var actions = new ArrayList<String>();
+    if (capabilities.contains("letter.create") && capabilities.contains("letter.submit"))
+      actions.add("SUBMIT");
+    if (capabilities.contains("letter.edit")) actions.addAll(List.of("SAVE", "UPLOAD"));
+    if (capabilities.contains("letter.delete_draft")) actions.add("DELETE");
+    return List.copyOf(actions);
+  }
+
+  private record GraphMetadata(UUID author, Instant created, UUID instance) {}
+
+  public record GraphEvent(
+      UUID id, String action, UUID revisionId, UUID actorId, Instant occurredAt) {}
+
+  public List<GraphEvent> graphHistory(Actor actor, UUID letter) {
+    return transactions.execute(
+        status -> {
+          lockGraphRead(letter);
+          return graphAccess.history(actor, letter);
+        });
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Revision readableGraphRevision(Actor actor, UUID letter, UUID revision) {
+    if (revision == null) throw MediaProblem.missing();
+    lockGraphRead(letter);
+    graphAccess.visible(actor, letter, revision);
+    return readRevision(letter, " AND id=?", revision);
   }
 
   private Access lockReadable(Actor actor, UUID id) {
@@ -495,9 +602,15 @@ public class LetterService {
   private MediaFiles.Download openAttachment(Actor actor, UUID id, UUID revisionId, UUID fileId) {
     return transactions.execute(
         status -> {
-          var row = visible(actor, lockReadable(actor, id), id);
-          if (revisionId != null && row.revision() == null) throw MediaProblem.missing();
-          UUID revision = revisionId == null ? row.revision() : revisionId;
+          UUID revision;
+          if (isGraphLetter(id)) {
+            lockGraphRead(id);
+            revision = graphAccess.visible(actor, id, revisionId).revisionId();
+          } else {
+            var row = visible(actor, lockReadable(actor, id), id);
+            if (revisionId != null && row.revision() == null) throw MediaProblem.missing();
+            revision = revisionId == null ? row.revision() : revisionId;
+          }
           boolean associated =
               revision == null
                   ? draftIds(id).contains(fileId)
@@ -526,6 +639,11 @@ public class LetterService {
       throw new IllegalArgumentException("Invalid pagination");
     return transactions.execute(
         status -> {
+          if (isGraphLetter(id)) {
+            lockGraphRead(id);
+            graphAccess.visible(actor, id, null);
+            return graphAccess.revisions(actor, id, page, size);
+          }
           var letter = visible(actor, lockReadable(actor, id), id);
           if (letter.revision() == null) return new RevisionPage(List.of(), page, size, 0, 0);
           long count =
@@ -563,7 +681,10 @@ public class LetterService {
   public RevisionDetail revision(Actor actor, UUID id, UUID revision) {
     return transactions.execute(
         status -> {
-          if (visible(actor, lockReadable(actor, id), id).revision() == null)
+          if (isGraphLetter(id)) {
+            lockGraphRead(id);
+            graphAccess.visible(actor, id, revision);
+          } else if (visible(actor, lockReadable(actor, id), id).revision() == null)
             throw MediaProblem.missing();
           var row = readRevision(id, " AND id=?", revision);
           if (row == null) throw MediaProblem.missing();
@@ -636,6 +757,162 @@ public class LetterService {
     checkFiles(actor, id, previous.content().attachmentIds(), content.attachmentIds());
     if (previous.content().equals(content)) return previous;
     return insertRevision(actor, id, previous.revisionNumber() + 1, content, time);
+  }
+
+  public record GraphDraft(UUID id, UUID workflowId, String title, String body, long version) {}
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public GraphDraft createGraphDraft(Actor actor, UUID workflow, Content content) {
+    UUID letter = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO letters(id,author_user_id,workflow_id,creation_kind) VALUES (?,?,?,'HUMAN_DRAFT')",
+        letter,
+        actor.id(),
+        workflow);
+    jdbc.update(
+        "INSERT INTO letter_drafts(letter_id,title,body) VALUES (?,?,?)",
+        letter,
+        content.title(),
+        content.body());
+    return new GraphDraft(letter, workflow, content.title(), content.body(), 0);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public GraphDraft createGraphResubmission(
+      Actor actor, UUID workflow, UUID sourceLetter, Revision source, String policy) {
+    var draft = createGraphDraft(actor, workflow, source.content());
+    jdbc.update(
+        """
+        UPDATE letters SET source_letter_id=?,source_revision_id=?,source_relationship='RESUBMISSION'
+        WHERE id=?
+        """,
+        sourceLetter,
+        source.id(),
+        draft.id());
+    jdbc.update(
+        "UPDATE letter_drafts SET resubmission_policy=? WHERE letter_id=?", policy, draft.id());
+    attachDraft(draft.id(), source.content().attachmentIds());
+    return draft;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void deleteGraphDraft(Actor actor, UUID letter, long expectedVersion) {
+    Draft draft = draft(actor, letter);
+    checkVersion(draft.version(), expectedVersion);
+    var files = draftIds(letter);
+    removeDraft(letter);
+    for (UUID file : files) media.detached(file);
+    jdbc.update(
+        """
+        UPDATE media_files SET upload_letter_id=NULL WHERE upload_letter_id=?
+          AND upload_task_id IS NULL
+        """,
+        letter);
+    jdbc.update("DELETE FROM letters WHERE id=?", letter);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public GraphDraft saveGraphDraft(
+      Actor actor, UUID letter, UUID workflow, long expectedVersion, Content content) {
+    Draft draft = draft(actor, letter);
+    checkVersion(draft.version(), expectedVersion);
+    List<UUID> previous = draftIds(letter);
+    checkFiles(actor, letter, previous, content.attachmentIds());
+    jdbc.update("DELETE FROM draft_files WHERE letter_id=?", letter);
+    attachDraft(letter, content.attachmentIds());
+    var retained = new HashSet<>(content.attachmentIds());
+    for (UUID removed : previous) if (!retained.contains(removed)) media.detached(removed);
+    jdbc.update(
+        """
+        UPDATE letter_drafts SET title=?,body=?,updated_at=clock_timestamp(),version=version+1
+        WHERE letter_id=?
+        """,
+        content.title(),
+        content.body(),
+        letter);
+    return new GraphDraft(letter, workflow, content.title(), content.body(), expectedVersion + 1);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Revision snapshotGraphDraft(Actor actor, UUID letter, long expectedVersion) {
+    Draft draft = draft(actor, letter);
+    checkVersion(draft.version(), expectedVersion);
+    var files = draftIds(letter);
+    var content = new Content(draft.title(), draft.body(), files);
+    content.requireReady();
+    checkFiles(actor, letter, files, files);
+    return insertRevision(actor, letter, 1, content, Instant.now());
+  }
+
+  /** The graph action has already verified the actor and locked the task and Letter. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Revision snapshotGraphAction(
+      Actor actor, UUID letter, UUID task, UUID expectedRevision, Content content, Instant time) {
+    Revision previous = latest(letter);
+    if (previous == null || !previous.id().equals(expectedRevision))
+      throw new MediaProblem(
+          HttpStatus.CONFLICT, "STALE_REVISION", "The Letter revision has changed.");
+    if (content == null || previous.content().equals(content)) return previous;
+    content.requireReady();
+    checkFiles(actor, letter, previous.content().attachmentIds(), content.attachmentIds());
+    for (UUID file : content.attachmentIds()) {
+      if (previous.content().attachmentIds().contains(file)) continue;
+      if (!Boolean.TRUE.equals(
+          jdbc.queryForObject(
+              """
+          SELECT EXISTS(SELECT 1 FROM media_files
+            WHERE id=? AND upload_task_id=? AND expected_revision_id=?)
+          """,
+              Boolean.class,
+              file,
+              task,
+              expectedRevision))) throw MediaProblem.missing();
+    }
+    return insertRevision(actor, letter, previous.revisionNumber() + 1, content, time);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void commitGraphRevision(UUID letter, UUID revision, String outcome) {
+    jdbc.update(
+        """
+        UPDATE letters SET current_revision_id=?,final_outcome=?,
+          finalized_at=CASE WHEN ?::text IS NOT NULL THEN clock_timestamp() END
+        WHERE id=? AND final_outcome IS NULL
+        """,
+        revision,
+        outcome,
+        outcome,
+        letter);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void forkGraphRevision(
+      UUID workflow, UUID parent, UUID sourceRevision, UUID actor, UUID letter, UUID revision) {
+    jdbc.update(
+        """
+        INSERT INTO letters(id,author_user_id,workflow_id,creation_kind,source_letter_id,
+          source_revision_id,source_relationship)
+        VALUES (?,?,?,'SYSTEM_DERIVED',?,?,'DERIVED')
+        """,
+        letter,
+        actor,
+        workflow,
+        parent,
+        sourceRevision);
+    jdbc.update(
+        """
+        INSERT INTO letter_revisions(id,letter_id,revision_number,title,body,created_by,actor_snapshot)
+        SELECT ?,?,1,title,body,created_by,actor_snapshot FROM letter_revisions WHERE id=? AND letter_id=?
+        """,
+        revision,
+        letter,
+        sourceRevision,
+        parent);
+    jdbc.update(
+        "INSERT INTO revision_files(revision_id,file_id,position) SELECT ?,file_id,position FROM revision_files WHERE revision_id=?",
+        revision,
+        sourceRevision);
+    commitGraphRevision(letter, revision, null);
   }
 
   public static void checkVersion(long current, long expected) {

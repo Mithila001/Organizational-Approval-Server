@@ -3,8 +3,6 @@ package com.oas.server.letter;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
@@ -52,11 +50,6 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -117,14 +110,8 @@ class LetterMediaIT {
         MediaProblem.class, () -> fixture.uploads.cancel(fixture.author, draft.id(), file.id()));
 
     var response = new MockHttpServletResponse();
-    var jwt =
-        Jwt.withTokenValue("fixture")
-            .header("alg", "RS256")
-            .subject(fixture.author.id().toString())
-            .claim("credential_version", 0)
-            .build();
-    new LetterController(fixture.letters, fixture.uploads, fixture.lifecycle)
-        .attachment(jwt, draft.id(), file.id(), response);
+    LetterController.write(
+        fixture.letters.openCurrent(fixture.author, draft.id(), file.id()), response);
     assertEquals("image/png", response.getContentType());
     assertEquals("private, no-store", response.getHeader("Cache-Control"));
     assertEquals("nosniff", response.getHeader("X-Content-Type-Options"));
@@ -205,13 +192,11 @@ class LetterMediaIT {
             fixture.files,
             new MediaStaging(fixture.files, fixture.properties, disabled, fixture.manager),
             fixture.manager);
-    var unscanned = dev.upload(fixture.author, draft.id(), () -> part(bytes));
-    try (var preview = dev.preview(fixture.author, draft.id(), unscanned.id())) {
-      assertArrayEquals(bytes, preview.input().readAllBytes());
-    }
-    assertThrows(
-        MediaProblem.class, () -> dev.upload(fixture.author, draft.id(), () -> part(new byte[8])));
-    dev.cancel(fixture.author, draft.id(), unscanned.id());
+    assertEquals(
+        "SCANNER_UNAVAILABLE",
+        assertThrows(
+                MediaProblem.class, () -> dev.upload(fixture.author, draft.id(), () -> part(bytes)))
+            .code);
 
     when(fixture.scanner.scan(any())).thenReturn(ScannerConnection.Verdict.UNAVAILABLE);
     assertEquals(
@@ -377,7 +362,7 @@ class LetterMediaIT {
     assertEquals(edited.revisionId(), unchanged.revisionId());
 
     var current = f.letters.get(approver, letter);
-    f.rejectWithIgnoredEditorFields(approver, current);
+    f.rejectLegacy(approver, current);
     var rejected = f.letters.get(f.author, letter);
     assertEquals("REJECTED", rejected.state());
     assertEquals("Revised", rejected.title());
@@ -443,7 +428,7 @@ class LetterMediaIT {
       UUID routed = f.workflow(f.author, f.other, waiting);
       var early = f.letters.create(f.author, "Early rejection", "Body");
       f.tx(() -> f.lifecycle.submit(f.author, early.id(), routed, 0));
-      f.rejectWithIgnoredEditorFields(f.other, f.letters.get(f.other, early.id()));
+      f.rejectLegacy(f.other, f.letters.get(f.other, early.id()));
       var outcome = f.tx(() -> f.lifecycle.history(f.author, early.id()));
       assertEquals(3, outcome.steps().size());
       assertEquals(2, outcome.acknowledgements().size());
@@ -455,7 +440,7 @@ class LetterMediaIT {
                   f.superUser(), new Policy(false, false), "Rejection switch off"));
       var disabled = f.letters.create(f.author, "Rejection without tasks", "Body");
       f.tx(() -> f.lifecycle.submit(f.author, disabled.id(), routed, 0));
-      f.rejectWithIgnoredEditorFields(f.other, f.letters.get(f.other, disabled.id()));
+      f.rejectLegacy(f.other, f.letters.get(f.other, disabled.id()));
       var withoutTasks = f.tx(() -> f.lifecycle.history(f.author, disabled.id()));
       assertTrue(withoutTasks.acknowledgements().isEmpty());
       var replacement = f.staff();
@@ -942,40 +927,17 @@ class LetterMediaIT {
                   null));
     }
 
-    void rejectWithIgnoredEditorFields(Actor actor, LetterService.Detail letter) {
-      var jwt =
-          Jwt.withTokenValue("fixture")
-              .header("alg", "RS256")
-              .subject(actor.id().toString())
-              .claim("credential_version", actor.credentialVersion())
-              .build();
-      var mvc =
-          MockMvcBuilders.standaloneSetup(new LetterController(letters, uploads, lifecycle))
-              .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
-              .build();
-      SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
-      try {
-        tx(
-            () -> {
-              try {
-                mvc.perform(
-                        post("/api/v1/letters/" + letter.id() + "/reject")
-                            .contentType("application/json")
-                            .content(
-                                """
-                {"expectedStepId":"%s","expectedRevisionId":"%s","reason":"Rejected",
-                 "changes":{"title":false,"attachmentIds":"ignored"}}
-                """
-                                    .formatted(letter.currentStepId(), letter.currentRevisionId())))
-                    .andExpect(status().isOk());
-              } catch (Exception e) {
-                throw new AssertionError(e);
-              }
-              return null;
-            });
-      } finally {
-        SecurityContextHolder.clearContext();
-      }
+    void rejectLegacy(Actor actor, LetterService.Detail letter) {
+      tx(
+          () ->
+              lifecycle.decide(
+                  actor,
+                  letter.id(),
+                  WorkflowExecution.Decision.REJECT,
+                  letter.currentStepId(),
+                  letter.currentRevisionId(),
+                  null,
+                  "Rejected"));
     }
 
     <T> T race(Supplier<T> winner, Supplier<?> contender, Class<? extends Throwable> expected)
