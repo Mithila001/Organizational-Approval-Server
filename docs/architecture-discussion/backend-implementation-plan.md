@@ -1,5 +1,7 @@
 # Backend implementation plan — next version
 
+> **Execution schedule superseded, 30 November 2026:** Use the detailed [five-phase backend upgrade handoff](../../planning/backend-upgrade/README.md). It replaces the phase 0–7 execution sequence and broad per-phase testing cadence below. The owner requested three implementation phases, two bounded evaluation phases, one phase per explicit instruction and temporary progress records. This document remains historical consolidation; it does not require another plan-approval phase or override the final product/security decisions.
+
 **Status:** Proposed execution plan after completion of product-level architecture and authorization review. No implementation authorized by discussion alone. Owner has delegated reasonable engineering choices; use agreed decisions, not superseded historical proposals. Backend first, frontend only after stable verified backend.
 
 ## 1. Source of truth and current baseline
@@ -43,3 +45,4 @@ Owner explicitly accepts obsolete development data/schema replacement during app
 ## 6. Next action
 
 Owner reviews/authorizes the implementation plan. Phase 0 is a concrete code/schema/API review by the coding agent working against the current checkout; produce implementation contracts and migration choice before destructive changes. Finalize exact numeric bounds, endpoint DTOs, reason defaults, database constraints and reset coordination as engineering choices, not new business-question rounds unless real conflict. Use the discussion directory until incorporated into permanent architecture/API/user docs. No code or database changes performed in this planning commit.
+
