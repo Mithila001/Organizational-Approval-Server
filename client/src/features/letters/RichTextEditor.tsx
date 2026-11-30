@@ -3,13 +3,12 @@ import { useEditor, useEditorState, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Bold, Italic, Underline, List, ListOrdered, Heading2, Heading3, Quote, Undo2, Redo2 } from 'lucide-react'
 import { IconButton } from '../../components/ui'
-import { isMockMode } from '../../api/client'
 import { bodyToHtml, encodeBody, isRichText } from './richText'
 
 const extensions = [StarterKit.configure({ heading: { levels: [2, 3] }, link: false, code: false, codeBlock: false, horizontalRule: false })]
 
 export const LetterBody = memo(function LetterBody({ body }: { body: string }) {
-  return isMockMode && isRichText(body) ? <div className="letter-prose" dangerouslySetInnerHTML={{ __html: bodyToHtml(body) }} /> : <div className="letter-prose whitespace-pre-wrap">{body || '—'}</div>
+  return isRichText(body) ? <div className="letter-prose" dangerouslySetInnerHTML={{ __html: bodyToHtml(body) }} /> : <div className="letter-prose whitespace-pre-wrap">{body || '—'}</div>
 })
 
 export const RichTextEditor = memo(function RichTextEditor({ initialBody, onChange, disabled = false }: { initialBody: string; onChange: (body: string, hasContent: boolean) => void; disabled?: boolean }) {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { api, errorMessage } from '../../api/client'
+import { api, errorMessage, getApiProblem } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { Button, State, StatusBadge, Panel, Input, Textarea } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
@@ -25,7 +25,7 @@ export function useRefresh() {
 export function useAuthority() {
   const {profile} = useAuth()
   const system = profile?.principalKind === 'SUPER_USER' || profile?.roleKey === 'SUPER_USER'
-  return {profile, system, can: (key: string) => !!profile && (system || profile.capabilities.includes(key))}
+  return {profile, system, can: (key: string) => !!profile && (system ? !key.startsWith('letter.') : profile.capabilities.includes(key))}
 }
 export function humanize(value: string | null | undefined) {
   return (value || '—').replaceAll('_',' ').replaceAll('.',' ').toLowerCase().replace(/^./, c => c.toUpperCase())
@@ -63,7 +63,7 @@ export function useList() {
 }
 export function ListControls({list, children}: {list: ReturnType<typeof useList>; children?: ReactNode}) {
   return <form className="current-list-controls" onSubmit={e=>{e.preventDefault();list.apply()}}>
-    <Input aria-label="Search records" placeholder="Search" value={list.draft} maxLength={250} onChange={e=>list.setDraft(e.target.value)}/>
+    <Input label="Search records" hideLabel placeholder="Search" value={list.draft} maxLength={250} onChange={e=>list.setDraft(e.target.value)}/>
     <Button type="submit">Search</Button>{list.search && <Button onClick={list.clear}>Clear</Button>}
     {children && <details className="current-filters"><summary className="ui-button">Filters</summary><div className="current-filter-popover">{children}</div></details>}
     <label className="ml-auto flex items-center gap-2 text-xs text-muted">Per page <select className="ui-field" value={list.size} onChange={e=>list.setSize(Number(e.target.value))}>{[10,20,50,100].map(n=><option key={n}>{n}</option>)}</select></label>
@@ -81,11 +81,12 @@ export function CommandDialog({title, operation, onClose, perform, children, dan
   const [reason,setReason] = useState('')
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState<unknown>(null)
+  const [blocked,setBlocked] = useState(false)
   const refresh = useRefresh()
-  return <Dialog open title={title} onClose={()=>{if(!busy)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button loading={busy} variant={danger?'danger':'primary'} disabled={!valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())} onClick={async()=>{
+  return <Dialog open title={title} onClose={()=>{if(!busy)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button loading={busy} variant={danger?'danger':'primary'} disabled={blocked || !valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())} onClick={async()=>{
     setBusy(true);setError(null)
     try {await perform(mode==='OFF'?undefined:reason.trim()||undefined);await refresh();toast.success(title+' completed');onClose()}
-    catch(e){setError(e);await policy.refetch()} finally {setBusy(false)}
+    catch(e){setError(e);if(getApiProblem(e).status===409){setBlocked(true);await refresh()}await policy.refetch()} finally {setBusy(false)}
   }}>Confirm</Button></>}>
     <div className="grid gap-3">{children}{operation&&!mode&&<Loading error={policy.error} retry={()=>void policy.refetch()}/>}
     {mode&&mode!=='OFF'&&<Textarea label={mode==='REQUIRED'?'Reason (required)':'Reason (optional)'} value={reason} rows={3} maxLength={1000} disabled={busy} onChange={e=>setReason(e.target.value)}/>}
