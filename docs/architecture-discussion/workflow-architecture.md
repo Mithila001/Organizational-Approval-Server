@@ -1,6 +1,6 @@
 # Workflow architecture — routing and execution
 
-**Status:** Round 2 — directed acyclic graph, repeated account assignment to distinct nodes, and one required role per shared-responsibility node agreed. Configurable node/edge controls, action semantics, pool eligibility, branching and completion rules remain under discussion.
+**Status:** Round 3 — DAG, repeated account assignment, same-role shared checkpoints, independent complete eligibility per occupant, and explicit END agreed. Checkpoint building blocks and lightweight simulation are the owner's proposed direction. Exact dispatch, branch execution, finality, ineligible-assignment lifecycle and simulation contracts remain open.
 
 ## Current behavior (verified source)
 
@@ -59,7 +59,7 @@ Prefer a fixed action vocabulary over arbitrary administrator-defined scripts or
 
 Distinguish conditional routing (exactly one destination), fan-out for delivery (multiple independent recipients), and true parallel approvals (multiple active review tasks, with aggregation/join rules). The latest proposal mentions all as possibilities; their semantics are not finalized. Start with the smallest model that satisfies real organizational use cases.
 
-Recommendation to discuss: one active decision task per instance, action-keyed transitions, terminal nodes and optional fan-out delivery. Defer arbitrary cycles, return/rework loops, conditional expressions, parallel approvals and joins until their required business behavior is explicit. If cycles are accepted, define bounds, repeated visits, history, stale tasks and termination semantics. Do not silently choose first-path or last-path behavior.
+Earlier recommendation (not agreed): one active decision task per instance, action-keyed transitions and optional fan-out delivery. Round 2 excludes cycles; explicit forward nodes may represent bounded repeated work. Round 3 reiterates the owner's preference for reusable configurable checkpoints and connections, potentially carrying multiple result types or dispatching to multiple destinations. Distinguish alternative result matching from concurrent tasks. Conditional expressions, parallel approvals and joins need explicit semantics; do not silently choose first-path or last-path behavior.
 
 ## Multiple users on a node
 
@@ -77,7 +77,7 @@ flowchart LR
 
 First valid committed transaction, not fastest button click or request arrival, is the recommended definition. Lock/compare-and-set the active task and expected revision, validate assignment and allowed action, create any revision and transition atomically. Only one decision can succeed, even when A approves and B rejects simultaneously. Stale requests must not overwrite the winner's content, create a second transition or duplicate notifications. Unsaved edits and staged attachments need explicit conflict/cleanup behavior. Existing audit recording captures the winning actor and decision as usual.
 
-Round 2 confirms that a shared node has one required role, even though its occupants may have different effective permissions because of individual overrides. The same account may occupy multiple distinct nodes within a workflow. The owner's shared-responsibility idea is an any-one pool, with the first successful action resolving a shared task; exact eligibility and action-coverage semantics remain open. Recipient-pool semantics (one recipient or each), assignment changes, loss of permission, disabling and handover remain open.
+Round 2 confirms that a shared node has one required role, even though its occupants may have different effective permissions because of individual overrides. The same account may occupy multiple distinct nodes within a workflow. The owner's shared-responsibility idea is an any-one pool, with the first successful action resolving a shared task. Round 3 confirms strict individual eligibility: each eligible occupant must independently possess the complete required capability set; do not combine permissions from different occupants. The exact required action set is defined by the future checkpoint/action model. Recipient-pool semantics (one recipient or each), assignment changes, loss of permission, disabling and handover remain open.
 
 ## Workflow identity and versioning
 
@@ -122,16 +122,48 @@ The owner suggests an approval at an endpoint naturally finishes because no rout
 
 For a same-role pool, evaluate the prospective effective permissions and active eligibility of all affected occupants together (including role-level edits, individual overrides, role changes, staffing removal and disabling). A change affecting one occupant need not invalidate a responsibility when other eligible occupants can still complete it. Removing the last required coverage must be prevented under IA-10 and the agreed integrity principle. Validate all impacted published workflows and unfinished executions, including future reachable tasks, atomically with the configuration change.
 
-Open: require every assigned occupant to have every required node action, or permit partial action eligibility so long as the pool collectively covers all required actions? Distinguish mandatory available decision alternatives (e.g. approve AND reject must remain available), required composite capabilities for one atomic action, and optional actions. Never combine different actors' permissions to authorize one actor's action. Decide whether an occupant with no actionable capability may remain assigned, and whether all configured actions must remain covered. The first valid committed decision and one shared pending task remain the recommended any-one semantics, not a parallel vote.
+Round 3 resolves strict individual eligibility: a complete decision responsibility cannot be split between multiple occupants. Distinguish required decision alternatives (e.g. both approve and reject if required), composite capabilities, and optional capabilities when the node action model is defined. A permission change affecting some occupants may proceed if at least one fully eligible occupant remains and all other affected responsibilities and unfinished executions remain valid. Open: whether an ineligible occupant remains assigned but unavailable, is explicitly removed before the change, or uses another controlled lifecycle. Do not silently auto-reassign. First valid committed decision and one shared pending task remain the any-one model, not a parallel vote.
+
+## Round 3 — checkpoint building blocks, individual eligibility and simulation (2026-11-30)
+
+### Agreed decisions
+
+| ID | Decision |
+|---|---|
+| WA-05 | A shared responsibility is independently executable by each eligible occupant. Require a complete individual capability set; never combine multiple occupants' partial permissions or require them to collaborate to resolve the one shared task. Same-role assignment (WA-03) remains required. Changes affecting one or more occupants may be accepted if complete eligible coverage remains and all other integrity checks pass. |
+| WA-06 | Use explicit intentional END behavior, rather than treating a missing outgoing connection as successful completion. The owner accepts an END building block in the eventual visual designer. Exact representation and whether END completes a branch or entire instance depend on the execution model. |
+
+### Checkpoint and configurable-building-block direction
+
+The owner refines the house/tunnel analogy: a node is a checkpoint that receives execution context, evaluates its configured behavior and determines what must happen next. The checkpoint is distinct from the user assigned to human work. Nodes should not be dumb locations, but neither should each node contain custom executable scripts or a hard-coded complete business workflow. A small set of predictable building blocks and bounded controls is the direction for discussion.
+
+Proposed conceptual split: definition (node type, configuration, connections); runtime checkpoint/task state; human staffing and effective authorization; business actions/results; transition matching and dispatch; execution completion. Human checkpoints await an authorized actor; automatic checkpoints may evaluate or terminate without an occupant. The owner welcomes multiple node types and configurable controls. Exact node catalogue, parameters, trigger vocabulary, optional actions, and validation rules are open. A default configurable human checkpoint and an explicit END block are examples, not the finalized catalogue.
+
+The owner reiterates that a connection or checkpoint may handle multiple request/result types, including approval and rejection, and that different outgoing connections may be configured. Do not infer from this that one atomic business decision may simultaneously approve and reject the same Letter. Open: whether multiple result types on an edge are alternatives (e.g. APPROVED OR REJECTED), whether one action may dispatch to multiple destinations, whether multiple independent decision tasks may run concurrently, and if so how their results, revisions, joins and completion are combined. No hard-coded organization-specific workflow patterns. Distinguish node-level results from overall Letter outcome; finality is not yet agreed.
+
+### Lightweight simulation / prospective configuration validation (owner proposal)
+
+The owner proposes a lightweight simulation before saving a change that may affect workflow execution (e.g. a role permission or user override), and a simulation/validation tool for workflow designers. The objective is to identify a damaged or blocked route using generic predictable checkpoint behavior instead of one custom rule for every administrative scenario.
+
+Recommended design to discuss: use one shared deterministic domain model for real execution and read-only prospective validation. Apply candidate changes to an in-memory/read-only configuration snapshot, compute prospective eligibility, validate graph structure and legal action/trigger combinations, and analyze all required reachable branches or execution states. Check published workflows and unfinished executions from their actual current state, including future responsibilities, not just fresh submissions. For a simple sequential DAG with finite action alternatives, graph traversal/reachability and per-node coverage checks may suffice; branching/join state or data-dependent guards can require additional bounded state analysis. One successful sample run or random simulation is insufficient to establish safety. Rules still define checkpoint behavior, eligibility, fixed business invariants and valid outcomes; simulation reuses them, not replaces them.
+
+A preview must not create real Letters, tasks, revisions, notifications, business audits or attachment mutations. Return actionable diagnostics (affected workflow/version, checkpoint, missing capability, broken route and possibly affected unfinished executions). The designer's manual validation/preview may diagnose incomplete draft definitions; publication and ordinary operational mutations must enforce the agreed invariants server-side. Preview success is not a substitute for validation at commit time: validate against a consistent prospective state with the configuration/execution concurrency safeguards and separately check actor authority. Do not persist invalid changes or treat an unsupported/unexplored path as proven safe. Simulation UI and exact analysis scope/limits remain proposals; do not promise full proof of business correctness or actual staff behavior.
+
+### Deferred visual workflow designer — backend-dependent handover
+
+The owner explicitly wants to preserve the visual design intent for later: a canvas-based workflow builder with a palette of configurable checkpoint/node types, connection tools, per-node and per-edge controls, an explicit END tool, and workflow validation/simulation feedback. Larger graphs are acceptable; users construct processes from reusable blocks instead of selecting a fixed process template. An illustrative designer might expose checkpoint configuration, required role/eligible occupants, action/result triggers and destination-selection controls. Exact palette, interaction design and tool set are deferred until the backend contracts are finalized.
+
+Backend requirements to consider: authoritative typed node/edge configuration, supported types and configuration metadata, versioned graph definitions, server validation with identifiable node/edge diagnostics, and a read-only simulation/preview contract if approved. Canvas position/layout metadata must not determine execution semantics. Keep UI editing state separate from published executable configuration. The frontend must not become a second workflow engine or an authorization authority. Backend implementation/verification first; frontend afterward. See [frontend refinements](frontend-refinements.md#deferred-visual-workflow-designer).
 
 ## Questions for the next dedicated discussion
 
 1. DAG and repeated-account assignment are agreed. Clarify node presets and edge trigger/dispatch controls, and the supported fixed action vocabulary later.
-2. Should transitions be keyed by action (SUBMIT, VERIFY, APPROVE, REJECT, RECEIVE) or a separate explicit outcome? What exactly is a terminal node and how is final business outcome set?
+2. Explicit END behavior is agreed. Clarify action versus result triggers, how END interacts with branch and instance completion, and how final business outcome is set.
 3. Can rejection route to an information-only recipient? Is rejection reversible or terminal for approval? Can a nonfinal reviewer perform an APPROVE action?
 4. Do we support one active decision, delivery fan-out or true parallel reviews? If branching, what is the dispatch and completion rule? Cycles are excluded; use distinct forward nodes for bounded returns.
-5. For a same-role any-one pool, settle per-occupant versus collective action coverage, eligibility, and replacement rules that preserve pending work.
+5. Strict individual eligibility for a same-role pool is agreed. Settle the lifecycle of assigned but ineligible occupants, exact required capabilities, replacements and recipient semantics.
 6. How do approval finality, passive delivery, explicit acknowledgement, document editing and historical reading relate?
 7. What does a version change do to in-flight approvals and outstanding delivery tasks?
+8. Settle the lightweight simulation/validation contract, supported state analysis, diagnostics, preview versus authoritative commit-time checks, and limits after execution semantics are clarified.
 
 Resolve these before choosing tables, API endpoints or migrations. Existing workflow code can be retained where behavior is still appropriate, but the current tree-to-root algorithm cannot represent arbitrary transitions.

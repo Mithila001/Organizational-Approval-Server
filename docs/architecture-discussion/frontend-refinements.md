@@ -73,6 +73,12 @@ The following are excluded from this implementation batch and must be coordinate
 - Guided organization setup and configuration lifecycle rules.
 - Protected System Overview endpoint and interface, including development/demo/production mode, capabilities and operational status.
 
+## Deferred visual workflow designer
+
+This is backend-dependent work, not part of the frontend-only refinement batch. Round 3 of [workflow architecture](workflow-architecture.md#deferred-visual-workflow-designer--backend-dependent-handover) establishes the owner's design intent: a canvas-based editor with configurable checkpoint/node building blocks, connection tools, node/edge configuration, an explicit END building block and a proposed lightweight validation/simulation experience. The graph is acyclic; the same account may occupy distinct nodes, and shared human responsibilities require one role and independently eligible occupants.
+
+Preserve the ability to show and edit the eventual backend-defined node types, configuration presets, action/result-triggered connections and supported destination selection policies; display authoritative validation diagnostics at the affected node or edge. Consider separate draft editing, preview and publication states. Store layout independently from executable routing. Exact tool palette, UX, simulation contract, supported node/edge controls and execution semantics are still open; do not implement them prematurely or duplicate backend authorization/execution rules in the client. Backend architecture and implementation/verification come first.
+
 ## Completion boundary
 
 This note records standalone interface work. Do not change authorization, permissions, workflow execution, database structure, reason requirements or API contracts under this scope. If a proposed UI change depends on unsupported server behavior, defer it instead of simulating that behavior as a production feature.
