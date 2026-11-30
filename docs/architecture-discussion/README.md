@@ -32,7 +32,7 @@ Discuss one major topic at a time. Update the relevant document and this index w
 | Listing API conventions | [Backend list conventions](backend-list-conventions.md) | Principle agreed; contract details proposed |
 | Reasons and runtime metadata | [Operational policies](operational-policies.md) | Three modes and backend ownership agreed; design open |
 | Units, roles, permissions, administrative authority | [Identity and authorization](identity-and-authorization.md) | Round 5: conceptual model agreed; lifecycle, detailed security review and migration deferred |
-| Workflow routing, capabilities, versions and multiple occupants | [Workflow architecture](workflow-architecture.md) | Major redesign under discussion |
+| Workflow routing, capabilities, versions and multiple occupants | [Workflow architecture](workflow-architecture.md) | Round 2: DAG, repeated account assignment and same-role shared nodes agreed; control/coverage/finality semantics open |
 | Active workflow workspace, queue and drafts | [Workflow workspace](workflow-workspace.md) | Product direction established; data association and access open |
 | Configurable employee profiles | [Employee profiles](employee-profiles.md) | Scope and retention direction agreed; storage/validation proposed |
 | Initial setup, change governance and system overview | [Organization setup and system overview](organization-setup-and-system-overview.md) | Direction agreed; precise rules open |
@@ -51,10 +51,10 @@ Discuss one major topic at a time. Update the relevant document and this index w
 - After the backend domain topics are clarified, conduct a mandatory capability-by-capability authorization and security review: define the exact permission catalogue, delegation, protected restrictions, unsafe combinations and verification cases before implementation.
 - All ordinary configuration changes, including authority changes, must preserve system integrity, published workflow validity and unfinished execution completion, including letters not yet at the affected node; node position alone is not decisive. Authorized role changes may intentionally increase authority. Exact exceptional-operation and recovery rules remain open.
 - Distinct named workflows are distinct stable identities; versions are revisions of one workflow. Users can participate in multiple workflows; do not impose seniority-based membership limits.
-- The product must support outcome delivery to people outside the approval chain; receiving does not imply approval or rejection authority. The latest routing proposal goes beyond the existing tree; the precise graph model is not settled.
+- The product must support outcome delivery to people outside the approval chain; receiving does not imply approval or rejection authority. Round 2 confirms a directed acyclic graph (no cycles), with the same account allowed in distinct nodes, including a later return/delivery node. Shared node occupants must have the same required role; individual overrides may differ. Node/edge controls, action coverage, dispatch and finality remain open.
 - Custom fields start with employee profiles only. Preserve fixed system fields. Adding fields and retiring fields without erasing retained values are desirable. Use an appropriate established storage approach.
 - Initial setup should allow broader configuration than normal operation. Show the actual development, demo or production mode in the Super User system overview.
-- Backend first, frontend afterward. No code changes are authorized by these discussion notes.
+- Backend first, frontend afterward. No code changes are authorized by these discussion notes. Owner confirms early-development destructive refactoring and obsolete schema/development-data replacement are acceptable during approved implementation; no requirement to keep obsolete design solely for backward compatibility. This does not weaken runtime integrity or authorize deleting deployed operational data.
 
 ## Suggested discussion order
 
@@ -70,7 +70,7 @@ Discuss one major topic at a time. Update the relevant document and this index w
 ## Open issues with cross-topic impact
 
 - Single membership, cross-unit administrative scope, delegated unit assignment and own-unit scope reset on role reassignment are agreed. Finalize scope-extension authority, unit-only transfer behavior, account lifecycle and shared-role edit effects; defer operation-specific target restrictions, protected accounts/operations, individual delegation limits and escalation safeguards to the mandatory final capability review. Role-change permission increases alone are not grounds for rejection; owner has explicitly confirmed that workflow-impact and other integrity checks still apply.
-- Whether a directed workflow uses one active task, parallel deliveries, or true parallel approval tasks; cycles, joins and terminal outcome semantics.
+- DAG is agreed; no cycles. Clarify generic node/edge controls, trigger and dispatch modes, single active decision versus delivery fan-out or true parallel approval tasks, joins, terminal outcome semantics, and same-role pool coverage with individual permission overrides.
 - How workflow version activation interacts with running instances, staffing changes, and outstanding deliveries.
 - Whether drafts are bound to workflows at creation and how legacy drafts are migrated.
 - Which actions require non-configurable reasons, if any.

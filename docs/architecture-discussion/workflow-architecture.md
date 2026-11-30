@@ -1,6 +1,6 @@
 # Workflow architecture — routing and execution
 
-**Status:** Major architectural discussion. The latest user proposal is broader than the earlier approval-tree-plus-delivery recommendation. No graph model or execution algorithm is finalized.
+**Status:** Round 2 — directed acyclic graph, repeated account assignment to distinct nodes, and one required role per shared-responsibility node agreed. Configurable node/edge controls, action semantics, pool eligibility, branching and completion rules remain under discussion.
 
 ## Current behavior (verified source)
 
@@ -19,7 +19,7 @@ Example: Employee A submits paperwork -> Manager verifies -> Director approves -
 
 Round 4 identity discussion clarifies a requirement: senior employees may receive and act on letters originating in multiple organizational units. Workflow participation and routing must support cross-unit assignments independently of ordinary unit membership and user-management scope. For example, a Director belonging to Executive may approve letters routed from Finance, ICT and Operations when assigned and authorized. This does not grant unrestricted cross-unit letter visibility, employee-management authority or a specific graph topology.
 
-## Latest proposal: directed node connections
+## Directed node connections — initial proposal and round 2 decisions
 
 The user proposes a simple directed route: from one node, specify which node(s) may follow. A node with no outgoing connection can be an intentional end. Edges may select a destination according to the action/result (e.g. approved -> D; rejected -> C), or potentially route to more than one destination. The workflow determines route; user/role permissions determine the actions a person is capable of performing.
 
@@ -30,7 +30,7 @@ flowchart LR
     B -->|Reject| C[Node C: Receive]
 ```
 
-The user also raised conditional multi-destination paths and paths that may return to a prior node. These are ideas, not accepted requirements. A literal linked list models only one next node; a directed graph is the more accurate representation once branches exist.
+The user also raised conditional multi-destination paths. Round 2 selects a directed acyclic graph (DAG): no circular connections to existing nodes. A participant may be assigned to several distinct nodes, including a later node for return/delivery or a finite repeated review. Node identity is distinct from occupant identity. Larger explicit graphs are an accepted trade-off; the branching/dispatch model remains open.
 
 ### Separation of concerns to resolve
 
@@ -77,7 +77,7 @@ flowchart LR
 
 First valid committed transaction, not fastest button click or request arrival, is the recommended definition. Lock/compare-and-set the active task and expected revision, validate assignment and allowed action, create any revision and transition atomically. Only one decision can succeed, even when A approves and B rejects simultaneously. Stale requests must not overwrite the winner's content, create a second transition or duplicate notifications. Unsaved edits and staged attachments need explicit conflict/cleanup behavior. Existing audit recording captures the winning actor and decision as usual.
 
-Open: does a node represent a pool with any-one completion, assigned owner, or all members required? Can the same user occupy multiple distinct nodes within a workflow? Can a recipient pool be satisfied by one recipient or must each receive individually? What happens when one occupant loses permission, leaves, or is disabled? These choices affect assignment schema and queue semantics.
+Round 2 confirms that a shared node has one required role, even though its occupants may have different effective permissions because of individual overrides. The same account may occupy multiple distinct nodes within a workflow. The owner's shared-responsibility idea is an any-one pool, with the first successful action resolving a shared task; exact eligibility and action-coverage semantics remain open. Recipient-pool semantics (one recipient or each), assignment changes, loss of permission, disabling and handover remain open.
 
 ## Workflow identity and versioning
 
@@ -99,13 +99,38 @@ The owner confirms a project-wide rule: ordinary configuration changes must not 
 
 The owner also reiterates the earlier training/practice and controlled cleanup options. Discuss these separately from ordinary changes, alongside previously raised drain and emergency termination mechanisms. Their exact authority, lifecycle, effect on unfinished instances, data retention and recovery semantics are not approved by this note. Do not assume a cleanup operation can erase live history or silently rewrite an active route.
 
+## Round 2 — topology, controls and shared responsibility (2026-11-30)
+
+### Agreed decisions
+
+| ID | Decision |
+|---|---|
+| WA-01 | Adopt a directed acyclic graph rather than a mandatory tree. No circular edges/repeated visits to the same node through a loop. |
+| WA-02 | The same account may occupy multiple distinct nodes in one workflow, including a later node reached by forward routing. Nodes are responsibilities, not accounts. Accept a larger graph for explicitly bounded repeated steps. |
+| WA-03 | Shared responsibility is supported within a single required role per node. Occupants may have different effective capabilities due to individual overrides. Individual action authorization must still use the actor's actual effective permissions. |
+| WA-04 | The application is still early development. Destructive refactoring and replacing obsolete schema/development data are acceptable during the later approved implementation; do not retain legacy architecture solely for compatibility. This does not authorize application changes in discussion or weaken operational integrity for a deployed system. |
+
+### Owner's routing/control proposal (not a finalized execution specification)
+
+The graph establishes available destinations and the node/edge controls. The owner describes nodes as houses, edges as tunnels, and configurable gates/controllers as the controls for opening/selecting paths. A node may expose presets for what can happen or how many paths can be selected; an edge can be triggered by a fixed enum such as APPROVED or REJECTED. Independently, the account's effective capability determines whether the occupant can perform the business action that triggers routing. Neither an available edge nor account permission alone authorizes an action.
+
+The owner wants generic, reusable rules rather than hard-coded complete workflow patterns. Distinguish (1) application-defined business action semantics, (2) node configuration of responsibilities/available routing actions, (3) configured edge trigger and destination selection, and (4) execution progress/outcome. Fixed, bounded behavior is compatible with configurable connections. Exact actions, presets, triggering/dispatch modes and whether more than one active review task is needed remain open.
+
+The owner suggests an approval at an endpoint naturally finishes because no route remains, and observes that a terminal verification/submit action without a destination would be a configuration mistake. This raises an integrity boundary to clarify: an unusual but complete business configuration is the authorized operator's responsibility; structurally incomplete configurations that can strand work should be rejected under the previously agreed rules. Decide explicit termination versus implicit endpoints, valid terminal actions, business finality versus routing completion, and which actions may follow an outcome. Do not infer approval from a missing edge or assume the earlier recommendation on finality was accepted.
+
+### Shared responsibility and effective-permission impact (proposal)
+
+For a same-role pool, evaluate the prospective effective permissions and active eligibility of all affected occupants together (including role-level edits, individual overrides, role changes, staffing removal and disabling). A change affecting one occupant need not invalidate a responsibility when other eligible occupants can still complete it. Removing the last required coverage must be prevented under IA-10 and the agreed integrity principle. Validate all impacted published workflows and unfinished executions, including future reachable tasks, atomically with the configuration change.
+
+Open: require every assigned occupant to have every required node action, or permit partial action eligibility so long as the pool collectively covers all required actions? Distinguish mandatory available decision alternatives (e.g. approve AND reject must remain available), required composite capabilities for one atomic action, and optional actions. Never combine different actors' permissions to authorize one actor's action. Decide whether an occupant with no actionable capability may remain assigned, and whether all configured actions must remain covered. The first valid committed decision and one shared pending task remain the recommended any-one semantics, not a parallel vote.
+
 ## Questions for the next dedicated discussion
 
-1. Do we adopt a directed graph of typed/action-constrained nodes? Which actions are globally supported, and which node actions must be configured?
+1. DAG and repeated-account assignment are agreed. Clarify node presets and edge trigger/dispatch controls, and the supported fixed action vocabulary later.
 2. Should transitions be keyed by action (SUBMIT, VERIFY, APPROVE, REJECT, RECEIVE) or a separate explicit outcome? What exactly is a terminal node and how is final business outcome set?
 3. Can rejection route to an information-only recipient? Is rejection reversible or terminal for approval? Can a nonfinal reviewer perform an APPROVE action?
-4. Do we support one active decision, delivery fan-out, true parallel reviews, loops/return paths? If branching, what is the completion rule?
-5. Are multiple occupants an any-one pool? What eligibility and replacement rules preserve pending work?
+4. Do we support one active decision, delivery fan-out or true parallel reviews? If branching, what is the dispatch and completion rule? Cycles are excluded; use distinct forward nodes for bounded returns.
+5. For a same-role any-one pool, settle per-occupant versus collective action coverage, eligibility, and replacement rules that preserve pending work.
 6. How do approval finality, passive delivery, explicit acknowledgement, document editing and historical reading relate?
 7. What does a version change do to in-flight approvals and outstanding delivery tasks?
 
