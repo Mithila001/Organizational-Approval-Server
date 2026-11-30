@@ -12,6 +12,8 @@ Existing workflow staffing requires eligible occupants who have changed temporar
 
 Round 2 identity decision: the protected Super User is a dedicated system identity outside normal organizational accounts and workflows. Initial role definitions and delegation restrictions are configured by Super User; HR is not a privileged unit category. Administrative roles may be delegated authority to provision specified other roles, including administrative roles. Exact scope and delegation rules remain in [identity and authorization](identity-and-authorization.md). Setup must not assume a mandatory HR unit.
 
+Round 3 identity discussion: role configuration must be validated for unsafe authority combinations; a restricted set of fixed security boundaries cannot be bypassed through setup. Operation-specific target-role restrictions and explicit permission delegation are agreed. Unit membership cardinality is reopened (multiple memberships versus one membership plus independent administrative scope); avoid assuming the final model in setup design. New accounts inherit assigned-role defaults, not the provisioning actor's individual exceptions. See [identity and authorization](identity-and-authorization.md) for proposals and remaining decisions.
+
 ## Safe configuration after setup
 
 Do not allow administrators to reopen initial setup to bypass operational restrictions. Restrict destructive structural changes, not all future growth. Preserve non-negotiable system fields, protected authority and retained data. Allow safe additions and retirement, controlled staffing changes, and workflow version updates under agreed rules.
