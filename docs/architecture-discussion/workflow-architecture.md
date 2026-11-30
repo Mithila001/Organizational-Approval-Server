@@ -93,6 +93,12 @@ Round 3 confirms the governing conditions: preserve published workflow validity 
 
 Proposed validation details: assess prospective effective capabilities, required node actions, occupancy coverage, published configurations and reachable responsibilities in unfinished executions. Coordinate authorization changes with workflow execution/staffing transactions. Reject invalid ordinary changes until valid handover/reconfiguration; emergency suspension and recovery remain open. Do not silently rewrite routes or remove required actions. Multiple-occupant coverage and version-specific validation depend on the execution model still to be agreed. See [identity and authorization](identity-and-authorization.md).
 
+## Configuration integrity and exceptional operations
+
+The owner confirms a project-wide rule: ordinary configuration changes must not damage, block or disrupt valid system flow, including unfinished workflow executions. Apply explicit, bounded backend business rules even for authorized administrators. Avoid unnecessary configuration complexity and do not second-guess valid authorized business decisions. See [permanent architecture principles](../ARCHITECTURE.md#configuration-and-operational-integrity-principles).
+
+The owner also reiterates the earlier training/practice and controlled cleanup options. Discuss these separately from ordinary changes, alongside previously raised drain and emergency termination mechanisms. Their exact authority, lifecycle, effect on unfinished instances, data retention and recovery semantics are not approved by this note. Do not assume a cleanup operation can erase live history or silently rewrite an active route.
+
 ## Questions for the next dedicated discussion
 
 1. Do we adopt a directed graph of typed/action-constrained nodes? Which actions are globally supported, and which node actions must be configured?
