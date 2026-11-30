@@ -32,7 +32,7 @@ Discuss one major topic at a time. The owner reads and responds section by secti
 | Listing API conventions | [Backend list conventions](backend-list-conventions.md) | Principle agreed; contract details proposed |
 | Reasons and runtime metadata | [Operational policies](operational-policies.md) | Three modes and backend ownership agreed; design open |
 | Units, roles, permissions, administrative authority | [Identity and authorization](identity-and-authorization.md) | Round 5: conceptual model agreed; lifecycle, detailed security review and migration deferred |
-| Workflow routing, capabilities, versions and multiple occupants | [Workflow architecture](workflow-architecture.md) | Round 12: Letter lifecycle direction agreed; operational lifecycle and minimal catalogue next |
+| Workflow routing, capabilities, versions and multiple occupants | [Workflow architecture](workflow-architecture.md) | Round 13: operational/versioning direction agreed; final minimal catalogue next |
 | Active workflow workspace, queue and drafts | [Workflow workspace](workflow-workspace.md) | Product direction established; data association and access open |
 | Configurable employee profiles | [Employee profiles](employee-profiles.md) | Scope and retention direction agreed; storage/validation proposed |
 | Initial setup, change governance and system overview | [Organization setup and system overview](organization-setup-and-system-overview.md) | Direction agreed; precise rules open |
@@ -59,7 +59,7 @@ Discuss one major topic at a time. The owner reads and responds section by secti
 ## Suggested discussion order
 
 1. Identity and authorization: permission semantics, administrative scopes, mixed admin/letter roles, protected authority.
-2. Workflow architecture: Letter lifecycle substantially agreed through round 12. Next close versioning, staffing and operational lifecycle, then minimal checkpoint/control catalogue and validation. See [round 12](workflow-architecture.md#round-12--letter-lifecycle-closure-2026-11-30).
+2. Workflow architecture: Letter and operational lifecycle substantially agreed through round 13. Next close minimal checkpoint/control catalogue, simulation and validation, plus remaining source-version resubmission fallback/admission details. See [round 13](workflow-architecture.md#round-13--versioning-staffing-and-operational-lifecycle-2026-11-30).
 3. Workspace and work queue: selected workflow, drafts, historical access, recipients and list contracts.
 4. Operational policies: reason catalogue and startup metadata.
 5. Employee profiles: field lifecycle, role applicability, required-field migration and access.
@@ -70,9 +70,9 @@ Discuss one major topic at a time. The owner reads and responds section by secti
 ## Open issues with cross-topic impact
 
 - Single membership, cross-unit administrative scope, delegated unit assignment and own-unit scope reset on role reassignment are agreed. Finalize scope-extension authority, unit-only transfer behavior, account lifecycle and shared-role edit effects; defer operation-specific target restrictions, protected accounts/operations, individual delegation limits and escalation safeguards to the mandatory final capability review. Role-change permission increases alone are not grounds for rejection; owner has explicitly confirmed that workflow-impact and other integrity checks still apply.
-- Workflow routing and Letter lifecycle foundations are substantially agreed through round 12; do not reopen them without a significant conflict. Finalize version/staffing lifecycle, unavailable assignment and recipient coverage, workflow-aware notification selectors (including original creator and actual participants), historical visibility policy contract, resubmission destination selection, cancellation/emergency termination, checkpoint/action/signal/control catalogue, simulation and hard limits. Recommended: complete old-version delivery in the pinned execution context without inter-version edges; this operational policy awaits round 13 confirmation. Preserve explicit END on each actionable path, self-completing passive responsibilities, independent derived outcomes and separate group completion.
-- How workflow version activation interacts with running instances, staffing changes, and outstanding deliveries.
-- Whether drafts are bound to workflows at creation and how legacy drafts are migrated.
+- Workflow routing, Letter lifecycle and operational lifecycle foundations are substantially agreed through round 13. Finalize recipient selectors, historical visibility, source-version resubmission fallback, minimal checkpoint/action/signal/control catalogue, simulation and hard limits. Retain explicit END per actionable Letter, self-completing passive delivery, independent derived outcomes and group completion. Do not reopen settled choices without material conflict.
+- Version activation, staffing and existing work direction agreed in round 13. Clarify source-version resubmission admission and fallback, unavailable-entry admission/recovery, and notification recipient/access contracts. No cross-version routing.
+- Drafts bind to stable workflow identity at creation; ordinary submission binds to current version. Legacy draft migration and source-version resubmission exception remain to specify.
 - Which actions require non-configurable reasons, if any.
 - How to maintain valid profiles when roles, field definitions and requiredness change.
 
