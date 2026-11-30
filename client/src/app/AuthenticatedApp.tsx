@@ -1,88 +1,85 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
-import { isMockMode } from '../api/client'
-import { AuthProvider, hasCapability, useAuth } from '../auth/AuthContext'
+import { AuthProvider, useAuth } from '../auth/AuthContext'
 import { LoginPage, PasswordPage } from '../auth/AuthPages'
 import { AppLayout } from '../layouts/AppLayout'
-import { Button, ButtonLink, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, State } from '../components/ui'
+import { State } from '../components/ui'
 import type { ThemeControls } from '../styles/useTheme'
-import { UsersPage } from '../features/users/UsersPage'
-import { NewUserPage, UserDetailPage } from '../features/users/UserPages'
-import { UnitsPage } from '../features/organization/UnitsPage'
-import { RoleDetailPage, RolesPage } from '../features/access/RolesPage'
-import { MyWorkflowsPage, NewWorkflowPage, WorkflowsPage } from '../features/workflows/WorkflowsPage'
-import { WorkflowDetailPage } from '../features/workflows/WorkflowDetailPage'
-import { LettersPage } from '../features/letters/LettersPage'
-import { LetterDetailPage } from '../features/letters/LetterDetailPage'
-import { LiveDashboard } from '../features/dashboard/LiveDashboard'
-import { LiveQueuePage } from '../features/work-queue/LiveQueue'
-import { NotificationsPage } from '../features/notifications/NotificationsPage'
-import { SettingsPage } from '../features/settings/SettingsPage'
-import { AuditPage } from '../features/audit/AuditPage'
+import { WorkspacePage, PersonalWorkspaces } from '../features/current/WorkspacePages'
+import { LetterPage, ReceiptPage } from '../features/current/LetterPages'
+import { WorkflowList, WorkflowEditorPage } from '../features/current/WorkflowPages'
+import { EmployeesPage, NewEmployeePage, EmployeePage, UnitsPage, RolesPage } from '../features/current/IdentityPages'
+import { AccountPage } from '../features/current/ProfilePages'
+import { SystemOverviewPage, SetupPage, ProfileFieldsPage, ReasonPoliciesPage, FactoryResetPage, SettingsPage } from '../features/current/SystemPages'
+import { AuditPage, NotificationsPage } from '../features/current/RecordsPages'
+import { useAuthority } from '../features/current/shared'
+import '../features/current/current.css'
 
-function Protected({ theme }: { theme: ThemeControls }) {
-  const { profile, loading, signOut } = useAuth()
-  if (loading) return <State title="Loading session" loading />
-  if (!profile) return <Navigate to="/login" replace />
-  if (profile.mustChangePassword) return <Navigate to="/change-password" replace />
-  return <AppLayout theme={theme} profile={profile} onLogout={isMockMode ? undefined : signOut} />
+function Protected({ theme }: {theme:ThemeControls}) {
+  const {profile,loading,signOut}=useAuth()
+  if(loading)return <State title="Loading session" loading/>
+  if(!profile)return <Navigate to="/login" replace/>
+  if(profile.mustChangePassword)return <Navigate to="/change-password" replace/>
+  return <AppLayout theme={theme} profile={profile} onLogout={signOut}/>
 }
-function Gate({ keys = [], superOnly = false }: { keys?: string[]; superOnly?: boolean }) {
-  const { profile } = useAuth()
-  const allowed = superOnly ? profile?.roleKey === 'SUPER_USER' : hasCapability(profile, ...keys)
-  return allowed ? <Outlet /> : <State title="Access unavailable" description="Your account does not have access to this page." />
+function Gate({keys=[],systemOnly=false,ordinaryOnly=false,active=false}:{keys?:string[];systemOnly?:boolean;ordinaryOnly?:boolean;active?:boolean}){
+  const {profile,system,can}=useAuthority()
+  if(!profile)return <Navigate to="/login" replace/>
+  if(profile.setupState==='RESET_FAILED'||profile.setupState==='RESETTING')return <Navigate to="/system/factory-reset" replace/>
+  if(active&&profile.setupState!=='ACTIVE')return <Navigate to="/system/setup" replace/>
+  if((systemOnly&&!system)||(ordinaryOnly&&system)||(keys.length&&!keys.some(can)))return <State title="Access unavailable"/>
+  return <Outlet/>
 }
-function Account() {
-  const { profile, signOut } = useAuth()
-  return <>
-    <PageHeader title="Account" />
-    <Panel className="max-w-3xl flex flex-col">
-      <PanelHeader title="Profile" />
-      <PanelBody className="grid gap-4">
-        <div className="flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft text-lg font-bold text-primary">{profile?.displayName.trim().split(/\s+/).slice(0,2).map(p=>p[0]?.toUpperCase()).join('')}</span><div><p className="text-lg font-semibold">{profile?.displayName}</p><p className="text-muted">{profile?.roleName}</p></div></div>
-        <dl className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2"><div><dt className="text-xs text-muted">Username</dt><dd className="font-medium">{profile?.username}</dd></div><div><dt className="text-xs text-muted">Unit</dt><dd className="font-medium">{profile?.unitName}</dd></div></dl>
-        {isMockMode && <p className="text-sm text-muted">Local mock account. Authentication is disabled for this preview.</p>}
-      </PanelBody>
-      {!isMockMode && <PanelFooter><ButtonLink to="/change-password">Change password</ButtonLink><Button variant="danger" onClick={() => void signOut().catch(() => window.alert('Local sign-out completed, but server sign-out could not be confirmed.'))}>Sign out</Button></PanelFooter>}
-    </Panel>
-  </>
-}
-function AppRoutes({ theme }: { theme: ThemeControls }) {
-  const { loading } = useAuth()
-  if (loading) return <State title="Loading session" loading />
+function ResetGate(){const {system}=useAuthority();return system?<Outlet/>:<State title="Access unavailable"/>}
+function Home(){const {profile,system}=useAuthority();if(system)return <Navigate to={profile?.setupState==='RESETTING'||profile?.setupState==='RESET_FAILED'?'/system/factory-reset':profile?.setupState==='INITIALIZING'?'/system/setup':'/system/overview'} replace/>;return <WorkspacePage mode="dashboard"/>}
+function AppRoutes({theme}:{theme:ThemeControls}){
+  const {loading}=useAuth()
+  if(loading)return <State title="Loading session" loading/>
   return <Routes>
-    <Route path="/login" element={isMockMode ? <Navigate to="/" replace /> : <LoginPage />} />
-    <Route path="/change-password" element={isMockMode ? <Navigate to="/account" replace /> : <PasswordPage />} />
-    <Route element={<Protected theme={theme} />}>
-      <Route index element={<LiveDashboard />} />
-      <Route path="work-queue" element={<LiveQueuePage />} />
-      <Route path="letters" element={<LettersPage />} />
-      <Route path="letters/:letterId" element={<LetterDetailPage />} />
-      <Route path="my-workflows" element={<MyWorkflowsPage />} />
-      <Route element={<Gate keys={['user.manage']} />}>
-        <Route path="users" element={<UsersPage />} />
-        <Route path="users/new" element={<NewUserPage />} />
-        <Route path="users/:userId" element={<UserDetailPage />} />
+    <Route path="/login" element={<LoginPage/>}/>
+    <Route path="/change-password" element={<PasswordPage/>}/>
+    <Route element={<Protected theme={theme}/>}>
+      <Route index element={<Home/>}/>
+      <Route element={<Gate ordinaryOnly active/>}>
+        <Route path="work-queue" element={<WorkspacePage mode="queue"/>}/>
+        <Route path="letters" element={<WorkspacePage mode="letters"/>}/>
+        <Route path="letters/:letterId" element={<LetterPage/>}/>
+        <Route path="letters/:letterId/deliveries/:deliveryId" element={<ReceiptPage/>}/>
+        <Route path="my-workflows" element={<PersonalWorkspaces/>}/>
+        <Route path="notifications" element={<NotificationsPage/>}/>
+        <Route path="settings" element={<SettingsPage/>}/>
       </Route>
-      <Route element={<Gate superOnly />}>
-        <Route path="units" element={<UnitsPage />} />
+      <Route element={<Gate active keys={['user.read','user.create']}/>}>
+        <Route path="users" element={<EmployeesPage/>}/>
       </Route>
-      <Route element={<Gate keys={['user.manage', 'access.historical_read_manage']} />}>
-        <Route path="roles" element={<RolesPage />} />
-        <Route path="roles/:roleId" element={<RoleDetailPage />} />
+      <Route element={<Gate active keys={['user.create']}/>}>
+        <Route path="users/new" element={<NewEmployeePage/>}/>
       </Route>
-      <Route element={<Gate keys={['workflow.occupant_manage','workflow.leaf_manage','workflow.pause']} />}>
-        <Route path="workflows" element={<WorkflowsPage />} />
-        <Route path="workflows/:workflowId" element={<WorkflowDetailPage />} />
-        <Route element={<Gate superOnly />}><Route path="workflows/new" element={<NewWorkflowPage />} /></Route>
+      <Route element={<Gate active keys={['user.read']}/>}>
+        <Route path="users/:userId" element={<EmployeePage/>}/>
       </Route>
-      <Route element={<Gate keys={['audit.read']} />}><Route path="audit" element={<AuditPage />} /></Route>
-      <Route path="settings" element={<SettingsPage />} />
-      <Route path="notifications" element={<NotificationsPage />} />
-      <Route path="account" element={<Account />} />
-      <Route path="*" element={<State title="Page not found" />} />
+      <Route element={<Gate keys={['unit.read','unit.manage']}/>}>
+        <Route path="units" element={<UnitsPage/>}/>
+      </Route>
+      <Route element={<Gate systemOnly/>}>
+        <Route path="roles" element={<RolesPage/>}/>
+        <Route path="system/setup" element={<SetupPage/>}/>
+        <Route path="system/overview" element={<SystemOverviewPage/>}/>
+        <Route path="system/profile-fields" element={<ProfileFieldsPage/>}/>
+        <Route path="system/policies" element={<ReasonPoliciesPage/>}/>
+      </Route>
+      <Route element={<Gate active keys={['workflow.read_config']}/>}>
+        <Route path="workflows" element={<WorkflowList/>}/>
+      </Route>
+      <Route element={<Gate ordinaryOnly active keys={['workflow.read_config']}/>}>
+        <Route path="workflows/:workflowId/versions/:versionId" element={<WorkflowEditorPage/>}/>
+      </Route>
+      <Route element={<Gate active keys={['audit.read']}/>}>
+        <Route path="audit" element={<AuditPage/>}/>
+      </Route>
+      <Route element={<ResetGate/>}><Route path="system/factory-reset" element={<FactoryResetPage/>}/></Route>
+      <Route element={<Gate/>}><Route path="account" element={<AccountPage/>}/></Route>
+      <Route path="*" element={<State title="Page not found"/>}/>
     </Route>
   </Routes>
 }
-export default function AuthenticatedApp({ theme }: { theme: ThemeControls }) {
-  return <AuthProvider><AppRoutes theme={theme} /></AuthProvider>
-}
+export default function AuthenticatedApp({theme}:{theme:ThemeControls}){return <AuthProvider><AppRoutes theme={theme}/></AuthProvider>}

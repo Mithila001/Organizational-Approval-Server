@@ -32,4 +32,4 @@ export interface Role { id: string; key: string; displayName: string; active: bo
 export interface Unit { id: string; name: string; active: boolean; version: number }
 export interface Employee { id: string; username: string; displayName: string; roleId: string; roleName: string; unitId: string; unitName: string; status: string; version: number; mustChangePassword: boolean }
 export interface Setup { state: string; organizationName: string | null; demoDesignation: boolean; version: number }
-export interface Readiness { ready: boolean; issues: { code: string; message?: string; detail?: string; explanation?: string }[] }
+export interface Readiness { ready: boolean; issues: { code: string; field?: string; message?: string; detail?: string; explanation?: string }[] }
