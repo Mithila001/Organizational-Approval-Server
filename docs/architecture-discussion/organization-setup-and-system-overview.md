@@ -1,6 +1,6 @@
 # Organization setup, configuration governance and System Overview
 
-**Status:** Round 17 — organizational readiness, irreversible ordinary setup finalization, no employee provisioning before setup, separate demo deployment, protected factory reset including production, development repeatable initialization direction and System Overview scope established. Reset/import contracts and final security review remain.
+**Status:** Round 17 — organizational readiness, irreversible ordinary setup finalization, no employee provisioning before setup, separate demo deployment, protected factory reset including production, development repeatable initialization direction and System Overview scope established. Round 18 confirms protected identity and deployment configuration retention; exact reset/import contracts remain.
 
 ## Initial configuration
 
@@ -71,6 +71,10 @@ The owner requests a configuration-file-based way to avoid manually stepping thr
 ### Selected implementation direction
 
 Use actual server deployment profiles independent of setup state and demo designation; no frontend toggle may make production run in demo security mode. Reuse existing domain validation and authority checks, allow purposeful configuration evolution after activation, and gate ordinary accounts and workflow runtime while initializing. Backend reports effective state and typed validation diagnostics; frontend wizard renders step controls after backend implementation/verification. System Overview returns bounded meaningful read-only status with unknown/unavailable distinct from healthy; avoid heavy unrestricted diagnostics. Exact readiness fields, metrics/cache/query implementation, initialization and reset transactional/recovery behavior are implementation-plan decisions. Proceed to mandatory capability/security review (IA-16).
+
+## Round 18 — Factory reset authority closure
+
+Owner confirms full factory reset preserves the protected Super User identity and deployment configuration while clearing organization data (IA-30). The selected reauthentication, explicit confirmation, maintenance gate, session invalidation, external evidence and recovery safeguards are in the [final capability matrix](capability-and-authorization-matrix.md). System Overview, setup finalization and factory reset remain Super User-only. Concrete reset/retention, import and migration contracts follow implementation planning. No actual reset authorized.
 
 ## Historical open decisions (round 17 supersedes resolved product choices)
 

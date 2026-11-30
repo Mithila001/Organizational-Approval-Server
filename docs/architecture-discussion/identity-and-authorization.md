@@ -1,6 +1,6 @@
 # Identity and authorization
 
-**Status:** Round 5 — conceptual identity and authorization model agreed: single role and unit, independent own-unit-default administrative scope, cross-unit workflows, delegated role/unit assignment, inheritance and exceptions, reset on role reassignment. Detailed capability/security rules, account lifecycle, and migration remain for the relevant domain discussions and mandatory final backend architecture review.
+**Status:** Round 18 — conceptual identity and final capability/security boundaries agreed (IA-01–30); see final capability matrix. Exact implementation contracts and migration remain.
 
 ## Domain distinctions
 
@@ -143,7 +143,11 @@ OP-03 reserves organization-wide operational policy changes to Super User. All s
 
 OS-01–07: only protected Super User initializes/finalizes organization before any ordinary account creation/authentication. Setup cannot be reopened ordinarily; protected factory reset (including production) is an explicitly approved exceptional operation. Recommend fresh Super User reauthentication, explicit typed confirmation, exclusive maintenance gate, coordinated database/media/session cleanup, protected bootstrap identity and deployment config preservation, external maintenance evidence and retention safeguards; exact scope/recovery contracts remain for IA-16. Never expose reset as a grantable role permission. Read-only System Overview is Super User-only. Development declarative setup and dev/demo CLI reset must reuse domain rules and safe environment targeting, not create a bypass. Demo designation is not an authorization or infrastructure-mode switch.
 
-## Remaining decisions and discussion sequence
+## Round 18 — Final capability and security review (2026-11-30)
+
+Owner accepted Q48–Q60. See [Final capability and authorization contract](capability-and-authorization-matrix.md) for IA-19–30, fixed protected operations, selected complete ordinary capability catalogue, delegation and target/scope rules, escalation prevention, runtime authorization and verification matrix. IA-16 conceptual review complete. Older proposals/open registers are historical; use the final matrix for current decisions. Super User-only protected operations include exceptional workflow termination and factory reset; no automatic Letter content access. Unit transfer resets extended unit scope; all-unit and independent selected/all workflow management scopes supported. Shared role edits preserve individual exceptions. Security-sensitive privileged-target modifications protected; scoped delegated emergency suspension, audit reading and expressly allowed administrative provisioning supported. No ordinary destructive account deletion. No application implementation authorized yet.
+
+## Historical remaining decisions and discussion sequence
 
 1. Conceptual membership, own-unit scope default and scope reset on role change are settled. Finalize scope-extension authority, unit assignment/transfer restrictions, scope behavior on unit-only transfers, and any required all-unit mode in the final capability review.
 2. Resolve account lifecycle at business-rule level: disabling/emergency suspension/recovery, responsibility handover, shared-role edits and their effects. Exact operation permissions are deferred.
