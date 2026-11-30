@@ -10,6 +10,10 @@ This temporary directory preserves the product and architecture discussions for 
 
 The product should be usable by different organizations, rather than encode one organization's department structure or approval hierarchy. Configuration should be powerful during setup, but constrained where changes would invalidate existing users, approvals or retained data.
 
+## Permanent design principles (agreed)
+
+The [permanent architecture guide](../ARCHITECTURE.md#configuration-and-operational-integrity-principles) records the project-wide rules: protect system flow and integrity; keep configuration purposeful and bounded; hold authorized operators responsible for valid business choices rather than over-automating them; and separate exceptional training/cleanup/termination mechanisms from ordinary configuration. Apply these principles across all domain discussions and future implementation, not only identity and authorization.
+
 ## Working method
 
 - **Agreed:** explicitly accepted requirement or principle.
@@ -45,7 +49,7 @@ Discuss one major topic at a time. Update the relevant document and this index w
 - Changing an account's assigned role resets individual role-related permissions and restriction exceptions and extended administrative scope. Apply destination role defaults and own-unit scope. A deliberate increase in authority under an authorized role assignment is not itself invalid; actor authorization and previously agreed workflow-integrity checks remain separate.
 - Validate role configuration and unsafe authority combinations in the backend, with fixed security boundaries and runtime authorization checks; avoid unlimited configurability.
 - After the backend domain topics are clarified, conduct a mandatory capability-by-capability authorization and security review: define the exact permission catalogue, delegation, protected restrictions, unsafe combinations and verification cases before implementation.
-- Ordinary authority changes must preserve published workflow validity and unfinished execution completion, including letters not yet at the affected node; node position alone is not decisive. Exact coverage and recovery rules remain open.
+- All ordinary configuration changes, including authority changes, must preserve system integrity, published workflow validity and unfinished execution completion, including letters not yet at the affected node; node position alone is not decisive. Authorized role changes may intentionally increase authority. Exact exceptional-operation and recovery rules remain open.
 - Distinct named workflows are distinct stable identities; versions are revisions of one workflow. Users can participate in multiple workflows; do not impose seniority-based membership limits.
 - The product must support outcome delivery to people outside the approval chain; receiving does not imply approval or rejection authority. The latest routing proposal goes beyond the existing tree; the precise graph model is not settled.
 - Custom fields start with employee profiles only. Preserve fixed system fields. Adding fields and retiring fields without erasing retained values are desirable. Use an appropriate established storage approach.
@@ -65,7 +69,7 @@ Discuss one major topic at a time. Update the relevant document and this index w
 
 ## Open issues with cross-topic impact
 
-- Single membership, cross-unit administrative scope, delegated unit assignment and own-unit scope reset on role reassignment are agreed. Finalize scope-extension authority, unit-only transfer behavior, account lifecycle and shared-role edit effects; defer operation-specific target restrictions, protected accounts/operations, individual delegation limits and escalation safeguards to the mandatory final capability review. Role-change permission increases alone are not grounds for rejection; workflow-impact rules remain applicable unless explicitly revised.
+- Single membership, cross-unit administrative scope, delegated unit assignment and own-unit scope reset on role reassignment are agreed. Finalize scope-extension authority, unit-only transfer behavior, account lifecycle and shared-role edit effects; defer operation-specific target restrictions, protected accounts/operations, individual delegation limits and escalation safeguards to the mandatory final capability review. Role-change permission increases alone are not grounds for rejection; owner has explicitly confirmed that workflow-impact and other integrity checks still apply.
 - Whether a directed workflow uses one active task, parallel deliveries, or true parallel approval tasks; cycles, joins and terminal outcome semantics.
 - How workflow version activation interacts with running instances, staffing changes, and outstanding deliveries.
 - Whether drafts are bound to workflows at creation and how legacy drafts are migrated.
