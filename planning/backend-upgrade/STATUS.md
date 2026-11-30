@@ -16,7 +16,7 @@ Implementation continued from remote commit `d13bb766c178582dca09b7c4967396b1db2
 - Updated permanent API, architecture, development, deployment, media and frontend handover docs. PowerShell helpers now support explicit initialization and backend-only smoke checks. No frontend implementation was performed.
 - Added isolated cross-platform runtime OpenAPI comparison/refresh and repaired source-route/report verification. The independent inventory contains **111 method/path pairs**. The committed OpenAPI export was generated from the running application, validated, and refreshed without hand-editing.
 
-## Phase 05 — automated acceptance passed; Windows check remains
+## Phase 05 — automated acceptance and Windows verification passed
 
 **Tested implementation commit:** [`90cb6e73d395a43811b648fa3127a42ba141e89a`](https://github.com/Mithila001/Organizational-Approval-Server/commit/90cb6e73d395a43811b648fa3127a42ba141e89a).
 **Canonical evidence:** [GitHub Actions run 46485396472](https://github.com/Mithila001/Organizational-Approval-Server/actions/runs/46485396472), job `142083469303`, **SUCCESS**. The run used Java 25 and real disposable PostgreSQL 18.4 Testcontainers. A later change only to this handoff file does not change the tested backend content.
@@ -35,9 +35,18 @@ The CI artifact `backend-verification` contains Surefire/Failsafe XML reports an
 
 Phase 05 fixes included the stale legacy-media test setup, current route/DTO schemas, mapping/report verifier behavior and the bounded runtime contract helper. The scope and permanent test coverage map are recorded in `server/docs/project/VERIFICATION.md`. There is no known failing backend acceptance check.
 
-### Local-only verification that remains
+### Windows verification results — 2026-12-01
 
-Windows PowerShell 5.1 launcher and smoke-helper execution could not be performed here. Reuse the green CI evidence above while application/test/tool content remains identical. Read `server/docs/project/VERIFICATION.md` and `server/docs/project/DEVELOPMENT.md`; do not repeat the full suite merely for reassurance.
+- Checkout was clean at `3aee620`, with no `server/` content changes relative to tested commit `90cb6e73d395a43811b648fa3127a42ba141e89a`; the CI evidence above remains applicable. PowerShell 5.1, Java 25.0.5.1 and Python 3.13.2 were available. Docker engine 28.1.1 was accessible with elevated permissions, and `postgres:18.4` was already present.
+- The existing PostgreSQL container published `127.0.0.1:5433`; read-only inspection confirmed database and role `oas_dev` and existing application tables. The launch used the existing private database password and explicitly disabled bootstrap, development initialization and scanning.
+- `dev.ps1` initially exited 1 because an existing process occupied port 8080. Without stopping it, a separate launch on loopback port 18080 started successfully and `/api/v1/health` returned `UP`. The owned launcher was stopped afterward; the existing listener was preserved. The launcher was intentionally terminated after the check, so its final process exit was 1 rather than a normal shutdown exit.
+- The authenticated helper initially exited 1 because the legacy seeded organization was still INITIALIZING and not ready. With the owner's subsequent authorization to modify the development database, the normal APIs set its organization name to `Development Organization`, added the missing `letter.read` prerequisite to the existing `DEV_STAFF` role, and finalized setup after readiness passed. The affected helper was rerun against an owned launcher on port 18080 and exited 0: protected login, ACTIVE setup, readiness, runtime policy metadata and deployment overview passed. The owned launcher was stopped afterward.
+- `mvnw.cmd '-DskipTests' package` exited 0 to prepare the current JAR; this is not additional test evidence. `python scripts/check_openapi.py` exited 0 on Windows: 111 method/path pairs matched and the runtime security/contracts and committed OpenAPI matched. An older JAR was temporarily held aside and restored because the helper requires exactly one JAR; its disposable container was removed.
+- No full suite, frontend, load test or live ClamAV verification was repeated. Existing scanner and deployment limitations below still apply. Local launcher logs are under ignored `runtime/backend-upgrade-checks/`.
+
+### Local-only verification instructions
+
+The Windows launcher, health, authenticated smoke and isolated contract checks have now passed as recorded above. Reuse the green CI evidence above while application/test/tool content remains identical. Read `server/docs/project/VERIFICATION.md` and `server/docs/project/DEVELOPMENT.md`; do not repeat the full suite merely for reassurance.
 
 1. Verify the local branch/content, Java 25 and Docker connectivity once. The owner already started Docker; ask for startup only if it is unavailable.
 2. Confirm the intended local PostgreSQL target before launch. `server/scripts/dev.ps1` fixes the URL to `jdbc:postgresql://127.0.0.1:5433/oas_dev` and the role to `oas_dev`; it does not honor datasource URL/username overrides. If the local configuration differs, report that mismatch instead of silently using another database.
