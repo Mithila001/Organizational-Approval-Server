@@ -1,0 +1,36 @@
+# Workflow-centered workspace and work queue
+
+**Status:** Product direction established; backend contract and migration under discussion. Frontend implementation deferred until backend is complete.
+
+## Requirements
+
+- The active workflow is selected in the navbar. The workspace presents one workflow at a time; switching changes the associated data, not merely the label.
+- Different workflow identities, not versions, are selectable. Users can participate in multiple workflows, without artificial seniority limits.
+- Dashboard has one Work Queue preview, not separate draft/review/acknowledgement sections.
+- Dedicated Work Queue provides search, filtering, global sorting and pagination. Work types and availability are separate. Include additional delivery work only after its semantics are settled.
+- Letter submission should not prompt for a workflow again when the intended workflow is already established.
+- Organization administration, account and system settings should remain global or administratively scoped rather than silently adopting the active workflow filter.
+
+## Existing behavior
+
+The current eligible-workflows endpoint requires create and submit permissions; it is not a complete workspace membership catalogue. Review-only users can be missing. Current memberships have workflow ID/node ID/required role; My Workflows may show raw UUIDs because names are resolved from a paginated eligibility response. Drafts are workflow-independent until submission. Work queue SQL builds an internal union of draft/review/acknowledgement rows but requires a kind filter; each title is fetched separately through a detail request.
+
+## Proposed backend direction
+
+Expose an authorized workspace list with stable workflow identity, name, effective responsibilities and availability, covering applicable submitters, reviewers and recipients. Decide how former members with outstanding tasks or historical access are represented. An administrator who only manages global resources does not need a fake workflow membership.
+
+Filter workflow-sensitive lists in the backend: work queue, letters, related history and workflow-specific notifications where meaningful. Supply workflow ID and letter title directly in queue summaries; optional kind, search, availability filters and deterministic sorting precede pagination. Counts must match authorized results. The selected workflow ID is not an authorization credential. Check resource visibility on every operation and detail request.
+
+Recommended draft association: record intended workflow at draft creation and validate submission against it. Bind submitted instances to a version separately. Existing submitted records can derive identity from their instance/version; existing drafts require explicit assignment or an unassigned migration state rather than guessing. Copy/correction behavior needs a rule. Decide whether a draft can move between workflows before submission, and what happens after membership is lost.
+
+## Frontend handover constraints
+
+After backend finalization: use workflow ID in route/state and query cache keys; prevent stale results from one workflow appearing in another. Reset list state on workflow switch and handle unsaved edits deliberately. Show no-workflow and unavailable-workflow states. Use one queue table with type labels; retain restriction and inherited indicators. Keep notifications globally accessible when appropriate. See [frontend refinements](frontend-refinements.md) for independent UI work.
+
+## Open decisions
+
+- Workspace visibility rules for historical members, read-only recipients, admins and paused/closed workflows.
+- Draft workflow association, reassignment and migration; copy/correction destination.
+- Work queue types, task row identity and availability for the new workflow engine.
+- Exact filter and list API contracts, including counts and notifications.
+- Whether read-only deliveries require queue items or an inbox; how recipients can access approved immutable revisions.

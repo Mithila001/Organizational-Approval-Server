@@ -1,0 +1,78 @@
+# Organizational Approval System — Frontend-only refinements
+
+**Status:** Deferred implementation handover  
+**Scope:** Changes that can be delivered without altering the existing backend API, database schema or business rules.  
+**Basis:** Current main branch source review and subsequent product discussion.
+
+**Sequencing update (2026-11-30):** The owner has decided to finalize, implement and verify the backend before updating the frontend. Keep this note until then. The interim work-queue and current-API approaches below were originally proposed as standalone refinements; use the finalized backend contracts instead wherever those replace the old endpoints. Do not implement interim work solely to remove it later.
+
+## Overview
+
+Refine the existing React/TypeScript interface without redesigning the product or changing server behavior. Retain the existing design tokens, light/dark themes, shared components, TanStack Query and API client. This document is intentionally separate from the backend architecture discussion; no implementation is authorized by this note alone.
+
+## 1. Dashboard work queue preview
+
+- Replace the three separate Drafts, Pending Reviews and Outstanding Acknowledgements dashboard sections and category cards with one compact **Work Queue** preview.
+- Use the existing category endpoints for now. Fetch a bounded preview from each category, annotate each item with its work type, merge the results and order by the same date field as the backend. Fetch at least the desired preview length from each category; use deterministic tie-breaking. Do not load every page to construct the preview.
+- Use readable colored tags: Draft (neutral), Review (amber), Acknowledge (blue). Keep availability/restrictions and inherited responsibilities separate from work type. Reuse existing authorized letter-title queries until the server supplies titles directly.
+- Retain existing authorized New Letter and administration actions. A View all link opens the dedicated queue page.
+- Display loading, partial failure and empty states accurately; do not represent partial data as a complete queue.
+- This is a bounded dashboard preview, not a unified globally searchable or paginated queue. The eventual unified endpoint will replace the three category requests.
+
+**Related files:** `client/src/features/dashboard/LiveDashboard.tsx`, `client/src/features/work-queue/LiveWorkTable.tsx`, `client/src/features/work-queue/api.ts`.
+
+## 2. Shared table sorting interface
+
+Extend DataTable with optional controlled sort state, sortable column metadata, and a sort-change callback. Use accessible header buttons, ascending/descending indicators and aria-sort. Leave action columns and other non-sortable columns unchanged.
+
+For datasets already loaded in full, local sorting is valid. For server-paginated tables, do not enable clickable sorting until the corresponding API accepts a validated sort key and direction. Never sort only the visible page and present that as global sorting. This shared interface is frontend-only; application-wide server sorting is deferred.
+
+**Related file:** `client/src/components/DataTable.tsx`.
+
+## 3. Pagination and list interaction
+
+Standardize the shared pagination and filter behavior using existing server page metadata. The server already supports zero-based pages and sizes from 1 to 100; the UI should show human-readable one-based pages.
+
+- Add first/last and direct page navigation where appropriate, an item-range label, and a consistent page-size selector (e.g., 10, 20, 50, 100).
+- Pass the selected size through existing paginated API clients and include it in query keys. Reset to page zero when page size or applied filters change.
+- After mutations, clamp or re-request an out-of-range page. Handle zero records cleanly.
+- Standardize loading/disabled states; retain previous data for same-scope page transitions where appropriate. Do not display previous-workflow data during a context change.
+- Reuse FilterBar, SearchInput and useListFilters wherever supported by the current API. The dedicated queue can reuse the filter bar for its current category filter, but global queue search must wait for backend support.
+
+**Related files:** `client/src/components/Pagination.tsx`, `DataTable.tsx`, `FilterBar.tsx`, `SearchInput.tsx`, `useListFilters.ts`, and the existing list API clients.
+
+## 4. Field help overlay
+
+Replace the click-to-expand inline hint in FieldFrame with a shared floating tooltip. Open on pointer hover and keyboard focus; dismiss on pointer departure, blur or Escape as appropriate. Provide a touch-friendly alternative. Use collision-aware positioning and avoid layout shifts or clipping by panels and dialogs. Keep essential validation and required instructions visible outside the tooltip.
+
+**Related file:** `client/src/components/fields.tsx`.
+
+## 5. Sidebar toggle
+
+Move the expand/collapse control from the top navigation bar into the sidebar. Keep it visible and accessible when the sidebar is collapsed. Preserve the current preference persistence, responsive layout, keyboard focus, and accessible control labels.
+
+The top navigation workflow selector itself is deferred until the backend can provide a complete authorized workspace list and workflow-scoped data. Do not present a selector that changes only the visual label without changing the actual data.
+
+**Related file:** `client/src/layouts/AppLayout.tsx`.
+
+## 6. Libraries and quality checks
+
+Reuse native browser capabilities and the existing component system first. Selected Radix UI Tooltip/Popover primitives are a reasonable optional addition for accessible floating UI. Floating UI is an alternative, not an additional mandatory dependency. Consider TanStack Table only if the existing table becomes too complex to maintain. Playwright is a useful development-only option for browser regression tests. React Hook Form and Zod may be evaluated later for dynamic profile forms and guided setup, outside this frontend-only scope.
+
+Review stable versions and dependency advisories before installing; keep the package lockfile. Preserve design consistency, keyboard accessibility and reduced-motion behavior. Run the existing typecheck, lint and production build and test relevant screens in both themes, including empty data, long labels, page changes and responsive layouts.
+
+## Deferred backend-dependent work
+
+The following are excluded from this implementation batch and must be coordinated with the backend architecture decisions:
+
+- A single searchable, filterable, globally sorted and paginated work queue with titles and workflow identity in the response.
+- Server-side sorting and search standardization across list APIs.
+- Workflow selection, workflow-scoped data and draft association; removal of workflow selection at submission once this context is authoritative.
+- Backend-provided required/optional/off reason metadata and enforcement.
+- Configurable employee profiles, profile photographs and role-specific fields.
+- Guided organization setup and configuration lifecycle rules.
+- Protected System Overview endpoint and interface, including development/demo/production mode, capabilities and operational status.
+
+## Completion boundary
+
+This note records standalone interface work. Do not change authorization, permissions, workflow execution, database structure, reason requirements or API contracts under this scope. If a proposed UI change depends on unsupported server behavior, defer it instead of simulating that behavior as a production feature.
