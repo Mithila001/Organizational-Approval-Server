@@ -10,7 +10,7 @@
 - Dedicated Work Queue provides search, filtering, global sorting and pagination. Work types and availability are separate. Include additional delivery work only after its semantics are settled.
 - Letter submission should not prompt for a workflow again when the intended workflow is already established.
 - Round 5: ordinary users focus on Letter content, meaningful Letter status and their own actionable responsibilities, rather than the entire workflow graph or global execution progress. Detailed workflow internals are primarily a designer/manager concern; precise authorization remains open.
-- Intentional independent Letter copies are supported in principle. Distinct IDs and origin/split indication must distinguish copies where authorized. Exact lineage and status semantics depend on finalized workflow architecture; do not expose related copies without a valid resource relationship.
+- Intentional independent Letter copies are supported in principle. Round 6 proposes one continuing Letter and independently identified derived Letters for additional routed destinations. Distinct IDs, original/derived indicators and authorized origin information should distinguish related Letters even when they reach the same checkpoint; the original need not be present. Do not group them into a single actionable row or expose related copies without a valid resource relationship. Exact lineage, revision and status semantics depend on finalized workflow architecture.
 - Organization administration, account and system settings should remain global or administratively scoped rather than silently adopting the active workflow filter.
 
 ## Existing behavior
