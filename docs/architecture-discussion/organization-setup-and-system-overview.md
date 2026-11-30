@@ -10,6 +10,8 @@ Proposed persisted, resumable setup sequence: organization information -> units 
 
 Existing workflow staffing requires eligible occupants who have changed temporary passwords; account provisioning and workflow planning may need separate draft/publication stages. Decide what is required for initial activation, what employees can do before completion, and how existing installations are migrated into an already-operational state.
 
+Round 2 identity decision: the protected Super User is a dedicated system identity outside normal organizational accounts and workflows. Initial role definitions and delegation restrictions are configured by Super User; HR is not a privileged unit category. Administrative roles may be delegated authority to provision specified other roles, including administrative roles. Exact scope and delegation rules remain in [identity and authorization](identity-and-authorization.md). Setup must not assume a mandatory HR unit.
+
 ## Safe configuration after setup
 
 Do not allow administrators to reopen initial setup to bypass operational restrictions. Restrict destructive structural changes, not all future growth. Preserve non-negotiable system fields, protected authority and retained data. Allow safe additions and retirement, controlled staffing changes, and workflow version updates under agreed rules.
