@@ -7,6 +7,9 @@ export interface Page<T> {
 }
 
 export interface Profile {
+  principalKind?: string
+  setupState?: string
+  administrativeScope?: { unitMode: string; workflowMode: string; unitIds: string[]; workflowIds: string[] }
   id: string
   username: string
   displayName: string
