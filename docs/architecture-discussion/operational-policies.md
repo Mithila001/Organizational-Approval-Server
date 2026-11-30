@@ -1,6 +1,6 @@
 # Operational policies and application metadata
 
-**Status:** Reason modes and backend ownership agreed; detailed policy architecture open.
+**Status:** Round 16 — organization-wide configurable reason policy, Super User ownership and backend runtime metadata direction agreed. Exact operation keys, defaults and contracts follow final capability review.
 
 ## Existing behavior
 
@@ -34,7 +34,19 @@ Illustrative metadata (not a finalized contract):
 
 The frontend uses metadata to render reason inputs; the backend checks the latest policy on every action. Handle stale configuration gracefully (refresh metadata and retry only with user intent). Do not accept a client-provided policy as authority. Retain bounded text validation; normalize blank optional values to absence.
 
-## Open decisions
+## Round 16 — Operational policy closure (2026-11-30)
+
+| ID | Agreed decision |
+|---|---|
+| OP-01 | Every supported reason-policy operation can use REQUIRED, OPTIONAL or OFF. No permanently REQUIRED reason policy, including disruptive operations. Default selected disruptive operations to REQUIRED. A reason policy controls explanation only; protected authority, confirmation, audit and business validation are independent. |
+| OP-02 | Reason policies are organization-wide, not per workflow/version or employee. No layered override hierarchy. |
+| OP-03 | Super User exclusively manages organization-wide operational policies. Authenticated users receive applicable read-only metadata; ordinary admins cannot change reason policy. |
+
+Selected defaults (illustrative operation vocabulary; finalize full catalogue in capability review): submit/acknowledge/rename OFF; verify/approve/publish OPTIONAL; reject/role change/occupant replacement/workflow suspension/termination REQUIRED. Other supported administrative operations use purposeful defaults, particularly disruptive changes. Emergency account suspension must not depend on simulation; recommend OPTIONAL reason by default to avoid delay. All supported reason modes remain configurable per OP-01. Exact reason catalogue does not need to include every trivial/read-only operation.
+
+Selected engineering direction: server-owned fixed operation keys, defaults and typed policy overrides; validate effective current policy at authorized action boundary, never accept client policy as authority. In OFF mode, consistently reject nonblank unexpected reason input with a structured validation response so stale metadata can be refreshed and user intent reconfirmed; blank optional input normalizes to absence. Keep reason text bounded; remove contradictory unconditional DTO/database reason requirements for configurable actions. Record the reason when applicable, but record required business audit regardless of mode. Do not build a separate audit system. Effective metadata fetched on authenticated startup and refreshed after changes or stale-policy response; include supported capabilities/configuration metadata where relevant and authorized, with per-resource action availability determined by the backend. No secret or protected configuration disclosure. The exact API shape, metadata refresh mechanism, consistency/concurrency and test contract are delegated.
+
+## Historical open decisions (round 16 supersedes resolved product choices)
 
 - Which operation keys belong in the configurable catalogue?
 - Can every listed action use all three modes, or are some requirements protected (e.g. termination or rejection)? No protected minimum has been accepted yet.
