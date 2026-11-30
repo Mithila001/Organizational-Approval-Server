@@ -131,6 +131,10 @@ The owner explicitly confirmed that the application must reject ordinary configu
 - Agreed (WA-42): protected emergency account suspension can override ordinary workflow-coverage integrity prevention to deny a compromised account immediately, including session/action invalidation. Affected work waits only where no eligible coverage remains; unaffected work continues. Do not silently grant revoked authority or suspend unrelated convergent routes. Ordinary disablement/reassignment remains subject to normal prospective integrity validation. Exact emergency authority, recovery/reauthorization, audit and verification cases remain for IA-16.
 - Versioning impact validation must consider current and draining pinned versions, pending tasks and future reachable responsibilities. Staffing changes are separately authorized and do not rewrite historical actions. Explicit bulk handover is the recommended operational mechanism. See round 13 in [workflow architecture](workflow-architecture.md).
 
+## Round 14 — Shared validation and emergency impact assessment
+
+WA-52 confirms one reusable prospective validation approach for workflow design/publication, staffing, user-management/role/permission changes and emergency-suspension impact assessment. Ordinary unsafe changes are rejected; emergency security suspension must promptly deny the account and cannot be vetoed or delayed by workflow coverage or preview failure. Report/recompute actual affected work and recovery requirements. WA-51 rejects fresh admissions through entries with possibly blocked required routes; unaffected existing work continues. Detailed capability, delegation, emergency authority and diagnostic disclosure rules remain for IA-16. No separate duplicate simulation engine or general policy language.
+
 ## Remaining decisions and discussion sequence
 
 1. Conceptual membership, own-unit scope default and scope reset on role change are settled. Finalize scope-extension authority, unit assignment/transfer restrictions, scope behavior on unit-only transfers, and any required all-unit mode in the final capability review.
