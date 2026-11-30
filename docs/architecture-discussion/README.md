@@ -27,7 +27,7 @@ Discuss one major topic at a time. Update the relevant document and this index w
 |---|---|---|
 | Listing API conventions | [Backend list conventions](backend-list-conventions.md) | Principle agreed; contract details proposed |
 | Reasons and runtime metadata | [Operational policies](operational-policies.md) | Three modes and backend ownership agreed; design open |
-| Units, roles, permissions, administrative authority | [Identity and authorization](identity-and-authorization.md) | Core distinctions agreed; admin/override redesign under discussion |
+| Units, roles, permissions, administrative authority | [Identity and authorization](identity-and-authorization.md) | Round 2: identity, inheritance and delegation direction agreed; scope/security details open |
 | Workflow routing, capabilities, versions and multiple occupants | [Workflow architecture](workflow-architecture.md) | Major redesign under discussion |
 | Active workflow workspace, queue and drafts | [Workflow workspace](workflow-workspace.md) | Product direction established; data association and access open |
 | Configurable employee profiles | [Employee profiles](employee-profiles.md) | Scope and retention direction agreed; storage/validation proposed |
@@ -38,7 +38,10 @@ Discuss one major topic at a time. Update the relevant document and this index w
 
 - Growing list APIs should default to pagination, search, sort and relevant filters; justified exceptions are allowed. Reuse a shared setup.
 - Reasons have three configured modes: REQUIRED, OPTIONAL, OFF. Backend provides effective metadata on authenticated startup and enforces current policy. Audit logging is a separate existing concern, not the focus of reason configuration.
-- A unit groups employees in business terms; a role supplies application capabilities. Permission overrides do not bypass contextual resource access.
+- Each ordinary account has exactly one role and unit; independent responsibilities requiring distinct roles use separate accounts. HR is an ordinary unit/role name, not an authorization category. Super User is a protected system identity outside organizational workflow participation.
+- Roles may combine letter and administrative capabilities. Role permissions are inherited; individual additions/removals do not modify role defaults or bypass contextual resource access.
+- Super User controls role definitions and initial delegation. User-management authority can restrict assignable target roles; specifically authorized administrators may create administrative accounts, with individual exceptions to role defaults. Exact scope and privilege boundaries remain open.
+- Ordinary authority changes must undergo explicit backend workflow-impact validation, including unfinished letters not yet at the affected node. Avoid excessive configurability; exact coverage and recovery rules remain open.
 - Distinct named workflows are distinct stable identities; versions are revisions of one workflow. Users can participate in multiple workflows; do not impose seniority-based membership limits.
 - The product must support outcome delivery to people outside the approval chain; receiving does not imply approval or rejection authority. The latest routing proposal goes beyond the existing tree; the precise graph model is not settled.
 - Custom fields start with employee profiles only. Preserve fixed system fields. Adding fields and retiring fields without erasing retained values are desirable. Use an appropriate established storage approach.
@@ -57,7 +60,7 @@ Discuss one major topic at a time. Update the relevant document and this index w
 
 ## Open issues with cross-topic impact
 
-- Whether administrative capabilities are role defaults, individually delegated overrides, or both; scope enforcement and protection from self-escalation.
+- Administrative unit scope, role-assignment allowlists and their individual exceptions, operation-specific delegation, protected accounts, override authority and prevention of direct/indirect escalation. Role defaults plus individual exceptions are agreed.
 - Whether a directed workflow uses one active task, parallel deliveries, or true parallel approval tasks; cycles, joins and terminal outcome semantics.
 - How workflow version activation interacts with running instances, staffing changes, and outstanding deliveries.
 - Whether drafts are bound to workflows at creation and how legacy drafts are migrated.
