@@ -1,6 +1,6 @@
 # Workflow-centered workspace and work queue
 
-**Status:** Product direction established; backend contract and migration under discussion. Frontend implementation deferred until backend is complete.
+**Status:** Round 15 — workspace, queue, historical visibility and fixed draft association product requirements agreed; detailed authorization, API contracts and migration remain for consolidation. Frontend implementation deferred until backend is complete.
 
 ## Requirements
 
@@ -29,17 +29,41 @@ The current eligible-workflows endpoint requires create and submit permissions; 
 
 ## Proposed backend direction
 
-Expose an authorized workspace list with stable workflow identity, name, effective responsibilities and availability, covering applicable submitters, reviewers and recipients. Decide how former members with outstanding tasks or historical access are represented. An administrator who only manages global resources does not need a fake workflow membership.
+Expose an authorized workspace list with stable workflow identity, name, effective responsibilities and availability, covering applicable submitters, reviewers and recipients. Include former members who retain authorized historical access (history-only workspace when no active responsibility). An administrator who only manages global resources does not need a fake workflow membership.
 
 Filter workflow-sensitive lists in the backend: work queue, letters, related history and workflow-specific notifications where meaningful. Supply workflow ID and letter title directly in queue summaries; optional kind, search, availability filters and deterministic sorting precede pagination. Counts must match authorized results. The selected workflow ID is not an authorization credential. Check resource visibility on every operation and detail request.
 
-Agreed draft association (round 13): record intended workflow at draft creation and validate submission against it. Bind ordinary submitted instances to the current version separately; source-version resubmission is the explicit admission exception under WA-50. Existing submitted records can derive identity from their instance/version; existing drafts require explicit assignment or an unassigned migration state rather than guessing. Copy/correction behavior needs a rule. Decide whether a draft can move between workflows before submission, and what happens after membership is lost.
+Agreed draft association (round 13): record intended workflow at draft creation and validate submission against it. Bind ordinary submitted instances to the current version separately; source-version resubmission is the explicit admission exception under WA-50. Existing submitted records can derive identity from their instance/version; existing drafts require explicit assignment or an unassigned migration state rather than guessing. Ordinary draft association cannot be changed after creation (round 15); create a separate draft in another eligible workflow if necessary. Retain the original draft when entry eligibility is lost, subject to current read permissions; prevent invalid submission. An unassigned legacy migration record, if retained, requires an explicit one-time association, not a general draft-transfer operation. Resubmission follows WA-50.
 
 ## Frontend handover constraints
 
 After backend finalization: use workflow ID in route/state and query cache keys; prevent stale results from one workflow appearing in another. Reset list state on workflow switch and handle unsaved edits deliberately. Show no-workflow and unavailable-workflow states. Use one queue table with type labels; retain restriction and inherited indicators. Keep notifications globally accessible when appropriate. See [frontend refinements](frontend-refinements.md) for independent UI work.
 
-## Open decisions
+## Round 15 — Workspace and work queue closure (2026-11-30)
+
+### Agreed decisions
+
+| ID | Decision |
+|---|---|
+| WS-01 | Former participants retain workspace access to records they remain authorized to read, without acquiring current staffing/submission rights. Represent history-only workspaces when appropriate. An administrator's management scope alone is not ordinary workflow membership or Letter access. |
+| WS-02 | Keep authorized unavailable/suspended responsibilities visible in Work Queue, with clear availability and reason; do not hide temporarily blocked work or allow unauthorized execution. Losing the resource relationship or read authority is different from task unavailability. |
+| WS-03 | Provide one searchable authorized Letters collection with relationship filters (created, reviewed, received, etc.). Work Queue is for outstanding responsibilities, not all accessible Letters. Preserve distinct task IDs and delivered references/revisions even when the same Letter is associated with multiple tasks or relationships. |
+| WS-04 | Historical access survives removal from staffing, subject to the historical visibility policy, current active account, applicable effective read capability and resource relationship. Staffing governs present work, not automatic revocation of historical access. No implied access to a related Letter family or every document in a workflow. |
+| WS-05 | Ordinary creator drafts have an immutable workflow identity association after creation; no workflow reassignment/transfer. If created in the wrong workspace, create a separate ordinary draft under the correct authorized workflow and optionally delete the original draft. Retain drafts with temporarily lost eligibility, subject to current read authorization, but reject invalid submission. Submitted Letters and resubmission drafts cannot be redirected; WA-50 remains. |
+| WS-06 | Notifications remain global across authorized workflows even while ordinary workspace data is scoped to one workflow identity. A link may navigate/switch to the corresponding authorized workspace/detail. Reading a notification and acknowledging a Letter are distinct actions; neither grants additional document authority. |
+
+### Selected engineering direction and remaining authorization details
+
+- Expose one authorized workspace catalogue spanning current, draining and historical relationships. Keep management scope separate from personal workspace. Version IDs stay in task/instance references; no ordinary version selector. A history-only or suspended workspace may be visible without new entry eligibility.
+- Work Queue uses stable individual responsibility identifiers (draft, shared human task, personal acknowledgement). Different responsibilities on the same Letter remain distinct. Human responsibility label/action availability comes from the pinned checkpoint; do not invent additional action types merely for presentation. Remove a resolved shared task from all competing occupants' pending queues; remove a personal acknowledgement only for its own recipient. Informational deliveries without acknowledgement work appear in notifications or authorized Letter history, not in the unfinished queue.
+- Return one logical authorized Letter collection with relationship filters, deduplicated by Letter identity where appropriate. Preserve distinct fixed/live delivery records and their authorized revisions; do not collapse multiple fixed receipts to the latest content. Details, list title, search, filters, ordering and counts must use only information visible under the particular authorized revision/resource relationship. No leakage of inaccessible later content through search matches or metadata. Separate administrative execution inspection from ordinary Letter views.
+- Historical visibility policy belongs to the pinned workflow version (recommended implementation direction): limited previous-reviewer access covers received/committed revisions and authorized outcome metadata; full policy covers all committed revisions of that specific Letter. Creator has own Letter history; active reviewers see current content and appropriate relevant history; fixed recipients see delivered revision/status; live recipients see latest authorized revision/status and original delivery metadata/revision; notification-only exposes permitted notification metadata. Apply current account/read permissions and contextual access checks on every access, including attachments. No automatic child/family access. Exact capability mapping, policy revocation/retention boundaries and sensitive metadata rules remain in final authorization review. Live revision changes do not create acknowledgement tasks; non-task update indicators are optional UI refinement.
+- One global notification collection, with workflow context and authorized targets where applicable. No version activation invalidates legitimate old-version notifications. Keep notification read state separate from delivery acknowledgement. Do not disclose inaccessible title/content or route destinations via notification metadata.
+- Use the agreed [backend list conventions](backend-list-conventions.md) with a single search field across selected meaningful authorized fields per list, validated sort/filter keys, deterministic server-side pagination and consistent counts. Exact per-endpoint columns, indexing, stable response shapes, query plans and tests are engineering decisions.
+- Legacy drafts without a workflow identity: do not guess association or create a general reassignment feature. Approved early-development migration/replacement can remove obsolete development data; if preserving real drafts, define explicit authorized one-time assignment/unassigned state in migration planning.
+- Backend product direction complete; next operational policies, employee profiles, setup/system overview, mandatory capability/security review and consolidated API/data/migration/tests. No application code changes.
+
+## Historical open decisions (round 15 supersedes resolved items; remaining contracts follow final review)
 
 - Workspace visibility rules for historical members, read-only recipients, admins and paused/closed workflows.
 - Draft workflow association, reassignment and migration; new-Letter resubmission source visibility and target workflow/version (authority principle agreed in round 12).
