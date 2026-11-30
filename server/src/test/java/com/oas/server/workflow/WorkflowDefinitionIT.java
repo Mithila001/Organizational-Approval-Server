@@ -11,6 +11,7 @@ import com.oas.server.media.MediaFiles;
 import com.oas.server.orchestration.GraphLetterActions;
 import com.oas.server.policy.ReasonPolicyService;
 import com.oas.server.security.AccountAuthorityReader;
+import com.oas.server.user.IdentityConfigurationService;
 import com.oas.server.workflow.definition.WorkflowDefinitions;
 import com.oas.server.workflow.definition.WorkflowGraph;
 import com.oas.server.workflow.execution.GraphExecution;
@@ -72,9 +73,59 @@ class WorkflowDefinitionIT {
     UUID workflow = created.workflowId();
     UUID first = created.versionId();
     tx.execute(
-        status -> definitions.replaceDraft(actor, workflow, first, 0, definition(role, actor)));
+        status ->
+            definitions.replaceDraft(actor, workflow, first, 0, definition(role, actor), null));
     tx.execute(status -> definitions.publish(actor, workflow, first, 0, 1, null));
-    UUID second = tx.execute(status -> definitions.createDraft(actor, workflow, first));
+    UUID system = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO users(id,username,display_name,password_hash,account_status,
+          must_change_password,principal_kind)
+        VALUES (?,'system','System','unused','ACTIVE',false,'SUPER_USER')
+        """,
+        system);
+    var configuration =
+        new IdentityConfigurationService(
+            jdbc,
+            new AuthorizationGuard(jdbc),
+            new AccountAuthorityReader(jdbc),
+            new ReasonPolicyService(jdbc),
+            new WorkflowIntegrityValidator(jdbc),
+            new AuditWriter(jdbc));
+    var reduced =
+        new java.util.HashSet<>(
+            jdbc.queryForList(
+                "SELECT p.permission_key FROM role_grants g JOIN permissions p ON p.id=g.permission_id WHERE g.role_id=? AND p.ordinary_capability",
+                String.class,
+                role));
+    reduced.remove("letter.submit");
+    assertEquals(
+        "WORKFLOW_INTEGRITY_CONFLICT",
+        assertThrows(
+                ContractProblem.class,
+                () ->
+                    tx.executeWithoutResult(
+                        status ->
+                            configuration.changeRolePermissions(
+                                system, role, 0, reduced, "Change")))
+            .code());
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM role_grants g JOIN permissions p ON p.id=g.permission_id WHERE g.role_id=? AND p.permission_key='letter.submit'",
+            Integer.class,
+            role));
+    jdbc.update(
+        "INSERT INTO reason_policy_overrides(operation_key,mode) VALUES ('workflow.edit_draft','REQUIRED')");
+    assertEquals(
+        "REASON_POLICY_MISMATCH",
+        assertThrows(
+                ContractProblem.class,
+                () -> tx.execute(status -> definitions.createDraft(actor, workflow, first, null)))
+            .code());
+    UUID second =
+        tx.execute(status -> definitions.createDraft(actor, workflow, first, "New draft"));
+    jdbc.update("DELETE FROM reason_policy_overrides WHERE operation_key='workflow.edit_draft'");
     var error =
         assertThrows(
             ContractProblem.class,
@@ -85,7 +136,8 @@ class WorkflowDefinitionIT {
         jdbc.queryForObject(
             "SELECT current_version_id FROM workflows WHERE id=?", UUID.class, workflow));
     tx.execute(
-        status -> definitions.replaceDraft(actor, workflow, second, 0, definition(role, actor)));
+        status ->
+            definitions.replaceDraft(actor, workflow, second, 0, definition(role, actor), null));
     tx.execute(status -> definitions.publish(actor, workflow, second, 1, 1, null));
     assertEquals(
         second,
@@ -102,7 +154,7 @@ class WorkflowDefinitionIT {
                 tx.execute(
                     status ->
                         definitions.replaceDraft(
-                            actor, workflow, first, 2, definition(role, actor))));
+                            actor, workflow, first, 2, definition(role, actor), null)));
     assertEquals("VERSION_IMMUTABLE", immutable.code());
     var detail = tx.execute(status -> definitions.definition(actor, workflow, second));
     UUID entry = detail.checkpointIds().get("entry");

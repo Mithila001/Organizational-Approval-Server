@@ -3,9 +3,9 @@ name: Backend verification
 on:
   workflow_dispatch:
   push:
-    paths: ['server/**', 'planning/backend/ENDPOINT_PHASE_MAP.md', 'planning/baseline/API_CONTRACT.md', '.github/workflows/backend.yml']
+    paths: ['server/**', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['server/**', 'planning/backend/ENDPOINT_PHASE_MAP.md', 'planning/baseline/API_CONTRACT.md', '.github/workflows/backend.yml']
+    paths: ['server/**', '.github/workflows/backend.yml']
 
 permissions:
   contents: read

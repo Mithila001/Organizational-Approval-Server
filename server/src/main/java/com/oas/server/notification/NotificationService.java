@@ -1,6 +1,10 @@
 package com.oas.server.notification;
 
 import com.oas.server.common.AuthorizationGuard;
+import com.oas.server.common.ListQuery;
+import com.oas.server.letter.LetterAccessPolicy;
+import com.oas.server.letter.LetterService;
+import com.oas.server.media.MediaProblem;
 import java.time.Instant;
 import java.util.*;
 import org.slf4j.LoggerFactory;
@@ -18,7 +22,13 @@ public class NotificationService {
   public record Preference(boolean inAppEnabled) {}
 
   public record Message(
-      UUID id, String eventKey, UUID letterId, Instant createdAt, Instant readAt) {}
+      UUID id,
+      String eventKey,
+      UUID workflowId,
+      UUID deliveryId,
+      UUID letterId,
+      Instant createdAt,
+      Instant readAt) {}
 
   @io.swagger.v3.oas.annotations.media.Schema(name = "NotificationPage")
   public record Page(List<Message> items, int page, int size, long totalItems, long totalPages) {}
@@ -103,9 +113,9 @@ public class NotificationService {
     if (!Boolean.TRUE.equals(
         jdbc.queryForObject(
             """
-        SELECT EXISTS(SELECT 1 FROM users u JOIN roles r ON r.id=u.role_id
-          JOIN organizational_units o ON o.id=u.unit_id WHERE u.id=? AND u.credential_version=?
-          AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.active AND o.active)
+        SELECT EXISTS(SELECT 1 FROM users u JOIN live_accounts a ON a.id=u.id
+          WHERE u.id=? AND u.principal_kind='ORDINARY' AND a.credential_version=?
+          AND NOT a.must_change_password)
         """,
             Boolean.class,
             user,
@@ -139,32 +149,64 @@ public class NotificationService {
   }
 
   @Transactional
-  public Page list(UUID user, int credentials, Boolean unread, int page, int size) {
+  public Page list(
+      UUID user,
+      int credentials,
+      Boolean unread,
+      UUID workflowId,
+      String event,
+      ListQuery query,
+      String sort) {
     authorize(user, credentials);
-    if (page < 0 || size < 1 || size > 100)
-      throw new IllegalArgumentException("Invalid pagination");
     String scope =
-        " FROM notifications WHERE recipient_user_id=?"
-            + (unread == null ? "" : unread ? " AND read_at IS NULL" : " AND read_at IS NOT NULL");
-    long total = jdbc.queryForObject("SELECT count(*)" + scope, Long.class, user);
+        " FROM notifications n LEFT JOIN workflow_dispatches d ON d.id::text=n.context->>'dispatchId'"
+            + " LEFT JOIN workflow_versions v ON v.id=d.version_id"
+            + " WHERE n.recipient_user_id=? AND n.event_key ILIKE ? ESCAPE '!'"
+            + (unread == null
+                ? ""
+                : unread ? " AND n.read_at IS NULL" : " AND n.read_at IS NOT NULL")
+            + (workflowId == null ? "" : " AND v.workflow_id=?")
+            + (event == null ? "" : " AND n.event_key=?");
+    var args = new ArrayList<Object>();
+    args.add(user);
+    args.add(query.literalSubstring());
+    if (workflowId != null) args.add(workflowId);
+    if (event != null) args.add(event);
+    long total = jdbc.queryForObject("SELECT count(*)" + scope, Long.class, args.toArray());
+    String order =
+        query.orderBy(sort, Map.of("createdAt", "n.created_at", "event", "n.event_key"), "n.id");
+    args.add(query.size());
+    args.add(query.offset());
+    var access = new LetterAccessPolicy(jdbc);
     var items =
         jdbc.query(
-            "SELECT id,event_key,letter_id,created_at,read_at"
+            "SELECT n.id,n.event_key,n.letter_id,n.created_at,n.read_at,v.workflow_id,d.id"
                 + scope
-                + " ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
+                + " ORDER BY "
+                + order
+                + " LIMIT ? OFFSET ?",
             (rs, n) -> {
               var read = rs.getTimestamp(5);
+              UUID letter = rs.getObject(3, UUID.class);
+              if (letter != null) {
+                try {
+                  access.visible(new LetterService.Actor(user, credentials), letter, null);
+                } catch (MediaProblem invisible) {
+                  letter = null;
+                }
+              }
               return new Message(
                   rs.getObject(1, UUID.class),
                   rs.getString(2),
-                  rs.getObject(3, UUID.class),
+                  rs.getObject(6, UUID.class),
+                  letter == null ? null : rs.getObject(7, UUID.class),
+                  letter,
                   rs.getTimestamp(4).toInstant(),
                   read == null ? null : read.toInstant());
             },
-            user,
-            size,
-            (long) page * size);
-    return new Page(items, page, size, total, (total + size - 1) / size);
+            args.toArray());
+    return new Page(
+        items, query.page(), query.size(), total, (total + query.size() - 1) / query.size());
   }
 
   @Transactional

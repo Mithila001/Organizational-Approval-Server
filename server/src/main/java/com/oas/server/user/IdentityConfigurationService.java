@@ -239,8 +239,6 @@ public class IdentityConfigurationService {
         """,
                 Boolean.class,
                 roleId))) throw conflict("Role still contains active accounts.");
-    if (active != null && active != before.active())
-      validateRole(roleId, AuthorityChangeSet.Kind.ELIGIBILITY);
     jdbc.update(
         """
         UPDATE roles SET display_name=COALESCE(?,display_name),active=COALESCE(?,active),
@@ -249,6 +247,8 @@ public class IdentityConfigurationService {
         name == null ? null : name.strip(),
         active,
         roleId);
+    if (active != null && active != before.active())
+      validateRole(roleId, AuthorityChangeSet.Kind.ELIGIBILITY);
     var result = role(roleId);
     event(
         id,
@@ -291,7 +291,6 @@ public class IdentityConfigurationService {
     for (String key : keys) permission(key, false);
     AuthorizationPolicy.validateCapabilities(keys);
     if (!Set.copyOf(before).equals(keys)) {
-      validateRole(roleId, AuthorityChangeSet.Kind.ROLE_GRANTS);
       jdbc.update(
           """
           DELETE FROM role_grants g USING permissions p WHERE g.permission_id=p.id
@@ -306,6 +305,7 @@ public class IdentityConfigurationService {
             """,
             roleId,
             key);
+      validateRole(roleId, AuthorityChangeSet.Kind.ROLE_GRANTS);
     }
     for (UUID user : jdbc.queryForList("SELECT id FROM users WHERE role_id=?", UUID.class, roleId))
       AuthorizationPolicy.validateCapabilities(reader.read(user).capabilities());

@@ -55,6 +55,14 @@ public class ReasonPolicyService {
     this.jdbc = jdbc;
   }
 
+  public static Map<String, Mode> defaults() {
+    var result = new java.util.TreeMap<String, Mode>();
+    REQUIRED.forEach(key -> result.put(key, Mode.REQUIRED));
+    OPTIONAL.forEach(key -> result.put(key, Mode.OPTIONAL));
+    OFF.forEach(key -> result.put(key, Mode.OFF));
+    return Map.copyOf(result);
+  }
+
   @Transactional(propagation = Propagation.MANDATORY)
   public String check(String operation, String rawReason) {
     Mode defaultMode;

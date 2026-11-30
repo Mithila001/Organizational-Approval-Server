@@ -319,29 +319,67 @@ public class GraphDelivery {
   }
 
   @Transactional
-  public void acknowledge(UUID actor, int credentialVersion, UUID acknowledgement) {
+  public void acknowledge(
+      UUID actor, int credentialVersion, UUID acknowledgement, String rawReason) {
     guard.acquire(false);
     var account = authority.read(actor);
     if (!account.available()
         || account.system()
         || account.mustChangePassword()
         || account.credentialVersion() != credentialVersion
-        || !account.capabilities().contains("letter.acknowledge")
-        || jdbc.update(
-                """
-            UPDATE workflow_personal_acknowledgements a SET acknowledged_at=COALESCE(a.acknowledged_at,clock_timestamp())
-            FROM workflow_deliveries d JOIN workflow_dispatches s ON s.id=d.dispatch_id
-            WHERE a.id=? AND a.user_id=? AND a.dispatch_id=d.dispatch_id AND s.state='COMPLETED'
-              AND (d.reference_mode IS NULL OR ?)
-            """,
-                acknowledgement,
-                actor,
-                account.capabilities().contains("letter.read"))
-            != 1)
+        || !account.capabilities().contains("letter.acknowledge"))
       throw new ContractProblem(
           HttpStatus.NOT_FOUND,
           "ACKNOWLEDGEMENT_NOT_FOUND",
           "Acknowledgement was not found.",
           Map.of());
+    var workflow =
+        jdbc.query(
+            """
+        SELECT w.id FROM workflow_personal_acknowledgements a
+        JOIN workflow_dispatches d ON d.id=a.dispatch_id AND d.state='COMPLETED'
+        JOIN workflow_versions v ON v.id=d.version_id
+        JOIN workflows w ON w.id=v.workflow_id
+        JOIN workflow_deliveries delivery ON delivery.dispatch_id=d.id
+        WHERE a.id=? AND a.user_id=? AND (delivery.reference_mode IS NULL OR ?)
+        FOR UPDATE OF w
+        """,
+            (rs, n) -> rs.getObject(1, UUID.class),
+            acknowledgement,
+            actor,
+            account.capabilities().contains("letter.read"));
+    if (workflow.isEmpty())
+      throw new ContractProblem(
+          HttpStatus.NOT_FOUND,
+          "ACKNOWLEDGEMENT_NOT_FOUND",
+          "Acknowledgement was not found.",
+          Map.of());
+    String reason =
+        new com.oas.server.policy.ReasonPolicyService(jdbc).check("letter.acknowledge", rawReason);
+    int updated =
+        jdbc.update(
+            """
+            UPDATE workflow_personal_acknowledgements a SET acknowledged_at=clock_timestamp()
+            FROM workflow_deliveries d JOIN workflow_dispatches s ON s.id=d.dispatch_id
+            WHERE a.id=? AND a.user_id=? AND a.dispatch_id=d.dispatch_id AND s.state='COMPLETED'
+              AND (d.reference_mode IS NULL OR ?) AND a.acknowledged_at IS NULL
+            """,
+            acknowledgement,
+            actor,
+            account.capabilities().contains("letter.read"));
+    if (updated == 1) {
+      var audit = new com.oas.server.audit.AuditWriter(jdbc);
+      audit.append(
+          UUID.randomUUID(),
+          actor,
+          false,
+          "letter.acknowledge",
+          "acknowledgement",
+          acknowledgement,
+          reason,
+          audit.actorSnapshot(actor),
+          "{}",
+          List.of());
+    }
   }
 }

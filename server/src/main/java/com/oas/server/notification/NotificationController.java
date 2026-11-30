@@ -39,9 +39,21 @@ class NotificationController {
   NotificationService.Page list(
       @AuthenticationPrincipal Jwt jwt,
       @RequestParam(required = false) Boolean unread,
+      @RequestParam(required = false) UUID workflowId,
+      @RequestParam(required = false) String event,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "createdAt") String sort,
+      @RequestParam(defaultValue = "DESC") com.oas.server.common.ListQuery.Direction direction,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
-    return notifications.list(user(jwt), credentials(jwt), unread, page, size);
+    return notifications.list(
+        user(jwt),
+        credentials(jwt),
+        unread,
+        workflowId,
+        event,
+        new com.oas.server.common.ListQuery(page, size, search, direction),
+        sort);
   }
 
   @Operation(summary = "Mark an owned message read")

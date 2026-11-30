@@ -127,9 +127,10 @@ public class WorkflowDefinitions {
   }
 
   @Transactional
-  public UUID createDraft(UUID actorId, UUID workflowId, UUID sourceVersionId) {
+  public UUID createDraft(UUID actorId, UUID workflowId, UUID sourceVersionId, String rawReason) {
     var actor = authorize(actorId, workflowId, "workflow.edit_draft");
     lockIdentity(workflowId);
+    String reason = reasons.check("workflow.edit_draft", rawReason);
     int next =
         jdbc.queryForObject(
             "SELECT COALESCE(max(version_number),0)+1 FROM workflow_versions WHERE workflow_id=?",
@@ -178,16 +179,22 @@ public class WorkflowDefinitions {
           source.resubmissionPolicy().name(),
           versionId);
     }
-    recordChange(actorId, workflowId, versionId, "workflow.edit_draft", null);
+    recordChange(actorId, workflowId, versionId, "workflow.edit_draft", reason);
     return versionId;
   }
 
   @Transactional
   public long replaceDraft(
-      UUID actorId, UUID workflowId, UUID versionId, long expectedVersion, Definition definition) {
+      UUID actorId,
+      UUID workflowId,
+      UUID versionId,
+      long expectedVersion,
+      Definition definition,
+      String rawReason) {
     var actor = authorize(actorId, workflowId, "workflow.edit_draft");
     lockIdentity(workflowId);
     requireDraft(workflowId, versionId, expectedVersion);
+    String reason = reasons.check("workflow.edit_draft", rawReason);
     checkShape(definition);
     checkSelectorScope(actor, definition);
     boolean previousStaffing =
@@ -215,7 +222,7 @@ public class WorkflowDefinitions {
         definition.historyPolicy().name(),
         definition.resubmissionPolicy().name(),
         versionId);
-    recordChange(actorId, workflowId, versionId, "workflow.edit_draft", null);
+    recordChange(actorId, workflowId, versionId, "workflow.edit_draft", reason);
     return expectedVersion + 1;
   }
 

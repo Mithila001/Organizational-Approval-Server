@@ -49,7 +49,12 @@ class WorkflowRuntimeIT {
     f.tx.execute(
         s ->
             f.definitions.replaceDraft(
-                f.creator.id(), workflow.workflowId(), workflow.versionId(), 0, f.definition()));
+                f.creator.id(),
+                workflow.workflowId(),
+                workflow.versionId(),
+                0,
+                f.definition(),
+                null));
     f.tx.execute(
         s ->
             f.definitions.publish(
@@ -160,6 +165,27 @@ class WorkflowRuntimeIT {
     assertEquals("Winner revision", f.letters.get(f.live, draft.id()).title());
     assertEquals("REJECTED", f.letters.get(f.live, draft.id()).state());
     assertThrows(MediaProblem.class, () -> f.letters.get(f.notificationOnly, draft.id()));
+    var notifications =
+        new com.oas.server.notification.NotificationService(
+            f.jdbc, f.guard, f.manager, Runnable::run);
+    var notification =
+        f.tx
+            .execute(
+                s ->
+                    notifications.list(
+                        f.notificationOnly.id(),
+                        0,
+                        null,
+                        workflow.workflowId(),
+                        null,
+                        new com.oas.server.common.ListQuery(
+                            0, 20, null, com.oas.server.common.ListQuery.Direction.DESC),
+                        "createdAt"))
+            .items()
+            .getFirst();
+    assertEquals(workflow.workflowId(), notification.workflowId());
+    assertNull(notification.letterId());
+    assertNull(notification.deliveryId());
     var ack =
         f.tx
             .execute(s -> f.delivery().acknowledgements(f.notificationOnly.id(), 0, false, 0, 20))
@@ -168,9 +194,24 @@ class WorkflowRuntimeIT {
     assertThrows(
         ContractProblem.class,
         () ->
-            f.tx.executeWithoutResult(s -> f.delivery().acknowledge(f.reviewer.id(), 0, ack.id())));
-    f.tx.executeWithoutResult(s -> f.delivery().acknowledge(f.notificationOnly.id(), 0, ack.id()));
-    f.tx.executeWithoutResult(s -> f.delivery().acknowledge(f.notificationOnly.id(), 0, ack.id()));
+            f.tx.executeWithoutResult(
+                s -> f.delivery().acknowledge(f.reviewer.id(), 0, ack.id(), null)));
+    f.jdbc.update(
+        "INSERT INTO reason_policy_overrides(operation_key,mode) VALUES ('letter.acknowledge','REQUIRED')");
+    assertEquals(
+        "REASON_POLICY_MISMATCH",
+        assertThrows(
+                ContractProblem.class,
+                () ->
+                    f.tx.executeWithoutResult(
+                        s -> f.delivery().acknowledge(f.notificationOnly.id(), 0, ack.id(), null)))
+            .code());
+    f.tx.executeWithoutResult(
+        s -> f.delivery().acknowledge(f.notificationOnly.id(), 0, ack.id(), "Received"));
+    f.tx.executeWithoutResult(
+        s -> f.delivery().acknowledge(f.notificationOnly.id(), 0, ack.id(), "Received"));
+    assertEquals(1, f.count("audit_events WHERE action_key='letter.acknowledge'"));
+    f.jdbc.update("DELETE FROM reason_policy_overrides WHERE operation_key='letter.acknowledge'");
     assertEquals(
         1, f.count("workflow_personal_acknowledgements WHERE acknowledged_at IS NOT NULL"));
 

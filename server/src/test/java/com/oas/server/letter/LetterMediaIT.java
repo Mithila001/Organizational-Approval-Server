@@ -605,11 +605,37 @@ class LetterMediaIT {
     var draft = f.letters.create(f.author, "First", "Body");
     var second = f.letters.create(f.author, "Second", "Body");
     f.tx(() -> f.lifecycle.submit(f.author, draft.id(), workflow, 0));
-    assertEquals(0, f.tx(() -> f.notifications.list(f.other.id(), 0, null, 0, 20)).totalItems());
+    assertEquals(
+        0,
+        f.tx(
+                () ->
+                    f.notifications.list(
+                        f.other.id(),
+                        0,
+                        null,
+                        null,
+                        null,
+                        new com.oas.server.common.ListQuery(
+                            0, 20, null, com.oas.server.common.ListQuery.Direction.DESC),
+                        "createdAt"))
+            .totalItems());
     f.tx(() -> f.notifications.setPreference(f.other.id(), 0, true));
     f.failNotifications = true;
     f.tx(() -> f.lifecycle.submit(f.author, second.id(), workflow, 0));
-    assertEquals(0, f.tx(() -> f.notifications.list(f.other.id(), 0, null, 0, 20)).totalItems());
+    assertEquals(
+        0,
+        f.tx(
+                () ->
+                    f.notifications.list(
+                        f.other.id(),
+                        0,
+                        null,
+                        null,
+                        null,
+                        new com.oas.server.common.ListQuery(
+                            0, 20, null, com.oas.server.common.ListQuery.Direction.DESC),
+                        "createdAt"))
+            .totalItems());
     assertEquals(0, f.tx(() -> f.letters.workCounts(waiting)).reviews());
     assertEquals(2, f.tx(() -> f.letters.workCounts(f.other)).reviews());
     var page = f.tx(() -> f.letters.work(f.other, LetterService.WorkKind.REVIEWS, 1, 1));
@@ -645,14 +671,39 @@ class LetterMediaIT {
     f.failNotifications = false;
     f.review(waiting, f.letters.get(waiting, draft.id()), Decision.APPROVE, null);
     var message =
-        f.tx(() -> f.notifications.list(f.author.id(), 0, true, 0, 20)).items().getFirst();
+        f.tx(
+                () ->
+                    f.notifications.list(
+                        f.author.id(),
+                        0,
+                        true,
+                        null,
+                        null,
+                        new com.oas.server.common.ListQuery(
+                            0, 20, null, com.oas.server.common.ListQuery.Direction.DESC),
+                        "createdAt"))
+            .items()
+            .getFirst();
     assertEquals("LETTER_APPROVED", message.eventKey());
     f.tx(
         () -> {
           f.notifications.read(f.author.id(), 0, message.id());
           return null;
         });
-    assertEquals(0, f.tx(() -> f.notifications.list(f.author.id(), 0, true, 0, 20)).totalItems());
+    assertEquals(
+        0,
+        f.tx(
+                () ->
+                    f.notifications.list(
+                        f.author.id(),
+                        0,
+                        true,
+                        null,
+                        null,
+                        new com.oas.server.common.ListQuery(
+                            0, 20, null, com.oas.server.common.ListQuery.Direction.DESC),
+                        "createdAt"))
+            .totalItems());
     assertEquals(1, f.tx(() -> f.letters.workCounts(f.author)).acknowledgements());
   }
 

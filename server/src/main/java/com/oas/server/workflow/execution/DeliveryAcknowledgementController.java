@@ -1,5 +1,7 @@
 package com.oas.server.workflow.execution;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -8,11 +10,15 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 @RestController
 class DeliveryAcknowledgementController {
+  record Complete(@Size(max = 1000) String reason) {}
+
   private final GraphDelivery delivery;
 
   DeliveryAcknowledgementController(GraphDelivery delivery) {
@@ -34,11 +40,15 @@ class DeliveryAcknowledgementController {
   }
 
   @PostMapping("/api/v1/delivery-acknowledgements/{ackId}/complete")
-  ResponseEntity<Void> complete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID ackId) {
+  ResponseEntity<Void> complete(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID ackId,
+      @Valid @RequestBody(required = false) Complete body) {
     delivery.acknowledge(
         UUID.fromString(jwt.getSubject()),
         ((Number) jwt.getClaims().get("credential_version")).intValue(),
-        ackId);
+        ackId,
+        body == null ? null : body.reason());
     return ResponseEntity.noContent().build();
   }
 }

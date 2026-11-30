@@ -18,11 +18,12 @@ class WorkflowController {
   @io.swagger.v3.oas.annotations.media.Schema(name = "CreateWorkflow")
   record Create(@NotBlank @Size(max = 250) String name) {}
 
-  record NewDraft(UUID sourceVersionId) {}
+  record NewDraft(UUID sourceVersionId, @Size(max = 1000) String reason) {}
 
   record DraftDefinition(
       @NotNull @PositiveOrZero Long expectedVersion,
-      @NotNull WorkflowDefinitions.Definition definition) {}
+      @NotNull WorkflowDefinitions.Definition definition,
+      @Size(max = 1000) String reason) {}
 
   record Publish(
       @NotNull @PositiveOrZero Long expectedWorkflowVersion,
@@ -156,10 +157,13 @@ class WorkflowController {
   ResponseEntity<WorkflowDefinitions.Created> newDraft(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID workflowId,
-      @RequestBody(required = false) NewDraft body) {
+      @Valid @RequestBody(required = false) NewDraft body) {
     UUID versionId =
         definitions.createDraft(
-            actor(jwt), workflowId, body == null ? null : body.sourceVersionId());
+            actor(jwt),
+            workflowId,
+            body == null ? null : body.sourceVersionId(),
+            body == null ? null : body.reason());
     return ResponseEntity.created(
             java.net.URI.create("/api/v1/workflows/" + workflowId + "/versions/" + versionId))
         .body(new WorkflowDefinitions.Created(workflowId, versionId));
@@ -172,7 +176,12 @@ class WorkflowController {
       @PathVariable UUID versionId,
       @Valid @RequestBody DraftDefinition body) {
     return definitions.replaceDraft(
-        actor(jwt), workflowId, versionId, body.expectedVersion(), body.definition());
+        actor(jwt),
+        workflowId,
+        versionId,
+        body.expectedVersion(),
+        body.definition(),
+        body.reason());
   }
 
   @PostMapping("/workflows/{workflowId}/validate")
