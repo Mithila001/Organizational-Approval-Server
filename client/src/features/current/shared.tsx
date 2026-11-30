@@ -33,7 +33,7 @@ export function humanize(value: string | null | undefined) {
 export function dateTime(value: string | null | undefined) { return value ? new Date(value).toLocaleString() : '—' }
 export function Badge({value}: {value: string | null | undefined}) {
   const v = value || ''
-  const tone = ['AVAILABLE','ACTIVE','APPROVED','CURRENT','PUBLISHED','UP'].includes(v) ? 'success' : ['REJECTED','TERMINATED','DISABLED','DOWN'].includes(v) ? 'danger' : /SUSPENDED|UNAVAILABLE|CLOSED|DRAFT|WARNING/.test(v) ? 'warning' : 'neutral'
+  const tone = ['AVAILABLE','ACTIVE','APPROVED','CURRENT','PUBLISHED','UP','READY','VALID','ACKNOWLEDGED'].includes(v) ? 'success' : ['REJECTED','TERMINATED','DISABLED','DOWN','ERROR','RESET_FAILED'].includes(v) ? 'danger' : /SUSPENDED|UNAVAILABLE|CLOSED|DRAFT|WARNING|NOT_READY/.test(v) ? 'warning' : 'neutral'
   return <StatusBadge tone={tone}>{humanize(value)}</StatusBadge>
 }
 export function ErrorLine({error}: {error: unknown}) {

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, Select, State, Textarea } from '../../components/ui'
-import { Dialog } from '../../components/Dialog'
 import { useAuth } from '../../auth/AuthContext'
 import { toast } from '../../components/toastStore'
 import { Badge, CommandDialog, dateTime, ErrorLine, humanize, Loading, PagedTable, patch, post, put, useData, useList, useRefresh } from './shared'
