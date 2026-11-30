@@ -11,6 +11,7 @@
 - Letter submission should not prompt for a workflow again when the intended workflow is already established.
 - Round 5: ordinary users focus on Letter content, meaningful Letter status and their own actionable responsibilities, rather than the entire workflow graph or global execution progress. Detailed workflow internals are primarily a designer/manager concern; precise authorization remains open.
 - Intentional independent Letter copies are supported in principle. Round 6 proposes one continuing Letter and independently identified derived Letters for additional routed destinations. Distinct IDs, original/derived indicators and authorized origin information should distinguish related Letters even when they reach the same checkpoint; the original need not be present. Do not group them into a single actionable row or expose related copies without a valid resource relationship. Exact lineage, revision and status semantics depend on finalized workflow architecture.
+- Round 7: support configured passive delivery checkpoints with multiple same-role recipients. Ordinary occupants should see understandable contextual responsibility/action information (the checkpoint information-board analogy), without controlling routing or requiring the full graph. General edit/approval permission must not grant those actions on a read-only delivery. Exact delivery record/revision, acknowledgement, audience eligibility and visibility lifetime remain open.
 - Organization administration, account and system settings should remain global or administratively scoped rather than silently adopting the active workflow filter.
 
 ## Existing behavior
@@ -35,4 +36,4 @@ After backend finalization: use workflow ID in route/state and query cache keys;
 - Draft workflow association, reassignment and migration; copy/correction destination.
 - Work queue types, task row identity and availability for the new workflow engine; distinct Letter copies versus multiple tasks for the same Letter, business status versus task completion, and authorized access to lineage/graph inspection.
 - Exact filter and list API contracts, including counts and notifications.
-- Whether read-only deliveries require queue items or an inbox; how recipients can access approved immutable revisions.
+- Read-only delivery is agreed in principle; decide delivery record versus independent Letter identity, exact immutable revision access, whether delivery uses an inbox or queue, optional/required acknowledgements, per-recipient visibility and completion semantics.
