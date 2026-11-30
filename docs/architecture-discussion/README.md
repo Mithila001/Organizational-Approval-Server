@@ -27,7 +27,7 @@ Discuss one major topic at a time. Update the relevant document and this index w
 |---|---|---|
 | Listing API conventions | [Backend list conventions](backend-list-conventions.md) | Principle agreed; contract details proposed |
 | Reasons and runtime metadata | [Operational policies](operational-policies.md) | Three modes and backend ownership agreed; design open |
-| Units, roles, permissions, administrative authority | [Identity and authorization](identity-and-authorization.md) | Round 3: operation-specific delegation and validation agreed; unit membership reopened, protected rules open |
+| Units, roles, permissions, administrative authority | [Identity and authorization](identity-and-authorization.md) | Round 4: role reassignment resets exceptions; single-unit model preferred; detailed security review deferred |
 | Workflow routing, capabilities, versions and multiple occupants | [Workflow architecture](workflow-architecture.md) | Major redesign under discussion |
 | Active workflow workspace, queue and drafts | [Workflow workspace](workflow-workspace.md) | Product direction established; data association and access open |
 | Configurable employee profiles | [Employee profiles](employee-profiles.md) | Scope and retention direction agreed; storage/validation proposed |
@@ -38,10 +38,12 @@ Discuss one major topic at a time. Update the relevant document and this index w
 
 - Growing list APIs should default to pagination, search, sort and relevant filters; justified exceptions are allowed. Reuse a shared setup.
 - Reasons have three configured modes: REQUIRED, OPTIONAL, OFF. Backend provides effective metadata on authenticated startup and enforces current policy. Audit logging is a separate existing concern, not the focus of reason configuration.
-- Each ordinary account has exactly one role; distinct accounts are independent identities, without a physical-person association. HR is an ordinary unit/role name, not an authorization category. Super User is a protected system identity outside organizational workflow participation. Previously agreed single unit per account is reopened: cross-unit administration is required, but multiple memberships versus one membership plus administrative scope is unresolved.
+- Each ordinary account has exactly one role; distinct accounts are independent identities, without a physical-person association. HR is an ordinary unit/role name, not an authorization category. Super User is a protected system identity outside organizational workflow participation. Single organizational membership plus independent administrative scope is the preferred direction, pending confirmation. Cross-unit workflow participation and letter routing are required and do not inherently require cross-unit user-management authority.
 - Roles may combine letter and administrative capabilities. Role permissions are inherited; individual additions/removals do not modify role defaults or bypass contextual resource access.
 - Super User controls role definitions and initial delegation. User-management operations may have different target-role restrictions. Specifically authorized administrators may create administrative accounts, but new accounts inherit assigned-role defaults, never the creator's individual exceptions. Individual permission delegation is explicitly bounded by Super User; exact protected operations and grant/revoke limits remain open.
+- Changing an account's assigned role resets individual role-related permissions and restriction exceptions; apply the destination role defaults without retention. Treatment of independent administrative unit scope remains open.
 - Validate role configuration and unsafe authority combinations in the backend, with fixed security boundaries and runtime authorization checks; avoid unlimited configurability.
+- After the backend domain topics are clarified, conduct a mandatory capability-by-capability authorization and security review: define the exact permission catalogue, delegation, protected restrictions, unsafe combinations and verification cases before implementation.
 - Ordinary authority changes must preserve published workflow validity and unfinished execution completion, including letters not yet at the affected node; node position alone is not decisive. Exact coverage and recovery rules remain open.
 - Distinct named workflows are distinct stable identities; versions are revisions of one workflow. Users can participate in multiple workflows; do not impose seniority-based membership limits.
 - The product must support outcome delivery to people outside the approval chain; receiving does not imply approval or rejection authority. The latest routing proposal goes beyond the existing tree; the precise graph model is not settled.
@@ -57,11 +59,12 @@ Discuss one major topic at a time. Update the relevant document and this index w
 4. Operational policies: reason catalogue and startup metadata.
 5. Employee profiles: field lifecycle, role applicability, required-field migration and access.
 6. Setup and System Overview: lifecycle, initialization restrictions and safe reporting.
-7. Consolidate backend contracts, migrations and test plan. Only then begin implementation.
+7. Final capability and authorization review: enumerate every supported operation, settle assignability, overrides, delegation, fixed/configurable restrictions, configuration and runtime validation, and security verification cases.
+8. Consolidate backend contracts, migrations and test plan. Only then begin implementation.
 
 ## Open issues with cross-topic impact
 
-- Reopened unit-membership cardinality vs independent administrative scope; own-unit default, cross-unit scope and transfer authority. Finalize operation-specific target-role restrictions, protected accounts/operations, individual delegation limits and direct/indirect escalation safeguards. Role defaults plus individual exceptions are agreed.
+- Confirm preferred single-unit membership plus independent administrative scope; own-unit default, cross-unit scope, transfer authority and scope behavior on role change. Role-related exceptions reset on reassignment. Defer exact operation-specific target-role restrictions, protected accounts/operations, individual delegation limits and escalation safeguards to the mandatory final capability review.
 - Whether a directed workflow uses one active task, parallel deliveries, or true parallel approval tasks; cycles, joins and terminal outcome semantics.
 - How workflow version activation interacts with running instances, staffing changes, and outstanding deliveries.
 - Whether drafts are bound to workflows at creation and how legacy drafts are migrated.
