@@ -1,6 +1,6 @@
 # Identity and authorization
 
-**Status:** Round 3 — account identity, permission inheritance, operation-specific target-role restrictions, explicit permission delegation and security validation principles agreed. Unit membership cardinality reopened; exact scope model, protected operations, authority-change behavior and migration remain open.
+**Status:** Round 4 — account identity, permission inheritance, operation-specific target-role restrictions, explicit delegation, security validation principles and reset-on-role-change agreed. Single membership plus independent administrative scope is the preferred direction pending confirmation. Detailed capability and security rules deferred to mandatory final backend architecture review.
 
 ## Domain distinctions
 
@@ -18,12 +18,12 @@
 
 Authentication establishes identity. Authorization determines allowed actions. Units are not permission sets or workflow hierarchies. Roles do not inherently establish rank, reporting relationships or routing.
 
-## Agreed decisions and reopened questions (rounds 2–3, 2026-11-30)
+## Agreed decisions and reopened questions (rounds 2–4, 2026-11-30)
 
 | ID | Decision |
 |---|---|
 | IA-01 | Each ordinary account has exactly one role. Many accounts may share one role. |
-| IA-02 | **Reopened in round 3:** round 2 agreed exactly one unit per account. Owner now suggests multiple unit memberships to permit cross-unit administration, after describing single membership plus additional administrative scope. Both alternatives remain open; do not implement a change to membership cardinality yet. |
+| IA-02 | **Preferred direction; confirmation pending:** round 2 agreed exactly one unit per account; round 3 reopened this to accommodate cross-unit work. Round 4 clarified the concern is also senior employees receiving letters from multiple units. One unit per account plus independent administrative scope and workflow participation accommodates both requirements. Owner expressed support for option B but did not explicitly close the reopened decision. Do not implement a cardinality change. |
 | IA-03 | Remove the special HR authorization category. HR may remain an ordinary organizational unit or organization-defined role name. |
 | IA-04 | An ordinary role can combine letter-related and administrative capabilities, or contain either category. Administrative participation does not itself disqualify an otherwise eligible workflow occupant. |
 | IA-05 | Super User is a dedicated, protected system identity outside ordinary organizational accounts and workflow participation. It initializes and controls protected authority and role configuration. |
@@ -36,6 +36,8 @@ Authentication establishes identity. Authorization determines allowed actions. U
 | IA-12 | A created account inherits the assigned role defaults, never the creator's individual permission/delegation exceptions. |
 | IA-13 | Delegation to modify individual permission overrides must be explicitly bounded by Super User (option C); having a permission does not automatically authorize granting it. Some operations and security restrictions must be fixed/protected, not arbitrarily configurable. Exact grant/revoke allowlists and protected keys remain open. |
 | IA-14 | Validate role configuration and combinations for unsafe authority paths, with explicit backend rules. Configuration validation does not replace runtime authorization checks. The exact safeguards and implementation remain to be finalized. |
+| IA-15 | Changing an account to a different role resets all existing individual role-related permission and restriction exceptions (both additions and removals); the new role's default permissions and restrictions apply. No automatic preservation or selective retention in the role-change operation. Separate subsequent grants are subject to authorization and validation. Treatment of independently assigned administrative unit scope is not explicitly settled. |
+| IA-16 | After the other backend domain topics are clarified, conduct a mandatory capability-by-capability authorization and security review before implementation. Define the supported operations, configurable grants/restrictions, fixed protected rules, delegation limits, unsafe combinations, and verification cases. Do not prematurely finalize the entire permission catalogue during the identity discussion. |
 
 ## Existing constraints (baseline implementation, not future requirements)
 
@@ -45,7 +47,7 @@ Relevant source: `db/migration/V1__baseline.sql`, `user/IdentityAdminService.jav
 
 ## Permission inheritance and exceptions
 
-Agreed behavior is automatic inheritance plus individual additions and removals. Proposed representation: one override per user and permission, INHERIT (no override), ALLOW or DENY. Effective permissions are (role permissions union explicit allows) minus explicit denies. Use the application's defined action vocabulary; organizations configure the grants, not arbitrary executable permission rules. The exact keys, override persistence on role change and the delegation rules for modifying overrides are open.
+Agreed behavior is automatic inheritance plus individual additions and removals. Proposed representation: one override per user and permission, INHERIT (no override), ALLOW or DENY. Effective permissions are (role permissions union explicit allows) minus explicit denies. Use the application's defined action vocabulary; organizations configure the grants, not arbitrary executable permission rules. The exact keys and detailed delegation rules for modifying overrides are deferred to the final capability review. Override persistence on role change is settled: reset all role-related individual permission and restriction exceptions.
 
 The owner confirmed explicit Super User-controlled permission delegation (option C). Authorized user managers may modify individual overrides only within explicitly allowed capabilities and applicable target restrictions; ordinary possession is not delegation authority. Which permissions are delegable, whether grant and revoke use a shared or separate allowlist, and the exact protected operations are open.
 
@@ -75,7 +77,9 @@ Alternatives:
 - A: multiple organizational memberships; administrative operations constrained to member units. Requires rules for employee profile/reporting, transfers, membership modification, and any workflow/letter unit semantics.
 - B (recommended): one organizational membership and independent per-account administrative scope. OWN_UNIT, SELECTED_UNITS (explicit set), ALL_UNITS are proposed modes. A scope is not a capability; an ordinary employee cannot manage users merely by belonging to a unit. Cross-unit authority does not imply membership. NONE/no configured scope may be appropriate for accounts without administrative responsibility; exact defaults remain open.
 
-Open: select A or B, decide who can change unit scope, whether all-units scope is needed, how new units affect scope, whether transfers require source and destination authority, and how to prevent unit/membership changes from expanding an administrator's own authority. Do not grant cross-unit workflow or letter visibility solely via administrative scope.
+Round 4 clarification: senior employees/directors must receive and act on letters routed from multiple organizational units. They need neither multiple organizational memberships nor cross-unit user-management authority merely to participate in those workflows. Workflow participation/assignment plus the relevant capabilities and resource context governs letter actions. For example, a Director in Executive may participate in workflows originating in Finance, ICT and Operations. Administrative scope controls user-management authority, not letter routing. Option B is preferred, but explicit confirmation is pending.
+
+Open: confirm A or B, decide who can change unit scope, whether all-units scope is needed, how new units affect scope, whether transfers require source and destination authority, and how to prevent unit/membership changes from expanding an administrator's own authority. Do not grant cross-unit workflow or letter visibility solely via administrative scope.
 
 ## Configuration validation and fixed security boundaries
 
@@ -86,6 +90,18 @@ The owner wants role-configuration validation to detect unsafe permission combin
 - Separate account-profile editing from security-sensitive operations (credentials, role change, individual permission override, disable/enable, scope changes). Define protected targets using actual effective authority, not role name alone. Consider reserving sensitive changes to accounts with administrative/delegation authority for Super User as a simple baseline.
 - Validate configurations for structural contradictions, forbidden grants, missing prerequisites and explicit known escalation paths, including role-level changes affecting all assigned accounts. The owner wants validation of combinations; do not promise an exhaustive static proof of security.
 - Recheck effective authority, target role/unit, target account's individual exceptions and protected rules for every security-sensitive operation, and perform relevant checks atomically. A role can be valid at configuration time but unsafe for a particular target or sequence of operations at runtime.
+
+## Role reassignment (agreed)
+
+Round 4 selects option B: on changing to a different role, discard all individual permission and role-related restriction exceptions (ALLOW/DENY, individual target-role additions/removals and analogous role-derived delegation exceptions). Effective authority comes from the new role defaults. Do not copy old exceptions, including restrictive overrides. An authorized later change may add exceptions anew; it is not part of automatic reassignment.
+
+Proposed safeguards to finalize in the final capability review: evaluate the complete prospective authority (resetting a DENY can increase authority); require authorization to assign the destination role and perform the security-sensitive change on the target; validate workflow eligibility and unfinished work; apply role update and reset atomically with auditable history. Reject the entire operation if invalid. Merely editing a shared role is not account role reassignment; behavior of exceptions during shared-role edits remains a separate decision. Whether individually assigned administrative unit scope is reset or separately reviewed is open, because scope may be independent of the role. Do not silently carry elevated scope into newly effective administrative capabilities.
+
+## Deferred final capability and authorization review (agreed process)
+
+Conduct this review after workflow, workspace, operational policies, employee profiles and setup/governance decisions are clarified, and before backend implementation. Enumerate the complete application operation/capability catalogue using the finalized business rules. For each operation record its capability key, assignability/protected status, role defaults, allowed individual overrides, explicit delegation/grant/revoke limits, target-role and unit/resource restrictions, prerequisites and fixed prohibitions, domain validation, relevant audit requirements, and positive/negative verification cases. Examine known direct and indirect escalation paths (including combined operations, credentials, existing privileged targets, reassignment and scope changes) and conflict cases. Define configuration-time and runtime checks; do not rely on configuration validation alone or attempt an unrestricted rule engine. Consolidate security rules with backend contracts, migrations and tests before any implementation.
+
+The illustrative protected-operation proposals above are not yet approved as a complete permission matrix. Q5 and detailed operation-specific policies are deferred to this review.
 
 ## Authorization and business validation (recommended conceptual separation)
 
@@ -103,14 +119,12 @@ Proposed implementation direction for later design (no code authorized): a dedic
 
 Recommended normal-operation policy: reject an invalid change until a valid handover/reconfiguration is performed. Do not silently remove an approval step or keep using revoked permissions. Immediate security suspension is a separate possible exception requiring explicit blocked-task/recovery semantics; do not decide this yet. Exact validation depends on final node actions, occupancy, routing and version rules in [workflow architecture](workflow-architecture.md).
 
-## Next discussion
+## Remaining decisions and discussion sequence
 
-1. Confirm unit membership vs independent scope (IA-02 reopened). Decide own-unit default, explicit cross-unit scopes and transfers; ensure changes cannot indirectly expand administrative authority.
-2. Finalize protected security configuration: which operations are Super User-only, which permissions can be individually delegated, and whether a delegated administrator can configure delegation/scope authority (proposed no initially).
-3. Define target-role restrictions for a bounded set of management operations; separate profile changes from sensitive account/security changes. Decide how to handle accounts with individual elevated authority, peers, password reset and disabling. Explicitly authorized administrator creation remains supported.
-4. Role changes: retain, reset or explicitly review existing overrides and scopes? Define bulk-role-edit and pending-work validation, including any scope changes due to unit transfer.
-5. Protected Super User resource access and emergency suspension/recovery. Whether roles may be empty and exact permission catalogue also open.
-6. Recipient/viewer relationship and historical visibility; coordinate with workflow/workspace.
-7. Migration from special HR status, scopes and additive grants: preserve legitimate effective access, prevent accidental escalation, and document verification cases.
+1. Confirm one unit membership plus independent administrative scope (IA-02 preferred direction). Decide own-unit default, explicit cross-unit scopes, transfers and independently assigned scope on role reassignment.
+2. Resolve account lifecycle at business-rule level: disabling/emergency suspension/recovery, responsibility handover, shared-role edits and their effects. Exact operation permissions are deferred.
+3. Recipient/viewer relationship and historical visibility; coordinate with workflow/workspace. Cross-unit letter routing is a product requirement, not a reason for multiple memberships.
+4. Mandatory final capability and authorization review (IA-16): protected operations, granular target-role restrictions, delegation/override limits, account/credential security, Super User business-resource access, and fixed configuration/runtime checks. Whether roles may be empty remains open.
+5. Migration from special HR status, scopes and additive grants: preserve legitimate effective access, prevent accidental escalation, and document verification cases. Consolidate after other architecture topics and capability review.
 
 Resolve the remaining decisions before choosing database/API changes. Centralize effective capability evaluation and reuse existing transactional authorization protection; do not introduce parallel authorization systems.
