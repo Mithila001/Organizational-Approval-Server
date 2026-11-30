@@ -37,7 +37,7 @@ cd Organizational-Approval-Server
 .\scripts\setup.ps1
 ```
 
-Run the backend from the repository root. Flyway applies pending migrations at startup. For a protected initial identity, use the [bootstrap configuration](../server/docs/api/AUTHENTICATION.md). The legacy sample seed is unavailable. A new or migrated database begins in `INITIALIZING`. Preserve existing databases and use a separate database for disposable development fixtures.
+Run the backend from the repository root. Flyway applies pending migrations at startup. For ready-to-use local accounts and a reset option, use the [disposable development seed](../server/docs/project/DEVELOPMENT.md#seed-a-disposable-development-database). For manual setup, use the [bootstrap configuration](../server/docs/api/AUTHENTICATION.md).
 
 ```powershell
 .\scripts\start-backend.ps1

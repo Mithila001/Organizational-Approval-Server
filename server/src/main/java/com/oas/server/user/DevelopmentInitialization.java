@@ -137,6 +137,15 @@ public class DevelopmentInitialization {
             .toList();
     if (profiles.size() != 1 || profiles.contains("prod"))
       throw invalid("Development profile required");
+    boolean sharedFixtureLogin =
+        environment.getProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", Boolean.class, false);
+    if (sharedFixtureLogin
+        && (!profiles.contains("dev")
+            || !Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT current_database()='oas_dev_seed' AND current_user='oas_dev'",
+                    Boolean.class))))
+      throw invalid("Shared fixture logins require the disposable local seed database");
     Configuration config = parse(input);
     Map<String, String> fixturePasswords = validate(config);
     Identity actor = identity(username);
@@ -155,7 +164,8 @@ public class DevelopmentInitialization {
     }
     Identity authorized = actor;
     String fingerprint = fingerprint(JSON.writeValueAsString(config));
-    tx.executeWithoutResult(ignored -> apply(authorized, config, fixturePasswords, fingerprint));
+    tx.executeWithoutResult(
+        ignored -> apply(authorized, config, fixturePasswords, fingerprint, sharedFixtureLogin));
   }
 
   static Configuration parse(byte[] input) {
@@ -173,7 +183,11 @@ public class DevelopmentInitialization {
   }
 
   private void apply(
-      Identity actor, Configuration config, Map<String, String> fixturePasswords, String hash) {
+      Identity actor,
+      Configuration config,
+      Map<String, String> fixturePasswords,
+      String hash,
+      boolean sharedFixtureLogin) {
     guard.acquire(true);
     Identity current =
         jdbc.queryForObject(
@@ -294,6 +308,7 @@ public class DevelopmentInitialization {
     for (Employee employee : config.employees()) {
       Map<UUID, Object> values = new HashMap<>();
       employee.profileValues().forEach((key, value) -> values.put(fieldIds.get(key), value));
+      String password = fixturePasswords.get(employee.passwordEnvironment());
       var created =
           accounts.provision(
               actor.id(),
@@ -301,7 +316,7 @@ public class DevelopmentInitialization {
               employee.displayName(),
               roles.get(employee.role()),
               units.get(employee.unit()),
-              fixturePasswords.get(employee.passwordEnvironment()),
+              password,
               values);
       if (employee.unitScope() != AdministrativeScope.UnitMode.OWN_UNIT
           || employee.workflowScope() != AdministrativeScope.WorkflowMode.SELECTED_WORKFLOWS) {
@@ -318,6 +333,7 @@ public class DevelopmentInitialization {
                 Set.of()),
             reason(currentPolicies, "system.scope.update", config.reason()));
       }
+      if (sharedFixtureLogin) authentication.changePassword(created.id(), password, password);
     }
     jdbc.update("INSERT INTO development_initializations(id,config_hash) VALUES (1,?)", hash);
   }

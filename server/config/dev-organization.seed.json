@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "expectedSetupVersion": 0,
+  "organization": { "name": "Harborview Municipal Services", "demoDesignation": true },
+  "reason": "Initialize the disposable development organization",
+  "units": [
+    { "key": "office", "name": "Corporate Services" },
+    { "key": "records", "name": "Records and Registry" },
+    { "key": "hr", "name": "People Operations" }
+  ],
+  "roles": [
+    {
+      "key": "CREATOR", "name": "Correspondence Officer",
+      "capabilities": ["letter.read", "letter.create", "letter.edit", "letter.delete_draft", "letter.submit", "letter.resubmit"],
+      "targets": [], "delegableCapabilities": []
+    },
+    {
+      "key": "REVIEWER", "name": "Section Reviewer",
+      "capabilities": ["letter.read", "letter.edit", "letter.verify", "letter.reject"],
+      "targets": [], "delegableCapabilities": []
+    },
+    {
+      "key": "APPROVER", "name": "Department Approver",
+      "capabilities": ["letter.read", "letter.approve", "letter.reject"],
+      "targets": [], "delegableCapabilities": []
+    },
+    {
+      "key": "RECIPIENT", "name": "Records Officer",
+      "capabilities": ["letter.read", "letter.acknowledge"],
+      "targets": [], "delegableCapabilities": []
+    },
+    {
+      "key": "HR_ADMIN", "name": "HR Administrator",
+      "capabilities": ["unit.read", "user.read", "user.create", "user.profile_edit", "user.credentials_reset", "user.disable", "user.enable"],
+      "targets": [
+        { "operation": "READ", "role": "CREATOR" },
+        { "operation": "CREATE", "role": "CREATOR" },
+        { "operation": "PROFILE_EDIT", "role": "CREATOR" },
+        { "operation": "RESET", "role": "CREATOR" },
+        { "operation": "DISABLE", "role": "CREATOR" },
+        { "operation": "ENABLE", "role": "CREATOR" },
+        { "operation": "READ", "role": "REVIEWER" },
+        { "operation": "CREATE", "role": "REVIEWER" },
+        { "operation": "PROFILE_EDIT", "role": "REVIEWER" },
+        { "operation": "RESET", "role": "REVIEWER" },
+        { "operation": "DISABLE", "role": "REVIEWER" },
+        { "operation": "ENABLE", "role": "REVIEWER" },
+        { "operation": "READ", "role": "APPROVER" },
+        { "operation": "CREATE", "role": "APPROVER" },
+        { "operation": "PROFILE_EDIT", "role": "APPROVER" },
+        { "operation": "RESET", "role": "APPROVER" },
+        { "operation": "DISABLE", "role": "APPROVER" },
+        { "operation": "ENABLE", "role": "APPROVER" },
+        { "operation": "READ", "role": "RECIPIENT" },
+        { "operation": "CREATE", "role": "RECIPIENT" },
+        { "operation": "PROFILE_EDIT", "role": "RECIPIENT" },
+        { "operation": "RESET", "role": "RECIPIENT" },
+        { "operation": "DISABLE", "role": "RECIPIENT" },
+        { "operation": "ENABLE", "role": "RECIPIENT" }
+      ], "delegableCapabilities": []
+    },
+    {
+      "key": "MANAGER", "name": "Workflow Manager",
+      "capabilities": ["workflow.create", "workflow.read_config", "workflow.validate", "workflow.edit_draft", "workflow.publish", "workflow.staffing_manage", "workflow.suspend_resume", "workflow.admission_manage", "workflow.execution_inspect", "audit.read"],
+      "targets": [], "delegableCapabilities": []
+    }
+  ],
+  "profileFields": [
+    {
+      "key": "office_extension", "label": "Office extension", "helpText": "Internal telephone extension",
+      "type": "SHORT_TEXT", "required": false, "allRoles": true, "roles": [],
+      "employeeVisible": true, "employeeEditable": true, "displayOrder": 10,
+      "minimum": null, "maximum": null, "options": []
+    }
+  ],
+  "reasonPolicies": {},
+  "employees": [
+    {
+      "username": "creator", "displayName": "Nimali Fernando", "role": "CREATOR", "unit": "office",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "214" },
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "reviewer1", "displayName": "Kasun Jayasinghe", "role": "REVIEWER", "unit": "office",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "231" },
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "reviewer2", "displayName": "Shalini Wijesinghe", "role": "REVIEWER", "unit": "office",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "232" },
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "approver", "displayName": "Ruwan de Silva", "role": "APPROVER", "unit": "office",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "205" },
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "recipient", "displayName": "Tharushi Bandara", "role": "RECIPIENT", "unit": "records",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "310" },
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "hr.admin", "displayName": "Ishara Ramanayake", "role": "HR_ADMIN", "unit": "hr",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "412" },
+      "unitScope": "ALL_UNITS", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "manager", "displayName": "Dilan Rajapaksa", "role": "MANAGER", "unit": "office",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "208" },
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "ALL_WORKFLOWS"
+    }
+  ]
+}

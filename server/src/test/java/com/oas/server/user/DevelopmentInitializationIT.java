@@ -29,11 +29,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class DevelopmentInitializationIT {
   @Container
   static final org.testcontainers.postgresql.PostgreSQLContainer DB =
-      new org.testcontainers.postgresql.PostgreSQLContainer("postgres:18.4");
+      new org.testcontainers.postgresql.PostgreSQLContainer("postgres:18.4")
+          .withDatabaseName("oas_dev_seed")
+          .withUsername("oas_dev");
 
   private static final String BOOTSTRAP = "Temporary-bootstrap-fixture";
   private static final String CURRENT = "Changed-protected-fixture";
   private JdbcTemplate jdbc;
+  private MockEnvironment environment;
   private DevelopmentInitialization initialization;
   private UUID system;
 
@@ -50,7 +53,7 @@ class DevelopmentInitializationIT {
     var reasons = new ReasonPolicyService(jdbc);
     var audit = new AuditWriter(jdbc);
     var integrity = new WorkflowIntegrityValidator(jdbc);
-    var environment =
+    environment =
         new MockEnvironment().withProperty("OAS_DEV_EMPLOYEE_PASSWORD", "Only-disposable-fixtures");
     environment.setActiveProfiles("dev");
     initialization =
@@ -125,6 +128,36 @@ class DevelopmentInitializationIT {
     assertEquals(
         "Local Example Office",
         jdbc.queryForObject("SELECT organization_name FROM organization_settings", String.class));
+  }
+
+  @Test
+  void mockRosterSharesReusableCredentialsAndCanBeSeededTwice() throws Exception {
+    environment
+        .withProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", "true")
+        .withProperty("OAS_DEV_EMPLOYEE_PASSWORD", CURRENT);
+    byte[] config = Files.readAllBytes(Path.of("config/dev-organization.seed.json"));
+    initialization.initialize(config, "system", BOOTSTRAP, CURRENT);
+    initialization.initialize(config, "system", BOOTSTRAP, CURRENT);
+    assertEquals(
+        java.util.List.of(
+            "approver",
+            "creator",
+            "hr.admin",
+            "manager",
+            "recipient",
+            "reviewer1",
+            "reviewer2",
+            "system"),
+        jdbc.queryForList(
+            "SELECT username FROM users JOIN live_accounts USING (id) ORDER BY username",
+            String.class));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM users WHERE must_change_password", Integer.class));
+    var encoder = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+    for (String hash : jdbc.queryForList("SELECT password_hash FROM users", String.class))
+      assertTrue(encoder.matches(CURRENT, hash));
   }
 
   @Test

@@ -2,7 +2,8 @@ param(
     [switch]$Seed,
     [switch]$Initialize,
     [string[]]$MavenOptions = @(),
-    [switch]$Prepare
+    [switch]$Prepare,
+    [switch]$FixtureDatabase
 )
 
 $ErrorActionPreference = 'Stop'
@@ -50,7 +51,7 @@ if ($Prepare) {
 
 $settings = @{
     SPRING_PROFILES_ACTIVE = 'dev'
-    SPRING_DATASOURCE_URL = 'jdbc:postgresql://127.0.0.1:5433/oas_dev'
+    SPRING_DATASOURCE_URL = if ($FixtureDatabase) { 'jdbc:postgresql://127.0.0.1:5433/oas_dev_seed' } else { 'jdbc:postgresql://127.0.0.1:5433/oas_dev' }
     SPRING_DATASOURCE_USERNAME = 'oas_dev'
     SERVER_ADDRESS = '127.0.0.1'
     LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB = 'INFO'
