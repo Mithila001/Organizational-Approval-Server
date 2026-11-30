@@ -11,15 +11,58 @@ MANIFEST = ROOT / "server/docs/api/route-manifest.json"
 VERBS = "GET|POST|PUT|DELETE|PATCH"
 
 
+def mapping_paths(arguments):
+    literal = r'"(?:\\.|[^"\\])*"'
+    value = rf'(?:\{{\s*{literal}(?:\s*,\s*{literal})*\s*\}}|{literal})'
+    named = re.search(rf'\b(?:path|value)\s*=\s*({value})', arguments)
+    positional = re.match(rf'\s*({value})', arguments)
+    selected = named or positional
+    return [json.loads(text) for text in re.findall(literal, selected[1])] if selected else [""]
+
+
+def operations_in_java(code):
+    mappings = []
+    annotation = re.compile(r'@(?:[\w.]+\.)?(Request|Get|Post|Put|Delete|Patch)Mapping\b')
+    for match in annotation.finditer(code):
+        cursor = match.end()
+        while cursor < len(code) and code[cursor].isspace():
+            cursor += 1
+        arguments = ""
+        if cursor < len(code) and code[cursor] == "(":
+            start = cursor + 1
+            depth, quoted, escaped = 1, False, False
+            cursor += 1
+            while cursor < len(code) and depth:
+                char = code[cursor]
+                if quoted:
+                    if escaped:
+                        escaped = False
+                    elif char == "\\":
+                        escaped = True
+                    elif char == '"':
+                        quoted = False
+                elif char == '"':
+                    quoted = True
+                elif char == "(":
+                    depth += 1
+                elif char == ")":
+                    depth -= 1
+                cursor += 1
+            if depth:
+                raise ValueError("Unterminated mapping annotation")
+            arguments = code[start:cursor - 1]
+        mappings.append((match[1].upper(), mapping_paths(arguments)))
+    prefixes = next((paths for method, paths in mappings if method == "REQUEST"), [""])
+    for method, paths in mappings:
+        if method != "REQUEST":
+            for prefix in prefixes:
+                for path in paths:
+                    yield method, prefix + path
+
+
 def operations_from_java():
     for path in (ROOT / "server/src/main/java").rglob("*Controller.java"):
-        code = path.read_text(encoding="utf-8")
-        prefix = re.search(r'@RequestMapping\("([^"]+)"\)', code)
-        for mapping in re.finditer(
-            rf'@(?:[\w.]+\.)?({VERBS.title()})Mapping\b(?:\(\s*(?:path\s*=\s*)?"([^"]+)")?',
-            code,
-        ):
-            yield mapping[1].upper(), (prefix[1] if prefix else "") + (mapping[2] or "")
+        yield from operations_in_java(path.read_text(encoding="utf-8"))
 
 
 def operations_from_json(spec):
@@ -69,18 +112,24 @@ def check_spec(spec):
             sys.exit(f"Incorrect fields in {name}")
     if "Problem" not in spec["components"]["schemas"]:
         sys.exit("Missing Problem schema")
-    for route, fields in (
-        ("/api/v1/letters", {"workflowId", "title", "body"}),
-        ("/api/v1/letters/{letterId}/submit", {"expectedVersion", "entryId", "reason"}),
-        ("/api/v1/letters/{letterId}/actions", {"taskId", "expectedRevisionId", "action"}),
-        ("/api/v1/workflows", {"name"}),
+    for method, route, fields in (
+        ("post", "/api/v1/letters", {"workflowId", "title", "body"}),
+        ("post", "/api/v1/letters/{letterId}/submit", {"expectedVersion", "entryId", "reason"}),
+        ("post", "/api/v1/letters/{letterId}/actions", {"taskId", "expectedRevisionId", "action"}),
+        ("post", "/api/v1/workflows", {"name"}),
+        ("post", "/api/v1/users", {"username", "unitId", "roleId", "temporaryPassword", "profileValues"}),
+        ("patch", "/api/v1/me/profile", {"expectedVersion", "displayName", "profileValues"}),
+        ("post", "/api/v1/system/profile-fields", {"definition", "reason"}),
+        ("patch", "/api/v1/system/setup/organization", {"expectedVersion", "name", "demoDesignation"}),
+        ("post", "/api/v1/system/factory-reset", {"token", "confirmation", "expectedVersion", "reason"}),
+        ("post", "/api/v1/system/factory-reset/resume-prepare", {"password", "operationId"}),
     ):
-        body = spec["paths"][route]["post"]["requestBody"]["content"]["application/json"]["schema"]
+        body = spec["paths"][route][method]["requestBody"]["content"]["application/json"]["schema"]
         reference = body.get("$ref", "")
         name = reference.removeprefix("#/components/schemas/")
         schema = spec["components"]["schemas"].get(name, {}) if reference != name else {}
         if not fields.issubset(schema.get("properties", {})):
-            sys.exit(f"Missing typed request fields for POST {route}")
+            sys.exit(f"Missing typed request fields for {method.upper()} {route}")
 
 
 def main():

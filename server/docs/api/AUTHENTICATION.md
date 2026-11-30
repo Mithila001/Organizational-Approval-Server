@@ -15,7 +15,7 @@ Configure `OAS_ALLOWED_ORIGINS` as a comma-separated list of exact origins, incl
 
 ## First account bootstrap
 
-Bootstrap is an explicit operator action. Set `OAS_BOOTSTRAP_ENABLED=true`, `OAS_BOOTSTRAP_USERNAME`, `OAS_BOOTSTRAP_DISPLAY_NAME`, and a unique `OAS_BOOTSTRAP_PASSWORD` of 12?128 characters. Start the server against the intended database, then disable bootstrap and remove the password from its environment. Bootstrap creates a single protected `SUPER_USER` principal with forced password change. Re-running it preserves the existing identity and credentials. V4 initializes organization setup independently.
+Bootstrap is an explicit operator action. Set `OAS_BOOTSTRAP_ENABLED=true`, `OAS_BOOTSTRAP_USERNAME`, `OAS_BOOTSTRAP_DISPLAY_NAME`, and a unique `OAS_BOOTSTRAP_PASSWORD` of 12–128 characters. Start the server against the intended database, then disable bootstrap and remove the password from its environment. Bootstrap creates a single protected `SUPER_USER` principal with forced password change. Re-running it preserves the existing identity and credentials. V4 initializes organization setup independently.
 
 ## Client flow
 
@@ -27,7 +27,7 @@ Bootstrap is an explicit operator action. Set `OAS_BOOTSTRAP_ENABLED=true`, `OAS
 
 Normal logout revokes the refresh family and clears the cookie. The access token can remain valid until its short expiry unless the account's credential version changes. Password reset, password change, disable, and re-enable bump that version. Every authenticated request checks current account status and credential version; permission and scope facts are resolved live and are never trusted from JWT claims.
 
-The `/auth/me` response includes `memberships`, an array of objects containing `workflowId`, `nodeId`, and `requiredRole`. These identify active workflow responsibilities. The separate `/me/eligible-workflows` endpoint reports whether a membership can currently be used for submission.
+The `/auth/me` response contains current identity, `principalKind`, `setupState`, `administrativeScope` and effective capability keys. The legacy `memberships` field is an empty array; it is not the workspace catalogue. Use `GET /me/workspaces` for current/draining/history participation and `/me/workspaces/{workflowId}/entries` for eligible submission purposes. Workflow management scope alone never creates personal participation.
 
 ## Password and rate limits
 
@@ -35,6 +35,20 @@ Password hashes use Argon2id from Spring Security's `defaultsForSpringSecurity_v
 
 ## Authorization and errors
 
-Super User is a protected principal kind outside business membership. Ordinary accounts require an active role and unit and an `ACTIVE` organization for login, refresh, and bearer access. The profile exposes `principalKind`, `setupState`, current business capabilities, and ordinary administrative scope. Super User profile membership fields are null and its capability list is empty. Temporary credentials can start one session per credential generation. Keep that session until the forced password change succeeds.
+Super User is a protected principal kind outside business membership. Ordinary accounts require an active role and unit and an `ACTIVE` organization for login, refresh, and bearer access. The profile exposes `principalKind`, `setupState`, current business capabilities, and ordinary administrative scope. Super User has no ordinary role/unit or administrative scope, its capability list is empty, and `memberships` is an empty array. Temporary credentials can start one session per credential generation. Keep that session until the forced password change succeeds.
 
 Errors use RFC 9457 Problem Details and stable codes. Login and refresh failure return `401 AUTH_REQUIRED`; throttling returns `429 RATE_LIMITED`; authorization failure returns `403 FORBIDDEN`; validation returns `400 INVALID_REQUEST`; stale versions return `409 STALE_VERSION`. Responses and auth token endpoints use `Cache-Control: no-store`. No password, token, or document body is written to audit context.
+
+
+
+## Setup and protected recovery
+
+A new organization starts `INITIALIZING`. Only the protected principal can authenticate/use its setup path until readiness succeeds and `POST /system/setup/finalize` commits `ACTIVE`. New ordinary users have a forced password change; they cannot be used as workflow coverage before that change succeeds. Ordinary profiles may become incomplete after field/role evolution, but profile completeness does not itself block login or Letter work.
+
+During `RESETTING` or `RESET_FAILED`, ordinary login/refresh and business operations remain gated. The protected actor can obtain a fresh recovery session and use the restricted reset status/resume path even after the old access and refresh credentials were invalidated. Reset preparation reauthenticates the current password; confirmation uses a short-lived one-use token bound to the actor, session and organization version. See [Administration](ADMINISTRATION.md) for exact reset requests and recovery flow.
+
+Every protected service checks current authority under the authorization guard. JWTs carry identity and credential version, not trusted permission/scope snapshots. Temporary workflow suspension preserves authorized historical document reads; disabling the account, invalidating its credential version, or removing its read authority does not. Super User can inspect protected administrative metadata without gaining a Letter-content grant.
+
+## API documentation access
+
+`GET /v3/api-docs` and the development API documentation routes are outside `/api/v1` and require authenticated access in dev/demo. Springdoc is disabled in production. The disposable OpenAPI exporter uses ordinary bootstrap/login/security behavior rather than a documentation-only authentication bypass. The public `/api/v1/health` continues to expose only general status.

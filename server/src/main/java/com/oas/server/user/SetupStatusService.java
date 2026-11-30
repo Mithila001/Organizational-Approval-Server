@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class SetupStatusService {
+  @io.swagger.v3.oas.annotations.media.Schema(name = "OrganizationSetupStatus")
   public record Status(
       String state,
       String organizationName,
@@ -28,8 +29,10 @@ public class SetupStatusService {
       OffsetDateTime finalizedAt,
       boolean readinessAvailable) {}
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "OrganizationSetupIssue")
   public record Issue(String code, String field) {}
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "OrganizationSetupReadiness")
   public record Readiness(boolean ready, List<Issue> issues) {}
 
   private final JdbcTemplate jdbc;
@@ -118,7 +121,7 @@ public class SetupStatusService {
                 rs.getLong(4),
                 rs.getLong(5),
                 rs.getObject(6, OffsetDateTime.class),
-                false));
+                true));
   }
 
   private Status initializing(long expected) {
@@ -147,6 +150,39 @@ public class SetupStatusService {
         jdbc.queryForObject(
             "SELECT EXISTS(SELECT 1 FROM roles WHERE active AND role_key<>'SUPER_USER')",
             Boolean.class))) issues.add(new Issue("ACTIVE_ROLE_REQUIRED", "roles"));
+    if (Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM profile_field_definitions WHERE lifecycle='DRAFT')",
+            Boolean.class))) issues.add(new Issue("PROFILE_DRAFT_FIELDS", "profileFields"));
+    // Use the same capability invariant as role writes. Empty roles are valid; an action
+    // requiring Letter read access cannot be activated without that prerequisite.
+    for (UUID role :
+        jdbc.queryForList(
+            "SELECT id FROM roles WHERE active AND role_key<>'SUPER_USER'", UUID.class)) {
+      var capabilities =
+          new java.util.HashSet<>(
+              jdbc.queryForList(
+                  """
+                  SELECT p.permission_key FROM role_grants g JOIN permissions p ON p.id=g.permission_id
+                  WHERE g.role_id=? AND p.ordinary_capability
+                  """,
+                  String.class,
+                  role));
+      try {
+        AuthorizationPolicy.validateCapabilities(capabilities);
+      } catch (ContractProblem invalid) {
+        issues.add(new Issue("INVALID_ROLE_CAPABILITIES", "roles/" + role));
+      }
+    }
+    if (Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            """
+            SELECT EXISTS(SELECT 1 FROM role_operation_targets t
+              JOIN roles r ON r.id=t.target_role_id WHERE r.role_key='SUPER_USER')
+            OR EXISTS(SELECT 1 FROM role_delegable_permissions d
+              JOIN permissions p ON p.id=d.permission_id WHERE NOT p.individual_grantable)
+            """,
+            Boolean.class))) issues.add(new Issue("INVALID_DELEGATION", "delegation"));
     return new Readiness(issues.isEmpty(), List.copyOf(issues));
   }
 

@@ -28,6 +28,16 @@ public class AuthorizationGuard {
 
   private void acquire(boolean exclusive, boolean allowForcedChange) {
     lock(exclusive);
+    if (!allowForcedChange
+        && Boolean.TRUE.equals(
+            jdbc.queryForObject(
+                "SELECT setup_state IN ('RESETTING','RESET_FAILED') FROM organization_settings WHERE id=1",
+                Boolean.class)))
+      throw new ContractProblem(
+          org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+          "MAINTENANCE_MODE",
+          "Organization reset is in progress; only protected recovery operations are available.",
+          java.util.Map.of());
     var authentication =
         org.springframework.security.core.context.SecurityContextHolder.getContext()
             .getAuthentication();

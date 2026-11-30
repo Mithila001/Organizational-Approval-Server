@@ -45,6 +45,7 @@ public class WorkflowIntegrityValidator {
       propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
   public void recomputeAfterSuspension(SuspensionImpact impact) {
     guard.lock(false);
+    if (!activeOrganization()) return;
     reconcile(impact);
   }
 
@@ -53,6 +54,7 @@ public class WorkflowIntegrityValidator {
   @org.springframework.transaction.annotation.Transactional
   public void reconcilePendingSuspensions() {
     guard.lock(false);
+    if (!activeOrganization()) return;
     var impacts =
         jdbc.query(
             """
@@ -61,6 +63,12 @@ public class WorkflowIntegrityValidator {
         """,
             (rs, n) -> new SuspensionImpact(rs.getObject(1, java.util.UUID.class), rs.getLong(2)));
     for (var impact : impacts) reconcile(impact);
+  }
+
+  private boolean activeOrganization() {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT setup_state='ACTIVE' FROM organization_settings WHERE id=1", Boolean.class));
   }
 
   private void reconcile(SuspensionImpact impact) {

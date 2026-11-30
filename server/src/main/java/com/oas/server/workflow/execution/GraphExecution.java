@@ -20,6 +20,7 @@ public class GraphExecution {
 
   public record Fork(UUID letter, UUID revision) {}
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "LetterActionReceipt")
   public record Receipt(
       UUID letterId, UUID instanceId, UUID groupId, UUID revisionId, UUID taskId, String state) {}
 

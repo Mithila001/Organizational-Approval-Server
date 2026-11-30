@@ -1,5 +1,6 @@
 param(
     [switch]$Seed,
+    [switch]$Initialize,
     [string[]]$MavenOptions = @(),
     [switch]$Prepare
 )
@@ -9,6 +10,9 @@ $server = Split-Path -Parent $PSScriptRoot
 $runtime = Join-Path (Split-Path -Parent $server) 'runtime'
 if (-not $Prepare -and -not $env:SPRING_DATASOURCE_PASSWORD) {
     throw 'Set SPRING_DATASOURCE_PASSWORD to the private password for the local oas_dev role.'
+}
+if (($Seed -or $Initialize) -and (-not $env:OAS_DEV_INIT_CONFIG -or -not $env:OAS_DEV_SUPER_USER_USERNAME -or -not $env:OAS_DEV_SUPER_USER_PASSWORD)) {
+    throw 'Initialization requires OAS_DEV_INIT_CONFIG and local OAS_DEV_SUPER_USER_USERNAME/PASSWORD. No credentials are supplied by the example file.'
 }
 
 $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' } else { 'java.exe' }
@@ -50,15 +54,15 @@ $settings = @{
     SPRING_DATASOURCE_USERNAME = 'oas_dev'
     SERVER_ADDRESS = '127.0.0.1'
     LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB = 'INFO'
-    OAS_SCANNER_ENABLED = 'false'
+    OAS_SCANNER_ENABLED = if ($env:OAS_SCANNER_ENABLED) { $env:OAS_SCANNER_ENABLED } else { 'false' }
     OAS_JWT_ENABLED = 'true'
     OAS_JWT_ISSUER = 'oas-local'
     OAS_JWT_AUDIENCE = 'oas-local-client'
     OAS_JWT_PRIVATE_KEY = $privateKey
     OAS_JWT_PUBLIC_KEY = $publicKey
     OAS_ALLOWED_ORIGINS = 'http://127.0.0.1:5173'
-    OAS_BOOTSTRAP_ENABLED = 'false'
-    OAS_DEV_SEED = "$($Seed.IsPresent)".ToLowerInvariant()
+    OAS_BOOTSTRAP_ENABLED = if ($env:OAS_BOOTSTRAP_ENABLED) { $env:OAS_BOOTSTRAP_ENABLED } else { 'false' }
+    OAS_DEV_INIT_ENABLED = "$([bool]($Seed -or $Initialize -or $env:OAS_DEV_INIT_ENABLED -eq 'true'))".ToLowerInvariant()
 }
 $previous = @{}
 Push-Location -LiteralPath $server

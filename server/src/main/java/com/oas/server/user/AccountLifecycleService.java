@@ -331,6 +331,18 @@ public class AccountLifecycleService {
   @Transactional
   public PageResult<User> users(
       UUID actorId, ListQuery query, String sort, UUID roleId, UUID unitId, String status) {
+    return users(actorId, query, sort, roleId, unitId, status, null);
+  }
+
+  @Transactional
+  public PageResult<User> users(
+      UUID actorId,
+      ListQuery query,
+      String sort,
+      UUID roleId,
+      UUID unitId,
+      String status,
+      Boolean profileIncomplete) {
     guard.acquire(false);
     var actor = ordinaryAdmin(actorId, "user.read");
     if (status != null && !Set.of("ACTIVE", "DISABLED", "SUSPENDED").contains(status))
@@ -368,6 +380,16 @@ public class AccountLifecycleService {
               == com.oas.server.security.AdministrativeScope.UnitMode.ALL_UNITS);
       args.add(pgArray(units));
     }
+    if (profileIncomplete != null) {
+      predicate +=
+          """
+          AND EXISTS(SELECT 1 FROM profile_field_definitions f WHERE f.lifecycle='ACTIVE'
+            AND f.required AND (f.all_roles OR EXISTS(SELECT 1 FROM profile_field_roles a
+              WHERE a.field_id=f.id AND a.role_id=u.role_id))
+            AND NOT EXISTS(SELECT 1 FROM user_profile_values v WHERE v.user_id=u.id AND v.field_id=f.id))=?
+          """;
+      args.add(profileIncomplete);
+    }
     long total = jdbc.queryForObject("SELECT count(*) " + predicate, Long.class, args.toArray());
     args.add(query.size());
     args.add(query.offset());
@@ -398,6 +420,18 @@ public class AccountLifecycleService {
       UUID role,
       UUID unit,
       String temporaryPassword) {
+    return provision(actorId, username, displayName, role, unit, temporaryPassword, Map.of());
+  }
+
+  @Transactional
+  public User provision(
+      UUID actorId,
+      String username,
+      String displayName,
+      UUID role,
+      UUID unit,
+      String temporaryPassword,
+      Map<UUID, Object> profileValues) {
     guard.acquire(true);
     var actor = ordinaryAdmin(actorId, "user.create");
     if (!AuthorizationPolicy.permitsTarget(actor, "user.create.destination", role, unit))
@@ -412,8 +446,17 @@ public class AccountLifecycleService {
             role,
             unit)))
       throw error(HttpStatus.BAD_REQUEST, "INVALID_DESTINATION", "Invalid role or unit.");
-    if (temporaryPassword.length() < 12 || temporaryPassword.length() > 128)
+    if (temporaryPassword == null
+        || temporaryPassword.length() < 12
+        || temporaryPassword.length() > 128)
       throw new IllegalArgumentException("Invalid temporary credential");
+    if (username == null
+        || username.isBlank()
+        || username.length() > 128
+        || displayName == null
+        || displayName.isBlank()
+        || displayName.length() > 250)
+      throw new IllegalArgumentException("Invalid account identity");
     UUID id = UUID.randomUUID();
     jdbc.update(
         """
@@ -426,6 +469,7 @@ public class AccountLifecycleService {
         username.strip().toLowerCase(java.util.Locale.ROOT),
         displayName.strip(),
         passwords.encode(temporaryPassword));
+    new com.oas.server.profile.ProfileValues(jdbc).initialize(id, role, actorId, profileValues);
     var user = loadUser(id);
     String context =
         jdbc.queryForObject(

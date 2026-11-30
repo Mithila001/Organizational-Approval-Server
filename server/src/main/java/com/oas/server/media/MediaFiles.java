@@ -2,6 +2,7 @@ package com.oas.server.media;
 
 import static com.oas.server.common.FoundationHealth.requirePrivateDirectory;
 
+import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.FoundationProperties;
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,6 +45,7 @@ public class MediaFiles {
       Attachment attachment,
       UUID uploader,
       UUID letter,
+      UUID profileUser,
       String key,
       String state,
       Instant expiresAt) {
@@ -52,6 +54,7 @@ public class MediaFiles {
           && expiresAt != null
           && expiresAt.isAfter(now)
           && uploader.equals(actor)
+          && profileUser == null
           && target.equals(letter);
     }
   }
@@ -69,6 +72,7 @@ public class MediaFiles {
       """
       NOT EXISTS (SELECT 1 FROM draft_files d WHERE d.file_id=m.id)
       AND NOT EXISTS (SELECT 1 FROM revision_files r WHERE r.file_id=m.id)
+      AND NOT EXISTS (SELECT 1 FROM user_profile_photos p WHERE p.file_id=m.id)
       """;
   private final JdbcTemplate jdbc;
   private final NamedParameterJdbcTemplate named;
@@ -98,7 +102,17 @@ public class MediaFiles {
   }
 
   void begin(UUID id) {
+    if (!activeOrganization())
+      throw new MediaProblem(
+          org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+          "MAINTENANCE_ACTIVE",
+          "Media writes are unavailable during maintenance.");
     active.add(id);
+  }
+
+  /** Reset publishes its fence before waiting; upload registration takes that same guard. */
+  public boolean uploadsInProgress() {
+    return !active.isEmpty();
   }
 
   void end(UUID id) {
@@ -106,14 +120,25 @@ public class MediaFiles {
   }
 
   void reserve(UUID id, UUID actor, UUID letter, String name, MediaValidation.Kind kind) {
+    reserve(id, actor, letter, null, name, kind);
+  }
+
+  void reserveProfile(UUID id, UUID actor, UUID user, String name, MediaValidation.Kind kind) {
+    if (kind == MediaValidation.Kind.PDF || user == null) throw MediaProblem.invalid();
+    reserve(id, actor, null, user, name, kind);
+  }
+
+  private void reserve(
+      UUID id, UUID actor, UUID letter, UUID profileUser, String name, MediaValidation.Kind kind) {
     jdbc.update(
         """
-        INSERT INTO media_files(id,uploaded_by,upload_letter_id,original_name,storage_key,media_type,state,cleanup_after)
-        VALUES(?,?,?,?,?,?,'STAGING',clock_timestamp()+? * interval '1 second')
+        INSERT INTO media_files(id,uploaded_by,upload_letter_id,upload_profile_user_id,original_name,storage_key,media_type,state,cleanup_after)
+        VALUES(?,?,?,?,?,?,?,'STAGING',clock_timestamp()+? * interval '1 second')
         """,
         id,
         actor,
         letter,
+        profileUser,
         name,
         key(id, kind.type),
         kind.type,
@@ -135,10 +160,19 @@ public class MediaFiles {
   }
 
   Upload promote(UUID id, UUID actor, UUID letter, Stored bytes) {
+    return promote(id, actor, letter, null, bytes);
+  }
+
+  Upload promoteProfile(UUID id, UUID actor, UUID user, Stored bytes) {
+    return promote(id, actor, null, user, bytes);
+  }
+
+  private Upload promote(UUID id, UUID actor, UUID letter, UUID profileUser, Stored bytes) {
     File row = lock(id);
     if (!row.state().equals("STAGING")
         || !row.uploader().equals(actor)
-        || !letter.equals(row.letter())) throw MediaProblem.missing();
+        || !java.util.Objects.equals(letter, row.letter())
+        || !java.util.Objects.equals(profileUser, row.profileUser())) throw MediaProblem.missing();
     try {
       Path target = readyPath(row);
       if (Files.exists(target, LinkOption.NOFOLLOW_LINKS))
@@ -173,13 +207,17 @@ public class MediaFiles {
 
   void fail(UUID id, String code) {
     LOG.warn("Upload {} failed ({})", id, code);
-    jdbc.update(
-        """
+    transactions.executeWithoutResult(
+        status -> {
+          if (!activeOrganization()) return;
+          jdbc.update(
+              """
         UPDATE media_files SET state='FAILED', cleanup_after=clock_timestamp()+? * interval '1 second'
         WHERE id=? AND state='STAGING'
         """,
-        graceSeconds,
-        id);
+              graceSeconds,
+              id);
+        });
   }
 
   public Map<UUID, File> lockForAssociation(
@@ -199,7 +237,7 @@ public class MediaFiles {
     for (var file :
         named.query(
             COLUMNS
-                + "WHERE id IN (:ids) AND ((uploaded_by=:actor "
+                + "WHERE upload_profile_user_id IS NULL AND id IN (:ids) AND ((uploaded_by=:actor "
                 + "AND upload_letter_id=:letter)"
                 + retained
                 + ") ORDER BY id FOR UPDATE",
@@ -296,16 +334,35 @@ public class MediaFiles {
     for (UUID id : candidates) {
       if (active.contains(id)) continue;
       try {
-        File file = transactions.execute(status -> claim(id));
-        if (file == null) continue;
-        Files.deleteIfExists(temp(id));
-        Files.deleteIfExists(readyPath(file));
-        jdbc.update(
-            "DELETE FROM media_files m WHERE id=? AND state='DELETING' AND " + UNREFERENCED, id);
-      } catch (IOException | RuntimeException e) {
+        transactions.executeWithoutResult(
+            status -> {
+              if (!activeOrganization()) return;
+              File file = claim(id);
+              if (file == null) return;
+              // Keep the maintenance fence until the filesystem and metadata changes are complete.
+              try {
+                Files.deleteIfExists(temp(id));
+                Files.deleteIfExists(readyPath(file));
+                jdbc.update(
+                    "DELETE FROM media_files m WHERE id=? AND state='DELETING' AND " + UNREFERENCED,
+                    id);
+              } catch (IOException error) {
+                LOG.warn(
+                    "Media cleanup for {} will retry ({})", id, error.getClass().getSimpleName());
+              }
+            });
+      } catch (RuntimeException e) {
         LOG.warn("Media cleanup for {} will retry ({})", id, e.getClass().getSimpleName());
       }
     }
+  }
+
+  private boolean activeOrganization() {
+    new AuthorizationGuard(jdbc).lock(false);
+    return "ACTIVE"
+        .equals(
+            jdbc.queryForObject(
+                "SELECT setup_state FROM organization_settings WHERE id=1", String.class));
   }
 
   private File claim(UUID id) {
@@ -340,6 +397,7 @@ public class MediaFiles {
         attachment(rs),
         rs.getObject("uploaded_by", UUID.class),
         rs.getObject("upload_letter_id", UUID.class),
+        rs.getObject("upload_profile_user_id", UUID.class),
         rs.getString("storage_key"),
         rs.getString("state"),
         expires == null ? null : expires.toInstant());

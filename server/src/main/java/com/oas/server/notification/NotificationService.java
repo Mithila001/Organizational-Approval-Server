@@ -3,8 +3,6 @@ package com.oas.server.notification;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ListQuery;
 import com.oas.server.letter.LetterAccessPolicy;
-import com.oas.server.letter.LetterService;
-import com.oas.server.media.MediaProblem;
 import java.time.Instant;
 import java.util.*;
 import org.slf4j.LoggerFactory;
@@ -86,18 +84,24 @@ public class NotificationService {
   private void deliver(String event, List<Recipient> recipients) {
     try {
       delivery.executeWithoutResult(
-          status ->
-              jdbc.batchUpdate(
-                  """
+          status -> {
+            guard.lock(false);
+            if (!Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT setup_state='ACTIVE' FROM organization_settings WHERE id=1",
+                    Boolean.class))) return;
+            jdbc.batchUpdate(
+                """
           INSERT INTO notifications(id,recipient_user_id,event_key,letter_id,context)
           SELECT gen_random_uuid(),u.id,?,?, '{}'::jsonb FROM users u
           LEFT JOIN notification_preferences p ON p.user_id=u.id
           WHERE u.id=? AND u.account_status='ACTIVE' AND coalesce(p.in_app_enabled,true)
           """,
-                  recipients.stream()
-                      .distinct()
-                      .map(r -> new Object[] {event, r.letterId(), r.userId()})
-                      .toList()));
+                recipients.stream()
+                    .distinct()
+                    .map(r -> new Object[] {event, r.letterId(), r.userId()})
+                    .toList());
+          });
     } catch (RuntimeException failure) {
       logFailure(event);
     }
@@ -161,6 +165,7 @@ public class NotificationService {
     String scope =
         " FROM notifications n LEFT JOIN workflow_dispatches d ON d.id::text=n.context->>'dispatchId'"
             + " LEFT JOIN workflow_versions v ON v.id=d.version_id"
+            + " LEFT JOIN visible_letters readable ON readable.id=n.letter_id"
             + " WHERE n.recipient_user_id=? AND n.event_key ILIKE ? ESCAPE '!'"
             + (unread == null
                 ? ""
@@ -169,18 +174,21 @@ public class NotificationService {
             + (event == null ? "" : " AND n.event_key=?");
     var args = new ArrayList<Object>();
     args.add(user);
+    args.add(credentials);
+    args.add(user);
     args.add(query.literalSubstring());
     if (workflowId != null) args.add(workflowId);
     if (event != null) args.add(event);
-    long total = jdbc.queryForObject("SELECT count(*)" + scope, Long.class, args.toArray());
+    String ctes = LetterAccessPolicy.visibleCtes();
+    long total = jdbc.queryForObject(ctes + "SELECT count(*)" + scope, Long.class, args.toArray());
     String order =
         query.orderBy(sort, Map.of("createdAt", "n.created_at", "event", "n.event_key"), "n.id");
     args.add(query.size());
     args.add(query.offset());
-    var access = new LetterAccessPolicy(jdbc);
     var items =
         jdbc.query(
-            "SELECT n.id,n.event_key,n.letter_id,n.created_at,n.read_at,v.workflow_id,d.id"
+            ctes
+                + "SELECT n.id,n.event_key,readable.id,n.created_at,n.read_at,v.workflow_id,d.id"
                 + scope
                 + " ORDER BY "
                 + order
@@ -188,13 +196,6 @@ public class NotificationService {
             (rs, n) -> {
               var read = rs.getTimestamp(5);
               UUID letter = rs.getObject(3, UUID.class);
-              if (letter != null) {
-                try {
-                  access.visible(new LetterService.Actor(user, credentials), letter, null);
-                } catch (MediaProblem invisible) {
-                  letter = null;
-                }
-              }
               return new Message(
                   rs.getObject(1, UUID.class),
                   rs.getString(2),

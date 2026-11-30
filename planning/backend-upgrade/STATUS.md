@@ -1,31 +1,50 @@
 # Temporary backend-upgrade handoff
 
-## Phase 04 ? IN PROGRESS, not complete
+## Current scope
 
-- Changed role coverage validation to inspect updated role state inside the transaction and reject/roll back coverage-breaking changes. `WorkflowDefinitionIT` contains a regression assertion; it has not been run.
-- Added initial protected setup/readiness/finalization and reason-policy metadata/configuration services, controller mappings and `OrganizationSetupIT`. The new routes remain gated by `LiveAccountFilter`: setup readiness does not yet include the profile configuration, and these features require integration and security review before enabling. The tests have not been run.
-- Added `server/docs/api/route-manifest.json` and migrated `server/scripts/verify_routes.py` away from historical planning files. The inventory includes gated and interim routes and must be reconciled as Phase 04 progresses. Added OpenAPI bearer annotations and security/typed-request checks; `server/scripts/test_verify_routes.py` has not been run. Backend CI path filters no longer depend on planning files.
-- Java 25 `./server/mvnw.cmd -f ./server/pom.xml -B -ntp -DskipTests spotless:apply test-compile` passed. No runtime OpenAPI export or test suite was run. The sandboxed Maven attempt could not reach Maven Central; compilation succeeded with approved cache/network access.
-- Subsequent work: added explicit credential-version checks to setup and policy services; applied current reason policy and transactional audit to acknowledgements and workflow draft changes; added initial scoped notification projections and associated test assertions. Notification and new setup/policy routes remain gated. `spotless:apply test-compile` passed after these changes; tests were not executed.
-- Phase 04 remains incomplete: workspaces and queue, safe Letter collections, notification and audit projections, profiles/photos, complete setup and development initialization, factory reset/recovery, system overview, documentation, disposable OpenAPI tooling and required tests are outstanding. Complete and verify reason-policy integration and setup (including maintenance and credential-version revalidation), reconcile manifest, then remove gates. Continue Phase 04; do not begin Phase 05.
+The owner explicitly authorized completing the remaining Phase 04 implementation and Phase 05 verification together. This supersedes the earlier one-phase stop and the previous partial Phase 04 entry. Continue on `feature-a`; do not overwrite `main` or rebuild the already completed Phase 01–03 work.
 
-## Phase 03 handoff
+Implementation continued from remote commit `d13bb766c178582dca09b7c4967396b1db205b2e`. V1–V5 are unchanged. V6 adds profiles/photos, V7 adds protected organization operations and development initialization, and V8 adds query indexes.
 
-- Phase 03 **COMPLETE** on the local working tree. Phase 04 is the next authorized phase after a separate owner instruction.
-- V5 is `V5__workflow_graph_and_letter_engine.sql`. V1–V4 remain unchanged. Existing legacy workflow data is retained and non-admitting. Old operational instances require explicit reconfiguration and a supported data-handling decision before use with the new engine.
-- Published definitions use bounded DAG validation, explicit primary routes, per-version staffing and prospective coverage checks. Draft saves and publication use optimistic versions and current authority. Workflow identity and version suspension, admission, source admission, retirement and protected termination are implemented.
-- Letter drafts are workflow-bound. Submission creates a pinned instance and group. Task actions atomically commit revisions, actions, independent derived Letters, dispatches and audit. END finalizes the original Letter independently of pending delivery and siblings. Durable delivery retries, per-recipient grants, personal acknowledgements and revision-specific reads/uploads are implemented. Disabled scanning rejects uploads with `SCANNER_UNAVAILABLE`.
-- Workflow, Letter, media and personal delivery routes are enabled. Workspace/list projections, general notification and audit routes remain gated for Phase 04. The legacy tree, leaf, root-decision and global acknowledgement HTTP routes have been retired. Legacy service code remains available to historical integration fixtures and is not exposed through these routes.
-- DTO and route names are documented in `server/docs/api/README.md`, `LETTERS.md` and `ADMINISTRATION.md`. The checked-in `server/docs/api/openapi.json` still represents the earlier API. Regenerate it from the running server during the later API acceptance work.
+## Phase 04 — implemented
 
-## Verification
+- Personal workspaces and the administrative workflow catalogue; unified workflow-scoped queues/counts; safe paged Letter collections/history and exact delivery receipts.
+- Shared revision-grant projections for fixed/live delivery, notification-only acknowledgement and notifications; scoped, typed audit output.
+- Profile definitions/lifecycle, exact scalar values, atomic account-creation values, authorized completeness filters and private JPEG/PNG photographs.
+- Complete setup readiness/finalization, reason-policy integration, bounded protected overview, explicit JSON development initialization, protected factory reset and durable authenticated recovery.
+- Replaced temporary upgrade route gates with live maintenance protection. Delivery, coverage reconciliation, optional notification delivery, media cleanup and refresh cleanup coordinate with maintenance. Read transactions use fresh READ_COMMITTED authority after advisory-lock waits.
+- Updated permanent API, architecture, development, deployment, media and frontend handover docs. PowerShell helpers now support explicit initialization and backend-only smoke checks. No frontend implementation was performed.
+- Added isolated cross-platform runtime OpenAPI comparison/refresh and repaired source-route/report verification. The independent inventory contains **111 method/path pairs**. The committed OpenAPI export was generated from the running application, validated, and refreshed without hand-editing.
 
-- Java 25. Final `spotless:apply test-compile` passed. Log: `runtime/backend-upgrade-checks/phase-03-final-compile.log`.
-- Isolated PostgreSQL/Testcontainers runs passed for `SchemaIT,WorkflowDefinitionIT,WorkflowRuntimeIT`, and targeted reruns of `IdentityAdministrationIT,IdentityAuthorizationIT,WorkflowDefinitionIT,WorkflowRuntimeIT`. V5 was applied only to temporary test databases. Logs: `phase-03-postgres.log`, `phase-03-coverage-final.log`, `phase-03-identity-final.log`, `phase-03-admission.log`, `phase-03-runtime-final.log`.
-- `WorkflowGraphTest,WorkflowEligibilityTest,ArchitectureTest,GraphLetterRoutesTest` and `LetterMediaIT` passed in focused runs. The runtime fixture combines delivery, access, administration and concurrency coverage. Logs: `phase-03-media.log`, `phase-03-rules-final.log`, `phase-03-graph-final.log`, `phase-03-routes.log`.
-- Full Maven verification, broad API/schema acceptance and real scanner integration remain for Phase 05. No user database was migrated and no real scanner was started.
+## Phase 05 — verification evidence and remaining local check
 
-## Carry forward
+Completed in the implementation environment:
 
-- Use `LetterAccessPolicy` for Phase 04 lists, search, counts and previews. Do not reuse the old Letter list projection.
-- Existing organization data may include incompatible legacy workflows and Letters. No automatic tree-to-DAG or active-instance conversion is provided. Use a separately verified disposable development database for isolated initialization, or decide a supported migration for retained data.
+- Java 25 compilation of application and test sources.
+- Maven unit/package run: **31 tests in 16 Surefire classes; 0 failures, 0 errors, 0 skips**. The sandbox needed an explicit Mockito startup agent; that environment workaround is not a production dependency.
+- Python verifier tests: **7 passed**. Source-route inventory matched 111 operations.
+- Real isolated Java/PostgreSQL runtime contract helper: authentication/CSRF/forced-password/stale-token/setup/validation/overview checks passed; runtime OpenAPI matched the inventory and typed/security assertions and was used to refresh `server/docs/api/openapi.json`.
+- Supplemental native PostgreSQL 18.4 execution passed the actual test methods in `WorkspaceVisibilityIT`, `ScopedAuditIT`, `ProfileSetupPolicyIT`, `ProfilePhotoIT`, four `FactoryResetIT` scenarios and both `DevelopmentInitializationIT` scenarios. The reset tests subsequently gained explicit crash-lease assertions for the canonical run. Only the container connection discovery was adapted in scratch tooling; tracked tests retain normal Testcontainers behavior.
+- `BackendAcceptanceIT` passed against a real Spring/Tomcat/JWT/PostgreSQL runtime: exact profile decimals/privacy/target scopes, workflow submit/edit/approve and metadata-only acknowledgement, denied content/media, refresh rotation/replay, an HTTP reader waiting behind credential revocation, and real reset failure → old-token rejection → fresh protected login → successful same-operation recovery.
+
+The canonical Docker/Testcontainers CI run for the implementation commit is being checked before the final handoff. Native probes are supplemental evidence, not a substitute for the standard Failsafe gate. The final entry will record its actual run/result/counts.
+
+### Local-only verification that remains
+
+Windows PowerShell 5.1 launcher and smoke-helper execution could not be performed here. Once identical-content CI is green, reuse that evidence and run the bounded Windows checks in `server/docs/project/VERIFICATION.md` and `DEVELOPMENT.md`; do not repeat the full suite merely for reassurance. Verify Docker once (the owner already started it), Java 25, local process configuration, backend health and authorized setup/overview. Run the cross-platform isolated API helper once on Windows if verifying its Docker/path handling. Do not install/start the frontend or launch ClamAV for this final credit-limited pass.
+
+The ignored repository-root `helper.txt` may be read locally for authorized development connection details. Never print/copy its values into chat, tracked files or logs. No working database, real credentials or owner media were accessed in the implementation environment. Factory reset tests use isolated fixtures only; never invoke reset against the owner's development database.
+
+### Known boundaries
+
+- Production scanner behavior remains enforced; disabled development scanning deliberately rejects new uploads with `SCANNER_UNAVAILABLE`. Existing authorized downloads and non-upload work remain available. No live ClamAV/definitions verification was performed.
+- Legacy workflow/Letter data remains retained and non-admitting; there is no automatic conversion of in-flight legacy execution into DAG instances.
+- Reset/media coordination supports one application process and its own media root. Multi-JVM shared-media deployment is outside this implementation.
+- The explicit example initializer creates organization configuration and five ordinary account fixtures with forced password changes. It does not manufacture current/draining workflow history or completed Letters. The workflow examples are exercised in the acceptance tests and described in development docs.
+- The old frontend must integrate the current contracts separately. See `server/docs/project/FRONTEND_HANDOVER.md`; no old HR/tree API compatibility was reintroduced.
+
+## Next agent instructions
+
+Read this file and `server/docs/project/VERIFICATION.md`, then perform only the remaining final verification. The coverage map identifies the combined tests that replace separate suggested names such as WorkflowDispatchTest/HistoricalAccessPolicyTest; do not duplicate tests just to create a preferred class name. Keep full logs local and report command exits, actual report counts and concise redacted failures. Fix only a concrete, settled issue and rerun the affected class/method. Do not replan, broaden experiments, suppress tests, modify Flyway history, seed/reset existing data or start frontend development.
+
+This handoff is temporary. Permanent build, tests, migration and runtime tooling do not reference `planning/backend-upgrade/`; the owner can delete the planning records after local acceptance. Permanent documentation lives in `server/docs/`.

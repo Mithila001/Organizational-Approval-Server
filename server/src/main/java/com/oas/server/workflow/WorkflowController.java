@@ -1,5 +1,7 @@
 package com.oas.server.workflow;
 
+import com.oas.server.common.ListQuery;
+import com.oas.server.common.PageResult;
 import com.oas.server.workflow.definition.WorkflowDefinitions;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -30,6 +32,7 @@ class WorkflowController {
       @NotNull @PositiveOrZero Long expectedDraftVersion,
       @Size(max = 1000) String reason) {}
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "WorkflowVersionChange")
   record Change(@NotNull @PositiveOrZero Long expectedVersion, @Size(max = 1000) String reason) {}
 
   record Terminate(
@@ -132,13 +135,31 @@ class WorkflowController {
   }
 
   private final WorkflowDefinitions definitions;
+  private final WorkflowCatalogue catalogue;
 
-  WorkflowController(WorkflowDefinitions definitions) {
+  WorkflowController(WorkflowDefinitions definitions, WorkflowCatalogue catalogue) {
     this.definitions = definitions;
+    this.catalogue = catalogue;
   }
 
   private UUID actor(Jwt jwt) {
     return UUID.fromString(jwt.getSubject());
+  }
+
+  @Operation(summary = "List scoped workflow management metadata without Letter-content grants")
+  @GetMapping("/workflows")
+  PageResult<WorkflowCatalogue.Item> list(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "name") String sort,
+      @RequestParam(defaultValue = "ASC") ListQuery.Direction direction,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size) {
+    return catalogue.list(
+        actor(jwt),
+        ((Number) jwt.getClaims().get("credential_version")).intValue(),
+        new ListQuery(page, size, search, direction),
+        sort);
   }
 
   @Operation(summary = "Create a workflow with an empty draft")

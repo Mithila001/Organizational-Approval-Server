@@ -3,10 +3,12 @@ package com.oas.server.user;
 import com.oas.server.common.ListQuery;
 import com.oas.server.common.PageResult;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,6 +27,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/users")
 public class AccountLifecycleController {
+  @io.swagger.v3.oas.annotations.media.Schema(name = "CreateOrdinaryAccount")
+  public record NewUser(
+      @NotBlank @Size(max = 128) String username,
+      @NotBlank @Size(max = 250) String displayName,
+      @NotNull UUID unitId,
+      @NotNull UUID roleId,
+      @NotBlank @Size(min = 12, max = 128) String temporaryPassword,
+      @io.swagger.v3.oas.annotations.media.Schema(
+              description =
+                  "Field UUIDs mapped to string, number, boolean or null values. All applicable required fields must be supplied.")
+          @Size(max = 100)
+          Map<@NotNull UUID, Object> profileValues) {}
+
   public record Change(
       @NotNull @PositiveOrZero Long expectedVersion, @Size(max = 1000) String reason) {}
 
@@ -64,14 +79,16 @@ public class AccountLifecycleController {
       @RequestParam(defaultValue = "displayName") String sort,
       @RequestParam(required = false) UUID roleId,
       @RequestParam(required = false) UUID unitId,
-      @RequestParam(required = false) String status) {
+      @RequestParam(required = false) String status,
+      @RequestParam(required = false) Boolean profileIncomplete) {
     return accounts.users(
         UUID.fromString(jwt.getSubject()),
         new ListQuery(page, size, search, direction),
         sort,
         roleId,
         unitId,
-        status);
+        status,
+        profileIncomplete);
   }
 
   @GetMapping("/{userId}")
@@ -81,7 +98,7 @@ public class AccountLifecycleController {
 
   @PostMapping
   org.springframework.http.ResponseEntity<AccountLifecycleService.User> create(
-      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody IdentityAdminController.NewUser body) {
+      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NewUser body) {
     var user =
         accounts.provision(
             UUID.fromString(jwt.getSubject()),
@@ -89,7 +106,8 @@ public class AccountLifecycleController {
             body.displayName(),
             body.roleId(),
             body.unitId(),
-            body.temporaryPassword());
+            body.temporaryPassword(),
+            body.profileValues());
     return org.springframework.http.ResponseEntity.created(
             java.net.URI.create("/api/v1/users/" + user.id()))
         .body(user);

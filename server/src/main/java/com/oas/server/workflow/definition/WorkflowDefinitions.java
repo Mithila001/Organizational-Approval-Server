@@ -56,6 +56,7 @@ public class WorkflowDefinitions {
 
   public record Primary(WorkflowGraph.RouteKey route, String edgeKey) {}
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "WorkflowDefinition")
   public record Definition(
       List<Node> nodes,
       List<WorkflowGraph.Edge> edges,

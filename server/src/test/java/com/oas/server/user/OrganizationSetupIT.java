@@ -62,6 +62,30 @@ class OrganizationSetupIT {
     jdbc.update(
         "INSERT INTO roles(id,role_key,display_name) VALUES (?,'EMPLOYEE','Employee')",
         UUID.randomUUID());
+    UUID draft = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO profile_field_definitions(id,field_key,label,value_type) VALUES (?,'extension','Extension','SHORT_TEXT')",
+        draft);
+    assertTrue(tx.execute(s -> service.status(system, 0)).readinessAvailable());
+    assertTrue(
+        tx.execute(s -> service.readiness(system, 0)).issues().stream()
+            .anyMatch(issue -> issue.code().equals("PROFILE_DRAFT_FIELDS")));
+    assertEquals(
+        "SETUP_NOT_READY",
+        assertThrows(
+                ContractProblem.class,
+                () -> tx.execute(s -> service.finalizeSetup(system, 0, 1, null)))
+            .code());
+    jdbc.update("UPDATE profile_field_definitions SET lifecycle='RETIRED' WHERE id=?", draft);
+    jdbc.update(
+        """
+        INSERT INTO role_grants(role_id,permission_id)
+        SELECT r.id,p.id FROM roles r,permissions p WHERE r.role_key='EMPLOYEE' AND p.permission_key='letter.approve'
+        """);
+    assertTrue(
+        tx.execute(s -> service.readiness(system, 0)).issues().stream()
+            .anyMatch(issue -> issue.code().equals("INVALID_ROLE_CAPABILITIES")));
+    jdbc.update("DELETE FROM role_grants");
     assertTrue(tx.execute(s -> service.readiness(system, 0)).ready());
     assertEquals("ACTIVE", tx.execute(s -> service.finalizeSetup(system, 0, 1, null)).state());
     assertEquals(

@@ -84,9 +84,11 @@ CREATE ROLE oas_dev LOGIN PASSWORD :'app_password';
 
 Write-Host @'
 From the repository root in separate PowerShell terminals:
-  .\scripts\start-backend.ps1 -Seed   # Only for the first startup on an empty DB with sample data
+  .\scripts\start-backend.ps1
   .\scripts\start-frontend.ps1
-For normal startup, omit -Seed. Run .\scripts\check.ps1 once both servers are up.
+For explicit first initialization, follow server/docs/project/DEVELOPMENT.md:
+set OAS_DEV_INIT_CONFIG and private protected/fixture credentials, then use -Initialize.
+Run .\scripts\check.ps1 for the backend alone; add -Frontend to check the Vite proxy.
 Application http://127.0.0.1:5173
 API         http://127.0.0.1:8080/api/v1
 '@

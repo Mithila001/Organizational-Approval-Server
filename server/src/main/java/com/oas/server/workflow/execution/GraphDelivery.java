@@ -83,6 +83,10 @@ public class GraphDelivery {
 
   private Target lockTarget(UUID id) {
     guard.lock(false);
+    if (!Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT setup_state='ACTIVE' FROM organization_settings WHERE id=1", Boolean.class)))
+      return null;
     var rows =
         jdbc.query(
             """

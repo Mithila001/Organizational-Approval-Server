@@ -53,31 +53,65 @@ public class MediaStaging {
       Supplier<MultipartFile> request,
       Runnable recheckLockedEditor,
       java.util.function.Consumer<UUID> afterReserve) {
+    return process(actor, letterId, false, request, recheckLockedEditor, afterReserve, id -> {});
+  }
+
+  /** Scans and publishes a private profile image through the same validated storage pipeline. */
+  public MediaFiles.Upload uploadProfile(
+      UUID actor,
+      UUID profileUser,
+      Supplier<MultipartFile> request,
+      Runnable recheckLockedEditor,
+      java.util.function.Consumer<UUID> afterPromote) {
+    return process(actor, profileUser, true, request, recheckLockedEditor, id -> {}, afterPromote);
+  }
+
+  private MediaFiles.Upload process(
+      UUID actor,
+      UUID target,
+      boolean profile,
+      Supplier<MultipartFile> request,
+      Runnable recheckLockedEditor,
+      java.util.function.Consumer<UUID> afterReserve,
+      java.util.function.Consumer<UUID> afterPromote) {
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Upload must run outside a transaction");
     if (!scanner.enabled()) throw MediaProblem.unavailable();
     admit(actor);
     UUID id = UUID.randomUUID();
-    files.begin(id);
     boolean reserved = false;
     try {
-      files.requireSpace(files.root(), Math.max(limits.imageBytes(), limits.pdfBytes()));
+      transactions.executeWithoutResult(
+          status -> {
+            recheckLockedEditor.run();
+            files.begin(id);
+          });
+      files.requireSpace(
+          files.root(),
+          profile ? limits.imageBytes() : Math.max(limits.imageBytes(), limits.pdfBytes()));
       MultipartFile part = request.get();
-      if (part.getSize() == 0) throw MediaProblem.invalid();
+      if (part == null || part.getSize() == 0) throw MediaProblem.invalid();
       Path temp = files.temp(id);
       var digest = sha256();
       MediaValidation.Kind kind;
       long total;
       try (var source = part.getInputStream()) {
         byte[] header = source.readNBytes(8);
-        kind = MediaValidation.detect(header, part.getContentType());
+        try {
+          kind = MediaValidation.detect(header, part.getContentType());
+        } catch (MediaProblem problem) {
+          if (profile && problem.code.equals("UNSUPPORTED_MEDIA_TYPE")) throw unsupportedPhoto();
+          throw problem;
+        }
+        if (profile && kind == MediaValidation.Kind.PDF) throw unsupportedPhoto();
         long max = kind == MediaValidation.Kind.PDF ? limits.pdfBytes() : limits.imageBytes();
         if (part.getSize() > max || header.length > max) throw MediaProblem.tooLarge();
         String name = displayName(part.getOriginalFilename(), kind);
         transactions.executeWithoutResult(
             status -> {
               recheckLockedEditor.run();
-              files.reserve(id, actor, letterId, name, kind);
+              if (profile) files.reserveProfile(id, actor, target, name, kind);
+              else files.reserve(id, actor, target, name, kind);
               afterReserve.accept(id);
             });
         reserved = true;
@@ -123,7 +157,12 @@ public class MediaStaging {
       return transactions.execute(
           status -> {
             recheckLockedEditor.run();
-            return files.promote(id, actor, letterId, bytes);
+            var uploaded =
+                profile
+                    ? files.promoteProfile(id, actor, target, bytes)
+                    : files.promote(id, actor, target, bytes);
+            afterPromote.accept(id);
+            return uploaded;
           });
     } catch (IOException e) {
       MediaProblem error = MediaProblem.storageUnavailable();
@@ -148,6 +187,13 @@ public class MediaStaging {
     } catch (RuntimeException failure) {
       original.addSuppressed(failure); // The STAGING reservation still gives cleanup a deadline.
     }
+  }
+
+  private static MediaProblem unsupportedPhoto() {
+    return new MediaProblem(
+        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+        "UNSUPPORTED_MEDIA_TYPE",
+        "Use a JPEG or PNG photograph.");
   }
 
   private synchronized void admit(UUID actor) {

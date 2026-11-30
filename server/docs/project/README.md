@@ -1,8 +1,11 @@
 # Backend engineering
 
-- [Implementation status](IMPLEMENTATION_STATUS.md) tracks each phase, static checks and deferred verification.
-- [Phase 07 verification report](PHASE_07_ACCEPTANCE.md) records results and remaining acceptance work.
 - [Foundation](FOUNDATION.md) covers architecture, schema ownership, locks, authorization, bootstrap and configuration.
+- [Development](DEVELOPMENT.md) covers native startup, protected bootstrap, resumable setup and explicit sample initialization.
 - [Media](MEDIA.md) covers private files, scanner behavior, limits and reconciliation.
 - [Deployment and verification](DEPLOYMENT.md) covers native development, Compose, TLS, backups, health and the CI gate.
+- [Verification](VERIFICATION.md) gives the bounded acceptance commands and test coverage map.
 - [API reference](../api/README.md) covers client auth, administrative setup, Letters and personal work.
+- [Frontend handover](FRONTEND_HANDOVER.md) describes the contracts the client must integrate.
+
+Older phase/status reports in this directory are historical records and are not the current implementation contract.

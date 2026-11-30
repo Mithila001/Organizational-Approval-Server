@@ -14,6 +14,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
+@org.springframework.core.annotation.Order(100)
 public class IdentityBootstrap implements ApplicationRunner {
   private final Environment env;
   private final JdbcTemplate jdbc;

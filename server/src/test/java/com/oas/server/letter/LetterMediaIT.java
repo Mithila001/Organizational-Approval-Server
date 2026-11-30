@@ -664,7 +664,9 @@ class LetterMediaIT {
     var filter =
         new com.oas.server.audit.AuditReader.Filter(
             null, "workflow", workflow, "workflow.terminate", null, null);
-    assertEquals(0, f.tx(() -> f.auditReader.list(admin, 0, filter, 0, 20)).totalItems());
+    assertEquals(
+        0,
+        f.tx(() -> f.auditReader.list(f.protectedSuperUser().id(), 0, filter, 0, 20)).totalItems());
     assertThrows(
         SecurityException.class,
         () -> f.tx(() -> f.auditReader.list(waiting.id(), 0, filter, 0, 20)));
@@ -710,38 +712,25 @@ class LetterMediaIT {
   @Test
   void scopedAuditRequiresEveryAffectedUnitAndFiltersCounts(@TempDir Path root) throws Exception {
     var f = new Fixture(root);
-    Actor administrator = f.superUser();
-    UUID hrUnit =
-        f
-            .jdbc
-            .query(
-                "SELECT id FROM organizational_units WHERE is_hr",
-                (rs, n) -> rs.getObject(1, UUID.class))
-            .stream()
-            .findFirst()
-            .orElseGet(
-                () -> {
-                  UUID id = UUID.randomUUID();
-                  f.jdbc.update(
-                      "INSERT INTO organizational_units(id,name,is_hr) VALUES(?,?,true)",
-                      id,
-                      "HR fixture");
-                  return id;
-                });
+    Actor administrator = f.protectedSuperUser();
     UUID secondUnit = UUID.randomUUID();
     f.jdbc.update(
         "INSERT INTO organizational_units(id,name) VALUES(?,?)", secondUnit, "Other fixture");
-    Actor hr = f.account(hrUnit, f.role);
+    Actor hr = f.account(f.unit, f.role);
+    f.jdbc.update("INSERT INTO user_unit_scopes(user_id,mode) VALUES(?,'OWN_UNIT')", hr.id());
     f.jdbc.update(
-        "INSERT INTO hr_scopes(hr_user_id,scope_kind) VALUES(?,'SELECTED_UNITS')", hr.id());
-    f.jdbc.update("INSERT INTO hr_scope_units(hr_user_id,unit_id) VALUES(?,?)", hr.id(), f.unit);
+        "INSERT INTO user_workflow_scopes(user_id,mode) VALUES(?,'SELECTED_WORKFLOWS')", hr.id());
     f.jdbc.update(
         """
-        INSERT INTO individual_grants(user_id,permission_id)
-        SELECT ?,id FROM permissions WHERE permission_key='audit.read'
+        INSERT INTO user_permission_overrides(user_id,permission_id,effect)
+        SELECT ?,id,'ALLOW' FROM permissions WHERE permission_key='audit.read'
         """,
         hr.id());
     UUID target = UUID.randomUUID();
+    f.jdbc.update(
+        "INSERT INTO workflows(id,name,mode) VALUES(?,'Scoped audit fixture','OPEN')", target);
+    f.jdbc.update(
+        "INSERT INTO user_workflow_scope_items(user_id,workflow_id) VALUES(?,?)", hr.id(), target);
     UUID allowed = UUID.randomUUID(), denied = UUID.randomUUID(), empty = UUID.randomUUID();
     var writer = new AuditWriter(f.jdbc);
     var own = new AuditWriter.Unit(f.unit, "Fixture");
@@ -780,7 +769,7 @@ class LetterMediaIT {
               target,
               null,
               snapshot,
-              "{}",
+              "{\"workflowId\":\"" + UUID.randomUUID() + "\"}",
               List.of());
           return null;
         });
@@ -836,6 +825,7 @@ class LetterMediaIT {
               DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
       Flyway.configure().dataSource(dataSource).load().migrate();
       jdbc = new JdbcTemplate(dataSource);
+      jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
       manager = new DataSourceTransactionManager(dataSource);
       transactions = new TransactionTemplate(manager);
       properties =
@@ -926,6 +916,20 @@ class LetterMediaIT {
           "INSERT INTO roles(id,role_key,display_name) VALUES(?,'SUPER_USER','Super User')",
           suRole);
       return account(unit, suRole);
+    }
+
+    Actor protectedSuperUser() {
+      var existing =
+          jdbc.queryForList("SELECT id FROM users WHERE principal_kind='SUPER_USER'", UUID.class);
+      if (!existing.isEmpty()) return new Actor(existing.getFirst(), 0);
+      UUID id = UUID.randomUUID();
+      jdbc.update(
+          """
+          INSERT INTO users(id,username,display_name,password_hash,account_status,must_change_password,principal_kind)
+          VALUES(?,'protected-fixture','Protected fixture','unused','ACTIVE',false,'SUPER_USER')
+          """,
+          id);
+      return new Actor(id, 0);
     }
 
     UUID workflow(Actor... route) {

@@ -15,7 +15,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class LiveAccountFilter extends OncePerRequestFilter {
-  private record Account(int version, boolean mustChange) {}
+  private record Account(
+      int version, boolean mustChange, boolean protectedPrincipal, String state) {}
 
   private final JdbcTemplate jdbc;
   private final JsonMapper json;
@@ -36,8 +37,13 @@ public class LiveAccountFilter extends OncePerRequestFilter {
         UUID userId = UUID.fromString(jwt.getSubject());
         var rows =
             jdbc.query(
-                "SELECT credential_version,must_change_password FROM live_accounts WHERE id=?",
-                (rs, n) -> new Account(rs.getInt(1), rs.getBoolean(2)),
+                """
+                SELECT a.credential_version,a.must_change_password,u.principal_kind='SUPER_USER',s.setup_state
+                FROM live_accounts a JOIN users u ON u.id=a.id
+                CROSS JOIN organization_settings s WHERE a.id=? AND s.id=1
+                """,
+                (rs, n) ->
+                    new Account(rs.getInt(1), rs.getBoolean(2), rs.getBoolean(3), rs.getString(4)),
                 userId);
         Object claim = jwt.getClaims().get("credential_version");
         if (!(claim instanceof Number version)
@@ -69,7 +75,9 @@ public class LiveAccountFilter extends OncePerRequestFilter {
                   requestId(request)));
           return;
         }
-        if (upgradeUnavailable(path, request.getMethod())) {
+        if (java.util.Set.of("RESETTING", "RESET_FAILED").contains(rows.getFirst().state())
+            && (!rows.getFirst().protectedPrincipal()
+                || !recoveryRoute(path, request.getMethod()))) {
           response.setStatus(503);
           response.setContentType("application/problem+json");
           json.writeValue(
@@ -82,9 +90,9 @@ public class LiveAccountFilter extends OncePerRequestFilter {
                   "status",
                   503,
                   "code",
-                  "BACKEND_UPGRADE_INCOMPLETE",
+                  "MAINTENANCE_MODE",
                   "detail",
-                  "This operation is temporarily unavailable.",
+                  "Organization reset is in progress; only protected recovery operations are available.",
                   "requestId",
                   requestId(request)));
           return;
@@ -97,65 +105,24 @@ public class LiveAccountFilter extends OncePerRequestFilter {
     chain.doFilter(request, response);
   }
 
-  private static boolean upgradeUnavailable(String path, String method) {
-    if (!path.startsWith("/api/v1/")) return false;
-    if (path.startsWith("/api/v1/auth/")
-        || java.util.Set.of(
-                "/api/v1/health",
-                "/api/v1/system/setup",
-                "/api/v1/users",
-                "/api/v1/units",
-                "/api/v1/roles",
-                "/api/v1/roles/choices",
-                "/api/v1/permissions")
-            .contains(path)) return false;
-    if (path.matches("/api/v1/units/[0-9a-fA-F-]{36}")
-        || path.matches("/api/v1/roles/[0-9a-fA-F-]{36}(/permissions|/delegation)?")) return false;
-    if (method.equals("GET") && path.matches("/api/v1/users/[0-9a-fA-F-]{36}")) return false;
-
-    if (graphRoute(path, method)) return false;
-    return !path.matches(
-        "/api/v1/users/[0-9a-fA-F-]{36}/"
-            + "(disable|enable|emergency-suspend|reset-password|change-role|transfer-unit"
-            + "|permission-overrides|delegation|administrative-scope)");
-  }
-
-  private static boolean graphRoute(String path, String method) {
-    String id = "[0-9a-fA-F-]{36}";
-    String workflow = "/api/v1/workflows/" + id;
-    String version = workflow + "/versions/" + id;
-    String letter = "/api/v1/letters/" + id;
+  private static boolean recoveryRoute(String path, String method) {
     return switch (method) {
       case "GET" ->
-          path.matches(workflow + "/(versions|termination-impact)")
-              || path.matches(version + "(/operations|/termination-impact)?")
-              || path.matches("/api/v1/me/workspaces/" + id + "/entries")
-              || path.matches(
-                  letter
-                      + "(/history|/revisions(/"
-                      + id
-                      + "(/attachments/"
-                      + id
-                      + ")?)?|/attachments/"
-                      + id
-                      + "|/uploads/"
-                      + id
-                      + ")?")
-              || path.equals("/api/v1/me/delivery-acknowledgements");
+          java.util.Set.of(
+                  "/api/v1/health",
+                  "/api/v1/auth/csrf",
+                  "/api/v1/auth/me",
+                  "/api/v1/system/factory-reset/status")
+              .contains(path);
       case "POST" ->
-          path.equals("/api/v1/workflows")
-              || path.equals("/api/v1/letters")
-              || path.equals("/api/v1/workflow-staffing/replacements")
-              || path.matches(workflow + "/(versions|validate|suspension|terminate)")
-              || path.matches(version + "/(publish|suspension|retire|terminate)")
-              || path.matches(letter + "/(submit|actions|resubmissions|uploads)")
-              || path.matches("/api/v1/delivery-acknowledgements/" + id + "/complete");
-      case "PUT" ->
-          path.matches(workflow + "/admission")
-              || path.matches(
-                  version + "/(definition|resubmission-admission|checkpoints/" + id + "/staffing)")
-              || path.matches(letter + "/draft");
-      case "DELETE" -> path.matches(letter + "(/uploads/" + id + ")?");
+          java.util.Set.of(
+                  "/api/v1/auth/login",
+                  "/api/v1/auth/refresh",
+                  "/api/v1/auth/logout",
+                  "/api/v1/auth/change-password",
+                  "/api/v1/system/factory-reset/resume-prepare",
+                  "/api/v1/system/factory-reset/resume")
+              .contains(path);
       default -> false;
     };
   }

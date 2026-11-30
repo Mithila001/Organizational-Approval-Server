@@ -17,11 +17,13 @@ import org.springframework.web.bind.annotation.RestController;
 @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 @RestController
 public class SetupController {
+  @io.swagger.v3.oas.annotations.media.Schema(name = "OrganizationSetupUpdate")
   public record Organization(
       @NotNull @PositiveOrZero Long expectedVersion,
       @NotBlank @Size(max = 250) String name,
       @NotNull Boolean demoDesignation) {}
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "OrganizationSetupFinalize")
   public record Finalize(
       @NotNull @PositiveOrZero Long expectedVersion, @Size(max = 1000) String reason) {}
 

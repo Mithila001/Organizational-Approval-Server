@@ -8,6 +8,24 @@ spec.loader.exec_module(routes)
 
 
 class RouteContractTest(unittest.TestCase):
+    def test_named_mapping_and_multiple_lifecycle_paths_are_not_silently_omitted(self):
+        source = '''
+        @RequestMapping(value = "/api/v1")
+        class ExampleController {
+          @PostMapping(value = "/me/profile/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+          void upload() {}
+          @PostMapping({"/fields/{fieldId}/publish", "/fields/{fieldId}/reactivate"})
+          void lifecycle() {}
+          @GetMapping void index() {}
+        }
+        '''
+        self.assertEqual(set(routes.operations_in_java(source)), {
+            ("POST", "/api/v1/me/profile/photo"),
+            ("POST", "/api/v1/fields/{fieldId}/publish"),
+            ("POST", "/api/v1/fields/{fieldId}/reactivate"),
+            ("GET", "/api/v1"),
+        })
+
     def test_missing_bearer_is_rejected(self):
         document = {"paths": {"/api/v1/users": {"get": {"responses": {"200": {}}}}}}
         with self.assertRaisesRegex(SystemExit, "Missing bearer authentication"):

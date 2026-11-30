@@ -64,6 +64,14 @@
     "path": "/api/v1/letters/{letterId}/attachments/{fileId}"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/deliveries"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/deliveries/{deliveryId}"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/letters/{letterId}/draft"
   },
@@ -125,6 +133,26 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/me/profile"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/me/profile"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/me/profile/photo"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/profile/photo"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/me/profile/photo"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/me/runtime-metadata"
   },
   {
@@ -134,6 +162,10 @@
   {
     "method": "GET",
     "path": "/api/v1/me/work-queue/counts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/workspaces"
   },
   {
     "method": "GET",
@@ -170,6 +202,58 @@
   {
     "method": "PUT",
     "path": "/api/v1/roles/{id}/permissions"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/factory-reset"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/factory-reset/prepare"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/factory-reset/resume"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/factory-reset/resume-prepare"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/factory-reset/status"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/overview"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/profile-fields"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/profile-fields"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/profile-fields/{fieldId}"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/system/profile-fields/{fieldId}"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/profile-fields/{fieldId}/publish"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/profile-fields/{fieldId}/reactivate"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/profile-fields/{fieldId}/retire"
   },
   {
     "method": "GET",
@@ -216,6 +300,10 @@
     "path": "/api/v1/users"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/users/profile-fields"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/users/{id}/administrative-scope"
   },
@@ -248,6 +336,26 @@
     "path": "/api/v1/users/{userId}/permission-overrides"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/users/{userId}/profile"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/users/{userId}/profile"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/users/{userId}/profile/photo"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/users/{userId}/profile/photo"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users/{userId}/profile/photo"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/users/{userId}/reset-password"
   },
@@ -258,6 +366,10 @@
   {
     "method": "POST",
     "path": "/api/v1/workflow-staffing/replacements"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows"
   },
   {
     "method": "POST",

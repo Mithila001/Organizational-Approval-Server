@@ -40,6 +40,7 @@ class GraphLetterActionController {
     this.actions = actions;
   }
 
+  @io.swagger.v3.oas.annotations.media.Schema(name = "CreateLetter")
   record Create(
       @NotNull UUID workflowId, @Size(max = 250) String title, @Size(max = 100_000) String body) {}
 

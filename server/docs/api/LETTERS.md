@@ -1,26 +1,62 @@
-﻿# Letters, review and attachments
+# Letters, workspaces and received references
 
-All paths are relative to `/api/v1` and require bearer authentication.
+All routes below are relative to `/api/v1` and require a live ordinary bearer principal. `letter.read` is necessary for Letter content. A notification-only personal acknowledgement can be available with `letter.acknowledge` alone.
 
-| Method and path | Behavior |
+## Personal workspaces
+
+`GET /me/workspaces` accepts `search`, `sort=name|outstanding`, `direction=ASC|DESC`, `page`, and `size`. It returns one row per stable workflow identity across current, draining and retained historical relationships. Workflow management scope alone does not create a personal workspace.
+
+A row contains `id`, `name`, `currentVersionId`, `historyOnly`, `hasDocumentAccess`, `availability`, `outstandingResponsibilities`, `queueUrl`, `lettersUrl`, and `entriesUrl`. Historical readers remain present after staffing ends while their live Letter authority and pinned history grant still apply. `lettersUrl` is absent for a metadata-only workspace. Use `/me/workspaces/{workflowId}/entries` for current eligible submission purposes; it returns `{id,label,available}` entries and requires the creation/submission capabilities.
+
+## Unified work queue
+
+`GET /me/work-queue` requires `workflowId`. Optional filters are `kind=DRAFT|HUMAN_TASK|ACKNOWLEDGEMENT`, `availability`, and `search`. Omit `kind` to obtain the combined collection. Sort keys are `createdAt` (default, descending), `updatedAt`, `title`, and `kind`; standard page/size/direction apply.
+
+Each item is a **responsibility**, with its own `id` and `kind`. Fields include workflow identity/name, pinned `versionId`, `responsibilityLabel`, safe title, timestamps, availability and reason, `allowedActions`, `inherited`, and authorized Letter/revision/delivery IDs. Drafts expose `draftVersion`. The `id` of a human row is the shared `taskId`; the `id` of an acknowledgement row is that recipient's `ackId`. Several rows can refer to the same Letter. A derived human task has `inherited=true`, without granting the source creator access to that child.
+
+Availability codes are `AVAILABLE`, `WORKFLOW_SUSPENDED`, `VERSION_SUSPENDED`, `ADMISSION_CLOSED`, `COVERAGE_UNAVAILABLE`, `CAPABILITY_UNAVAILABLE`, `SOURCE_UNAVAILABLE`, and `WORKFLOW_TERMINATED`. An unavailable retained draft or task remains visible while its relationship is authorized. Draft save/delete actions may remain possible even when submission is blocked. Acknowledging an already delivered personal obligation is independent of workflow execution suspension.
+
+A metadata-only acknowledgement omits `letterId`, `title`, `deliveryId`, `visibleRevisionId`, and `detailUrl`; the label/workflow and acknowledgement ID are sufficient to complete it. Informational receipts are not queue tasks. Notification read status does not complete an acknowledgement.
+
+`GET /me/work-queue/counts` requires `workflowId` and accepts the same `kind`, `availability`, and `search` filters. It returns `{total,drafts,humanTasks,acknowledgements}` over exactly the same authorized population. Do not sum counts from independently paged branches or collapse responsibilities by Letter ID.
+
+## Authorized Letter collection and history
+
+`GET /letters` requires `workflowId`. Filters are `relationship=created|reviewed|received`, `state=DRAFT|ACTIVE|APPROVED|REJECTED|NEUTRAL|TERMINATED`, `from` (inclusive creation timestamp), `to` (exclusive creation timestamp), and `search`. Sort keys are `createdAt` (default descending), `updatedAt`, `title`, and `state`; standard page/size/direction apply.
+
+Each row contains its stable `id`, workflow identity/name, authorized title and state, creation/update timestamps, `visibleRevisionId`, optional `draftVersion`, applicable relationships, `detailUrl`, and an own-receipt `deliveriesUrl` when relevant. `created` means an actual human-created draft or resubmission. A copied `author_user_id` on a system-derived Letter does not create that relationship.
+
+The visible revision is selected **before search, sort, state filtering, and counts**. An actor with only a fixed receipt cannot discover a later private title by searching it. A limited prior participant can read received/committed revisions; full committed history requires the version's historical policy and a qualifying relationship. There is no automatic parent/child/family visibility. Temporary suspension does not revoke authorized history, while account/read-authority loss does.
+
+`GET /letters/{letterId}` returns visible content and allowed actions. `/revisions` returns bounded authorized revision summaries; `/revisions/{revisionId}` returns immutable content and attachment metadata. `/history` returns a paged collection using `page`, `size`, `search` over event type, and `direction`. Events include permitted decisions with continuing checkpoint IDs, terminal outcome, and the caller's delivery/acknowledgement events. Hidden decisions, arbitrary audit JSON and another recipient's acknowledgement details are not exposed.
+
+## Delivery context
+
+`GET /letters/{letterId}/deliveries` lists the caller's authorized received references with standard pagination, `search` over responsibility label, and `sort=deliveredAt|label`. Each receipt preserves `deliveredRevisionId`, `deliveredState`, `deliveredAt`, reference/acknowledgement modes, version, own acknowledgement state, and current allowed `visibleRevisionId`/`visibleState`.
+
+`GET /letters/{letterId}/deliveries/{deliveryId}` returns `{delivery,content}`. `content` has the immutable revision-detail shape. **SNAPSHOT always opens the delivered revision**, even when another relationship separately permits a newer revision. LIVE follows the current committed revision of the same Letter while preserving original delivered metadata. Use the returned revision ID for attachments. A generic `/letters/{id}` link may intentionally show a newer independently authorized revision; it is not interchangeable with a fixed receipt link.
+
+## Commands and concurrency
+
+| Method and path | Request/behavior |
 |---|---|
-| POST `/letters` | Create a draft with a fixed `workflowId`, optional `title` and `body`. |
-| PUT `/letters/{letterId}/draft` | Save the creator's draft with `expectedVersion`, content and ordered `attachmentIds`. |
-| DELETE `/letters/{letterId}?expectedVersion=...` | Delete the creator's unsubmitted draft. Requires `letter.delete_draft`. |
-| GET `/me/workspaces/{workflowId}/entries` | List eligible Entry purposes and their availability. |
-| POST `/letters/{letterId}/submit` | Supply `expectedVersion` and, when necessary, an `entryId`. |
-| POST `/letters/{letterId}/actions` | Supply `taskId`, `expectedRevisionId`, an action, an optional complete content snapshot and a policy-controlled reason. |
-| POST `/letters/{letterId}/resubmissions` | Create a new draft from an authorized finalized Letter and `sourceRevisionId`. |
-| GET `/letters/{letterId}`, `/revisions`, `/revisions/{revisionId}`, `/history` | Read the visible revision and authorized history. |
-| POST `/letters/{letterId}/uploads` | Stage a scanned file. Active editing requires `taskId` and `expectedRevisionId` query parameters. |
-| GET or DELETE `/letters/{letterId}/uploads/{fileId}` | Preview or cancel the creator's or task editor's staged file, using the same task context. |
-| GET `/letters/{letterId}/attachments/{fileId}` | Download an attachment of the visible revision. |
-| GET `/letters/{letterId}/revisions/{revisionId}/attachments/{fileId}` | Download an attachment from an authorized revision. |
-| GET `/me/delivery-acknowledgements` | List the caller's personal delivery acknowledgements. |
-| POST `/delivery-acknowledgements/{ackId}/complete` | Complete the caller's personal acknowledgement. |
+| `POST /letters` | `{workflowId,title?,body?}`; creates an owned draft with a fixed workflow identity. |
+| `PUT /letters/{letterId}/draft` | `{expectedVersion,title,body,attachmentIds}`; saves a complete draft snapshot. |
+| `DELETE /letters/{letterId}?expectedVersion=...` | Deletes an owned unsubmitted draft; requires `letter.delete_draft`. |
+| `POST /letters/{letterId}/submit` | `{expectedVersion,entryId?,reason?}`; supply an Entry when several purposes are eligible. |
+| `POST /letters/{letterId}/actions` | `{taskId,expectedRevisionId,action,content?,reason?}`; action is `SUBMIT`, `VERIFY`, `APPROVE`, or `REJECT` as allowed at that task. Optional `content` is a complete `{title,body,attachmentIds}` snapshot. |
+| `POST /letters/{letterId}/resubmissions` | `{sourceRevisionId}`; creates a new draft from an authorized finalized Letter according to its current/source version policy. |
+| `POST /delivery-acknowledgements/{ackId}/complete` | Optional `{reason}`; completes only the caller's personal obligation. |
+| `GET /me/delivery-acknowledgements` | Bounded own acknowledgement array; `completed=false|true`, `page`, `size`. |
 
-Submission pins a published workflow version. Each action applies all matching edges, with the explicitly selected continuing edge retaining the original Letter. Additional human destinations create independent derived Letters in the same execution group. A continuing END finalizes an approval or rejection, while Submit and Verify produce neutral completion. Delivery work is durable and does not delay Letter finality.
+Submission pins a published version. Each action applies all matching edges; the continuing edge retains the original Letter and additional human destinations create independent derived Letters. A continuing End records approval/rejection, or neutral completion for Submit/Verify. Durable delivery processing can finish after the Letter outcome is committed. A later LIVE revision does not regenerate an already completed personal acknowledgement.
 
-A creator can read their own human-created Letter. Reviewers see their current responsibility and history allowed by the pinned policy. Former participants see the revisions received and committed in their tasks, or the full committed history when that policy is configured. Snapshot deliveries show their delivered revision and status. Live deliveries follow the current committed revision of the same Letter. Notification-only deliveries do not grant content access.
+Read `/me/runtime-metadata` for the current reason mode. `OFF` rejects nonblank text; `OPTIONAL` accepts absent text; `REQUIRED` needs a nonblank reason. Send no invented reason and do not automatically replay a rejected stale action. Refresh the task/revision and ask the user to confirm intent.
 
-A reviewer may change content only during an editable task action. Upload reservations are tied to the task and expected revision. Staged content becomes visible when its action commits. A disabled or unavailable scanner returns `503 SCANNER_UNAVAILABLE`.
+## Private attachments
+
+Upload exactly one multipart part named `file` to `POST /letters/{letterId}/uploads`. Review editing supplies `taskId` and `expectedRevisionId` query parameters. `GET` or `DELETE /letters/{letterId}/uploads/{fileId}` previews/cancels an owned staged upload with the same context. Reservations become visible only when the draft/action snapshot commits.
+
+Download committed media through `/letters/{letterId}/attachments/{fileId}` or `/letters/{letterId}/revisions/{revisionId}/attachments/{fileId}` with bearer authentication. Authorization checks the Letter, exact revision and file association. Possessing a storage UUID does not grant access. For receipt navigation, prefer the receipt's exact visible revision path. Profile photographs have separate ownership and cannot reuse Letter media as a shortcut.
+
+Responses use private/no-store caching and nosniff headers. Supported Letter formats, scan policy, byte limits and retention are documented in [Media](../project/MEDIA.md). Scanner-enabled upload failure returns `503 SCANNER_UNAVAILABLE`; invalid files and limits have structured errors.

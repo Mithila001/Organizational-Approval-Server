@@ -1,9 +1,12 @@
 package com.oas.server.letter;
 
+import com.oas.server.common.ListQuery;
 import com.oas.server.common.PageParameters;
+import com.oas.server.common.PageResult;
 import com.oas.server.media.MediaFiles;
 import com.oas.server.media.MediaProblem;
 import com.oas.server.orchestration.LetterUploads;
+import com.oas.server.workspace.WorkspaceReader;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +18,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.net.URI;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ContentDisposition;
@@ -43,24 +47,45 @@ class LetterController {
 
   private final LetterService letters;
   private final LetterUploads uploads;
+  private final WorkspaceReader reader;
 
-  LetterController(LetterService letters, LetterUploads uploads) {
+  LetterController(LetterService letters, LetterUploads uploads, WorkspaceReader reader) {
     this.letters = letters;
     this.uploads = uploads;
+    this.reader = reader;
   }
 
   @Operation(summary = "List authorized Letters")
   @GetMapping
-  LetterService.Page list(
+  PageResult<WorkspaceReader.Letter> list(
       @AuthenticationPrincipal Jwt jwt,
-      @RequestParam(defaultValue = "accessible") LetterService.View view,
-      @RequestParam(required = false) LetterService.State state,
+      @RequestParam UUID workflowId,
+      @RequestParam(required = false) WorkspaceReader.Relationship relationship,
+      @RequestParam(required = false) WorkspaceReader.State state,
+      @RequestParam(required = false)
+          @org.springframework.format.annotation.DateTimeFormat(
+              iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
+          Instant from,
+      @RequestParam(required = false)
+          @org.springframework.format.annotation.DateTimeFormat(
+              iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
+          Instant to,
       @io.swagger.v3.oas.annotations.Parameter(schema = @Schema(maxLength = 250))
           @RequestParam(required = false)
           String search,
+      @RequestParam(defaultValue = "createdAt") String sort,
+      @RequestParam(defaultValue = "DESC") ListQuery.Direction direction,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "" + PageParameters.DEFAULT_SIZE) int size) {
-    return letters.list(actor(jwt), view, state, search, page, size);
+    return reader.letters(
+        actor(jwt),
+        workflowId,
+        relationship,
+        state,
+        from,
+        to,
+        new ListQuery(page, size, search, direction),
+        sort);
   }
 
   @Operation(summary = "Read a Letter and its current saved content")
@@ -215,10 +240,40 @@ class LetterController {
 
   @Operation(summary = "Read resolved route, decisions, outcome and acknowledgement history")
   @GetMapping("/{letterId}/history")
-  List<LetterService.GraphEvent> history(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID letterId) {
+  PageResult<WorkspaceReader.HistoryEvent> history(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID letterId,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "DESC") ListQuery.Direction direction,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size) {
     requireGraphLetter(letterId);
-    return letters.graphHistory(actor(jwt), letterId);
+    return reader.history(actor(jwt), letterId, new ListQuery(page, size, search, direction));
+  }
+
+  @Operation(summary = "List own received references, preserving original revision and status")
+  @GetMapping("/{letterId}/deliveries")
+  PageResult<WorkspaceReader.Receipt> deliveries(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID letterId,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "deliveredAt") String sort,
+      @RequestParam(defaultValue = "DESC") ListQuery.Direction direction,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size) {
+    requireGraphLetter(letterId);
+    return reader.deliveries(
+        actor(jwt), letterId, new ListQuery(page, size, search, direction), sort);
+  }
+
+  @Operation(summary = "Read an exact received reference; snapshots never follow later revisions")
+  @GetMapping("/{letterId}/deliveries/{deliveryId}")
+  WorkspaceReader.DeliveryDetail delivery(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID letterId,
+      @PathVariable UUID deliveryId) {
+    requireGraphLetter(letterId);
+    return reader.delivery(actor(jwt), letterId, deliveryId);
   }
 
   private static MultipartFile oneFile(MultipartHttpServletRequest request) {

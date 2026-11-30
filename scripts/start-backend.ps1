@@ -1,4 +1,4 @@
-param([switch]$Seed)
+param([switch]$Seed, [switch]$Initialize)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -12,7 +12,7 @@ try {
     }
     & docker compose up -d --no-recreate --wait --wait-timeout 90 --pull never postgres
     if ($LASTEXITCODE) { throw 'Start Docker Desktop, check port 5433, and run scripts/setup.ps1 if PostgreSQL is missing.' }
-    & "$root/server/scripts/dev.ps1" -Seed:$Seed
+    & "$root/server/scripts/dev.ps1" -Seed:$Seed -Initialize:$Initialize
 } finally {
     $env:SPRING_DATASOURCE_PASSWORD = $previousPassword
     Pop-Location

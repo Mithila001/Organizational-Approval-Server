@@ -11,7 +11,10 @@ class GraphLetterRoutesTest {
   @Test
   void graphAndReadControllersRegisterWithoutConflictingRoutes() {
     MockMvcBuilders.standaloneSetup(
-            new LetterController(mock(LetterService.class), mock(LetterUploads.class)),
+            new LetterController(
+                mock(LetterService.class),
+                mock(LetterUploads.class),
+                mock(com.oas.server.workspace.WorkspaceReader.class)),
             new GraphLetterActionController(mock(GraphLetterActions.class)))
         .build();
   }

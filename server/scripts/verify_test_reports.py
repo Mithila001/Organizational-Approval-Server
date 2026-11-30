@@ -43,15 +43,19 @@ def main():
     if args.all:
         if args.expect_unit is not None or args.expect_it is not None:
             parser.error("--all cannot be combined with expected classes")
-    elif not args.expect_unit or not args.expect_it:
-        parser.error("provide --all or both expected class lists")
+    elif not args.expect_unit and not args.expect_it:
+        parser.error("provide --all or at least one expected class list")
 
     try:
         for directory, selection in (
             ("surefire-reports", args.expect_unit),
             ("failsafe-reports", args.expect_it),
         ):
-            expected = None if args.all else {name.strip() for name in selection.split(",")}
+            if not args.all and selection is None:
+                continue
+            expected = None if args.all else {name.strip() for name in selection.split(",") if name.strip()}
+            if expected == set():
+                raise ValueError("An expected class list must not be empty")
             count, tests = verify(args.reports_root / directory, expected, args.since)
             print(f"{directory}: {count} classes, {tests} tests passed")
     except (ValueError, KeyError, OSError, ElementTree.ParseError) as error:
