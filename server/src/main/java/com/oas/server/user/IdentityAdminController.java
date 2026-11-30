@@ -1,35 +1,59 @@
 package com.oas.server.user;
 
+import com.oas.server.common.ListQuery;
+import com.oas.server.common.PageResult;
+import com.oas.server.security.AdministrativeScope;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1")
 public class IdentityAdminController {
   public record NewUnit(@NotBlank @Size(max = 250) String name) {}
 
-  public record UnitUpdate(@Size(max = 250) String name, Boolean active) {}
+  public record UnitUpdate(
+      @NotNull @PositiveOrZero Long expectedVersion,
+      @Size(min = 1, max = 250) String name,
+      Boolean active) {}
 
   public record NewRole(
       @NotBlank @Size(max = 100) String key, @NotBlank @Size(max = 250) String displayName) {}
 
-  public record RoleUpdate(@Size(max = 250) String displayName, Boolean active) {}
+  public record RoleUpdate(
+      @NotNull @PositiveOrZero Long expectedVersion,
+      @Size(min = 1, max = 250) String displayName,
+      Boolean active,
+      @Size(max = 1000) String reason) {}
+
+  public record Permissions(
+      @NotNull @PositiveOrZero Long expectedVersion,
+      @NotNull Set<@NotBlank String> permissionKeys,
+      @Size(max = 1000) String reason) {}
+
+  public record Delegation(
+      @NotNull @PositiveOrZero Long expectedVersion,
+      @NotNull @Size(max = 1000) List<IdentityConfigurationService.@NotNull TargetRule> targets,
+      @NotNull @Size(max = 100)
+          List<IdentityConfigurationService.@NotNull PermissionRule> permissions,
+      @Size(max = 1000) String reason) {}
+
+  public record Scope(
+      @NotNull @PositiveOrZero Long expectedVersion,
+      @NotNull AdministrativeScope.UnitMode unitMode,
+      @NotNull @Size(max = 1000) Set<@NotNull UUID> unitIds,
+      @NotNull AdministrativeScope.WorkflowMode workflowMode,
+      @NotNull @Size(max = 1000) Set<@NotNull UUID> workflowIds,
+      @Size(max = 1000) String reason) {}
 
   public record NewUser(
       @NotBlank @Size(max = 128) String username,
@@ -38,323 +62,147 @@ public class IdentityAdminController {
       @NotNull UUID roleId,
       @NotBlank @Size(min = 12, max = 128) String temporaryPassword) {}
 
-  public record UserUpdate(
-      @NotBlank @Size(max = 250) String displayName,
-      @NotNull @PositiveOrZero Long expectedVersion) {}
+  private final IdentityConfigurationService configuration;
 
-  public record ChangeRole(
-      @NotNull UUID roleId,
-      @NotNull @PositiveOrZero Long expectedVersion,
-      @NotBlank @Size(max = 1000) String reason) {}
-
-  public record Transfer(
-      @NotNull UUID unitId,
-      @NotNull @PositiveOrZero Long expectedVersion,
-      @NotBlank @Size(max = 1000) String reason) {}
-
-  public record StatusChange(
-      @NotNull @PositiveOrZero Long expectedVersion, @NotBlank @Size(max = 1000) String reason) {}
-
-  public record PermissionSet(@NotNull @Size(max = 14) List<UUID> permissionIds) {}
-
-  public record ScopeUpdate(@NotBlank String kind, @NotNull @Size(max = 1000) List<UUID> unitIds) {}
-
-  public record Toggle(@jakarta.validation.constraints.NotNull Boolean enabled) {}
-
-  record PermissionSummary(UUID id, String key, boolean individualGrantable) {}
-
-  record HrScopeView(String kind, List<UUID> unitIds) {}
-
-  public record PasswordReset(
-      @NotBlank @Size(min = 12, max = 128) String temporaryPassword,
-      @NotBlank @Size(max = 1000) String reason) {}
-
-  private final IdentityAdminService service;
-
-  public IdentityAdminController(IdentityAdminService service) {
-    this.service = service;
+  public IdentityAdminController(IdentityConfigurationService configuration) {
+    this.configuration = configuration;
   }
 
   @GetMapping("/units")
-  IdentityAdminService.Page<IdentityAdminService.Unit> units(
-      @AuthenticationPrincipal Jwt jwt,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
-    validatePage(page, size);
-    return service.units(actor(jwt), page, size);
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "201",
-      description = "Created")
-  @PostMapping("/units")
-  org.springframework.http.ResponseEntity<IdentityAdminService.Unit> createUnit(
-      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NewUnit body) {
-    var unit = service.createUnit(actor(jwt), body.name());
-    return org.springframework.http.ResponseEntity.created(
-            java.net.URI.create("/api/v1/units/" + unit.id()))
-        .body(unit);
-  }
-
-  @PatchMapping("/units/{unitId}")
-  IdentityAdminService.Unit updateUnit(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID unitId,
-      @Valid @RequestBody UnitUpdate body) {
-    return service.updateUnit(actor(jwt), unitId, body.name(), body.active());
-  }
-
-  @GetMapping("/roles")
-  IdentityAdminService.Page<IdentityAdminService.Role> roles(
-      @AuthenticationPrincipal Jwt jwt,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
-    validatePage(page, size);
-    return service.roles(actor(jwt), page, size);
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "201",
-      description = "Created")
-  @PostMapping("/roles")
-  org.springframework.http.ResponseEntity<IdentityAdminService.Role> createRole(
-      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NewRole body) {
-    var role = service.createRole(actor(jwt), body.key(), body.displayName());
-    return org.springframework.http.ResponseEntity.created(
-            java.net.URI.create("/api/v1/roles/" + role.id()))
-        .body(role);
-  }
-
-  @PatchMapping("/roles/{roleId}")
-  IdentityAdminService.Role updateRole(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID roleId,
-      @Valid @RequestBody RoleUpdate body) {
-    return service.updateRole(actor(jwt), roleId, body.displayName(), body.active());
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "200",
-      description = "Permission catalogue",
-      content =
-          @io.swagger.v3.oas.annotations.media.Content(
-              mediaType = "application/json",
-              array =
-                  @io.swagger.v3.oas.annotations.media.ArraySchema(
-                      schema =
-                          @io.swagger.v3.oas.annotations.media.Schema(
-                              implementation = PermissionSummary.class))))
-  @GetMapping("/permissions")
-  List<java.util.Map<String, Object>> permissions(@AuthenticationPrincipal Jwt jwt) {
-    return service.permissions(actor(jwt));
-  }
-
-  @GetMapping("/roles/{roleId}/permissions")
-  List<UUID> rolePermissions(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roleId) {
-    return service.rolePermissions(actor(jwt), roleId);
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
-  @org.springframework.web.bind.annotation.PutMapping("/roles/{roleId}/permissions")
-  org.springframework.http.ResponseEntity<Void> setRolePermissions(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID roleId,
-      @Valid @RequestBody PermissionSet body) {
-    service.setRolePermissions(actor(jwt), roleId, body.permissionIds());
-    return org.springframework.http.ResponseEntity.noContent().build();
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
-  @org.springframework.web.bind.annotation.PutMapping("/roles/{roleId}/historical-reading")
-  org.springframework.http.ResponseEntity<Void> setRoleHistoricalReading(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID roleId,
-      @Valid @RequestBody Toggle body) {
-    service.setRoleHistoricalReading(actor(jwt), roleId, body.enabled());
-    return org.springframework.http.ResponseEntity.noContent().build();
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
-  @org.springframework.web.bind.annotation.PutMapping("/users/{userId}/historical-reading")
-  org.springframework.http.ResponseEntity<Void> setUserHistoricalReading(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID userId,
-      @Valid @RequestBody Toggle body) {
-    service.setUserHistoricalReading(actor(jwt), userId, body.enabled());
-    return org.springframework.http.ResponseEntity.noContent().build();
-  }
-
-  @GetMapping("/users/{userId}/individual-permissions")
-  List<UUID> individualPermissions(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID userId) {
-    return service.individualPermissions(actor(jwt), userId);
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
-  @org.springframework.web.bind.annotation.PutMapping("/users/{userId}/individual-permissions")
-  org.springframework.http.ResponseEntity<Void> setIndividualPermissions(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID userId,
-      @Valid @RequestBody PermissionSet body) {
-    service.setIndividualPermissions(actor(jwt), userId, body.permissionIds());
-    return org.springframework.http.ResponseEntity.noContent().build();
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "200",
-      description = "HR scope",
-      content =
-          @io.swagger.v3.oas.annotations.media.Content(
-              mediaType = "application/json",
-              schema =
-                  @io.swagger.v3.oas.annotations.media.Schema(implementation = HrScopeView.class)))
-  @GetMapping("/users/{userId}/hr-scope")
-  java.util.Map<String, Object> hrScope(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID userId) {
-    return service.hrScope(actor(jwt), userId);
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
-  @org.springframework.web.bind.annotation.PutMapping("/users/{userId}/hr-scope")
-  org.springframework.http.ResponseEntity<Void> setHrScope(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID userId,
-      @Valid @RequestBody ScopeUpdate body) {
-    service.setHrScope(actor(jwt), userId, body.kind(), body.unitIds());
-    return org.springframework.http.ResponseEntity.noContent().build();
-  }
-
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
-  @org.springframework.web.bind.annotation.DeleteMapping("/users/{userId}/hr-scope")
-  org.springframework.http.ResponseEntity<Void> deleteHrScope(
-      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID userId) {
-    service.deleteHrScope(actor(jwt), userId);
-    return org.springframework.http.ResponseEntity.noContent().build();
-  }
-
-  @GetMapping("/users")
-  IdentityAdminService.Page<IdentityAdminService.User> users(
+  PageResult<IdentityConfigurationService.Unit> units(
       @AuthenticationPrincipal Jwt jwt,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size,
-      @RequestParam(required = false) UUID unitId,
-      @RequestParam(required = false) UUID roleId,
-      @io.swagger.v3.oas.annotations.Parameter(
-              schema =
-                  @io.swagger.v3.oas.annotations.media.Schema(
-                      allowableValues = {"ACTIVE", "DISABLED"}))
-          @RequestParam(required = false)
-          String status,
-      @RequestParam(required = false) @Size(max = 128) String search) {
-    validatePage(page, size);
-    if (status != null && !status.equals("ACTIVE") && !status.equals("DISABLED"))
-      throw new IllegalArgumentException("Invalid account status");
-    return service.users(actor(jwt), page, size, unitId, roleId, status, search);
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "name") String sort,
+      @RequestParam(defaultValue = "ASC") ListQuery.Direction direction,
+      @RequestParam(required = false) IdentityConfigurationService.Slot operation) {
+    return configuration.units(
+        actor(jwt), new ListQuery(page, size, search, direction), sort, operation);
   }
 
-  @GetMapping("/users/{userId}")
-  IdentityAdminService.User user(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID userId) {
-    return service.byId(actor(jwt), userId);
+  @PostMapping("/units")
+  @ResponseStatus(HttpStatus.CREATED)
+  IdentityConfigurationService.Unit createUnit(
+      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NewUnit body) {
+    return configuration.createUnit(actor(jwt), body.name());
   }
 
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "201",
-      description = "Created")
-  @PostMapping("/users")
-  org.springframework.http.ResponseEntity<IdentityAdminService.User> createUser(
-      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NewUser body) {
-    var user =
-        service.createUser(
-            actor(jwt),
-            body.username(),
-            body.displayName(),
-            body.unitId(),
-            body.roleId(),
-            body.temporaryPassword());
-    return org.springframework.http.ResponseEntity.created(
-            java.net.URI.create("/api/v1/users/" + user.id()))
-        .body(user);
-  }
-
-  @PatchMapping("/users/{userId}")
-  IdentityAdminService.User updateUser(
+  @PatchMapping("/units/{id}")
+  IdentityConfigurationService.Unit updateUnit(
       @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID userId,
-      @Valid @RequestBody UserUpdate body) {
-    return service.updateUser(actor(jwt), userId, body.displayName(), body.expectedVersion());
+      @PathVariable UUID id,
+      @Valid @RequestBody UnitUpdate body) {
+    return configuration.updateUnit(
+        actor(jwt), id, body.expectedVersion(), body.name(), body.active());
   }
 
-  @PostMapping("/users/{userId}/change-role")
-  IdentityAdminService.User changeRole(
+  @GetMapping("/roles")
+  PageResult<IdentityConfigurationService.Role> roles(
       @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID userId,
-      @Valid @RequestBody ChangeRole body) {
-    return service.changeRole(
-        actor(jwt), userId, body.roleId(), body.expectedVersion(), body.reason());
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "displayName") String sort,
+      @RequestParam(defaultValue = "ASC") ListQuery.Direction direction) {
+    return configuration.roles(actor(jwt), new ListQuery(page, size, search, direction), sort);
   }
 
-  @PostMapping("/users/{userId}/transfer-unit")
-  IdentityAdminService.User transfer(
+  @GetMapping("/roles/choices")
+  PageResult<IdentityConfigurationService.RoleChoice> choices(
       @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID userId,
-      @Valid @RequestBody Transfer body) {
-    return service.transfer(
-        actor(jwt), userId, body.unitId(), body.expectedVersion(), body.reason());
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "displayName") String sort,
+      @RequestParam(defaultValue = "ASC") ListQuery.Direction direction,
+      @RequestParam IdentityConfigurationService.Slot operation) {
+    return configuration.choices(
+        actor(jwt), new ListQuery(page, size, search, direction), sort, operation);
   }
 
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
-  @PostMapping("/users/{userId}/disable")
-  org.springframework.http.ResponseEntity<Void> disable(
-      @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID userId,
-      @Valid @RequestBody StatusChange body) {
-    service.setEnabled(actor(jwt), userId, body.expectedVersion(), false, body.reason());
-    return org.springframework.http.ResponseEntity.noContent().build();
+  @PostMapping("/roles")
+  @ResponseStatus(HttpStatus.CREATED)
+  IdentityConfigurationService.Role createRole(
+      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NewRole body) {
+    return configuration.createRole(actor(jwt), body.key(), body.displayName());
   }
 
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
-  @PostMapping("/users/{userId}/enable")
-  org.springframework.http.ResponseEntity<Void> enable(
+  @PatchMapping("/roles/{id}")
+  IdentityConfigurationService.Role updateRole(
       @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID userId,
-      @Valid @RequestBody StatusChange body) {
-    service.setEnabled(actor(jwt), userId, body.expectedVersion(), true, body.reason());
-    return org.springframework.http.ResponseEntity.noContent().build();
+      @PathVariable UUID id,
+      @Valid @RequestBody RoleUpdate body) {
+    return configuration.updateRole(
+        actor(jwt), id, body.expectedVersion(), body.displayName(), body.active(), body.reason());
   }
 
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
-  @PostMapping("/users/{userId}/reset-password")
-  org.springframework.http.ResponseEntity<Void> resetPassword(
+  @GetMapping("/permissions")
+  List<IdentityConfigurationService.Permission> permissions(@AuthenticationPrincipal Jwt jwt) {
+    return configuration.permissions(actor(jwt));
+  }
+
+  @GetMapping("/roles/{id}/permissions")
+  List<String> rolePermissions(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+    return configuration.rolePermissions(actor(jwt), id);
+  }
+
+  @PutMapping("/roles/{id}/permissions")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void rolePermissions(
       @AuthenticationPrincipal Jwt jwt,
-      @PathVariable UUID userId,
-      @Valid @RequestBody PasswordReset body) {
-    service.resetPassword(actor(jwt), userId, body.temporaryPassword(), body.reason());
-    return org.springframework.http.ResponseEntity.noContent().build();
+      @PathVariable UUID id,
+      @Valid @RequestBody Permissions body) {
+    configuration.changeRolePermissions(
+        actor(jwt), id, body.expectedVersion(), body.permissionKeys(), body.reason());
+  }
+
+  @PutMapping("/roles/{id}/delegation")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void roleDelegation(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID id,
+      @Valid @RequestBody Delegation body) {
+    configuration.delegation(
+        actor(jwt),
+        id,
+        false,
+        body.expectedVersion(),
+        body.targets(),
+        body.permissions(),
+        body.reason());
+  }
+
+  @PutMapping("/users/{id}/delegation")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void userDelegation(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID id,
+      @Valid @RequestBody Delegation body) {
+    configuration.delegation(
+        actor(jwt),
+        id,
+        true,
+        body.expectedVersion(),
+        body.targets(),
+        body.permissions(),
+        body.reason());
+  }
+
+  @PutMapping("/users/{id}/administrative-scope")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void scope(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Scope body) {
+    configuration.scope(
+        actor(jwt),
+        id,
+        body.expectedVersion(),
+        new AdministrativeScope(
+            body.unitMode(), body.unitIds(), body.workflowMode(), body.workflowIds()),
+        body.reason());
   }
 
   private static UUID actor(Jwt jwt) {
     return UUID.fromString(jwt.getSubject());
-  }
-
-  private static void validatePage(int page, int size) {
-    if (page < 0 || size < 1 || size > 100)
-      throw new IllegalArgumentException("Invalid page or size");
   }
 }

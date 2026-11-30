@@ -36,7 +36,7 @@ public class LiveAccountFilter extends OncePerRequestFilter {
         UUID userId = UUID.fromString(jwt.getSubject());
         var rows =
             jdbc.query(
-                "SELECT credential_version,must_change_password FROM users WHERE id=? AND account_status='ACTIVE'",
+                "SELECT credential_version,must_change_password FROM live_accounts WHERE id=?",
                 (rs, n) -> new Account(rs.getInt(1), rs.getBoolean(2)),
                 userId);
         Object claim = jwt.getClaims().get("credential_version");
@@ -46,7 +46,7 @@ public class LiveAccountFilter extends OncePerRequestFilter {
           unauthorized(request, response);
           return;
         }
-        String path = request.getRequestURI();
+        String path = request.getRequestURI().substring(request.getContextPath().length());
         if (rows.getFirst().mustChange()
             && !path.equals("/api/v1/auth/change-password")
             && !path.equals("/api/v1/auth/me")) {
@@ -69,12 +69,53 @@ public class LiveAccountFilter extends OncePerRequestFilter {
                   requestId(request)));
           return;
         }
+        if (upgradeUnavailable(path, request.getMethod())) {
+          response.setStatus(503);
+          response.setContentType("application/problem+json");
+          json.writeValue(
+              response.getOutputStream(),
+              java.util.Map.of(
+                  "type",
+                  "about:blank",
+                  "title",
+                  "Service Unavailable",
+                  "status",
+                  503,
+                  "code",
+                  "BACKEND_UPGRADE_INCOMPLETE",
+                  "detail",
+                  "This operation is temporarily unavailable.",
+                  "requestId",
+                  requestId(request)));
+          return;
+        }
       } catch (RuntimeException ex) {
         unauthorized(request, response);
         return;
       }
     }
     chain.doFilter(request, response);
+  }
+
+  private static boolean upgradeUnavailable(String path, String method) {
+    if (!path.startsWith("/api/v1/")) return false;
+    if (path.startsWith("/api/v1/auth/")
+        || java.util.Set.of(
+                "/api/v1/health",
+                "/api/v1/system/setup",
+                "/api/v1/users",
+                "/api/v1/units",
+                "/api/v1/roles",
+                "/api/v1/roles/choices",
+                "/api/v1/permissions")
+            .contains(path)) return false;
+    if (path.matches("/api/v1/units/[0-9a-fA-F-]{36}")
+        || path.matches("/api/v1/roles/[0-9a-fA-F-]{36}(/permissions|/delegation)?")) return false;
+    if (method.equals("GET") && path.matches("/api/v1/users/[0-9a-fA-F-]{36}")) return false;
+    return !path.matches(
+        "/api/v1/users/[0-9a-fA-F-]{36}/"
+            + "(disable|enable|emergency-suspend|reset-password|change-role|transfer-unit"
+            + "|permission-overrides|delegation|administrative-scope)");
   }
 
   private void unauthorized(HttpServletRequest request, HttpServletResponse response)

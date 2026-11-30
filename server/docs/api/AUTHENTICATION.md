@@ -15,7 +15,7 @@ Configure `OAS_ALLOWED_ORIGINS` as a comma-separated list of exact origins, incl
 
 ## First account bootstrap
 
-Bootstrap is an explicit one-time operator action, never an HTTP endpoint. Set `OAS_BOOTSTRAP_ENABLED=true`, `OAS_BOOTSTRAP_USERNAME`, `OAS_BOOTSTRAP_DISPLAY_NAME`, and a unique `OAS_BOOTSTRAP_PASSWORD` of 12–128 characters. Optional `OAS_BOOTSTRAP_HR_UNIT` and `OAS_BOOTSTRAP_SU_UNIT` set initial unit labels. Start the server once against the intended initialized database, then turn bootstrap off and remove the password from the process environment. It takes the exclusive authorization guard, refuses if any user exists, creates one HR unit, an ordinary Super User unit, the protected `SUPER_USER` role, and one forced-change Super User account. It never resets credentials on restart. No role grants or default credentials are seeded.
+Bootstrap is an explicit operator action. Set `OAS_BOOTSTRAP_ENABLED=true`, `OAS_BOOTSTRAP_USERNAME`, `OAS_BOOTSTRAP_DISPLAY_NAME`, and a unique `OAS_BOOTSTRAP_PASSWORD` of 12?128 characters. Start the server against the intended database, then disable bootstrap and remove the password from its environment. Bootstrap creates a single protected `SUPER_USER` principal with forced password change. Re-running it preserves the existing identity and credentials. V4 initializes organization setup independently.
 
 ## Client flow
 
@@ -35,6 +35,6 @@ Password hashes use Argon2id from Spring Security's `defaultsForSpringSecurity_v
 
 ## Authorization and errors
 
-Super User authority comes from the protected `SUPER_USER` role classification and is not an assignable permission. HR authority requires the designated HR unit, an explicit delegated capability, and a separate `ALL_UNITS` or `SELECTED_UNITS` scope. HR cannot manage HR or Super User accounts, change protected grants, or extend scope. General individual grants are `letter.edit_review` and `letter.read_history`; Super Users use the individual-permissions endpoint to set protected HR delegations on HR accounts. HR can only replace ordinary grantable permissions on regular users inside scope. Role changes are checked against occupied workflow nodes under the global authorization guard and sorted workflow locks.
+Super User is a protected principal kind outside business membership. Ordinary accounts require an active role and unit and an `ACTIVE` organization for login, refresh, and bearer access. The profile exposes `principalKind`, `setupState`, current business capabilities, and ordinary administrative scope. Super User profile membership fields are null and its capability list is empty. Temporary credentials can start one session per credential generation. Keep that session until the forced password change succeeds.
 
 Errors use RFC 9457 Problem Details and stable codes. Login and refresh failure return `401 AUTH_REQUIRED`; throttling returns `429 RATE_LIMITED`; authorization failure returns `403 FORBIDDEN`; validation returns `400 INVALID_REQUEST`; stale versions return `409 STALE_VERSION`. Responses and auth token endpoints use `Cache-Control: no-store`. No password, token, or document body is written to audit context.

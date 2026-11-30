@@ -1,6 +1,6 @@
 # Getting started on Windows
 
-Local development runs Spring Boot and Vite directly on Windows. Docker supplies PostgreSQL on port 5433. First-time setup provisions the database and JWT keys. Spring Boot applies Flyway migrations on startup, and the optional seed creates a working sample organization.
+Local development runs Spring Boot and Vite directly on Windows. Docker supplies PostgreSQL on port 5433. First-time setup provisions the database and JWT keys. Spring Boot applies Flyway migrations on startup.
 
 ## Prerequisites
 
@@ -37,10 +37,10 @@ cd Organizational-Approval-Server
 .\scripts\setup.ps1
 ```
 
-Run the backend from the repository root. Use `-Seed` for the first startup on an empty application database when you want sample accounts. Expect Flyway to apply any pending migrations before readiness. For an existing database, omit `-Seed` and use its existing accounts. For unseeded initial identity setup, see [bootstrap](../server/docs/api/AUTHENTICATION.md).
+Run the backend from the repository root. Flyway applies pending migrations at startup. For a protected initial identity, use the [bootstrap configuration](../server/docs/api/AUTHENTICATION.md). The legacy sample seed is unavailable. A new or migrated database begins in `INITIALIZING`. Preserve existing databases and use a separate database for disposable development fixtures.
 
 ```powershell
-.\scripts\start-backend.ps1 -Seed
+.\scripts\start-backend.ps1
 ```
 
 From the repository root in a second terminal, start Vite. Expect it to listen on port 5173 and proxy `/api/v1` to port 8080.
@@ -49,12 +49,11 @@ From the repository root in a second terminal, start Vite. Expect it to listen o
 .\scripts\start-frontend.ps1
 ```
 
-Open http://127.0.0.1:5173. The API base is http://127.0.0.1:8080/api/v1. With both servers running, run the following from the root. Expect two `UP` lines. The optional second command signs in and out as the seeded accounts and checks the sample workflow.
+Open http://127.0.0.1:5173. The API base is http://127.0.0.1:8080/api/v1. With both servers running, run the following from the root. Expect two `UP` lines.
 
 ```powershell
 .\scripts\check.ps1
 # Optional, only with sample accounts:
-.\scripts\check.ps1 -SeedAccounts
 ```
 
 ## Normal startup and shutdown
@@ -76,7 +75,7 @@ Use this path if the root helpers are unavailable. Work from the repository root
    ```
 
 3. From the root, run `docker compose exec postgres psql -h 127.0.0.1 -U oas_dev -d oas_dev -W -c "SELECT current_user, current_database();"`. Enter the local role password and expect both names to be `oas_dev`.
-4. In the backend terminal at the root, enter the verified password and call the existing launcher. It generates or reuses the local signing pair under `runtime/`, configures native development and runs the migrations. Add `-Seed` only for a first sample run on an empty development database.
+4. In the backend terminal at the root, enter the verified password and call the existing launcher. It generates or reuses the local signing pair under `runtime/`, configures native development and runs the migrations.
 
    ```powershell
    $secret = Read-Host 'Local oas_dev database password' -AsSecureString
@@ -88,20 +87,3 @@ Use this path if the root helpers are unavailable. Work from the repository root
 5. In a separate terminal, enter `client/` from the root, run `npm.cmd ci` to install locked dependencies, then `npm.cmd run dev` to start Vite. Open the same local URLs and check readiness as above. When finished, clear the manual password with `Remove-Item Env:SPRING_DATASOURCE_PASSWORD` in the backend terminal.
 
 Local passwords in `.env` and `runtime/` and the signing keys are ignored by Git. Keep these files private. See [troubleshooting](TROUBLESHOOTING.md) for common failures.
-
-## Development accounts
-
-All sample accounts use `DevPassword123`. These accounts are for local development only and must never be enabled in production.
-
-| Account | Unit | Responsibility |
-| --- | --- | --- |
-| admin | Executive | Super User |
-| hr | HR | Organization-wide HR administrator |
-| hr1 | HR | HR administrator scoped to ICT |
-| director | Executive | Final approver |
-| manager1 | ICT | Reviewer with editing and historical-reading grants |
-| manager2 | Finance | Intermediate reviewer |
-| staff1, staff2 | ICT | Employees routed through manager1 |
-| staff3, staff4 | Finance | Employees routed through manager2 |
-
-The open Development Approval Workflow has seven nodes. ICT and Finance employees route through their respective manager to the director. Sample Letters demonstrate a draft, in-progress reviews, approval, rejection and outstanding acknowledgements. See the [user guide](USER_GUIDE.md) for a walkthrough.

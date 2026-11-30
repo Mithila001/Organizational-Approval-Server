@@ -1,0 +1,87 @@
+package com.oas.server.policy;
+
+import com.oas.server.common.ContractProblem;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ReasonPolicyService {
+  public enum Mode {
+    REQUIRED,
+    OPTIONAL,
+    OFF
+  }
+
+  private static final Set<String> REQUIRED =
+      Set.of(
+          "letter.reject",
+          "user.role_change",
+          "user.transfer",
+          "user.disable",
+          "user.credentials_reset",
+          "user.permission_override",
+          "workflow.staffing_manage",
+          "workflow.suspend_resume",
+          "workflow.retire",
+          "workflow.admission_manage",
+          "system.role.permissions",
+          "system.delegation.update",
+          "system.scope.update",
+          "system.factory_reset",
+          "system.workflow.terminate");
+  private static final Set<String> OPTIONAL =
+      Set.of(
+          "letter.verify",
+          "letter.approve",
+          "workflow.publish",
+          "user.enable",
+          "user.emergency_suspend",
+          "system.role.update",
+          "system.policy.update",
+          "system.profile_field.update");
+  private static final Set<String> OFF =
+      Set.of("letter.submit", "letter.acknowledge", "workflow.edit_draft", "system.setup.finalize");
+
+  private record Policy(Mode mode, long revision) {}
+
+  private final JdbcTemplate jdbc;
+
+  public ReasonPolicyService(JdbcTemplate jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public String check(String operation, String rawReason) {
+    Mode defaultMode;
+    if (REQUIRED.contains(operation)) defaultMode = Mode.REQUIRED;
+    else if (OPTIONAL.contains(operation)) defaultMode = Mode.OPTIONAL;
+    else if (OFF.contains(operation)) defaultMode = Mode.OFF;
+    else throw new IllegalArgumentException("Unknown reason operation");
+
+    var policy =
+        jdbc.queryForObject(
+            """
+        SELECT COALESCE(p.mode,?),s.policy_revision FROM organization_settings s
+        LEFT JOIN reason_policy_overrides p ON p.operation_key=? WHERE s.id=1
+        """,
+            (rs, n) -> new Policy(Mode.valueOf(rs.getString(1)), rs.getLong(2)),
+            defaultMode.name(),
+            operation);
+    String reason = rawReason == null ? "" : rawReason.strip();
+    if (reason.length() > 1000
+        || (reason.isEmpty() && policy.mode() == Mode.REQUIRED)
+        || (!reason.isEmpty() && policy.mode() == Mode.OFF)) {
+      throw new ContractProblem(
+          HttpStatus.BAD_REQUEST,
+          "REASON_POLICY_MISMATCH",
+          "The reason does not meet the current policy.",
+          Map.of("mode", policy.mode(), "policyRevision", policy.revision()));
+    }
+    return reason.isEmpty() ? null : reason;
+  }
+}

@@ -18,6 +18,10 @@ public class AuthorizationGuard {
     acquire(exclusive, false);
   }
 
+  public void acquireForProfile() {
+    acquire(false, true);
+  }
+
   public void acquireForPasswordChange() {
     acquire(true, true);
   }
@@ -37,10 +41,9 @@ public class AuthorizationGuard {
           || !Boolean.TRUE.equals(
               jdbc.queryForObject(
                   """
-          SELECT EXISTS(SELECT 1 FROM users u JOIN roles r ON r.id=u.role_id
-          JOIN organizational_units o ON o.id=u.unit_id
-          WHERE u.id=? AND u.credential_version=? AND u.account_status='ACTIVE'
-            AND (? OR NOT u.must_change_password) AND r.active AND o.active)
+          SELECT EXISTS(SELECT 1 FROM live_accounts u
+          WHERE u.id=? AND u.credential_version=?
+            AND (? OR NOT u.must_change_password))
           """,
                   Boolean.class,
                   java.util.UUID.fromString(jwt.getSubject()),

@@ -41,31 +41,25 @@ public class IdentityBootstrap implements ApplicationRunner {
     String password = required("OAS_BOOTSTRAP_PASSWORD");
     if (password.length() < 12 || password.length() > 128)
       throw new IllegalStateException("Bootstrap password must have 12 to 128 characters");
-    String hrName = env.getProperty("OAS_BOOTSTRAP_HR_UNIT", "Human Resources").trim();
-    String suUnitName = env.getProperty("OAS_BOOTSTRAP_SU_UNIT", "Executive").trim();
-    createInitialIdentity(username, displayName, password, hrName, suUnitName);
+    createInitialIdentity(username, displayName, password);
   }
 
-  void createInitialIdentity(
-      String username, String displayName, String password, String hrName, String suUnitName) {
+  void createInitialIdentity(String username, String displayName, String password) {
     tx.executeWithoutResult(
         status -> {
           new com.oas.server.common.AuthorizationGuard(jdbc).lock(true);
-          if (jdbc.queryForObject("SELECT count(*) FROM users", Integer.class) != 0)
-            throw new IllegalStateException("Bootstrap refused: users already exist");
-          UUID hr = unit(hrName, true);
-          UUID suUnit = unit(suUnitName, false);
-          UUID role = UUID.randomUUID();
+          if (Boolean.TRUE.equals(
+              jdbc.queryForObject(
+                  "SELECT EXISTS (SELECT 1 FROM users WHERE principal_kind='SUPER_USER')",
+                  Boolean.class))) return;
+          UUID id = UUID.randomUUID();
           jdbc.update(
-              "INSERT INTO roles(id,role_key,display_name) VALUES(?,?,?)",
-              role,
-              "SUPER_USER",
-              "Super User");
-          jdbc.update(
-              "INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,account_status,must_change_password) VALUES(?,?,?,?,?,?,'ACTIVE',true)",
-              UUID.randomUUID(),
-              role,
-              suUnit,
+              """
+          INSERT INTO users(id,username,display_name,password_hash,account_status,
+            must_change_password,principal_kind)
+          VALUES(?,?,?,?,'ACTIVE',true,'SUPER_USER')
+          """,
+              id,
               username,
               displayName,
               passwords.encode(password));
@@ -74,19 +68,13 @@ public class IdentityBootstrap implements ApplicationRunner {
               null,
               true,
               "identity.bootstrap",
-              "SYSTEM",
-              null,
+              "user",
+              id,
               null,
               "{}",
-              "{\"hrUnitId\":\"" + hr + "\",\"superUserUnitId\":\"" + suUnit + "\"}",
-              List.of(new AuditWriter.Unit(hr, hrName), new AuditWriter.Unit(suUnit, suUnitName)));
+              "{}",
+              List.of());
         });
-  }
-
-  private UUID unit(String name, boolean isHr) {
-    UUID id = UUID.randomUUID();
-    jdbc.update("INSERT INTO organizational_units(id,name,is_hr) VALUES (?,?,?)", id, name, isHr);
-    return id;
   }
 
   private String required(String key) {

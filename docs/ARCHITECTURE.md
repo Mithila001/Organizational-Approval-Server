@@ -26,3 +26,9 @@ These are agreed, enduring design principles for OAS, including its next version
 - **Separate disruptive operations from ordinary configuration.** Training, controlled cleanup, draining or emergency termination must be considered separately, with explicitly defined authority, lifecycle, data-retention and recovery rules. They must not become a shortcut for bypassing ordinary configuration restrictions. Their exact supported behavior is to be finalized through the relevant architecture discussions.
 
 The detailed operation-level checks and verification cases must be agreed during domain design and the final capability and authorization review before implementation.
+
+## Identity and authorization
+
+V4 separates the protected system principal from ordinary role and unit membership. Ordinary authorization combines role capabilities with individual ALLOW and DENY overrides. Delegated administration additionally requires an operation target and the applicable scope. Administrative unit and workflow scopes are independent of contextual Letter access. The organization setup state participates in live account validity for login, refresh and bearer requests.
+
+Security changes take the exclusive authorization advisory lock before reading authority or locking workflows. Ordinary business transactions take the shared lock. Identity mutations affecting legacy assignments fail closed when coverage cannot be verified. Emergency suspension commits account denial, session invalidation, audit and a durable impact marker together.

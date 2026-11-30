@@ -33,6 +33,13 @@ public class ApiErrors {
 
   private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ApiErrors.class);
 
+  @ExceptionHandler(ContractProblem.class)
+  ResponseEntity<ProblemDetail> contract(ContractProblem error, HttpServletRequest request) {
+    var result = problem(error.status(), error.code(), error.getMessage(), request);
+    error.properties().forEach(result.getBody()::setProperty);
+    return result;
+  }
+
   @ExceptionHandler(com.oas.server.media.MediaProblem.class)
   ResponseEntity<ProblemDetail> media(
       com.oas.server.media.MediaProblem error, HttpServletRequest request) {
@@ -118,7 +125,11 @@ public class ApiErrors {
         HttpStatus.CONFLICT, "INVALID_STATE", "The workflow state has changed.", request);
   }
 
-  @ExceptionHandler(IdentityAdminService.MissingIdentity.class)
+  @ExceptionHandler({
+    IdentityAdminService.MissingIdentity.class,
+    org.springframework.web.servlet.NoHandlerFoundException.class,
+    org.springframework.web.servlet.resource.NoResourceFoundException.class
+  })
   ResponseEntity<ProblemDetail> missing(Exception exception, HttpServletRequest request) {
     return problem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found.", request);
   }

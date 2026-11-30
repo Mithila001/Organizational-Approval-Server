@@ -19,8 +19,8 @@ public class AuditWriter {
     return jdbc.queryForObject(
         """
         SELECT jsonb_build_object('username',u.username,'displayName',u.display_name,
-          'roleKey',r.role_key,'roleName',r.display_name,'unitId',o.id,'unitName',o.name)::text
-        FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id
+          'principalKind',u.principal_kind,'roleKey',r.role_key,'roleName',r.display_name,'unitId',o.id,'unitName',o.name)::text
+        FROM users u LEFT JOIN roles r ON r.id=u.role_id LEFT JOIN organizational_units o ON o.id=u.unit_id
         WHERE u.id=?
         """,
         String.class,

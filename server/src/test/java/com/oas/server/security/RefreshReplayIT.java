@@ -89,7 +89,32 @@ class RefreshReplayIT {
             new AuditWriter(jdbc),
             new DataSourceTransactionManager(dataSource));
 
-    var first = service.login("clerk", "test-password-123");
+    assertThrows(
+        AuthenticationService.AuthenticationFailure.class,
+        () -> service.login("clerk", "test-password-123"));
+    jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
+
+    var stale = service.login("clerk", "test-password-123");
+    jdbc.update("UPDATE users SET credential_version=credential_version+1 WHERE id=?", user);
+    assertThrows(
+        AuthenticationService.AuthenticationFailure.class, () -> service.refresh(stale.refresh()));
+
+    var unavailable = service.login("clerk", "test-password-123");
+    jdbc.update("UPDATE roles SET active=false WHERE id=?", role);
+    assertThrows(
+        AuthenticationService.AuthenticationFailure.class,
+        () -> service.refresh(unavailable.refresh()));
+    jdbc.update("UPDATE roles SET active=true WHERE id=?", role);
+
+    jdbc.update("UPDATE users SET must_change_password=true WHERE id=?", user);
+    var temporary = service.login("clerk", "test-password-123");
+    assertThrows(
+        AuthenticationService.AuthenticationFailure.class,
+        () -> service.login("clerk", "test-password-123"));
+    service.refresh(temporary.refresh());
+    service.changePassword(user, "test-password-123", "replacement-password-123");
+
+    var first = service.login("clerk", "replacement-password-123");
     service.refresh(first.refresh());
     assertThrows(
         AuthenticationService.AuthenticationFailure.class, () -> service.refresh(first.refresh()));

@@ -2,10 +2,12 @@ package com.oas.server.common;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.sql.DriverManager;
-import java.sql.SQLException;
+import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -15,33 +17,104 @@ class SchemaIT {
   @Container static final PostgreSQLContainer DATABASE = new PostgreSQLContainer("postgres:18.4");
 
   @Test
-  void baselineMigratesAndRejectsSecondHrUnit() throws Exception {
-    Flyway.configure()
-        .dataSource(DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword())
-        .target("1")
-        .load()
-        .migrate();
-    Flyway.configure()
-        .dataSource(DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword())
-        .load()
-        .migrate();
-    try (var connection =
-            DriverManager.getConnection(
-                DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
-        var statement = connection.createStatement()) {
-      try (var rows =
-          statement.executeQuery(
-              "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name <> 'flyway_schema_history'")) {
-        assertTrue(rows.next());
-        assertEquals(32, rows.getInt(1));
-      }
-      statement.execute(
-          "INSERT INTO organizational_units(id,name,is_hr) VALUES ('00000000-0000-0000-0000-000000000001','HR',true)");
-      assertThrows(
-          SQLException.class,
-          () ->
-              statement.execute(
-                  "INSERT INTO organizational_units(id,name,is_hr) VALUES ('00000000-0000-0000-0000-000000000002','Other',true)"));
-    }
+  void upgradesV3WithoutChangingLegacyCredentialsOrMigrationChecksums() {
+    var source =
+        new DriverManagerDataSource(
+            DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
+    Flyway.configure().dataSource(source).target("3").load().migrate();
+    var jdbc = new JdbcTemplate(source);
+    var checksums =
+        jdbc.queryForList(
+            "SELECT checksum FROM flyway_schema_history WHERE version IN ('1','2','3') ORDER BY version",
+            Integer.class);
+    var role = UUID.randomUUID();
+    var unit = UUID.randomUUID();
+    var actor = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'SUPER_USER','Legacy')", role);
+    jdbc.update(
+        "INSERT INTO organizational_units(id,name,is_hr) VALUES (?,'Legacy HR',true)", unit);
+    jdbc.update(
+        """
+        INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,
+          account_status,must_change_password,credential_version)
+        VALUES (?,?,?,'legacy','Legacy','old-hash','ACTIVE',false,7)
+        """,
+        actor,
+        role,
+        unit);
+    var audit = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO audit_events(id,actor_user_id,action_key,target_kind,actor_snapshot,context)
+        VALUES (?,?,'legacy.event','user','{}'::jsonb,'{}'::jsonb)
+        """,
+        audit,
+        actor);
+    jdbc.update(
+        "INSERT INTO individual_grants SELECT ?,id FROM permissions WHERE permission_key='letter.create'",
+        actor);
+    jdbc.update("INSERT INTO hr_scopes VALUES (?,'ALL_UNITS')", actor);
+    var flyway = Flyway.configure().dataSource(source).load();
+    flyway.migrate();
+    flyway.validate();
+    assertEquals(
+        checksums,
+        jdbc.queryForList(
+            """
+        SELECT checksum FROM flyway_schema_history WHERE version IN ('1','2','3') ORDER BY version
+        """,
+            Integer.class));
+    assertEquals(
+        "INITIALIZING",
+        jdbc.queryForObject("SELECT setup_state FROM organization_settings", String.class));
+    assertEquals(
+        "old-hash",
+        jdbc.queryForObject(
+            """
+        SELECT password_hash FROM users WHERE id=? AND principal_kind='SUPER_USER'
+          AND role_id IS NULL AND unit_id IS NULL AND credential_version=7
+        """,
+            String.class,
+            actor));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM organizational_units WHERE is_hr", Integer.class));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            """
+        SELECT count(*) FROM permissions WHERE ordinary_capability AND permission_key LIKE 'system.%'
+        """,
+            Integer.class));
+    assertEquals(
+        actor,
+        jdbc.queryForObject(
+            "SELECT actor_user_id FROM audit_events WHERE id=?", UUID.class, audit));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM individual_grants WHERE user_id=?", Integer.class, actor));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM hr_scopes WHERE hr_user_id=?", Integer.class, actor));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM effective_capabilities WHERE user_id=?", Integer.class, actor));
+    assertThrows(
+        DataIntegrityViolationException.class,
+        () ->
+            jdbc.update(
+                """
+        INSERT INTO users(id,username,display_name,password_hash,account_status,
+          must_change_password,principal_kind)
+        VALUES (gen_random_uuid(),'second','Second','unused','ACTIVE',true,'SUPER_USER')
+        """));
+    assertThrows(
+        DataIntegrityViolationException.class,
+        () -> jdbc.update("UPDATE users SET unit_id=? WHERE id=?", unit, actor));
   }
 }

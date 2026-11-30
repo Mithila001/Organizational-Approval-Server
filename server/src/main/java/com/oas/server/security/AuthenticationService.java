@@ -27,6 +27,7 @@ public class AuthenticationService {
 
   public record Profile(
       UUID id,
+      String principalKind,
       String username,
       String displayName,
       String roleKey,
@@ -34,6 +35,8 @@ public class AuthenticationService {
       UUID unitId,
       String unitName,
       boolean mustChangePassword,
+      String setupState,
+      AdministrativeScope administrativeScope,
       java.util.List<String> capabilities,
       java.util.List<WorkflowMembershipReader.Membership> memberships) {}
 
@@ -96,7 +99,7 @@ public class AuthenticationService {
           guard.lock(false);
           var current =
               jdbc.query(
-                  "SELECT id,password_hash,credential_version,must_change_password,account_status FROM users WHERE id=? FOR SHARE",
+                  "SELECT id,password_hash,credential_version,must_change_password,account_status FROM users WHERE id=? AND id IN (SELECT id FROM live_accounts) FOR UPDATE",
                   (rs, n) ->
                       new User(
                           rs.getObject(1, UUID.class),
@@ -110,13 +113,22 @@ public class AuthenticationService {
               || !passwords.matches(password, current.getFirst().hash()))
             throw new AuthenticationFailure();
           var user = current.getFirst();
+          if (user.mustChange()
+              && jdbc.update(
+                      """
+              UPDATE users SET temporary_credential_used_at=now()
+              WHERE id=? AND temporary_credential_used_at IS NULL
+              """,
+                      user.id())
+                  != 1) throw new AuthenticationFailure();
           UUID session = UUID.randomUUID();
           Instant now = Instant.now();
           jdbc.update(
-              "INSERT INTO refresh_sessions(id,user_id,absolute_expires_at) VALUES (?,?,?)",
+              "INSERT INTO refresh_sessions(id,user_id,absolute_expires_at,credential_version) VALUES (?,?,?,?)",
               session,
               user.id(),
-              java.sql.Timestamp.from(now.plus(properties.jwt().refreshAbsolute())));
+              java.sql.Timestamp.from(now.plus(properties.jwt().refreshAbsolute())),
+              user.credentialVersion());
           String refresh = newRefresh();
           insertRefresh(session, refresh, now);
           return new LoginResult(access(user), refresh);
@@ -139,11 +151,13 @@ public class AuthenticationService {
               UUID sessionId = ids.getFirst();
               var sessions =
                   jdbc.query(
-                      "SELECT user_id,absolute_expires_at,revoked_at FROM refresh_sessions WHERE id=? FOR UPDATE",
+                      "SELECT user_id,absolute_expires_at,revoked_at,credential_version FROM refresh_sessions WHERE id=? FOR UPDATE",
                       (rs, n) ->
                           Map.of(
                               "user",
                               rs.getObject(1, UUID.class),
+                              "version",
+                              rs.getInt(4),
                               "expires",
                               rs.getTimestamp(2).toInstant(),
                               "revoked",
@@ -181,7 +195,7 @@ public class AuthenticationService {
                   token[0]);
               var users =
                   jdbc.query(
-                      "SELECT id,password_hash,credential_version,must_change_password,account_status FROM users WHERE id=?",
+                      "SELECT id,password_hash,credential_version,must_change_password,account_status FROM users WHERE id=? AND id IN (SELECT id FROM live_accounts)",
                       (rs, n) ->
                           new User(
                               rs.getObject(1, UUID.class),
@@ -190,7 +204,8 @@ public class AuthenticationService {
                               rs.getBoolean(4),
                               rs.getString(5)),
                       session.get("user"));
-              if (users.isEmpty() || !"ACTIVE".equals(users.getFirst().status())) {
+              if (users.isEmpty()
+                  || users.getFirst().credentialVersion() != (int) session.get("version")) {
                 jdbc.update(
                     "UPDATE refresh_sessions SET revoked_at=?,revocation_reason='ACCOUNT_UNAVAILABLE' WHERE id=?",
                     java.sql.Timestamp.from(now),
@@ -214,10 +229,12 @@ public class AuthenticationService {
         hash(raw));
   }
 
+  @Transactional
   public Profile profile(UUID userId) {
+    guard.acquireForProfile();
     var rows =
         jdbc.query(
-            "SELECT u.username,u.display_name,u.must_change_password,r.role_key,r.display_name,ou.id,ou.name FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units ou ON ou.id=u.unit_id WHERE u.id=? AND u.account_status='ACTIVE'",
+            "SELECT u.username,u.display_name,u.must_change_password,r.role_key,r.display_name,ou.id,ou.name,u.principal_kind FROM users u LEFT JOIN roles r ON r.id=u.role_id LEFT JOIN organizational_units ou ON ou.id=u.unit_id WHERE u.id=? AND u.id IN (SELECT id FROM live_accounts)",
             (rs, n) ->
                 new Object[] {
                   rs.getString(1),
@@ -226,19 +243,16 @@ public class AuthenticationService {
                   rs.getString(4),
                   rs.getString(5),
                   rs.getObject(6, UUID.class),
-                  rs.getString(7)
+                  rs.getString(7),
+                  rs.getString(8)
                 },
             userId);
     if (rows.isEmpty()) throw new AuthenticationFailure();
     var row = rows.getFirst();
-    var capabilities =
-        jdbc.query(
-            "SELECT DISTINCT p.permission_key FROM permissions p LEFT JOIN role_grants rg ON rg.permission_id=p.id AND rg.role_id=(SELECT role_id FROM users WHERE id=?) LEFT JOIN individual_grants ig ON ig.permission_id=p.id AND ig.user_id=? WHERE rg.permission_id IS NOT NULL OR ig.permission_id IS NOT NULL ORDER BY p.permission_key",
-            (rs, n) -> rs.getString(1),
-            userId,
-            userId);
+    var authority = new AccountAuthorityReader(jdbc).read(userId);
     return new Profile(
         userId,
+        (String) row[7],
         (String) row[0],
         (String) row[1],
         (String) row[3],
@@ -246,8 +260,11 @@ public class AuthenticationService {
         (UUID) row[5],
         (String) row[6],
         (boolean) row[2],
-        capabilities,
-        memberships.activeMemberships(userId));
+        jdbc.queryForObject(
+            "SELECT setup_state FROM organization_settings WHERE id=1", String.class),
+        authority.system() ? null : authority.scope(),
+        authority.capabilities().stream().sorted().toList(),
+        java.util.List.of());
   }
 
   public void changePassword(UUID userId, String current, String next) {
@@ -259,28 +276,24 @@ public class AuthenticationService {
           memberships.lockCurrentWorkflows(userId);
           var users =
               jdbc.query(
-                  "SELECT password_hash,credential_version FROM users WHERE id=? AND account_status='ACTIVE' FOR UPDATE",
+                  "SELECT password_hash,credential_version FROM users WHERE id=? AND id IN (SELECT id FROM live_accounts) FOR UPDATE",
                   (rs, n) -> new PasswordState(rs.getString(1), rs.getInt(2)),
                   userId);
           if (users.isEmpty() || !passwords.matches(current, users.getFirst().hash()))
             throw new AuthenticationFailure();
           jdbc.update(
-              "UPDATE users SET password_hash=?,must_change_password=false,credential_version=credential_version+1,updated_at=now(),version=version+1 WHERE id=?",
+              "UPDATE users SET password_hash=?,must_change_password=false,temporary_credential_used_at=NULL,credential_version=credential_version+1,updated_at=now(),version=version+1 WHERE id=?",
               passwords.encode(next),
               userId);
           jdbc.update(
               "UPDATE refresh_sessions SET revoked_at=now(),revocation_reason='PASSWORD_CHANGED' WHERE user_id=? AND revoked_at IS NULL",
               userId);
-          String snapshot =
-              jdbc.queryForObject(
-                  "SELECT jsonb_build_object('username',u.username,'displayName',u.display_name,'roleKey',r.role_key,'roleName',r.display_name,'unitId',o.id,'unitName',o.name)::text FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id WHERE u.id=?",
-                  String.class,
+          String snapshot = auditWriter.actorSnapshot(userId);
+          var units =
+              jdbc.query(
+                  "SELECT o.id,o.name FROM users u JOIN organizational_units o ON o.id=u.unit_id WHERE u.id=?",
+                  (rs, n) -> new AuditWriter.Unit(rs.getObject(1, UUID.class), rs.getString(2)),
                   userId);
-          UUID unit =
-              jdbc.queryForObject("SELECT unit_id FROM users WHERE id=?", UUID.class, userId);
-          String unitName =
-              jdbc.queryForObject(
-                  "SELECT name FROM organizational_units WHERE id=?", String.class, unit);
           auditWriter.append(
               UUID.randomUUID(),
               userId,
@@ -291,7 +304,7 @@ public class AuthenticationService {
               null,
               snapshot,
               jsonVersions(users.getFirst().credentialVersion()),
-              java.util.List.of(new AuditWriter.Unit(unit, unitName)));
+              units);
         });
   }
 
