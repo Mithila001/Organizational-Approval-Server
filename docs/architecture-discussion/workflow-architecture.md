@@ -83,6 +83,12 @@ Distinct names such as News Approval Process and Farmer Management Workflow deno
 
 Current engine restricts structural changes while unfinished approvals exist. The previous recommendation was to keep this until a clear need for concurrently executing versions arises. The owner describes versioning during the running application; it remains open whether publication is allowed while instances are active. Separate application running state from active workflow instances. Consider pinned immutable version references, drain/activate behavior and controlled staffing handover. Define whether delivery recipients follow the pinned version or current occupancy.
 
+## Cross-topic decision: authorization changes and workflow integrity
+
+Round 2 identity discussion (2026-11-30): ordinary permission/role changes must be validated against workflow configuration and unfinished work before being committed. Check not only tasks currently assigned, but also letters still en route to the affected responsibility. End-node position is not sufficient evidence that a change is safe. A middle node losing a required capability may invalidate the entire route. The owner prefers explicit backend domain rules and bounded configuration, not a general-purpose rule engine.
+
+Proposed validation details: assess prospective effective capabilities, required node actions, occupancy coverage, published configurations and reachable responsibilities in unfinished executions. Coordinate authorization changes with workflow execution/staffing transactions. Reject invalid ordinary changes until valid handover/reconfiguration; emergency suspension and recovery remain open. Do not silently rewrite routes or remove required actions. Multiple-occupant coverage and version-specific validation depend on the execution model still to be agreed. See [identity and authorization](identity-and-authorization.md).
+
 ## Questions for the next dedicated discussion
 
 1. Do we adopt a directed graph of typed/action-constrained nodes? Which actions are globally supported, and which node actions must be configured?
