@@ -1,6 +1,6 @@
 # Backend list conventions
 
-**Status:** Principle agreed; API design proposed.
+**Status:** Round 15 — application-wide list behavior agreed; endpoint-specific supported fields and implementation contracts delegated.
 
 ## Agreed direction
 
@@ -31,7 +31,15 @@ Share a small validated list request/response convention, sort-direction enum, s
 
 Apply across users, roles, units, workflows, letters, work queue, notifications, audit history and other growing collections where meaningful. Do not enable frontend header sorting on paginated datasets until the backend supports global sorting. Searchable work queue rows should carry title and workflow identity directly.
 
-## Open decisions
+## Round 15 — Single search input and purposeful list controls (agreed)
+
+The owner confirms the shared application-wide standard and explicitly rejects the need to support every table column or separate search inputs for individual columns. Provide one search input per list; the backend searches across a selected meaningful set of fields (not every stored field). Choose resource-appropriate sortable columns and useful filters. Do not require every displayed column to support all three operations. This is a delegated practical engineering selection, not arbitrary user-defined query configuration.
+
+Examples (illustrative, adapt to finalized schema and actual access): users search name/username/authorized employee identifier and filter role/unit/state; Letters search visible title/reference and filter status/relationship/date; work queue searches visible title/reference/responsibility and filters kind/availability; workflows search name/description and filter operational state. Only support sort keys useful for each collection. Search, filters, ordering and counts must use authorized resource/revision projections, especially fixed delivery and historical Letter access. Never expose private profile fields, restricted audit metadata or inaccessible later revisions via matching, ordering or counts. Use one shared search input plus separate meaningful filters.
+
+Selected defaults: zero-based page, size 20 by default, 1–100, one trimmed bounded search parameter, allowlisted sort and direction, validated typed filters and deterministic tie-breakers. Apply search/filter/order to the full authorized set before pagination. Reuse shared validated request/response helpers; domain owns predicates and field mappings. Preserve bounded exceptions (e.g. graph definition, permission catalogue). No general query language, external search infrastructure or exhaustive all-column functionality required. Exact fields, indexes, case matching, defaults and consistency contracts are engineering choices. No legacy compatibility period is mandated by the discussion; consolidate migration and backend-first client adoption.
+
+## Remaining engineering details
 
 - Exact names/defaults for list parameters and supported search/sort columns per endpoint.
 - Which bounded lists are exceptions.
