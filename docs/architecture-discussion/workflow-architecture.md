@@ -17,6 +17,8 @@ The application is a configurable approval and document-routing tool, not restri
 
 Example: Employee A submits paperwork -> Manager verifies -> Director approves -> Employee B receives approved letter. Employee B does not need approval/rejection authority.
 
+Round 4 identity discussion clarifies a requirement: senior employees may receive and act on letters originating in multiple organizational units. Workflow participation and routing must support cross-unit assignments independently of ordinary unit membership and user-management scope. For example, a Director belonging to Executive may approve letters routed from Finance, ICT and Operations when assigned and authorized. This does not grant unrestricted cross-unit letter visibility, employee-management authority or a specific graph topology.
+
 ## Latest proposal: directed node connections
 
 The user proposes a simple directed route: from one node, specify which node(s) may follow. A node with no outgoing connection can be an intentional end. Edges may select a destination according to the action/result (e.g. approved -> D; rejected -> C), or potentially route to more than one destination. The workflow determines route; user/role permissions determine the actions a person is capable of performing.
@@ -87,7 +89,7 @@ Current engine restricts structural changes while unfinished approvals exist. Th
 
 Round 2 identity discussion (2026-11-30): ordinary permission/role changes must be validated against workflow configuration and unfinished work before being committed. Check not only tasks currently assigned, but also letters still en route to the affected responsibility. End-node position is not sufficient evidence that a change is safe. A middle node losing a required capability may invalidate the entire route. The owner prefers explicit backend domain rules and bounded configuration, not a general-purpose rule engine.
 
-Round 3 confirms the governing conditions: preserve published workflow validity and the ability of unfinished executions to complete, regardless of whether a participant is at a middle or terminal node. Membership cardinality is reopened in the identity discussion; administrative cross-unit scope must not itself grant workflow or letter access.
+Round 3 confirms the governing conditions: preserve published workflow validity and the ability of unfinished executions to complete, regardless of whether a participant is at a middle or terminal node. Single organizational membership with independent administrative scope is the preferred identity direction pending confirmation. Administrative cross-unit scope must not itself grant workflow or letter access. Round 4 also agrees that reassignment to a different role resets individual role-related permission and restriction exceptions; validate the resulting effective capabilities against workflow requirements and unfinished work.
 
 Proposed validation details: assess prospective effective capabilities, required node actions, occupancy coverage, published configurations and reachable responsibilities in unfinished executions. Coordinate authorization changes with workflow execution/staffing transactions. Reject invalid ordinary changes until valid handover/reconfiguration; emergency suspension and recovery remain open. Do not silently rewrite routes or remove required actions. Multiple-occupant coverage and version-specific validation depend on the execution model still to be agreed. See [identity and authorization](identity-and-authorization.md).
 
