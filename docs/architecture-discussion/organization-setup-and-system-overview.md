@@ -18,6 +18,10 @@ Round 4: the exact capability catalogue, delegation and fixed authorization rule
 
 ## Safe configuration after setup
 
+Agreed project-wide principle: prevent ordinary configuration changes that invalidate system flow or data integrity; preserve necessary flexibility without unnecessary settings or automated second-guessing of authorized decisions. See the [permanent architecture principles](../ARCHITECTURE.md#configuration-and-operational-integrity-principles).
+
+The owner reiterates a need for separate training/practice and controlled cleanup options to support preparation or reconfiguration without weakening normal operational restrictions. Earlier discussions also raised draining and emergency termination. Treat these as distinct lifecycle operations; exact availability, authority, retained history, recovery and data-cleanup scope are not finalized here. Reconcile with the workflow architecture discussion. Do not assume a production-data reset or a bypass is approved.
+
 Do not allow administrators to reopen initial setup to bypass operational restrictions. Restrict destructive structural changes, not all future growth. Preserve non-negotiable system fields, protected authority and retained data. Allow safe additions and retirement, controlled staffing changes, and workflow version updates under agreed rules.
 
 Proposed resource lifecycle: draft (editable) -> published/active (protected structural meaning) -> retired (history retained). Do not make every resource implement a universal state machine if its existing lifecycle already meets the need. Specific policy/field/workflow rules belong to their respective topic notes.
