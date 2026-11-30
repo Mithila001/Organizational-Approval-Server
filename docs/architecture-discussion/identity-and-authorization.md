@@ -135,6 +135,10 @@ The owner explicitly confirmed that the application must reject ordinary configu
 
 WA-52 confirms one reusable prospective validation approach for workflow design/publication, staffing, user-management/role/permission changes and emergency-suspension impact assessment. Ordinary unsafe changes are rejected; emergency security suspension must promptly deny the account and cannot be vetoed or delayed by workflow coverage or preview failure. Report/recompute actual affected work and recovery requirements. WA-51 rejects fresh admissions through entries with possibly blocked required routes; unaffected existing work continues. Detailed capability, delegation, emergency authority and diagnostic disclosure rules remain for IA-16. No separate duplicate simulation engine or general policy language.
 
+## Round 16 — Policy and employee profile authority
+
+OP-03 reserves organization-wide operational policy changes to Super User. All supported reason modes remain configurable; reason configuration must not weaken fixed authorization, business integrity, confirmation or audit. Employee profiles support common/selected-role fields, configurable self-service visibility/editability, temporary incompleteness and optional photographs. Profile metadata never determines effective security authority or workflow eligibility. Scoped admin profile editing and own-profile actions must be separate from identity/credential/role/security mutations. Exact profile field/photograph access, definition management and lifecycle capabilities follow IA-16. Role changes retain previously stored values and recompute applicability; newly missing profile values alone must not interrupt unrelated workflow activity. See operational-policies.md and employee-profiles.md, round 16.
+
 ## Remaining decisions and discussion sequence
 
 1. Conceptual membership, own-unit scope default and scope reset on role change are settled. Finalize scope-extension authority, unit assignment/transfer restrictions, scope behavior on unit-only transfers, and any required all-unit mode in the final capability review.
