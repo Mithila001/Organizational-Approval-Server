@@ -4,15 +4,13 @@ React 19, TypeScript, Vite, Tailwind CSS 4, TanStack React Query, Axios and Luci
 
 ## Run locally
 
-Start the PostgreSQL container and Java backend first using the [development guide](../server/docs/project/DEVELOPMENT.md). Use Node.js 22.12 or newer. From the repository root:
+Run root setup.ps1 and start the backend as described in [Development](../server/docs/project/DEVELOPMENT.md). From the repository root:
 
 ```powershell
-cd client
-npm ci
-npm run dev
+.\scripts\start-frontend.ps1
 ```
 
-Open http://127.0.0.1:5173. Vite proxies /api/v1 to http://127.0.0.1:8080. If the backend uses a different port, copy .env.example to .env.local and set OAS_API_PROXY_TARGET accordingly. No credentials belong in VITE_* variables. Use the actual initialized accounts; initial temporary passwords must be changed before business activity.
+Vite reads root .env directly. The optional OAS_API_PROXY_TARGET overrides the default local API address; OAS_DEV_API_PORT and OAS_DEV_FRONTEND_PORT configure the local ports. No client environment file is needed. Never expose credentials through VITE_ variables.
 
 The protected Super User has no ordinary Letter workspace. It configures the organization and roles, provisions ordinary accounts, and inspects protected system operations. Use a scoped ordinary workflow manager to create and publish a DAG. The old offline preview adapter is intentionally disabled because its tree/HR contracts do not match the new server.
 

@@ -143,9 +143,9 @@ public class DevelopmentInitialization {
         && (!profiles.contains("dev")
             || !Boolean.TRUE.equals(
                 jdbc.queryForObject(
-                    "SELECT current_database()='oas_dev_seed' AND current_user='oas_dev'",
+                    "SELECT current_database()='oas_dev' AND current_user='oas_dev'",
                     Boolean.class))))
-      throw invalid("Shared fixture logins require the disposable local seed database");
+      throw invalid("Shared fixture logins require the local development database");
     Configuration config = parse(input);
     Map<String, String> fixturePasswords = validate(config);
     Identity actor = identity(username);

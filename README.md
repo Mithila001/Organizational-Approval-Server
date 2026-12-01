@@ -48,27 +48,27 @@ A Letter follows the employee's configured path, which can have several reviewer
 
 ## Quick start
 
-Use Windows PowerShell with Git for Windows, Java 25, Node.js 22.12 or later with npm, Docker Desktop with Compose v2, and OpenSSL (available with Git for Windows). Start Docker Desktop in Linux containers mode.
-
-From your projects folder, clone and prepare the application. Setup starts PostgreSQL, provisions a local account, prepares JWT keys and installs frontend dependencies.
+Install Git for Windows, Java 25, Node.js 22.12+, and Docker Desktop with Compose v2. Start Docker Desktop, clone the repository, check out the intended branch and run:
 
 ```powershell
-git clone https://github.com/Mithila001/Organizational-Approval-Server.git
-cd Organizational-Approval-Server
 .\scripts\setup.ps1
 ```
 
-From the repository root in two terminals, start the backend and frontend. Use `-Seed` on the first startup of an empty database when you want the sample data. Omit it on normal startup.
+All local configuration is in root .env. Development uses a single database, oas_dev. Choose one destructive seed to initialize it:
 
 ```powershell
-.\scripts\start-backend.ps1 -Seed
+.\scripts\seed-dev.ps1 -Mode Initialization
+# OR (not both):
+.\scripts\seed-dev.ps1 -Mode Full
 ```
+
+The seed starts the backend. In another terminal, run:
 
 ```powershell
 .\scripts\start-frontend.ps1
 ```
 
-Open **http://127.0.0.1:5173**. With sample data loaded, sign in as `admin` using the development-only password `DevPassword123`. The API base is **http://127.0.0.1:8080/api/v1**. Run `.\scripts\check.ps1` from the root to verify both the API and the frontend proxy. See the [installation guide](docs/GETTING_STARTED.md) for details and manual setup.
+Open http://127.0.0.1:5173. Full seed: sign in as system (default) using OAS_DEV_SEED_PASSWORD in root .env. Initialization seed: use OAS_DEV_INITIAL_PASSWORD, change it, and complete the setup UI. For later starts use the non-destructive start-backend.ps1 script. See [installation](docs/GETTING_STARTED.md) for details.
 
 ## Documentation
 

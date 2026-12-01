@@ -36,7 +36,7 @@ try {
     $metadata = Invoke-RestMethod "$api/me/runtime-metadata" -Headers $bearer
     if ($null -eq $metadata.policyRevision) { throw 'Runtime policy metadata is missing.' }
     Write-Output 'Protected login, ACTIVE setup, readiness, policy metadata and deployment overview verified.'
-    Write-Output 'Employee temporary credentials were not consumed; each employee still follows the first-login password change.'
+    Write-Output 'Employee credentials were not used or modified.'
 } finally {
     $secret = $null
     $Password = $null

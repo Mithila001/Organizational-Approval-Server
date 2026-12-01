@@ -4,11 +4,9 @@ The backend is an alpha, MIT-licensed application. Use Java 25 and PostgreSQL 18
 
 ## Native development
 
-Use the Maven Wrapper in `server/` and a non-superuser PostgreSQL application role that owns its database. Root `docker compose up -d postgres` starts the database-only development setup on `127.0.0.1:5433`. Create the application database/role if missing, set the role password privately, and verify the actual database/schema before starting the JVM. Preserve existing development data and credentials.
+Use the root setup, startup and seed scripts in [Development](DEVELOPMENT.md). Local development uses only oas_dev and root .env; the launchers configure Spring Boot automatically. Normal startup preserves records; either explicit seed replaces the local development database.
 
-Set `SPRING_PROFILES_ACTIVE=dev`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` and the [JWT settings](../api/AUTHENTICATION.md) in the Java process environment. Native Java does not load Compose's `.env`. See [Development](DEVELOPMENT.md) for bootstrap, explicit JSON initialization and the backend-only smoke command.
-
-Development scanning defaults off. While it is disabled, uploads fail closed with `SCANNER_UNAVAILABLE`; format validation is not a replacement for scanning. For upload verification, start `docker compose --profile scanning up -d clamav`, set `OAS_SCANNER_ENABLED=true` and `OAS_SCANNER_HOST=127.0.0.1`, and wait for readiness. The development scanner is bound to loopback at port 3310.
+Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE. Start docker compose --profile scanning up -d clamav and set OAS_DEV_SCANNER_ENABLED=true in root .env when needed.
 
 ## Isolated demo and production
 

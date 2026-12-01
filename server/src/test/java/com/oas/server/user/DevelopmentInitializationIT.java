@@ -30,7 +30,7 @@ class DevelopmentInitializationIT {
   @Container
   static final org.testcontainers.postgresql.PostgreSQLContainer DB =
       new org.testcontainers.postgresql.PostgreSQLContainer("postgres:18.4")
-          .withDatabaseName("oas_dev_seed")
+          .withDatabaseName("oas_dev")
           .withUsername("oas_dev");
 
   private static final String BOOTSTRAP = "Temporary-bootstrap-fixture";

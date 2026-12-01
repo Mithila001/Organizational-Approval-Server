@@ -1,89 +1,60 @@
-# Getting started on Windows
+# Local development on Windows
 
-Local development runs Spring Boot and Vite directly on Windows. Docker supplies PostgreSQL on port 5433. First-time setup provisions the database and JWT keys. Spring Boot applies Flyway migrations on startup.
+Local development uses Spring Boot and Vite directly on Windows, with Docker running PostgreSQL. There is exactly one application database, **oas_dev**, shared by both initialization levels. All local configuration is in the ignored root .env.
 
 ## Prerequisites
 
-- Windows PowerShell 5.1 or PowerShell 7, and Git for Windows.
-- A Java 25 JDK. Set `JAVA_HOME` to the JDK directory if another Java version appears on PATH.
-- Node.js 22.12 or later with npm.
-- Docker Desktop in Linux containers mode, with Compose v2 supporting `up --wait`.
-- OpenSSL on PATH or from the default Git for Windows installation. The backend launcher can also reuse a matching RSA PEM pair via the absolute paths `OAS_JWT_PRIVATE_KEY` and `OAS_JWT_PUBLIC_KEY`.
+- Windows PowerShell 5.1 or PowerShell 7, Git for Windows (includes OpenSSL).
+- Java 25 JDK, Node.js 22.12+ and npm.
+- Docker Desktop in Linux containers mode, Compose v2 supporting up --wait.
 
-Allow disk space and network access for the PostgreSQL image, npm packages and first-run Maven downloads. The local Compose workflow starts PostgreSQL alone. ClamAV requires additional memory and signature storage and is left stopped. Use trusted sample files with the local format-only upload checks.
-
-From a PowerShell terminal, verify the tools. Expect Java and javac 25, the installed Node and npm versions, the Compose version and a Docker server version.
+Start Docker Desktop and run from the repository root:
 
 ```powershell
-# If needed, point this terminal at your actual Java 25 JDK.
-# $env:JAVA_HOME = 'C:\Path\To\jdk-25'
-# $env:Path = "$env:JAVA_HOME\bin;$env:Path"
-git --version
-java -version
-javac -version
-node --version
-npm.cmd --version
-docker compose version
-docker info --format '{{.ServerVersion}}'
-```
-
-## First startup
-
-From your projects folder, run the following after starting Docker Desktop. Expect PostgreSQL readiness, a successful local database login and npm installation output. Setup keeps existing local configuration and reuses keys. It generates missing credentials or prompts privately when it needs the existing application password.
-
-```powershell
-git clone https://github.com/Mithila001/Organizational-Approval-Server.git
-cd Organizational-Approval-Server
 .\scripts\setup.ps1
 ```
 
-Run the backend from the repository root. Flyway applies pending migrations at startup. For ready-to-use local accounts and a reset option, use the [disposable development seed](../server/docs/project/DEVELOPMENT.md#seed-a-disposable-development-database). For manual setup, use the [bootstrap configuration](../server/docs/api/AUTHENTICATION.md).
+Setup prepares JWT keys, installs frontend dependencies, generates missing database secrets, and creates or configures the local unprivileged database role. It preserves existing database records. Review root .env and keep it private. Existing runtime database credentials are migrated to root .env; setup reconciles the local database role password with that file.
+
+## Choose a seed
+
+Stop the backend and disconnect database clients first. Both commands permanently replace the same development database and then start the backend. Choose exactly one:
+
+```powershell
+.\scripts\seed-dev.ps1 -Mode Initialization
+# OR (not both):
+.\scripts\seed-dev.ps1 -Mode Full
+```
+
+| Seed | Result | Login |
+| --- | --- | --- |
+| Initialization | Super User only; organization INITIALIZING | OAS_DEV_SUPER_USER_USERNAME and OAS_DEV_INITIAL_PASSWORD |
+| Full | ACTIVE organization, units, roles, eight accounts | OAS_DEV_SEED_PASSWORD for every fixture account |
+
+In Initialization mode, complete the mandatory password change and sign in again to configure and finalize the organization through the frontend. In Full mode the accounts can log in directly. See [Development](../server/docs/project/DEVELOPMENT.md) for the roster.
+
+The first explicit reseed also removes the obsolete oas_dev_seed database if it exists, is owned by oas_dev, and has no connected sessions. Neither seed drops a Docker volume or touches demo/production. Existing uploaded files on disk are not deleted by database reseeding.
+
+## Everyday startup
 
 ```powershell
 .\scripts\start-backend.ps1
-```
-
-From the repository root in a second terminal, start Vite. Expect it to listen on port 5173 and proxy `/api/v1` to port 8080.
-
-```powershell
+# In a second terminal:
 .\scripts\start-frontend.ps1
 ```
 
-Open http://127.0.0.1:5173. The API base is http://127.0.0.1:8080/api/v1. With both servers running, run the following from the root. Expect two `UP` lines.
+Open http://127.0.0.1:5173, or the frontend port configured in root .env. Normal startup applies pending Flyway migrations, never seeds, and preserves all existing data and passwords. Stop the native servers with Ctrl+C. The Docker volume persists when PostgreSQL stops.
 
 ```powershell
-.\scripts\check.ps1
-# Optional, only with sample accounts:
+.\scripts\check.ps1 -Frontend
+# Optional: verify the full-seed Super User and ACTIVE organization
+.\scripts\check.ps1 -Frontend -SeedAccounts
 ```
 
-## Normal startup and shutdown
+## Configuration
 
-Start Docker Desktop. From the root in separate terminals, run `.\scripts\start-backend.ps1` and `.\scripts\start-frontend.ps1`. The backend helper starts the existing PostgreSQL service and uses the saved password or a password supplied in the current shell. Stop the two native servers with Ctrl+C. From the root, `docker compose stop postgres` stops the database and retains its volume.
+Use simple KEY=value lines with literal single-line values; avoid variable interpolation and escape sequences. Do not expose secrets through VITE_ variables. The launchers automatically inject the appropriate Spring Boot settings; Vite reads the root .env directly, and Docker Compose uses it for local PostgreSQL. There is no need to export variables from PowerShell.
 
-## Manual setup
+The dev database name and role are fixed to oas_dev. The old client/.env is ignored by Vite; setup migrates recognized settings when missing from root, and you can delete the old file after reviewing it. Demo and production retain their separate operator-managed deployment configuration.
 
-Use this path if the root helpers are unavailable. Work from the repository root unless instructed otherwise.
-
-1. Copy `.env.example` to `.env` if missing, and set `POSTGRES_ADMIN_PASSWORD` to a strong local password in that file. Keep existing settings. Copy `client/.env.example` to `client/.env` if missing. Keep real API mode for the connected UI.
-2. With Docker running, start PostgreSQL using `docker compose up -d --wait postgres`. Expect a healthy service. Enter its administrative shell using `docker compose exec postgres psql -U postgres -d postgres`. In psql, use `\du` and `\l` to check for the local role and database. Run only the missing creation steps. For a new role, use `\password` to enter its password privately.
-
-   ```sql
-   CREATE ROLE oas_dev LOGIN;
-   \password oas_dev
-   CREATE DATABASE oas_dev OWNER oas_dev;
-   \q
-   ```
-
-3. From the root, run `docker compose exec postgres psql -h 127.0.0.1 -U oas_dev -d oas_dev -W -c "SELECT current_user, current_database();"`. Enter the local role password and expect both names to be `oas_dev`.
-4. In the backend terminal at the root, enter the verified password and call the existing launcher. It generates or reuses the local signing pair under `runtime/`, configures native development and runs the migrations.
-
-   ```powershell
-   $secret = Read-Host 'Local oas_dev database password' -AsSecureString
-   $env:SPRING_DATASOURCE_PASSWORD = [Net.NetworkCredential]::new('', $secret).Password
-   Remove-Variable secret
-   .\server\scripts\dev.ps1
-   ```
-
-5. In a separate terminal, enter `client/` from the root, run `npm.cmd ci` to install locked dependencies, then `npm.cmd run dev` to start Vite. Open the same local URLs and check readiness as above. When finished, clear the manual password with `Remove-Item Env:SPRING_DATASOURCE_PASSWORD` in the backend terminal.
-
-Local passwords in `.env` and `runtime/` and the signing keys are ignored by Git. Keep these files private. See [troubleshooting](TROUBLESHOOTING.md) for common failures.
+See [Development](../server/docs/project/DEVELOPMENT.md), [Deployment](../server/docs/project/DEPLOYMENT.md) and [Troubleshooting](TROUBLESHOOTING.md).
