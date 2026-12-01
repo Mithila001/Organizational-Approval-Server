@@ -156,18 +156,21 @@ class WorkflowDefinitionIT {
     var entryLabels = firstDetail.staffingLabels().get("entry");
     assertEquals(role, entryLabels.roleId());
     assertEquals("Designer", entryLabels.roleName());
-    assertEquals(List.of(new WorkflowDefinitions.AssignedOccupant(actor, "Designer", true)),
+    assertEquals(
+        List.of(new WorkflowDefinitions.AssignedOccupant(actor, "Designer", true)),
         entryLabels.occupants());
     // This read is scoped to actual persisted assignments, not the eligible directory.
     assertTrue(entryLabels.occupants().stream().noneMatch(item -> item.id().equals(restricted)));
-    assertThrows(ContractProblem.class,
+    assertThrows(
+        ContractProblem.class,
         () -> tx.execute(status -> definitions.definition(restricted, workflow, first)));
     jdbc.update(
         "INSERT INTO user_permission_overrides SELECT ?,id,'DENY' FROM permissions WHERE permission_key='letter.submit'",
         actor);
     try {
       var retained = tx.execute(status -> definitions.definition(actor, workflow, first));
-      assertEquals(List.of(new WorkflowDefinitions.AssignedOccupant(actor, "Designer", false)),
+      assertEquals(
+          List.of(new WorkflowDefinitions.AssignedOccupant(actor, "Designer", false)),
           retained.staffingLabels().get("entry").occupants());
     } finally {
       jdbc.update("DELETE FROM user_permission_overrides WHERE user_id=?", actor);

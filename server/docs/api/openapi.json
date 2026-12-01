@@ -79,6 +79,21 @@
         },
         "type": "object"
       },
+      "AssignedOccupant": {
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Attachment": {
         "properties": {
           "id": {
@@ -626,6 +641,10 @@
             "type": "string"
           },
           "visibleRevisionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "workflowId": {
             "format": "uuid",
             "type": "string"
           }
@@ -2594,6 +2613,24 @@
         },
         "type": "object"
       },
+      "StaffingLabels": {
+        "properties": {
+          "occupants": {
+            "items": {
+              "$ref": "#/components/schemas/AssignedOccupant"
+            },
+            "type": "array"
+          },
+          "roleId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "roleName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "StaffingRole": {
         "properties": {
           "displayName": {
@@ -3156,7 +3193,20 @@
           "lifecycle": {
             "type": "string"
           },
+          "staffingLabels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StaffingLabels"
+            },
+            "type": "object"
+          },
           "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "workflowName": {
+            "type": "string"
+          },
+          "workflowVersion": {
             "format": "int64",
             "type": "integer"
           }

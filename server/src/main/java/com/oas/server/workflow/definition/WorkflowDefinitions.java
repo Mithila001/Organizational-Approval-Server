@@ -100,7 +100,8 @@ public class WorkflowDefinitions {
 
   private record StaffingIdentity(String displayName, Actor actor) {}
 
-  private record VersionRead(long version, String lifecycle, String workflowName, long workflowVersion) {}
+  private record VersionRead(
+      long version, String lifecycle, String workflowName, long workflowVersion) {}
 
   private record Assignment(UUID userId, UUID id) {}
 
@@ -252,7 +253,8 @@ public class WorkflowDefinitions {
         FROM workflow_versions v JOIN workflows w ON w.id=v.workflow_id
         WHERE v.id=? AND v.workflow_id=? AND v.definition_format='DAG' FOR SHARE OF v
         """,
-            (rs, n) -> new VersionRead(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4)),
+            (rs, n) ->
+                new VersionRead(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4)),
             versionId,
             workflowId);
     if (rows.isEmpty()) throw missing();
@@ -285,7 +287,9 @@ public class WorkflowDefinitions {
         SELECT DISTINCT r.id,r.display_name FROM workflow_checkpoints c
         JOIN roles r ON r.id=c.required_role_id WHERE c.version_id=?
         """,
-        rs -> { roles.put(rs.getObject(1, UUID.class), rs.getString(2)); },
+        rs -> {
+          roles.put(rs.getObject(1, UUID.class), rs.getString(2));
+        },
         versionId);
     Map<UUID, StaffingIdentity> accounts = new HashMap<>();
     jdbc.query(
@@ -299,11 +303,17 @@ public class WorkflowDefinitions {
         """,
         rs -> {
           UUID id = rs.getObject(1, UUID.class);
-          accounts.put(id, new StaffingIdentity(
-              rs.getString(2),
-              new Actor(id, "ORDINARY".equals(rs.getString(3)), rs.getBoolean(6),
-                  rs.getObject(4, UUID.class), rs.getObject(5, UUID.class),
-                  Set.of((String[]) rs.getArray(7).getArray()))));
+          accounts.put(
+              id,
+              new StaffingIdentity(
+                  rs.getString(2),
+                  new Actor(
+                      id,
+                      "ORDINARY".equals(rs.getString(3)),
+                      rs.getBoolean(6),
+                      rs.getObject(4, UUID.class),
+                      rs.getObject(5, UUID.class),
+                      Set.of((String[]) rs.getArray(7).getArray()))));
         },
         versionId);
     Map<String, StaffingLabels> result = new HashMap<>();
@@ -312,19 +322,26 @@ public class WorkflowDefinitions {
       if (checkpoint.type() != WorkflowGraph.Type.ENTRY
           && checkpoint.type() != WorkflowGraph.Type.HUMAN
           && checkpoint.type() != WorkflowGraph.Type.PASSIVE_DELIVERY) continue;
-      var required = WorkflowEligibility.requiredCapabilities(
-          checkpoint.type(), checkpoint.actions(), node.editingEnabled());
-      var occupants = node.occupants().stream()
-          .map(id -> {
-            var account = accounts.get(id);
-            return new AssignedOccupant(id,
-                account == null ? null : account.displayName(),
-                account != null && node.requiredRoleId() != null
-                    && WorkflowEligibility.eligible(node.requiredRoleId(), required, account.actor()));
-          })
-          .sorted(java.util.Comparator.comparing(AssignedOccupant::id))
-          .toList();
-      result.put(checkpoint.key(),
+      var required =
+          WorkflowEligibility.requiredCapabilities(
+              checkpoint.type(), checkpoint.actions(), node.editingEnabled());
+      var occupants =
+          node.occupants().stream()
+              .map(
+                  id -> {
+                    var account = accounts.get(id);
+                    return new AssignedOccupant(
+                        id,
+                        account == null ? null : account.displayName(),
+                        account != null
+                            && node.requiredRoleId() != null
+                            && WorkflowEligibility.eligible(
+                                node.requiredRoleId(), required, account.actor()));
+                  })
+              .sorted(java.util.Comparator.comparing(AssignedOccupant::id))
+              .toList();
+      result.put(
+          checkpoint.key(),
           new StaffingLabels(node.requiredRoleId(), roles.get(node.requiredRoleId()), occupants));
     }
     return Map.copyOf(result);
