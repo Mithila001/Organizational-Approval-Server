@@ -10,3 +10,5 @@
 - [Engineering index](project/README.md) and [Foundation](project/FOUNDATION.md): backend structure and configuration.
 
 Operational commands and permanent contracts live under `server/scripts/`, `scripts/`, and these documentation directories. Generated API shape is checked against [route-manifest.json](api/route-manifest.json) and a disposable runtime export. Historical implementation reports are not current API or acceptance specifications.
+
+For intended domain behavior use the [living specifications](../../docs/README.md#product-specifications); for historical verification see [acceptance evidence](project/ACCEPTANCE.md).

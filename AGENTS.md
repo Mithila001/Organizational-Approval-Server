@@ -1,1 +1,42 @@
-Read /helper.txt file
+# OAS coding-agent guide
+
+Organizational Approval System (OAS) is a Java 25/Spring Boot/PostgreSQL modular server and React/TypeScript client. The server owns business authority; the client consumes its HTTP contracts.
+
+## Start here
+
+Read only the references relevant to the assigned task. Start with the current checkout and preserve unrelated changes.
+
+| Task | Read |
+| --- | --- |
+| Domain terminology or behavior | [Glossary](GLOSSARY.md), relevant [living specification](docs/README.md#product-specifications) |
+| Architecture or implementation | [Architecture](docs/ARCHITECTURE.md), [coding standards](docs/CODING_STANDARDS.md), relevant module |
+| Backend/API | [Server guide](server/docs/README.md), [foundation](server/docs/project/FOUNDATION.md), [API](server/docs/api/README.md) |
+| Frontend | [Client architecture](client/docs/ARCHITECTURE.md), [UI guidelines](client/docs/UI_GUIDELINES.md), [integration handover](server/docs/project/FRONTEND_HANDOVER.md) |
+| Setup/configuration | [Getting started](docs/GETTING_STARTED.md), [development](server/docs/project/DEVELOPMENT.md), [deployment](server/docs/project/DEPLOYMENT.md), root environment template and scripts |
+| Verification | [Backend verification](server/docs/project/VERIFICATION.md), [client verification](client/README.md#verification) |
+| Larger proposed changes | [Planning conventions](planning/README.md) |
+
+## Authority and boundaries
+
+- The owner's current authorized request and living specifications determine intended behavior; code and tests establish observed behavior. Do not silently change a requirement to match a bug. Resolve material contradictions before changing behavior.
+- API shapes come from validated OpenAPI, actual controllers and the independent route manifest; ADRs explain accepted design choices. Historical plans are evidence, not active instructions.
+- Preserve protected authority, contextual Letter/media access, transaction integrity, and applied Flyway migrations. Never weaken controls to satisfy tests.
+- Never reset/reseed a working database, delete operational records, expose secrets, or change deployment/security settings outside the authorized task. Local environment files and optional ignored helper.txt are private; do not require them for ordinary source review.
+- Keep changes focused. Do not add dependencies, abstractions or agent automation without a concrete benefit.
+
+## Project capabilities
+
+Use these repository-local skills when applicable (load SKILL.md explicitly if the coding tool does not discover them):
+
+- [oas-domain-change](.agents/skills/oas-domain-change/SKILL.md): business behavior and cross-module changes.
+- [oas-verify](.agents/skills/oas-verify/SKILL.md): focused verification, API changes and acceptance.
+- [oas-maintain-harness](.agents/skills/oas-maintain-harness/SKILL.md): maintain project knowledge, skills, scripts and CI.
+
+Shared setup/start/seed/smoke scripts live in [scripts/](scripts/); backend contract and report tools in [server/scripts/](server/scripts/); automated checks in [.github/workflows/](.github/workflows/). Run `python scripts/check-docs.py` after knowledge/capability changes. No mandatory agent-specific hooks are configured. Do not install hooks or external skill frameworks merely to work here.
+
+## Completion and maintenance
+
+- Verify the affected behavior with proportionate checks; use disposable test resources. Report actual commands/results and unverified areas; do not claim success from skipped tests.
+- Update affected authoritative knowledge in the same change: glossary/specs for domain changes, architecture/ADRs for structural decisions, API/verification artifacts for contracts, setup guides for config, UI guidance for lasting conventions.
+- When skills, scripts, hooks or CI change, update this capability map and affected references. Improve the smallest relevant source or deterministic check for recurring failures, not a new rule for every mistake.
+- Keep temporary plans out of the normal knowledge path. On completion incorporate lasting decisions, retain evidence, and remove or archive completed working notes. Do not maintain duplicate copies of the same instructions.

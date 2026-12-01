@@ -8,9 +8,9 @@
 
 ### Limitations
 
-Alpha maturity. Backend verification covers representative workflows, authorization and concurrency cases. Frontend integration coverage remains partial across roles and error states. [Backend acceptance report](server/docs/project/PHASE_07_ACCEPTANCE.md)
+Alpha maturity. Backend verification covers representative workflows, authorization and concurrency cases. Frontend integration coverage remains partial across roles and error states. [Acceptance evidence and current boundaries](server/docs/project/ACCEPTANCE.md)
 
-Dev and demo support format-only validation for trusted sample uploads with scanning disabled. Production requires real malware scanning. Full Docker deployment, persistence across container restarts and scanner-backed operations remain unverified. Production readiness has yet to be established.
+The original release's validation-only upload path has been superseded in the current backend: new uploads fail closed when scanning is disabled or unavailable. Production requires real malware scanning. Full Docker deployment, persistence across container restarts and scanner-backed operations remain unverified. Production readiness has yet to be established.
 
 ### GitHub release
 

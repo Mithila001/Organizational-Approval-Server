@@ -33,3 +33,5 @@ The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapter
 - All real resource requests remain authorized by the server; mutations are not automatically replayed. Factory reset uses server preparation and exact confirmation. Never use it merely to test a working development organization.
 
 Visual review and real authenticated end-to-end acceptance remain necessary before treating the alpha as complete.
+
+For implementation conventions see [client architecture](docs/ARCHITECTURE.md) and [UI guidelines](docs/UI_GUIDELINES.md).

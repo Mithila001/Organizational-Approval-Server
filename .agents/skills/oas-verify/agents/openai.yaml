@@ -1,0 +1,3 @@
+interface:
+  display_name: "OAS Verify"
+  short_description: "Select and run focused OAS verification"

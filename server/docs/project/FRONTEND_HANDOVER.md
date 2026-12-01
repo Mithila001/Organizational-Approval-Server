@@ -1,6 +1,6 @@
 # Frontend integration handover
 
-The backend is `0.1.0-alpha.1` with `/api/v1`. See [Development](DEVELOPMENT.md) for Java 25/PostgreSQL 18 startup, explicit organization initialization and development fixtures. The frontend is a separate adaptation: the former tree/HR API is not a compatibility contract for the graph backend.
+The backend is `0.1.0-alpha.1` with `/api/v1`. See [Development](DEVELOPMENT.md) for Java 25/PostgreSQL 18 startup, explicit organization initialization and development fixtures. The client uses the current graph backend; former tree/HR APIs are not a compatibility contract. See [client architecture](../../../client/docs/ARCHITECTURE.md) for mounted source paths.
 
 ## Authenticate and establish organization state
 

@@ -1,39 +1,47 @@
-# Architecture
+# System architecture
 
-The React client presents administration, the Letter editor and personal queues. The Spring Boot API checks permissions and orchestrates operations across identity, workflow, Letters and media. PostgreSQL stores policies, assignments, revisions, decisions and audit events.
+OAS is a modular server and separate client. React presents organizational administration, workflow design and personal Letter work. The Spring MVC API owns authorization, domain integrity and orchestration; PostgreSQL stores identity, configuration, execution, revisions and business audit. Private filesystem storage retains validated media.
 
-```text
-Browser (React) -> Spring Boot API -> PostgreSQL
-                         |
-                         +-> Private file storage and ClamAV when enabled
-```
+    React / Vite client
+             |
+       HTTP /api/v1
+             |
+      Spring Boot API
+      |             |
+    PostgreSQL    Private media + ClamAV
 
-An organizational unit determines administrative scope. Each workflow has a stable identity and immutable published DAG versions. Submitted Letters pin a version and enter through an eligible purpose. A pending human task belongs to a pool of individually eligible occupants. A committed action follows its explicit continuing route and can create independent derived Letters on additional human branches. Automatic delivery intents persist with the action and are processed transactionally. An END destination records the action's business outcome independently of other Letters and pending deliveries. [Letter workflow and visibility rules](../server/docs/api/LETTERS.md)
-Roles and individual grants supply permissions. The API also checks live account state, scope and workflow context. Browser requests use bearer access tokens, with rotating refresh cookies and CSRF protection on cookie-authenticated operations. [Authentication](../server/docs/api/AUTHENTICATION.md)
+A workflow identity has immutable published DAG versions; a Letter execution pins one version. A shared human task belongs to individually eligible occupants, not to the administrator. Committed actions can create independent derived Letters and durable delivery intents; final outcome is independent of other work. Read the relevant [product specifications](README.md#product-specifications) for business behavior.
 
-The API authorizes downloads and retains attachment associations with historical revisions. Uploads require a real scanner and fail when it is disabled or unavailable. [Media handling](../server/docs/project/MEDIA.md)
+## Code ownership
 
-In development, Vite and Spring Boot run natively and Compose supplies PostgreSQL. Vite proxies requests to the backend. The deployment overlay defines a containerized server with persistent storage and operator-provided secrets. [Backend engineering notes](../server/docs/project/README.md) · [Deployment](../server/docs/project/DEPLOYMENT.md)
+Backend Java packages under [server/src/main/java/com/oas/server](../server/src/main/java/com/oas/server/):
 
-## Configuration and operational integrity principles
+| Package | Responsibility |
+| --- | --- |
+| common, security | HTTP errors, validation, authorization guard, live authority and sessions |
+| user, profile | Accounts, roles, administrative restrictions, private profile metadata/photo |
+| system, policy | Setup, maintenance/recovery, protected overview, operation reasons |
+| workflow | Definitions, staffing, bounded validation, versions and execution/dispatch |
+| letter | Content, revisions, provenance and contextual visibility |
+| orchestration | Atomic cross-domain business actions, upload coordination |
+| workspace, notification | Authorized personal projections and recipient work |
+| media, audit | Private validated files and attributed transactional audit |
 
-These are agreed, enduring design principles for OAS, including its next version. They describe required design behavior, not a claim that every safeguard has already been implemented in the current alpha.
+Controllers validate transport and call owning services; SQL persistence is explicit. Flyway owns migrations. See [backend foundation](../server/docs/project/FOUNDATION.md) for lock order, transaction boundaries, module structure, schema and runtime contracts. Do not add parallel authorization or graph engines.
 
-- **Protect system flow.** Reject ordinary configuration changes that violate domain invariants, invalidate published workflow responsibilities, prevent unfinished work from completing, or leave retained data or operational processes inconsistent. Apply authorization and business-integrity checks independently, including to Super User operations. Use explicit backend rules; an authorized actor does not bypass domain validity.
-- **Keep configurability purposeful.** Expose configuration where real organizational needs justify it. Keep fundamental security, consistency and lifecycle constraints fixed; prefer a small, understandable set of options to arbitrary rule engines or speculative flexibility.
-- **Respect operator responsibility.** Authorized users are responsible for choosing appropriate business configurations. The system enforces clear boundaries and explains rejected changes, but does not attempt to optimize, second-guess or automatically repair every valid business decision. For example, a properly authorized role reassignment is not invalid merely because the destination role has more permissions.
-- **Separate disruptive operations from ordinary configuration.** Training, controlled cleanup, draining or emergency termination must be considered separately, with explicitly defined authority, lifecycle, data-retention and recovery rules. They must not become a shortcut for bypassing ordinary configuration restrictions. Their exact supported behavior is to be finalized through the relevant architecture discussions.
+The [client architecture](../client/docs/ARCHITECTURE.md) describes routing, state, shared components and current feature paths. Browser authorization is presentation only. API consumers use the [validated API reference](../server/docs/api/README.md), not inferred contracts from old screens.
 
-The detailed operation-level checks and verification cases must be agreed during domain design and the final capability and authorization review before implementation.
+## Security and operational integrity
 
-## Identity and authorization
+- Protect system flow: reject ordinary changes that invalidate domain invariants, required workflow coverage or retained data. Apply authorization and business validity independently, including to protected authority.
+- Keep configuration purposeful and bounded; no speculative generic rule engines.
+- Respect operator responsibility for valid business decisions. Explain rejected operations without automatically optimizing or repairing legitimate configuration.
+- Separate disruptive operations (training, cleanup, suspension, termination) from ordinary configuration, with explicit authority, retention and recovery.
+- Guarded writes follow shared/exclusive authorization and stable row-lock order. Keep network calls outside held business locks. Revision visibility applies before search/count/sort; never infer content access from administration.
+- Technical logs and business audit have separate purposes. Media access is contextual, and uploads fail closed when scanning is disabled or unavailable. See [media](../server/docs/project/MEDIA.md) and [authorization](specs/identity-and-authorization.md).
 
-V4 separates the protected system principal from ordinary role and unit membership. Ordinary authorization combines role capabilities with individual ALLOW and DENY overrides. Delegated administration additionally requires an operation target and the applicable scope. Administrative unit and workflow scopes are independent of contextual Letter access. The organization setup state participates in live account validity for login, refresh and bearer requests.
+## Runtime and delivery
 
-Security changes take the exclusive authorization advisory lock before reading authority or locking workflows. Ordinary business transactions take the shared lock. Identity mutations check operational graph assignments and required coverage. Legacy assignments remain historical and do not admit new work. Emergency suspension commits account denial, session invalidation, audit and a durable impact marker together.
+Native development runs Vite and Spring Boot with Compose PostgreSQL. One root environment template and separate profile files select configuration; see [getting started](GETTING_STARTED.md). Demo/production use the deployment overlay and persistent private data. Production scanning is required. [Deployment guide](../server/docs/project/DEPLOYMENT.md) owns operator instructions.
 
-## Workflow transaction boundaries
-
-Business commands acquire the shared authorization guard and lock workflow identity and version, execution group, Letter, task and media in that order. The Letter module owns revisions and outcomes. Orchestration commits the action, derived content, task changes, delivery intents and audit in one transaction. Workflow execution plans destinations and manages tasks and dispatches. Delivery workers reacquire the same guard and workflow locks before claiming work.
-
-Revision visibility is evaluated for the requesting active account and the specific Letter. Participant history and snapshot or live delivery grants establish the visible revisions. Staffing alone does not grant content history, and a derived Letter has its own participation and grants.
+[Architecture decision records](adr/README.md) explain significant trade-offs; [verification](../server/docs/project/VERIFICATION.md) and current CI establish implementation evidence. Approved requirements are not automatic claims that all behavior has been independently verified.

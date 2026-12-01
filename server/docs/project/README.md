@@ -8,4 +8,6 @@
 - [API reference](../api/README.md) covers client auth, administrative setup, Letters and personal work.
 - [Frontend handover](FRONTEND_HANDOVER.md) describes the contracts the client must integrate.
 
-Older phase/status reports in this directory are historical records and are not the current implementation contract.
+- [Acceptance evidence](ACCEPTANCE.md) records commit-specific historical results and remaining boundaries.
+
+Current product requirements live in the [living specifications](../../../docs/README.md#product-specifications).

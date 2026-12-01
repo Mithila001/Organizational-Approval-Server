@@ -1,0 +1,31 @@
+# Organization and operational policies specification
+
+Status: approved current product requirements. See [administration API](../../server/docs/api/ADMINISTRATION.md), [development](../../server/docs/project/DEVELOPMENT.md) and [deployment](../../server/docs/project/DEPLOYMENT.md) for current contracts and operations.
+
+## Setup and operational integrity
+
+- **OS-01–04:** Protected Super User initializes organization information, units, roles/delegation, optional profile definitions and policies through resumable setup. Readiness does not require employees or published/staffed workflows. No ordinary account provisioning/authentication or operational workflow activity before ACTIVE. Only Super User finalizes after readiness validation; no ordinary reopen to bypass integrity. Reuse domain services in setup, not separate rule implementations.
+- Authorized configuration must preserve security, domain invariants, operational coverage and retained history. The operator chooses among valid business configurations; the server rejects invalid changes but does not second-guess legitimate choices or silently repair staffing. Exceptional operations are separate.
+- **OS-05:** Separate dev/demo/prod deployment profiles and data. Organization demo designation is metadata, never a security switch. No production practice bypass. Provide explicit repeatable declarative dev initialization with disposable data, separate from normal startup.
+
+## Reason policies (OP-01–03)
+
+- Supported operations have organization-wide REQUIRED, OPTIONAL or OFF reason modes, managed exclusively by Super User. All supported policies can use all modes; disruptive operations default to REQUIRED where selected. No permanently required reason mode. OFF rejects unexpected nonblank reasons, OPTIONAL accepts absence, REQUIRED needs a valid nonblank reason. Keep text bounded.
+- Effective authenticated runtime metadata drives UI reason inputs. Server checks current policy at action time. Refresh mismatched metadata and obtain user intent before retrying, never invent a reason. Audit, authorization and destructive confirmation remain independent of reason mode. Use the server-owned bounded operation catalogue, not arbitrary organization-defined keys.
+
+## Employee profiles (EP-01–05)
+
+- Fixed account identity, credentials and authority are independent of configurable profile metadata. Custom fields apply to all ordinary employees or selected roles; no generic fields elsewhere. Stable definitions and typed validated values, bounded types/options and independent employee visibility/editability (edit implies visible). No executable field rules.
+- New required fields and role changes may produce temporary gaps, not block login, Letter activity or unrelated security changes. Enforce relevant applicable required values on account creation and authorized profile edits; do not force an employee to supply inaccessible administrative fields. Report authorized completeness gaps.
+- Retire definitions instead of deleting populated values or changing established key/type/meaning; ordinary forms exclude retired/nonapplicable fields. Preserve prior values on role changes and allow compatible reactivation. Do not remove used option identities or invalidate retained values by narrowing constraints. Authorized administrative retained history is read-only. Private-by-default field projections follow current capability and unit/target scope.
+- One optional current profile photograph per ordinary account, with authorized replacement/removal. Reuse validated image pipeline with separate ownership and access from Letter attachments; failed replacement retains prior photo. See [media guide](../../server/docs/project/MEDIA.md).
+
+## Reset, overview and audit
+
+- **OS-06 / IA-30:** Provide deliberate dev/demo command-line cleanup and protected Super User factory reset (including production). Require fresh reauthentication, exact confirmation, exclusive maintenance/admission gate, durable recoverable database/media cleanup, session invalidation and evidence outside reset data. Preserve protected principal and deployment configuration; clear organization operational data and return to setup. External backups are not silently erased. A failed cleanup leaves maintenance active and supports explicit authenticated recovery. Never test reset on working data or use it to bypass ordinary invariants.
+- **OS-07:** System Overview is read-only Super User business/operations metadata: actual runtime mode, version/startup, setup state, effective policies, trustworthy infrastructure readiness, bounded counts and storage metrics. Report unavailable telemetry honestly; no secrets, paths, Letter bodies or fabricated measurements. Public health exposes only general state.
+- **IA-29:** Business audit is durable, attributed database history, written transactionally with business operations; ordinary operations cannot write arbitrary events or delete them. Read access is assignable only with full applicable contextual scope and typed/redacted projection. Counts/search must respect event scope. Audit access does not grant Letter/private profile content. Technical logs are separate; exclude credentials, tokens, private content and file bytes from audit context.
+
+Verification priorities: setup gating/finalization, all reason modes, profile requiredness and privacy/retirement/photo behavior, protected overview, contextual audit, reset authorization and recovery using isolated fixtures. See [backend verification](../../server/docs/project/VERIFICATION.md).
+
+Historical references: [reason policies](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/operational-policies.md), [profiles](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/employee-profiles.md), [setup and overview](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/organization-setup-and-system-overview.md), [final authorization contract](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/capability-and-authorization-matrix.md).
