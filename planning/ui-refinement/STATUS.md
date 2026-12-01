@@ -1,17 +1,37 @@
 # Correction pass status
 
-Baseline: `0d62d0dab8cc43d9bd3fecdc07dfc31cf6ac0aa8`. See [CORRECTIONS.md](CORRECTIONS.md) and [PLAN.md](PLAN.md).
+Baseline: `0d62d0dab8cc43d9bd3fecdc07dfc31cf6ac0aa8`. Branch: `frontend-update`. See [CORRECTIONS.md](CORRECTIONS.md) and [PLAN.md](PLAN.md).
 
-## In progress — phase 1
+## Source implementation
 
-Source implementation in `2ead56f324db5234ea3d0cec76c6726ad0a82580`:
-- Introduced strictly-newer server revision reconciliation: clean working draft adopts the new definition, dirty/uncertain/pending staffing preserves local work and records a conflict; late older revisions do not overwrite state.
-- Added request identity for validation; invalidation accompanies definition edits/history changes and authoritative replacements.
-- Strengthened save request guard, navigation blocking during in-flight work/uncertainty/recovery, cancel behavior and editing/undo/redo guards.
-- Added focused revision classification checks; adjusted draft inspector to avoid displaying obsolete local copy while temporarily noneditable.
+The correction commits implement the targeted changes below. This is source completion progress, not a claim of integrated acceptance.
 
-Verification: Node 22.16.0 ran `node --experimental-strip-types client/scripts/check-workflow-revision.mjs` against isolated exact copies of the committed helper and test. Six assertions passed; blob SHAs matched GitHub. No integrated build, React router test, backend test or browser acceptance was run. Git clone from this environment failed with DNS resolution error. Documentation checks not run.
+| Phase | Implemented source changes | Relevant commits |
+| --- | --- | --- |
+| 1 | Revision reconciliation, dirty-state conflict preservation, semantic definition equality, request guards, navigation/recovery checks, stale validation invalidation, published staffing synchronization | `2ead56f`, `24cf5e9`, `b08071a` |
+| 2 | Ten shared list callers and version list use typed Ant Table columns; controlled selects/checkboxes, pagination, switches, status/feedback, compact inspector segmented control and one themed notification presenter; no dependency changes | `abb148f`, `25a95e4`, `b08071a` |
+| 3 | Actor-scoped workspace query invalidation and bounded resolution, real Letter/receipt workflow context and authorized breadcrumb names, centered selector, server workflow counter/name instead of URL-supplied labels | `7fd5c04`, `24cf5e9` |
+| 4 | Scoped assigned-role/occupant labels and eligibility, typed discovery results, selected-name preservation across pages, pending/atomic staffing changes, connection labels and compatible destinations, read-only summary | `7fd5c04`, `24cf5e9`, `b08071a` |
+| 5 | Orthogonal facing-port routing for close gaps, backward placement and overlap corridors; node pointer release handling and narrow palette wrapping | `ef3b1e5`, `b08071a` |
+| 6 | Focused isolated checks, API prose, permanent UI/architecture guidance, this handoff | See verification below |
 
-Remaining phase 1: review and exercise the complete real save/leave/conflict/recovery flows; finish any missing published staffing command synchronization, recovery permission handling, revision reconciliation and errors identified by testing. The helper test does not verify React integration or network behavior.
+The custom shell, graph, draggable palette, Letter/Tiptap/document/media interactions, some specialized form layout and legacy unmounted routes are retained deliberately. Ordinary native destructive/role-change confirmation prompts remain in the designer; review these as part of the final interaction pass and use contextual Ant confirmation where it improves the flow without changing cancellation semantics. No backend authorization predicate, write route, migration or reason policy was weakened. Two existing read DTOs gained authorized metadata; generated OpenAPI must be refreshed from the running server.
 
-Phases 2–6: pending. Do not claim the correction initiative complete or archive the plans. Preserve existing progress; implement remaining source fixes before handing off final local verification.
+## Actual verification
+
+Node `v22.16.0`, isolated copies of source and scripts in a temporary directory. Each of the six Git blob hashes matched its corresponding committed file.
+
+| Command (repository-root equivalent) | Result |
+| --- | --- |
+| `node --experimental-strip-types client/scripts/check-graph-routes.mjs` | PASS: 150 geometry cases |
+| `node --experimental-strip-types client/scripts/check-workflow-recovery.mjs` | PASS: seven assertions |
+| `node --experimental-strip-types client/scripts/check-workflow-revision.mjs` | PASS: ten assertions |
+
+These tests do not exercise React rendering, real requests, database authorization, or actual pointer gestures. Git clone from the execution environment failed with DNS resolution error, so the full checkout and dependencies could not be installed. No client build/typecheck/lint, Maven integration tests, live OpenAPI generation, repository documentation checker or authenticated browser acceptance was run here. Backend tests were added/extended, not executed.
+
+## Final local coding agent handoff
+
+1. Pull `frontend-update`, inspect this status and the correction/original plans. Preserve the current commits, exact Ant Design version and unrelated work.
+2. Use the repository verification instructions and disposable local environment. Run clean client install, typecheck, lint, build, all three focused scripts; run targeted WorkflowDefinitionIT and WorkspaceVisibilityIT (plus appropriate full server integration gate), checking actual authorization and the new additive response fields. Refresh and compare generated OpenAPI using the repository's existing runtime tool; do not hand-edit generated schemas. Run documentation and diff whitespace checks.
+3. Exercise the original A–F acceptance matrix and correction scenarios: real save/recovery/leave/conflict/staffing commands (including lost responses and permission changes), stale validation, personal context/deep links, selection across pages, receipts and breadcrumb authorization, all mounted pages and feedback, both themes, keyboard/modal focus, graph pan/drop at several zoom levels. Verify visible details at 1440x900 and 1280x720 and a narrower viewport. Confirm the remaining custom controls are purposeful, resolve visual/functional defects found, and record actual evidence.
+4. Commit only necessary verified fixes, generated contract and concise evidence. Do not mark the correction pass accepted, archive plans, or merge until the outstanding checks pass. Report any unverified item explicitly.

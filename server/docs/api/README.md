@@ -41,7 +41,7 @@ These are management operations. Each ordinary manager needs the corresponding c
 | `POST /workflows` | `{name}`; returns 201 with `workflowId` and an initial draft `versionId`. |
 | `POST /workflows/{workflowId}/versions` | Optional `sourceVersionId` and `reason`; returns a new draft ID. Cloning preserves the graph but starts with empty staffing. |
 | `GET /workflows/{workflowId}/versions` | Bounded version summaries with `page`/`size`. |
-| `GET /workflows/{workflowId}/versions/{versionId}` | Version lifecycle/counter, checkpoint IDs by client key, and graph definition with staffing. |
+| `GET /workflows/{workflowId}/versions/{versionId}` | Version lifecycle/counter, checkpoint IDs by client key, graph definition with staffing, authorized workflow name and identity counter, and version-scoped assigned staffing labels/eligibility. |
 | `PUT /workflows/{workflowId}/versions/{versionId}/definition` | `{expectedVersion,definition,reason?}`; replaces an editable draft and returns its new counter. |
 | `POST /workflows/{workflowId}/validate` | Unsaved definition and proposed staffing; returns diagnostics and bounded workload estimates. |
 | `POST /workflows/{workflowId}/versions/{versionId}/publish` | `{expectedWorkflowVersion,expectedDraftVersion,reason?}`; atomically switches the current version. |

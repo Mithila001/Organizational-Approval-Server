@@ -58,6 +58,9 @@ export function NodeFields({node,workflowId,versionId,checkpointId,editable,lock
       <h3 className="font-semibold">Staffing</h3>
       <p className="text-xs">Required role: {node.requiredRoleId?(roleName||'Name not resolved'):'Not selected'}</p>
       <p className="text-xs">Occupants: {node.occupants.length||'None'}</p>
+      {node.occupants.length>0&&<ul className="grid max-h-28 gap-1 overflow-y-auto text-xs">
+        {node.occupants.map(id=><li key={id} className="flex flex-wrap items-center justify-between gap-1"><span>{knownNames[id]||'Name not resolved'}</span>{retained.some(o=>o.id===id)&&<Badge value="INELIGIBLE"/>}</li>)}
+      </ul>}
       {retained.length>0&&<p className="text-xs text-warning">{retained.length} retained assignment{retained.length===1?'':'s'} ineligible in the saved configuration.</p>}
       {(editable||replace)&&<Button disabled={locked} onClick={()=>setOpen(true)}>{replace?'Replace staffing':'Configure staffing'}</Button>}
       {pendingData&&!open&&<div className="grid gap-2 rounded border border-warning p-2">
