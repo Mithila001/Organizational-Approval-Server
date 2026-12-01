@@ -1,9 +1,14 @@
+import { Breadcrumb } from 'antd'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, ChevronRight, FileCheck2, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import { Bell, ChevronRight, FileCheck2, Workflow, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isMockMode } from '../api/client'
 import { visibleNavigation } from '../app/navigation'
-import { ButtonLink, IconButton } from '../components/ui'
+import { Button, ButtonLink, IconButton, Input, State }  from '../components/ui'
+import { Dialog } from '../components/Dialog'
+import { Badge, Loading, useData } from '../features/current/shared'
+import { useWorkspace } from '../features/current/WorkspaceContext'
+import type { Paged, Workspace } from '../features/current/contracts'
 import type { Profile } from '../api/types'
 import type { ThemeControls } from '../styles/useTheme'
 
@@ -20,8 +25,25 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
   const recovery = profile?.setupState === 'RESETTING' || profile?.setupState === 'RESET_FAILED'
   const designer = /^\/workflows\/[^/]+\/versions\/[^/]+$/.test(location.pathname)
   const effectiveCollapsed = collapsed || designer
-  const activeWorkflow = new URLSearchParams(location.search).get('workflowId')
+  const workspace = useWorkspace()
+  const activeWorkflow = workspace.id
   const workspaceTo = (path: string) => activeWorkflow && ['/', '/work-queue', '/letters'].includes(path) ? path + '?workflowId=' + encodeURIComponent(activeWorkflow) : path
+  const available = visibleNavigation(profile).flatMap(group => group.items)
+  const direct = available.find(item => item.to === location.pathname)
+  const detail = /^\/users\/new$/.test(location.pathname) ? {label:'New employee',parent:'/users'}
+    : /^\/users\/[^/]+$/.test(location.pathname) ? {label:'Employee details',parent:'/users'}
+    : /^\/letters\/[^/]+\/deliveries\/[^/]+$/.test(location.pathname) ? {label:'Receipt',parent:'/letters'}
+    : /^\/letters\/[^/]+$/.test(location.pathname) ? {label:'Letter details',parent:'/letters'}
+    : designer ? {label:'Workflow designer',parent:'/workflows'} : undefined
+  const label=detail?.label || direct?.label || (location.pathname==='/account'?'Account':location.pathname==='/'?(system?'System overview':'Dashboard'):'Page')
+  const parent=detail&&available.find(item=>item.to===detail.parent)
+  const root=system?'/system/overview':'/'
+  const rootLabel=system?'System overview':'Dashboard'
+  const crumbs = location.pathname===root || location.pathname==='/' ? [{title:label}] : [
+    ...(recovery?[]:[{title:<Link to={workspaceTo(root)}>{rootLabel}</Link>}]),
+    ...(parent?[{title:<Link to={workspaceTo(parent.to)}>{parent.label}</Link>}]:[]),
+    {title:<span aria-current="page">{label}</span>},
+  ]
   const name = profile?.displayName || 'Account'
   const initials = name.trim().split(/\s+/).slice(0,2).map(part => part[0]?.toUpperCase()).join('') || 'U'
   useEffect(() => { try { localStorage.setItem('oas-sidebar-collapsed', String(collapsed)) } catch { /* optional */ } }, [collapsed])
@@ -36,6 +58,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
         <Link to={workspaceTo("/")} className="flex min-w-0 items-center gap-2 font-semibold"><span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-on-primary"><FileCheck2 size={18} /></span><span className="truncate">Organizational Approval</span></Link>
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {!system && !recovery && profile?.setupState==='ACTIVE' && <WorkspaceSelector/>}
         {isMockMode && <span className="mr-1 rounded bg-warning-soft px-2 py-1 text-[11px] font-semibold text-warning">Mock mode</span>}
         <IconButton label={theme.theme === 'light' ? 'Use dark theme' : 'Use light theme'} onClick={theme.toggleTheme}>{theme.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</IconButton>
         {!system && <ButtonLink to="/notifications" variant="ghost" size="icon" aria-label="Notifications" title="Notifications"><Bell size={18} /></ButtonLink>}
@@ -56,6 +79,18 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
         </section>)}
       </nav>
     </aside>
-    <main ref={content} id="main-content" tabIndex={-1} className="app-content"><div key={location.pathname} className="ui-page-enter"><Outlet /></div></main>
+    <main ref={content} id="main-content" tabIndex={-1} className="app-content"><div key={location.pathname} className="ui-page-enter"><Breadcrumb aria-label="Breadcrumb" className="mb-2" items={crumbs}/><Outlet /></div></main>
   </div>
+}
+
+function WorkspaceSelector() {
+  const {id,selected,choose}=useWorkspace()
+  const [open,setOpen]=useState(false),[search,setSearch]=useState(''),[page,setPage]=useState(0)
+  const data=useData<Paged<Workspace>>('/me/workspaces',{search:search.trim()||undefined,page,size:20},open)
+  const label=selected.error ? 'Workflow unavailable' : selected.data?.name || (id ? selected.isPending?'Resolving workflow?':'Workflow unavailable' : 'Select workflow')
+  return <><Button title={label} onClick={()=>{setSearch('');setPage(0);setOpen(true)}}><Workflow size={16}/><span className="max-w-44 truncate">{label}</span></Button>
+    {open&&<Dialog open title="Select workflow" onClose={()=>setOpen(false)}><div className="grid gap-3"><Input label="Search workflows" hideLabel placeholder="Search workflows" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
+      {data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data?.items.length?<div className="grid max-h-96 overflow-auto">{data.data.items.map(w=><button type="button" key={w.id} className="flex items-center justify-between gap-3 border-b border-line px-2 py-3 text-left hover:bg-hover" onClick={()=>{choose(w);setOpen(false)}}><span>{w.name}{w.historyOnly&&<span className="ml-2 text-xs text-muted">History only</span>}</span><span className="flex items-center gap-2"><Badge value={w.availability}/>{id===w.id&&<span aria-label="Selected">?</span>}</span></button>)}</div>:<State title={search?'No matching workflows':'No workflows available'}/>}
+      <div className="flex items-center justify-end gap-2"><Button disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</Button><span className="text-xs text-muted">{page+1} / {Math.max(1,data.data?.totalPages||0)}</span><Button disabled={!data.data||page+1>=data.data.totalPages} onClick={()=>setPage(p=>p+1)}>Next</Button></div></div></Dialog>}
+  </>
 }

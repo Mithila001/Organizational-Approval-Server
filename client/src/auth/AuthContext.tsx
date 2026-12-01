@@ -14,6 +14,9 @@ interface AuthState {
   signOut: () => Promise<void>
 }
 const AuthContext = createContext<AuthState | null>(null)
+function clearWorkflowRecovery() {
+  try { for (let i=sessionStorage.length-1;i>=0;i--) { const key=sessionStorage.key(i); if(key?.startsWith('oas-workflow-recovery:'))sessionStorage.removeItem(key) } } catch { /* Storage is optional. */ }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -29,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return () => { active = false }
     }
     const unsubscribe = subscribeSession(value => {
-      if (value === null) { queryClient.clear(); clearToasts() }
+      if (value === null) { queryClient.clear(); clearToasts(); clearWorkflowRecovery() }
       if (active) setProfile(value)
     })
     void restoreSession().then(value => {
@@ -40,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signIn(username: string, password: string) {
     if (isMockMode) return
-    queryClient.clear(); clearToasts()
+    queryClient.clear(); clearToasts(); clearWorkflowRecovery()
     setProfile(await login(username, password))
   }
   async function signOut() {

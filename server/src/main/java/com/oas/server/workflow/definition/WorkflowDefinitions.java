@@ -3,11 +3,14 @@ package com.oas.server.workflow.definition;
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ListQuery;
+import com.oas.server.common.PageResult;
 import com.oas.server.policy.ReasonPolicyService;
 import com.oas.server.security.AccountAuthorityReader;
 import com.oas.server.security.AdministrativeScope.WorkflowMode;
 import com.oas.server.security.EffectiveAuthority;
 import com.oas.server.workflow.validation.AuthorityChangeSet.Actor;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -435,6 +438,115 @@ public class WorkflowDefinitions {
           actorId,
           snapshot);
     }
+  }
+
+  public record StaffingRole(UUID id, String displayName) {}
+
+  public record StaffingChoice(UUID id, String username, String displayName, String unitName) {}
+
+  @Transactional
+  public PageResult<StaffingRole> staffingRoles(
+      UUID actor, UUID workflow, UUID version, ListQuery query) {
+    authorize(actor, workflow, "workflow.edit_draft");
+    if (!"DRAFT".equals(lockVersion(workflow, version).lifecycle()))
+      throw conflict("VERSION_IMMUTABLE");
+    String where =
+        " FROM roles r WHERE r.active AND r.role_key <> 'SUPER_USER' AND r.display_name ILIKE ? ESCAPE '!'";
+    long total =
+        jdbc.queryForObject("SELECT count(*)" + where, Long.class, query.literalSubstring());
+    var items =
+        jdbc.query(
+            "SELECT r.id,r.display_name" + where + " ORDER BY r.display_name,r.id LIMIT ? OFFSET ?",
+            (rs, n) -> new StaffingRole(rs.getObject(1, UUID.class), rs.getString(2)),
+            query.literalSubstring(),
+            query.size(),
+            query.offset());
+    return PageResult.of(items, query, total);
+  }
+
+  @Transactional
+  public PageResult<StaffingChoice> staffingChoices(
+      UUID actor,
+      UUID workflow,
+      UUID version,
+      UUID checkpointId,
+      UUID roleId,
+      WorkflowGraph.Type type,
+      Set<WorkflowGraph.Action> actions,
+      boolean editing,
+      ListQuery query) {
+    authorize(actor, workflow, "workflow.staffing_manage");
+    var current = lockVersion(workflow, version);
+    if ("PUBLISHED".equals(current.lifecycle())) {
+      if (checkpointId == null) throw invalid("INVALID_STAFFING_TARGET");
+      var settings =
+          jdbc.query(
+              """
+          SELECT c.checkpoint_type,c.required_role_id,c.editing_enabled,
+            ARRAY(SELECT action_kind FROM workflow_checkpoint_actions a WHERE a.checkpoint_id=c.id)
+          FROM workflow_checkpoints c WHERE c.version_id=? AND c.id=?
+            AND c.checkpoint_type IN ('ENTRY','HUMAN','PASSIVE_DELIVERY')
+          """,
+              (rs, n) ->
+                  new StaffingSettings(
+                      WorkflowGraph.Type.valueOf(rs.getString(1)),
+                      rs.getObject(2, UUID.class),
+                      rs.getBoolean(3),
+                      0,
+                      Arrays.stream((String[]) rs.getArray(4).getArray())
+                          .map(WorkflowGraph.Action::valueOf)
+                          .collect(Collectors.toSet())),
+              version,
+              checkpointId);
+      if (settings.isEmpty()) throw missing();
+      var setting = settings.getFirst();
+      roleId = setting.roleId();
+      type = setting.type();
+      actions = setting.actions();
+      editing = setting.editingEnabled();
+    } else if ("DRAFT".equals(current.lifecycle())) {
+      authorize(actor, workflow, "workflow.edit_draft");
+      if (roleId == null
+          || type == null
+          || actions == null
+          || !(type == WorkflowGraph.Type.ENTRY
+                  && actions.equals(Set.of(WorkflowGraph.Action.SUBMIT))
+              || type == WorkflowGraph.Type.HUMAN && !actions.isEmpty()
+              || type == WorkflowGraph.Type.PASSIVE_DELIVERY && actions.isEmpty())
+          || (editing && type != WorkflowGraph.Type.HUMAN))
+        throw invalid("INVALID_STAFFING_TARGET");
+    } else throw conflict("VERSION_UNAVAILABLE");
+    var required = WorkflowEligibility.requiredCapabilities(type, actions, editing);
+    var parameters = new ArrayList<Object>();
+    parameters.add(roleId);
+    parameters.add(query.literalSubstring());
+    parameters.add(query.literalSubstring());
+    parameters.addAll(required);
+    parameters.add(required.size());
+    String placeholders = String.join(",", java.util.Collections.nCopies(required.size(), "?"));
+    String where =
+        """
+        FROM users u JOIN live_accounts live ON live.id=u.id
+        JOIN organizational_units unit ON unit.id=u.unit_id
+        WHERE u.principal_kind='ORDINARY' AND NOT u.must_change_password AND u.role_id=?
+          AND (u.display_name ILIKE ? ESCAPE '!' OR u.username ILIKE ? ESCAPE '!')
+        """
+            + " AND (SELECT count(*) FROM effective_capabilities c WHERE c.user_id=u.id AND c.permission_key IN ("
+            + placeholders
+            + "))=?";
+    long total = jdbc.queryForObject("SELECT count(*) " + where, Long.class, parameters.toArray());
+    parameters.add(query.size());
+    parameters.add(query.offset());
+    var items =
+        jdbc.query(
+            "SELECT u.id,u.username,u.display_name,unit.name "
+                + where
+                + " ORDER BY u.display_name,u.id LIMIT ? OFFSET ?",
+            (rs, n) ->
+                new StaffingChoice(
+                    rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4)),
+            parameters.toArray());
+    return PageResult.of(items, query, total);
   }
 
   private record StaffingSettings(

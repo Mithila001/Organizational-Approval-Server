@@ -156,3 +156,6 @@ input[type="checkbox"]:not(.sr-only) { width: 15px; height: 15px; flex-shrink: 0
 @keyframes ui-toast-in { from { transform: translateX(calc(100% + 24px)); opacity: .4; } to { transform: translateX(0); opacity: 1; } }
 @keyframes ui-toast-out { from { transform: translateX(0); opacity: 1; } to { transform: translateX(calc(100% + 24px)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ui-search-input,.ui-toast-slot { transition: none; } .ui-filter-advanced:not([hidden]),.ui-toast,.ui-toast-slot[data-closing="true"] .ui-toast { animation: none; } }
+
+.app-shell .nav-item, .app-header a { color: var(--ui-text); }
+.app-shell .nav-item[aria-current="page"] { color: var(--ui-primary); }

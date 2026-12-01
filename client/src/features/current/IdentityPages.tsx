@@ -1,3 +1,4 @@
+import { Checkbox } from 'antd'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -95,7 +96,9 @@ function RoleDetail({role,close}:{role:Role;close:()=>void}) {
 function RolePermissions({role,current,catalogue}:{role:Role;current:string[];catalogue:Permission[]}) {
   const [selected,setSelected]=useState(current),[confirm,setConfirm]=useState(false)
   const changed=selected.slice().sort().join()!==current.slice().sort().join()
-  return <div className="grid gap-3"><div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{catalogue.map(p=><label key={p.key} className="flex items-center gap-2 rounded border border-line p-2"><input type="checkbox" checked={selected.includes(p.key)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.key]:old.filter(k=>k!==p.key))}/>{p.key}</label>)}</div><Button variant="primary" disabled={!changed} onClick={()=>setConfirm(true)}>Save permissions</Button>{confirm&&<CommandDialog title="Replace role permissions" operation="system.role.permissions" onClose={()=>setConfirm(false)} perform={reason=>put('/roles/'+role.id+'/permissions',{expectedVersion:role.version,permissionKeys:selected,reason})}><p>Individual permission overrides are retained.</p></CommandDialog>}</div>
+  const groups:Record<string,string>={letter:'Letters',user:'Employees',workflow:'Workflows',unit:'Units',audit:'Audit',system:'System',role:'Roles'}
+  const groupFor=(key:string)=>groups[key.split('.')[0]]||'Other'
+  return <div className="grid gap-3"><div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from(new Set(catalogue.map(p=>groupFor(p.key)))).map(group=><fieldset key={group} className="grid gap-2 border-t border-line pt-2"><legend className="font-semibold">{group}</legend>{catalogue.filter(p=>groupFor(p.key)===group).map(p=><Checkbox key={p.key} checked={selected.includes(p.key)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.key]:old.filter(k=>k!==p.key))}><span title={p.key}>{humanize(p.key.split('.').slice(1).join('.')||p.key)}</span></Checkbox>)}</fieldset>)}</div><Button variant="primary" disabled={!changed} onClick={()=>setConfirm(true)}>Save permissions</Button>{confirm&&<CommandDialog title="Replace role permissions" operation="system.role.permissions" onClose={()=>setConfirm(false)} perform={reason=>put('/roles/'+role.id+'/permissions',{expectedVersion:role.version,permissionKeys:selected,reason})}><p>Individual permission overrides are retained.</p></CommandDialog>}</div>
 }
 function ScopeDialog({path,version,close}:{path:string;version:number;close:()=>void}) {
   const [unitMode,setUnitMode]=useState('OWN_UNIT'),[workflowMode,setWorkflowMode]=useState('SELECTED_WORKFLOWS'),[units,setUnits]=useState(''),[workflows,setWorkflows]=useState(''),[confirm,setConfirm]=useState(false)

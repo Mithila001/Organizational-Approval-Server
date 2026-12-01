@@ -61,6 +61,7 @@ class BackendAcceptanceIT {
             "--oas.scanner.enabled=false",
             "--oas.storage.media-root=" + root.resolve("media"),
             "--OAS_LOG_ROOT=" + root.resolve("logs"),
+            "--logging.file.name=",
             "--oas.jwt.enabled=true",
             "--oas.jwt.issuer=acceptance",
             "--oas.jwt.audience=acceptance",
@@ -142,6 +143,37 @@ class BackendAcceptanceIT {
 
       var definitions = app.getBean(WorkflowDefinitions.class);
       var workflow = definitions.create(creator, "HTTP acceptance");
+      String staffingPath =
+          "/api/v1/workflows/"
+              + workflow.workflowId()
+              + "/versions/"
+              + workflow.versionId()
+              + "/staffing";
+      assertEquals(
+          1,
+          expect(author.request("GET", staffingPath + "/roles?search=HTTP", null), 200)
+              .get("totalItems")
+              .asInt());
+      String choices =
+          staffingPath
+              + "/choices?roleId="
+              + role
+              + "&type=ENTRY&actions=SUBMIT&search=http-creator";
+      assertEquals(1, expect(author.request("GET", choices, null), 200).get("totalItems").asInt());
+      assertEquals(
+          0,
+          expect(
+                  author.request(
+                      "GET",
+                      staffingPath
+                          + "/choices?roleId="
+                          + role
+                          + "&type=ENTRY&actions=SUBMIT&search=http-recipient",
+                      null),
+                  200)
+              .get("totalItems")
+              .asInt());
+      problem(unrelated.request("GET", choices, null), 403, "FORBIDDEN");
       var nodes =
           List.of(
               node("entry", ENTRY, role, Set.of(SUBMIT), false, creator),
@@ -177,6 +209,24 @@ class BackendAcceptanceIT {
               WorkflowDefinitions.ResubmissionPolicy.CURRENT),
           null);
       definitions.publish(creator, workflow.workflowId(), workflow.versionId(), 0, 1, null);
+      UUID entryCheckpoint =
+          jdbc.queryForObject(
+              "SELECT id FROM workflow_checkpoints WHERE version_id=? AND client_key='entry'",
+              UUID.class,
+              workflow.versionId());
+      assertEquals(
+          1,
+          expect(
+                  author.request(
+                      "GET",
+                      staffingPath
+                          + "/choices?checkpointId="
+                          + entryCheckpoint
+                          + "&type=PASSIVE_DELIVERY&search=http-creator",
+                      null),
+                  200)
+              .get("totalItems")
+              .asInt());
       String workspace = "?workflowId=" + workflow.workflowId();
       expect(author.request("GET", "/api/v1/me/workspaces", null), 200);
       problem(author.request("GET", "/api/v1/me/work-queue", null), 400, "INVALID_REQUEST");

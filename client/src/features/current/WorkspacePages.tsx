@@ -1,24 +1,17 @@
-import { SearchableSelect } from '../../components/SearchableSelect'
+import { useWorkspace } from './WorkspaceContext'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Button, PageHeader, State, StatusBadge } from '../../components/ui'
 import { Badge, CommandDialog, dateTime, ErrorLine, humanize, localLetterUrl, Loading, PagedTable, post, RecordLink, useData, useList, useRefresh } from './shared'
 import type { Counts, Draft, Entry, Kind, LetterRow, Paged, Responsibility, Workspace } from './contracts'
 
 function WorkspaceChooser({children}: {children: (workspace: Workspace)=>ReactNode}) {
-  const [params,setParams] = useSearchParams()
-  const [search,setSearch] = useState('')
-  const [page,setPage] = useState(0)
-  const workspaces=useData<Paged<Workspace>>('/me/workspaces',{search:search||undefined,page,size:20})
-  const selected=params.get('workflowId')
-  const [remembered,setRemembered] = useState<Workspace | undefined>()
-  const current=workspaces.data?.items.find(w=>w.id===selected) || (remembered?.id===selected?remembered:undefined) || (!selected?workspaces.data?.items[0]:undefined)
-  return <>
-    <div className="current-workspace-bar"><SearchableSelect label="Workflow" value={current?.id||''} options={(workspaces.data?.items||[]).map(w=>({id:w.id,label:w.name+(w.historyOnly?' ? History':'')}))} search={search} onSearch={v=>{if(current){setRemembered(current);if(!selected)setParams({workflowId:current.id})}setSearch(v);setPage(0)}} onChange={id=>{setRemembered(workspaces.data?.items.find(w=>w.id===id));setParams({workflowId:id})}} page={page} totalPages={workspaces.data?.totalPages||0} onPage={setPage} loading={workspaces.isPending} error={!!workspaces.error}/>
-    {current&&<Badge value={current.availability}/>}</div>
-    {!current&&(workspaces.isPending||workspaces.error)?<Loading error={workspaces.error} retry={()=>void workspaces.refetch()}/>:current?<div key={current.id}>{children(current)}</div>:<State title="No workflow selected" description="Select an available workflow from your workspaces."/>}
-  </>
+  const {id,selected}=useWorkspace()
+  if(!id)return <State title="No workflow selected" description="Select a workflow from the navigation bar."/>
+  if(selected.isPending||selected.error)return <Loading error={selected.error} retry={()=>void selected.refetch()}/>
+  return selected.data?<div key={selected.data.id}>{children(selected.data)}</div>:<State title="Workflow unavailable" description="This workflow is not available to your account."/>
+
 }
 function NewLetter({workspace}: {workspace: Workspace}) {
   const navigate=useNavigate()

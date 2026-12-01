@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Select as AntSelect } from 'antd'
 import { Link } from 'react-router-dom'
 import { api, errorMessage, getApiProblem } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -55,20 +56,21 @@ export function RecordLink({url, children}: {url: string | null; children: React
   return url ? <Link className="font-semibold text-primary hover:underline" to={url}>{children}</Link> : <span>{children}</span>
 }
 export function useList() {
-  const [draft, setDraft] = useState('')
+  const [draft, setDraftValue] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
-  return {draft, setDraft, search, page, setPage, size, setSize: (n: number) => {setSize(n);setPage(0)}, apply: () => {setSearch(draft.trim());setPage(0)}, clear: () => {setDraft('');setSearch('');setPage(0)}}
+  const setDraft = (value: string) => { setDraftValue(value); if (!value.trim() && (draft.trim() || search)) { setSearch(''); setPage(0) } }
+  return {draft, setDraft, search, page, setPage, size, setSize: (n: number) => {setSize(n);setPage(0)}, apply: () => {setSearch(draft.trim());setPage(0)}, clear: () => {setDraftValue('');setSearch('');setPage(0)}}
 }
 export function ListControls({list, children}: {list: ReturnType<typeof useList>; children?: ReactNode}) {
   const [expanded, setExpanded] = useState(false)
   const filterId = useId()
   return <form className="current-list-controls" onSubmit={e=>{e.preventDefault();list.apply()}}>
     <Input label="Search records" hideLabel placeholder="Search" value={list.draft} maxLength={250} onChange={e=>list.setDraft(e.target.value)}/>
-    <Button type="submit">Search</Button>{list.search && <Button onClick={list.clear}>Clear</Button>}
+    <Button type="submit">Search</Button>{(list.draft || list.search) && <Button onClick={list.clear}>Clear</Button>}
     {children && <Button aria-expanded={expanded} aria-controls={filterId} onClick={()=>setExpanded(!expanded)}>Filters</Button>}
-    <label className="ml-auto flex items-center gap-2 text-xs text-muted" onClick={e=>{if(!(e.target instanceof Element && e.target.closest('select')))e.preventDefault()}}>Per page <select className="ui-field" value={list.size} onChange={e=>list.setSize(Number(e.target.value))}>{[10,20,50,100].map(n=><option key={n}>{n}</option>)}</select></label>
+    <div className="ml-auto flex items-center gap-2 text-xs text-muted"><span>Per page</span><AntSelect aria-label="Per page" value={list.size} onChange={list.setSize} options={[10,20,50,100].map(n=>({value:n,label:String(n)}))}/></div>
     {children && <div id={filterId} className="current-filter-fields" hidden={!expanded}>{children}</div>}
   </form>
 }

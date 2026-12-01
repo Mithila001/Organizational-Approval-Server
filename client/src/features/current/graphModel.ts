@@ -48,3 +48,23 @@ export function autoLayout(d:Definition):Positions {
   const rows:Record<number,number>={}
   return Object.fromEntries(d.nodes.map(n=>{const column=depth[n.checkpoint.key];const row=rows[column]||0;rows[column]=row+1;return [n.checkpoint.key,{x:32+column*285,y:36+row*132}]}))
 }
+
+// This bounded route avoids the connected boxes; unrelated nodes may still overlap it.
+export function routeEdge(source:Position,target:Position) {
+  const sx=source.x+nodeWidth, sy=source.y+nodeHeight/2, tx=target.x, ty=target.y+nodeHeight/2
+  if(tx>=sx+32) {
+    const mid=(sx+tx)/2
+    return {path:`M ${sx} ${sy} H ${mid} V ${ty} H ${tx}`,labelX:mid,labelY:(sy+ty)/2}
+  }
+  const x1=source.x+nodeWidth/2, x2=target.x+nodeWidth/2
+  if(target.y>=source.y+nodeHeight+16) {
+    const y=(source.y+nodeHeight+target.y)/2
+    return {path:`M ${x1} ${source.y+nodeHeight} V ${y} H ${x2} V ${target.y}`,labelX:(x1+x2)/2,labelY:y}
+  }
+  if(source.y>=target.y+nodeHeight+16) {
+    const y=(target.y+nodeHeight+source.y)/2
+    return {path:`M ${x1} ${source.y} V ${y} H ${x2} V ${target.y+nodeHeight}`,labelX:(x1+x2)/2,labelY:y}
+  }
+  const y=Math.max(12,Math.min(source.y,target.y)-24)
+  return {path:`M ${x1} ${source.y} V ${y} H ${x2} V ${target.y}`,labelX:(x1+x2)/2,labelY:y}
+}

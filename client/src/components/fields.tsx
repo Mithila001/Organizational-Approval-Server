@@ -1,3 +1,4 @@
+import { Input as AntInput, Tooltip } from 'antd'
 import { CircleHelp } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
@@ -16,10 +17,10 @@ function FieldFrame({ id, label, required, error, helperText, hint, hideLabel, c
   return <div className="grid min-w-0 gap-1.5">
     <div className={'flex min-w-0 items-center gap-1.5 ' + (hideLabel ? 'sr-only' : '')}>
       <label htmlFor={id} onClick={select ? e => e.preventDefault() : undefined} className="text-[13px] font-medium">{label}{required && <span aria-hidden="true" className="ml-0.5 text-danger">*</span>}</label>
-      {hint && !hideLabel && <button type="button" className="ui-field-hint" title="Field help" aria-label={'Help for ' + label} aria-expanded={hintOpen} aria-controls={id + '-hint'} onClick={() => setHintOpen(v => !v)}><CircleHelp size={15} /></button>}
+      {hint && !hideLabel && <Tooltip title={hint} open={hintOpen} onOpenChange={setHintOpen} trigger={['hover', 'focus', 'click']}><button type="button" className="ui-field-hint" aria-label={'Help for ' + label} aria-describedby={id + '-hint'} onKeyDown={e => { if (e.key === 'Escape') setHintOpen(false) }}><CircleHelp size={15} /></button></Tooltip>}
     </div>
     {children}
-    {hint && <p id={id + '-hint'} hidden={!hintOpen} className="rounded-md bg-muted-surface px-2.5 py-1.5 text-xs text-muted">{hint}</p>}
+    {hint && <span id={id + '-hint'} className="sr-only">{hint}</span>}
     {error ? <p id={id + '-error'} className="text-xs text-danger" role="alert">{error}</p> : helperText && <p id={id + '-help'} className="text-xs leading-relaxed text-muted">{helperText}</p>}
   </div>
 }
@@ -27,12 +28,12 @@ function describedBy(id: string, options: FieldOptions, existing?: string) {
   return [existing, options.error ? id + '-error' : options.helperText ? id + '-help' : undefined, options.hint ? id + '-hint' : undefined].filter(Boolean).join(' ') || undefined
 }
 
-export function Input({ label, id, error, helperText, hint, hideLabel, className = '', required, 'aria-describedby': description, ...props }: InputHTMLAttributes<HTMLInputElement> & FieldOptions) {
+export function Input({ label, id, error, helperText, hint, hideLabel, className = '', required, 'aria-describedby': description, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'color'> & FieldOptions) {
   const generatedId = useId()
   const fieldId = id || generatedId
   const options = { label, error, helperText, hint, hideLabel }
   return <FieldFrame id={fieldId} required={required} {...options}>
-    <input {...props} id={fieldId} required={required} className={'ui-field ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
+    <AntInput {...props} id={fieldId} required={required} className={'ui-field ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
   </FieldFrame>
 }
 
@@ -50,6 +51,6 @@ export function Textarea({ label, id, error, helperText, hint, hideLabel, classN
   const fieldId = id || generatedId
   const options = { label, error, helperText, hint, hideLabel }
   return <FieldFrame id={fieldId} required={required} {...options}>
-    <textarea {...props} id={fieldId} required={required} className={'ui-field min-h-20 resize-y ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
+    <AntInput.TextArea {...props} id={fieldId} required={required} className={'ui-field min-h-20 resize-y ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
   </FieldFrame>
 }

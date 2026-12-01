@@ -1,9 +1,11 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from '../auth/AuthContext'
 import { LoginPage, PasswordPage } from '../auth/AuthPages'
 import { AppLayout } from '../layouts/AppLayout'
 import { State } from '../components/ui'
 import type { ThemeControls } from '../styles/useTheme'
+import { WorkspaceProvider } from '../features/current/WorkspaceContext'
 import { WorkspacePage, PersonalWorkspaces } from '../features/current/WorkspacePages'
 import { LetterPage, ReceiptPage } from '../features/current/LetterPages'
 import { WorkflowList, WorkflowEditorPage } from '../features/current/WorkflowPages'
@@ -15,11 +17,12 @@ import { useAuthority } from '../features/current/shared'
 import '../features/current/current.css'
 
 function Protected({ theme }: {theme:ThemeControls}) {
-  const {profile,loading,signOut}=useAuth()
+  const {profile,loading}=useAuth()
+  const navigate=useNavigate()
   if(loading)return <State title="Loading session" loading/>
   if(!profile)return <Navigate to="/login" replace/>
   if(profile.mustChangePassword)return <Navigate to="/change-password" replace/>
-  return <AppLayout theme={theme} profile={profile} onLogout={signOut}/>
+  return <WorkspaceProvider key={profile.id}><AppLayout theme={theme} profile={profile} onLogout={async()=>{navigate('/logout')}}/></WorkspaceProvider>
 }
 function Gate({keys=[],systemOnly=false,ordinaryOnly=false,active=false}:{keys?:string[];systemOnly?:boolean;ordinaryOnly?:boolean;active?:boolean}){
   const {profile,system,can}=useAuthority()
@@ -31,10 +34,16 @@ function Gate({keys=[],systemOnly=false,ordinaryOnly=false,active=false}:{keys?:
 }
 function ResetGate(){const {system}=useAuthority();return system?<Outlet/>:<State title="Access unavailable"/>}
 function Home(){const {profile,system}=useAuthority();if(system)return <Navigate to={profile?.setupState==='RESETTING'||profile?.setupState==='RESET_FAILED'?'/system/factory-reset':profile?.setupState==='INITIALIZING'?'/system/setup':'/system/overview'} replace/>;return <WorkspacePage mode="dashboard"/>}
+function LogoutPage(){
+  const {signOut}=useAuth(),navigate=useNavigate(),started=useRef(false)
+  useEffect(()=>{if(started.current)return;started.current=true;void signOut().catch(()=>window.alert('Local sign-out completed, but server sign-out could not be confirmed.')).finally(()=>navigate('/login',{replace:true}))},[signOut,navigate])
+  return <State title="Signing out" loading/>
+}
 function AppRoutes({theme}:{theme:ThemeControls}){
   const {loading}=useAuth()
   if(loading)return <State title="Loading session" loading/>
   return <Routes>
+    <Route path="/logout" element={<LogoutPage/>}/>
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/change-password" element={<PasswordPage/>}/>
     <Route element={<Protected theme={theme}/>}>
