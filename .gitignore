@@ -19,3 +19,5 @@ helper.txt
 DEV_LOCAL.txt
 server/storage/
 .playwright-mcp
+scripts/__pycache__/check-docs.cpython-313.pyc
+scripts/__pycache__/test_check_docs.cpython-313.pyc

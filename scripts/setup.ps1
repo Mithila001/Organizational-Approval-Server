@@ -1,11 +1,16 @@
+param([switch]$SkipFrontend)
 . "$PSScriptRoot/common.ps1"
 Invoke-OasTask {
     Write-Host '[Setup] Checking prerequisites...'
-    foreach ($command in 'git.exe','node.exe','npm.cmd','docker.exe') {
+    $commands = @('git.exe','docker.exe')
+    if (-not $SkipFrontend) { $commands += 'node.exe','npm.cmd' }
+    foreach ($command in $commands) {
         if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { throw "Missing $command. See docs/GETTING_STARTED.md." }
     }
-    $nodeVersion = & node.exe -p 'process.versions.node'
-    if ($LASTEXITCODE -or [version]$nodeVersion -lt [version]'22.12.0') { throw 'Install Node.js 22.12 or newer.' }
+    if (-not $SkipFrontend) {
+        $nodeVersion = & node.exe -p 'process.versions.node'
+        if ($LASTEXITCODE -or [version]$nodeVersion -lt [version]'22.12.0') { throw 'Install Node.js 22.12 or newer.' }
+    }
     & docker.exe compose version | Out-Host
     if ($LASTEXITCODE) { throw 'Install Docker Compose v2.' }
     $template = Join-Path $script:OasRoot '.env.example'
@@ -77,12 +82,14 @@ Invoke-OasTask {
         Remove-Item -LiteralPath $oldSecret -Force
         Write-Host '[Config] Removed obsolete database password file after verifying root .env.dev.'
     }
-    Write-Host '[Frontend] Installing dependencies...'
-    Push-Location -LiteralPath (Join-Path $script:OasRoot 'client')
-    try {
-        & npm.cmd ci
-        if ($LASTEXITCODE) { throw 'npm ci failed. Check the registry connection and output above.' }
-    } finally { Pop-Location }
+    if (-not $SkipFrontend) {
+        Write-Host '[Frontend] Installing dependencies...'
+        Push-Location -LiteralPath (Join-Path $script:OasRoot 'client')
+        try {
+            & npm.cmd ci
+            if ($LASTEXITCODE) { throw 'npm ci failed. Check the registry connection and output above.' }
+        } finally { Pop-Location }
+    }
     Write-Host ''
     Write-Host 'Setup complete. Choose one backend command:' -ForegroundColor Green
     Write-Host '  .\scripts\seed-dev.ps1 -Mode Initialization  # reset; first-run setup'

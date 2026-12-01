@@ -16,6 +16,8 @@ Start Docker Desktop and run from the repository root:
 
 Setup prepares JWT keys, installs frontend dependencies, generates missing database secrets, and creates or configures the local unprivileged database role. It preserves existing database records. Review root .env.dev and keep it private. Existing runtime database credentials are migrated to root .env.dev; setup reconciles the local database role password with that file.
 
+To skip installing frontend dependencies, run `.\scripts\setup.ps1 -SkipFrontend`. Node.js and npm are not required for this option. Run setup again without the switch before starting the frontend.
+
 ## Choose a seed
 
 Stop the backend and disconnect database clients first. Both commands permanently replace the same development database and then start the backend. Choose exactly one:
