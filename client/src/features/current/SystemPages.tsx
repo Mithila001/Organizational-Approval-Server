@@ -2,6 +2,7 @@ import { Checkbox, ConfigProvider, Radio, Switch } from 'antd'
 import { useState } from 'react'
 import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, State, Textarea } from '../../components/ui'
 import { useAuth } from '../../auth/AuthContext'
+import { WorkspacePreferencePanel } from './WorkspacePreferencePanel'
 import { toast } from '../../components/toastStore'
 import { Badge, CommandDialog, dateTime, ErrorLine, humanize, Loading, PagedTable, patch, post, put, useData, useList, useRefresh } from './shared'
 import type { Paged, Readiness, ReasonMode, Setup } from './contracts'
@@ -103,5 +104,5 @@ export function SettingsPage(){
   const data=useData<{inAppEnabled:boolean}>('/me/notification-preferences')
   const refresh=useRefresh()
   const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null)
-  return <><PageHeader title="Settings"/><Panel className="max-w-3xl"><PanelHeader title="Notifications"/><PanelBody className="grid gap-3">{data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data&&<div className="ui-setting-row"><span>Optional in-app notifications</span><Switch aria-label="Optional in-app notifications" checked={data.data.inAppEnabled} loading={busy} disabled={busy} onChange={async checked=>{setBusy(true);setError(null);try{await put('/me/notification-preferences',{inAppEnabled:checked});await refresh();toast.success('Preference saved')}catch(err){setError(err)}finally{setBusy(false)}}}/></div>}<p className="text-xs text-muted">Required delivery receipts and personal acknowledgement obligations are unaffected.</p><ErrorLine error={error}/></PanelBody></Panel></>
+  return <><PageHeader title="Settings"/><div className="grid gap-4 xl:grid-cols-2"><WorkspacePreferencePanel/><Panel><PanelHeader title="Notifications"/><PanelBody className="grid gap-3">{data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data&&<div className="ui-setting-row"><span>Optional in-app notifications</span><Switch aria-label="Optional in-app notifications" checked={data.data.inAppEnabled} loading={busy} disabled={busy} onChange={async checked=>{setBusy(true);setError(null);try{await put('/me/notification-preferences',{inAppEnabled:checked});await refresh();toast.success('Preference saved')}catch(err){setError(err)}finally{setBusy(false)}}}/></div>}<p className="text-xs text-muted">Required delivery receipts and personal acknowledgement obligations are unaffected.</p><ErrorLine error={error}/></PanelBody></Panel></div></>
 }

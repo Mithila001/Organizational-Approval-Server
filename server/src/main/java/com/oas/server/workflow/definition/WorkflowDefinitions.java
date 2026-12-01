@@ -222,7 +222,7 @@ public class WorkflowDefinitions {
     if (previousStaffing
         || definition.nodes().stream().anyMatch(node -> !node.occupants().isEmpty())) {
       authorize(actorId, workflowId, "workflow.staffing_manage");
-      validateStaffing(definition, false);
+      validateStaffing(definition, false, actor);
     }
 
     jdbc.update("DELETE FROM workflow_staffing WHERE version_id=?", versionId);
@@ -356,7 +356,9 @@ public class WorkflowDefinitions {
       throw missing();
     }
     try {
-      return new Preview(true, validate(actor, definition), List.of());
+      var workload = validateGraph(actor, definition);
+      var diagnostics = staffingDiagnostics(definition, true, actor);
+      return new Preview(diagnostics.isEmpty(), diagnostics.isEmpty() ? workload : null, diagnostics);
     } catch (ContractProblem problem) {
       if (problem.status() != HttpStatus.BAD_REQUEST) throw problem;
       return new Preview(
@@ -944,6 +946,12 @@ public class WorkflowDefinitions {
   }
 
   private WorkflowGraph.Workload validate(EffectiveAuthority actor, Definition definition) {
+    var workload = validateGraph(actor, definition);
+    validateStaffing(definition, true, actor);
+    return workload;
+  }
+
+  private WorkflowGraph.Workload validateGraph(EffectiveAuthority actor, Definition definition) {
     checkShape(definition);
     checkSelectorScope(actor, definition);
     Map<WorkflowGraph.RouteKey, String> routes = new HashMap<>();
@@ -955,15 +963,32 @@ public class WorkflowDefinitions {
               definition.nodes().stream().map(Node::checkpoint).toList(),
               definition.edges(),
               routes);
+    } catch (WorkflowGraph.GraphProblem ex) {
+      throw invalid(ex.getMessage(), ex.references());
     } catch (IllegalArgumentException ex) {
       throw invalid(ex.getMessage());
     }
-    validateStaffing(definition, true);
     return graph.workload();
   }
 
   private void validateStaffing(Definition definition, boolean requireCoverage) {
-    Map<UUID, Actor> actors = new HashMap<>();
+    validateStaffing(definition, requireCoverage, null);
+  }
+
+  private void validateStaffing(
+      Definition definition, boolean requireCoverage, EffectiveAuthority viewer) {
+    var diagnostics = staffingDiagnostics(definition, requireCoverage, viewer);
+    if (!diagnostics.isEmpty()) {
+      var problem = diagnostics.getFirst();
+      throw new ContractProblem(
+          HttpStatus.BAD_REQUEST, problem.code(), problem.explanation(), problem.references());
+    }
+  }
+
+  private List<Diagnostic> staffingDiagnostics(
+      Definition definition, boolean requireCoverage, EffectiveAuthority viewer) {
+    Map<UUID, EffectiveAuthority> accounts = new HashMap<>();
+    List<Diagnostic> diagnostics = new java.util.ArrayList<>();
     for (Node node : definition.nodes()) {
       var checkpoint = node.checkpoint();
       boolean human =
@@ -973,19 +998,43 @@ public class WorkflowDefinitions {
           WorkflowEligibility.requiredCapabilities(
               checkpoint.type(), checkpoint.actions(), node.editingEnabled());
       if (requireCoverage && human && node.occupants().isEmpty()) {
-        throw new ContractProblem(
-            HttpStatus.BAD_REQUEST,
-            "MISSING_COVERAGE",
+        diagnostics.add(new Diagnostic(
+            "MISSING_COVERAGE", "ERROR",
             "Assign at least one eligible occupant to this checkpoint.",
-            Map.of("checkpoint", checkpoint.key()));
+            Map.of("checkpoint", checkpoint.key())));
       }
       for (UUID occupant : node.occupants()) {
-        Actor actor = actors.computeIfAbsent(occupant, this::staffingActor);
-        if (!WorkflowEligibility.eligible(node.requiredRoleId(), required, actor)) {
-          throw invalid("INELIGIBLE_OCCUPANT");
+        String reason = "The selected account is unavailable for this assignment.";
+        try {
+          var account = accounts.computeIfAbsent(occupant, authority::read);
+          var actor = new Actor(
+              occupant, !account.system(), account.available() && !account.mustChangePassword(),
+              account.roleId(), account.unitId(), account.capabilities());
+          if (WorkflowEligibility.eligible(node.requiredRoleId(), required, actor)) continue;
+          // Only disclose live account details to a viewer with the corresponding unit scope.
+          if (viewer != null && !account.system()
+              && (viewer.system() || viewer.scope().includesUnit(viewer.unitId(), account.unitId()))) {
+            var missing = new java.util.TreeSet<>(required);
+            missing.removeAll(account.capabilities());
+            List<String> reasons = new java.util.ArrayList<>();
+            if (!"ACTIVE".equals(account.status())) reasons.add("account status is " + account.status().toLowerCase(java.util.Locale.ROOT));
+            if (!account.roleActive()) reasons.add("the assigned role is inactive");
+            if (!account.unitActive()) reasons.add("the organizational unit is inactive");
+            if (account.mustChangePassword()) reasons.add("a password change is required");
+            if (!java.util.Objects.equals(node.requiredRoleId(), account.roleId())) reasons.add("the required role does not match");
+            if (!missing.isEmpty()) reasons.add("missing permissions: " + String.join(", ", missing));
+            if (reasons.isEmpty()) reasons.add("the account is not currently eligible");
+            reason = "The selected account cannot be assigned: " + String.join("; ", reasons) + ".";
+          }
+        } catch (EmptyResultDataAccessException ex) {
+          // Do not disclose whether an arbitrary, unscoped account ID exists.
         }
+        diagnostics.add(new Diagnostic(
+            "INELIGIBLE_OCCUPANT", "ERROR", reason,
+            Map.of("checkpoint", checkpoint.key(), "occupantId", occupant.toString())));
       }
     }
+    return List.copyOf(diagnostics);
   }
 
   private Actor staffingActor(UUID id) {
@@ -1056,14 +1105,14 @@ public class WorkflowDefinitions {
           || (passive
               && (checkpoint.recipientLimit() < 0
                   || checkpoint.recipientLimit() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS)))
-        throw invalid("INVALID_CHECKPOINT_SETTINGS");
+        throw invalid("INVALID_CHECKPOINT_SETTINGS", Map.of("checkpoint", checkpoint.key()));
       if (checkpoint.type() != WorkflowGraph.Type.HUMAN
           && checkpoint.actions().stream()
               .anyMatch(
                   action ->
                       checkpoint.type() != WorkflowGraph.Type.ENTRY
                           || action != WorkflowGraph.Action.SUBMIT))
-        throw invalid("INVALID_CHECKPOINT_ACTION");
+        throw invalid("INVALID_CHECKPOINT_ACTION", Map.of("checkpoint", checkpoint.key()));
     }
 
     Map<String, WorkflowGraph.Edge> edges = new HashMap<>();
@@ -1085,7 +1134,8 @@ public class WorkflowDefinitions {
                   signal ->
                       nodes.get(edge.source()).checkpoint().actions().stream()
                           .noneMatch(action -> action.signal == signal)))
-        throw invalid("INVALID_EDGE");
+        throw invalid("INVALID_EDGE", edge != null && edge.key() != null
+            ? Map.of("edge", edge.key()) : Map.of());
     }
     Set<WorkflowGraph.RouteKey> routes = new HashSet<>();
     for (var primary : definition.primaryRoutes()) {
@@ -1408,8 +1458,37 @@ public class WorkflowDefinitions {
   }
 
   private static ContractProblem invalid(String code) {
-    return new ContractProblem(
-        HttpStatus.BAD_REQUEST, code, "Invalid workflow definition.", Map.of());
+    return invalid(code, Map.of());
+  }
+
+  private static ContractProblem invalid(String code, Map<String, Object> references) {
+    String explanation = switch (code) {
+      case "MISSING_PRIMARY" -> "Choose one continuing Human or End route for this action.";
+      case "INVALID_PRIMARY" -> "The continuing route must match its source action and lead to a Human or End checkpoint.";
+      case "MISSING_ENTRY" -> "Add at least one Entry checkpoint.";
+      case "UNREACHABLE_CHECKPOINT" -> "Connect each listed checkpoint to a path starting at an Entry.";
+      case "CYCLE" -> "Remove the circular connection; a workflow must not return to an earlier checkpoint.";
+      case "HUMAN_ACTIONS" -> "Enable at least one action on this Human checkpoint.";
+      case "ENTRY_ACTIONS" -> "An Entry checkpoint must have the Submit action.";
+      case "AUTOMATIC_ACTIONS" -> "Automatic checkpoints cannot have employee actions.";
+      case "INVALID_EDGE", "INVALID_EDGE_KEY", "DUPLICATE_DESTINATION" -> "Check that the connection has distinct valid endpoints and a supported signal.";
+      case "UNSUPPORTED_SIGNAL" -> "Choose a signal produced by an enabled action on the source checkpoint.";
+      case "SECONDARY_END" -> "Only the continuing route may lead to an End checkpoint.";
+      case "FAN_OUT_LIMIT" -> "Reduce the number of actionable destinations for this action.";
+      case "INSTANCE_LIMIT" -> "Reduce the branching paths; this workflow can create too many Letter instances.";
+      case "DELIVERY_LIMIT" -> "Reduce delivery recipients or branching to stay within the delivery limit.";
+      case "RECIPIENT_LIMIT" -> "Reduce the recipients or correct the recipient limit.";
+      case "INVALID_CHECKPOINT_SETTINGS" -> "Check the required role, editing permission, delivery settings and recipient configuration for this checkpoint.";
+      case "INVALID_CHECKPOINT_ACTION" -> "This checkpoint type does not support the configured action.";
+      case "INVALID_CHECKPOINT", "DUPLICATE_CHECKPOINT" -> "Check checkpoint names, types and unique identities.";
+      case "CHECKPOINT_COUNT" -> "Add a checkpoint or reduce the graph to the supported checkpoint limit.";
+      case "EDGE_COUNT" -> "Reduce the number of connections.";
+      case "PRIMARY_COUNT" -> "Reduce the number of continuing routes.";
+      case "RECIPIENT_OUT_OF_SCOPE" -> "Choose recipients within the permitted administrative scope.";
+      case "INELIGIBLE_OCCUPANT" -> "The selected account is unavailable for this assignment.";
+      default -> "Invalid workflow definition. Review the configuration (" + code + ").";
+    };
+    return new ContractProblem(HttpStatus.BAD_REQUEST, code, explanation, references);
   }
 
   private static ContractProblem conflict(String code) {

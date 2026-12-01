@@ -1,6 +1,7 @@
 package com.oas.server.workspace;
 
 import com.oas.server.common.AuthorizationGuard;
+import com.oas.server.common.ContractProblem;
 import com.oas.server.common.ListQuery;
 import com.oas.server.common.PageResult;
 import com.oas.server.letter.LetterAccessPolicy;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,6 +71,9 @@ public class WorkspaceReader {
       String queueUrl,
       String lettersUrl,
       String entriesUrl) {}
+
+  @io.swagger.v3.oas.annotations.media.Schema(name = "DefaultWorkflowPreference")
+  public record DefaultWorkflowPreference(UUID defaultWorkflowId, String defaultWorkflowName) {}
 
   @io.swagger.v3.oas.annotations.media.Schema(name = "WorkspaceResponsibility")
   public record Work(
@@ -266,9 +271,7 @@ public class WorkspaceReader {
     this.letters = letters;
   }
 
-  public PageResult<Workspace> workspaces(Actor actor, ListQuery query, String sort) {
-    authorize(actor);
-    String ctes =
+  private static final String WORKSPACE_CTES =
         LetterAccessPolicy.visibleCtes()
             + WORK_CTES
             + """
@@ -306,6 +309,10 @@ public class WorkspaceReader {
           LEFT JOIN workflow_versions current_version ON current_version.id=w.current_version_id
         )
         """;
+
+  public PageResult<Workspace> workspaces(Actor actor, ListQuery query, String sort) {
+    authorize(actor);
+    String ctes = WORKSPACE_CTES;
     String scope = " FROM catalogue c WHERE c.name ILIKE ? ESCAPE '!'";
     var args = args(actor);
     args.add(query.literalSubstring());
@@ -333,6 +340,55 @@ public class WorkspaceReader {
             },
             args.toArray());
     return PageResult.of(items, query, total);
+  }
+
+  /** Resolve the saved preference with the identical membership rules as the catalogue. */
+  public DefaultWorkflowPreference defaultWorkflow(Actor actor) {
+    authorize(actor);
+    UUID id = lockDefaultWorkflow(actor);
+    if (id == null) return new DefaultWorkflowPreference(null, null);
+    var preference = eligibleDefault(actor, id);
+    if (preference == null) {
+      jdbc.update("UPDATE users SET default_workflow_id=NULL WHERE id=?", actor.id());
+      return new DefaultWorkflowPreference(null, null);
+    }
+    return preference;
+  }
+
+  public DefaultWorkflowPreference setDefaultWorkflow(Actor actor, UUID workflowId) {
+    authorize(actor);
+    lockDefaultWorkflow(actor);
+    var preference =
+        workflowId == null
+            ? new DefaultWorkflowPreference(null, null)
+            : eligibleDefault(actor, workflowId);
+    if (preference == null)
+      throw new ContractProblem(
+          HttpStatus.BAD_REQUEST,
+          "DEFAULT_WORKFLOW_UNAVAILABLE",
+          "Choose a workflow available to your account.",
+          Map.of());
+    jdbc.update("UPDATE users SET default_workflow_id=? WHERE id=?", workflowId, actor.id());
+    return preference;
+  }
+
+  private UUID lockDefaultWorkflow(Actor actor) {
+    return jdbc.queryForObject(
+        "SELECT default_workflow_id FROM users WHERE id=? FOR UPDATE", UUID.class, actor.id());
+  }
+
+  private DefaultWorkflowPreference eligibleDefault(Actor actor, UUID workflowId) {
+    return jdbc
+        .query(
+            WORKSPACE_CTES
+                + "SELECT id,name FROM catalogue WHERE id=? AND availability<>'WORKFLOW_TERMINATED'",
+            (rs, n) -> new DefaultWorkflowPreference(rs.getObject(1, UUID.class), rs.getString(2)),
+            actor.id(),
+            actor.credentialVersion(),
+            workflowId)
+        .stream()
+        .findFirst()
+        .orElse(null);
   }
 
   public PageResult<Work> queue(

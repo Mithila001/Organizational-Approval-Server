@@ -8,6 +8,8 @@ import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,4 +41,27 @@ class WorkspaceController {
         new ListQuery(page, size, search, direction),
         sort);
   }
+
+  @io.swagger.v3.oas.annotations.media.Schema(name = "DefaultWorkflowChoice")
+  public record DefaultWorkflowChoice(UUID defaultWorkflowId) {}
+
+  @Operation(summary = "Get the optional personal default workflow; clear inaccessible defaults")
+  @GetMapping("/default")
+  WorkspaceReader.DefaultWorkflowPreference defaultWorkflow(@AuthenticationPrincipal Jwt jwt) {
+    return reader.defaultWorkflow(actor(jwt));
+  }
+
+  @Operation(summary = "Set or clear the personal default workflow")
+  @PutMapping("/default")
+  WorkspaceReader.DefaultWorkflowPreference setDefaultWorkflow(
+      @AuthenticationPrincipal Jwt jwt, @RequestBody DefaultWorkflowChoice choice) {
+    return reader.setDefaultWorkflow(actor(jwt), choice.defaultWorkflowId());
+  }
+
+  private static LetterService.Actor actor(Jwt jwt) {
+    return new LetterService.Actor(
+        UUID.fromString(jwt.getSubject()),
+        ((Number) jwt.getClaims().get("credential_version")).intValue());
+  }
+
 }

@@ -237,6 +237,16 @@ public class CeylonAxisSeed implements ApplicationRunner {
           Set.of(uuid("SELECT id FROM organizational_units WHERE name=?", "Engineering & Projects")),
           Set.of(workflow("general"), workflow("procurement")));
       changeStatus(29, AccountLifecycleService.Action.DISABLE, "Inactive site supervisor fixture");
+      // Explicit fixture preferences. Normal account creation leaves the column null.
+      var defaults = Map.of(
+          "general", List.of(6, 9, 12, 14, 24),
+          "procurement", List.of(8, 10, 13, 15, 16, 18, 19, 21, 22, 23, 25, 27, 30, 33, 34, 36, 37, 38, 39, 40),
+          "technical", List.of(7, 11, 17, 26, 28, 31, 32, 35));
+      defaults.forEach((key, employees) -> {
+        UUID workflowId = workflow(key);
+        for (int employee : employees)
+          jdbc.update("UPDATE users SET default_workflow_id=? WHERE id=?", workflowId, user(employee));
+      });
     }
 
     void override(int number, String capability, AccountLifecycleService.Effect effect) {

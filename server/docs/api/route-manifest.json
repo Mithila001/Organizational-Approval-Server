@@ -169,6 +169,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/me/workspaces/default"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/me/workspaces/default"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/me/workspaces/{workflowId}/entries"
   },
   {

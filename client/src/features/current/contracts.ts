@@ -3,6 +3,7 @@ import type { Page } from '../../api/types'
 export type ReasonMode = 'REQUIRED' | 'OPTIONAL' | 'OFF'
 export interface Metadata { operations: Record<string, ReasonMode>; capabilities: string[]; policyRevision: number }
 export interface Workspace { id: string; name: string; availability: string; historyOnly: boolean; hasDocumentAccess: boolean; outstandingResponsibilities: number; currentVersionId: string | null }
+export interface DefaultWorkflowPreference { defaultWorkflowId: string | null; defaultWorkflowName: string | null }
 export type Kind = 'DRAFT' | 'HUMAN_TASK' | 'ACKNOWLEDGEMENT'
 export interface Responsibility { id: string; kind: Kind; title: string | null; responsibilityLabel: string | null; workflowId: string; workflowName: string; letterId: string | null; detailUrl: string | null; deliveryId: string | null; availability: string; unavailableReason: string | null; allowedActions: string[]; versionId: string | null; visibleRevisionId: string | null; draftVersion: number | null; inherited: boolean; createdAt: string; updatedAt: string }
 export interface LetterRow { id: string; title: string; state: string; detailUrl: string | null; deliveriesUrl: string | null; relationships: string[]; visibleRevisionId: string | null; updatedAt: string }
@@ -31,7 +32,7 @@ export interface StaffingChoice { id: string; username: string; displayName: str
 export interface AssignedOccupant { id: string; displayName: string | null; eligible: boolean }
 export interface StaffingLabels { roleId: string | null; roleName: string | null; occupants: AssignedOccupant[] }
 export interface VersionDefinition { id: string; lifecycle: string; version: number; checkpointIds: Record<string,string>; definition: Definition; workflowName: string; workflowVersion: number; staffingLabels: Record<string,StaffingLabels> }
-export interface Preview { valid: boolean; diagnostics: { code: string; explanation: string; severity: string; references: Record<string, unknown> }[]; workload: { instances: number; recipientRecords: number } }
+export interface Preview { valid: boolean; diagnostics: { code: string; explanation: string; severity: string; references: Record<string, unknown> }[]; workload: { instances: number; recipientRecords: number } | null }
 export interface Role { id: string; key: string; displayName: string; active: boolean; version: number }
 export interface Unit { id: string; name: string; active: boolean; version: number }
 export interface Employee { id: string; username: string; displayName: string; roleId: string; roleName: string; unitId: string; unitName: string; status: string; version: number; mustChangePassword: boolean }

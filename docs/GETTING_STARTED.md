@@ -65,3 +65,7 @@ The dev database name and role are fixed to oas_dev. The single committed templa
 See [Development](../server/docs/project/DEVELOPMENT.md), [Deployment](../server/docs/project/DEPLOYMENT.md) and [Troubleshooting](TROUBLESHOOTING.md).
 
 For the expanded Ceylon Axis fixture and optional seed modes, see [Ceylon Axis local fixture](../server/docs/project/DEVELOPMENT.md#ceylon-axis-local-fixture).
+
+### Personal default workflows in local fixtures
+
+Full, Configured and Extended Ceylon Axis seeds explicitly assign default workflow preferences to participating fixture employees. New ordinary accounts have no default. To replace the disposable development database and recreate Full fixtures, stop the backend and run `./scripts/seed-dev.ps1 -Mode Full` from the repository root. This destroys existing `oas_dev` data; it also starts the backend after Flyway migration.

@@ -3,8 +3,13 @@ import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
-import { get } from './shared'
-import type { Paged, Workspace } from './contracts'
+import { get, useData } from './shared'
+import type { DefaultWorkflowPreference, Paged, Workspace } from './contracts'
+
+export function useDefaultWorkflowPreference() {
+  const {profile}=useAuth()
+  return useData<DefaultWorkflowPreference>('/me/workspaces/default',undefined,!!profile&&profile.principalKind!=='SUPER_USER'&&profile.roleKey!=='SUPER_USER'&&profile.setupState==='ACTIVE')
+}
 
 function useWorkspaceState() {
   const { profile } = useAuth()
@@ -13,7 +18,8 @@ function useWorkspaceState() {
   const urlId = workspaceRoute ? new URLSearchParams(location.search).get('workflowId') : null
   const [selectedId, setSelectedId] = useState<string | null>(urlId)
   useEffect(() => { if (urlId) setSelectedId(urlId) }, [urlId])
-  const id = urlId || selectedId
+  const preference = useDefaultWorkflowPreference()
+  const id = urlId || selectedId || preference.data?.defaultWorkflowId || null
   const selected = useQuery({ queryKey: ['current', profile?.id, 'workspace-selection', id, profile?.roleKey, profile?.capabilities, profile?.setupState], enabled: !!profile && !!id && profile.principalKind !== 'SUPER_USER' && profile.roleKey !== 'SUPER_USER' && profile.setupState === 'ACTIVE', staleTime: 0, refetchOnWindowFocus: true, queryFn: async ({signal}) => {
     let limit=1
     for (let page=0; page<limit; page++) {
@@ -29,7 +35,8 @@ function useWorkspaceState() {
     setSelectedId(workspace.id)
     if(workspaceRoute) { const params=new URLSearchParams(location.search);params.set('workflowId',workspace.id);navigate({pathname:location.pathname,search:'?'+params.toString()}) }
   }
-  return { id, selected, choose }
+  function retainSelection() { if(id)setSelectedId(id) }
+  return { id, selected, choose, preference, retainSelection }
 }
 const Context=createContext<ReturnType<typeof useWorkspaceState>|null>(null)
 export function WorkspaceProvider({children}:{children:ReactNode}) {const value=useWorkspaceState();return <Context.Provider value={value}>{children}</Context.Provider>}

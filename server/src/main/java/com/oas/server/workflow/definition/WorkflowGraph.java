@@ -81,7 +81,10 @@ public final class WorkflowGraph {
       require(byKey.putIfAbsent(node.key(), node) == null, "DUPLICATE_CHECKPOINT");
       switch (node.type()) {
         case ENTRY -> require(node.actions().equals(Set.of(Action.SUBMIT)), "ENTRY_ACTIONS");
-        case HUMAN -> require(!node.actions().isEmpty(), "HUMAN_ACTIONS");
+        case HUMAN -> {
+          if (node.actions().isEmpty())
+            throw new GraphProblem("HUMAN_ACTIONS", Map.of("checkpoint", node.key()));
+        }
         default -> require(node.actions().isEmpty(), "AUTOMATIC_ACTIONS");
       }
       require(
@@ -135,7 +138,8 @@ public final class WorkflowGraph {
             deliveries.add(edge);
           }
         }
-        require(continuing != null, "MISSING_PRIMARY");
+        if (continuing == null)
+          throw new GraphProblem("MISSING_PRIMARY", Map.of("checkpoint", node.key(), "signal", action.signal.name()));
         require(derivations.size() < MAX_ACTIONABLE_DESTINATIONS, "FAN_OUT_LIMIT");
         planned.put(route, new Transition(continuing, derivations, deliveries));
       }
@@ -156,7 +160,11 @@ public final class WorkflowGraph {
       }
     }
     require(hasEntry, "MISSING_ENTRY");
-    require(completed.size() == checkpoints.size(), "UNREACHABLE_CHECKPOINT");
+    if (completed.size() != checkpoints.size())
+      throw new GraphProblem(
+          "UNREACHABLE_CHECKPOINT",
+          Map.of("checkpoints", checkpoints.stream().map(Checkpoint::key)
+              .filter(key -> !completed.containsKey(key)).toList()));
     require(maximum.instances() <= MAX_INSTANCES, "INSTANCE_LIMIT");
     require(maximum.recipientRecords() <= MAX_RECIPIENT_RECORDS, "DELIVERY_LIMIT");
     workload = maximum;
@@ -179,7 +187,8 @@ public final class WorkflowGraph {
       Set<String> visiting) {
     Workload cached = completed.get(node.key());
     if (cached != null) return cached;
-    require(visiting.add(node.key()), "CYCLE");
+    if (!visiting.add(node.key()))
+      throw new GraphProblem("CYCLE", Map.of("checkpoint", node.key()));
     Workload maximum = new Workload(0, node.recipientLimit());
     for (Action action : node.actions()) {
       Transition transition = transition(node.key(), action.signal);
@@ -217,6 +226,19 @@ public final class WorkflowGraph {
 
   private static boolean validKey(String key) {
     return key != null && !key.isBlank();
+  }
+
+  public static final class GraphProblem extends IllegalArgumentException {
+    private final Map<String, Object> references;
+
+    GraphProblem(String code, Map<String, Object> references) {
+      super(code);
+      this.references = Map.copyOf(references);
+    }
+
+    public Map<String, Object> references() {
+      return references;
+    }
   }
 
   private static void require(boolean condition, String code) {
