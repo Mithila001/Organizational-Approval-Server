@@ -28,6 +28,7 @@ Read only the references relevant to the assigned task. Start with the current c
 
 Use these repository-local skills when applicable (load SKILL.md explicitly if the coding tool does not discover them):
 
+- [ui-development](.agents/skills/ui-development/SKILL.md): design, implement, review and refine frontend UI; load only the relevant visual, interaction, component or workspace guidance.
 - [oas-domain-change](.agents/skills/oas-domain-change/SKILL.md): business behavior and cross-module changes.
 - [oas-verify](.agents/skills/oas-verify/SKILL.md): focused verification, API changes and acceptance.
 - [oas-maintain-harness](.agents/skills/oas-maintain-harness/SKILL.md): maintain project knowledge, skills, scripts and CI.

@@ -1,0 +1,8 @@
+# Visual workspaces
+
+- Use visualizations when they make relationships, state, or operation clearer. Avoid diagrams and animated decoration that merely repeat text or consume working area.
+- Prefer horizontal-first arrangement for complex graphs and process diagrams when it fits the natural structure and desktop space. Use deliberate layout, clear labels, visible relationships, and comfortable zoom/fit/pan. Avoid unnecessarily tall chains, overlapping labels, and visual clutter. Provide an accessible non-drag alternative to essential operations.
+- Give a canvas the available working area; use collapsible controls, a contextual inspector, and bounded popups for compact configurations. Keep visual controls predictable and navigation state preserved. Separate presentation layout/positions from business semantics and execution state.
+- When showing ongoing generation, workflow evaluation, or processing, use real events, intermediate outputs, and diagnostics. Distinguish provisional states from final results, and real determinate progress from indeterminate activity. Never fabricate stages, percentages, traces, or successful outcomes because the API does not expose them.
+- Use meaningful visual cues for selection, changes, warnings, errors, and completion, with accessible labels and consistent color semantics. Do not imply that moving a visual element changes business state unless the actual interaction explicitly commits that change.
+- Keep animation subtle and purposeful; avoid unnecessary continuous layout changes. Optimize frequent updates and preserve user control over viewport and selection. Use an existing graph/visualization library if appropriate; do not mandate a library or simulate unsupported functionality.
