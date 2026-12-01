@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../api/client'
-import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, State, Textarea } from '../../components/ui'
+import { ChoiceField, Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, State, Textarea } from '../../components/ui'
 import { Pagination } from '../../components/Pagination'
 import { toast } from '../../components/toastStore'
 function LetterBody({body}:{body:string}) { return <div className="letter-prose whitespace-pre-wrap">{body||'—'}</div> }
@@ -23,7 +23,7 @@ export function LetterPage() {
   const data=useData<LetterDetail>('/letters/'+letterId,undefined,!!letterId)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(!data.data)return <State title="Letter unavailable"/>
-  return <LetterEditor key={letterId+':'+(data.data.visibleRevisionId||data.data.draftVersion)+':'+(data.data.taskId||'')} detail={data.data} workflowId={params.get('workflowId')||''} requestedTask={params.get('taskId')}/>
+  return <LetterEditor key={letterId+':'+(data.data.visibleRevisionId||data.data.draftVersion)+':'+(data.data.taskId||'')} detail={data.data} workflowId={data.data.workflowId||''} requestedTask={params.get('taskId')}/>
 }
 function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;workflowId:string;requestedTask:string|null}) {
   const navigate=useNavigate(),refresh=useRefresh()
@@ -93,7 +93,7 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
       if(command==='resubmit'){const d=await post<Draft>(path+'/resubmissions',{sourceRevisionId:detail.visibleRevisionId});navigate('/letters/'+d.id+'?workflowId='+d.workflowId);return}
       if(command==='submit'){await post(path+'/submit',{expectedVersion:detail.draftVersion,entryId:entryId||available[0]?.id,reason});navigate(back);return}
       await post(path+'/actions',{action:command,taskId:task,expectedRevisionId:detail.visibleRevisionId,reason,...(editing&&dirty&&command!=='REJECT'?{content}:{})});navigate(back)
-    }}>{command==='submit'&&workflowId&&<>{entries.isPending||entries.error?<Loading error={entries.error} retry={()=>void entries.refetch()}/>:<label className="grid gap-1" onClick={e=>{if(!(e.target instanceof Element && e.target.closest('select')))e.preventDefault()}}>Submission purpose<select className="ui-field" value={entryId|| (available.length===1?available[0].id:'')} onChange={e=>setEntryId(e.target.value)}>{available.length!==1&&<option value="">Select purpose</option>}{available.map(e=><option key={e.id} value={e.id}>{e.label}</option>)}</select>{!available.length&&<span className="text-warning">No available entry.</span>}</label>}</>}{command==='delete'&&<p>This permanently deletes the unsubmitted draft.</p>}{command==='REJECT'&&editing&&dirty&&<p>Unsaved content edits will not be included in the rejection.</p>}</CommandDialog>}
+    }}>{command==='submit'&&workflowId&&<>{entries.isPending||entries.error?<Loading error={entries.error} retry={()=>void entries.refetch()}/>:<div className="grid gap-1"><ChoiceField label="Submission purpose" value={entryId||(available.length===1?available[0].id:'')} onChange={setEntryId} options={[...(available.length!==1?[{value:'',label:'Select purpose'}]:[]),...available.map(e=>({value:e.id,label:e.label}))]}/>{!available.length&&<span className="text-warning">No available entry.</span>}</div>}</>}{command==='delete'&&<p>This permanently deletes the unsubmitted draft.</p>}{command==='REJECT'&&editing&&dirty&&<p>Unsaved content edits will not be included in the rejection.</p>}</CommandDialog>}
   </>
 }
 function LetterRecords({path,tab,workflowId}:{path:string;tab:'history'|'revisions'|'deliveries';workflowId:string}) {
@@ -109,13 +109,12 @@ function LetterRecords({path,tab,workflowId}:{path:string;tab:'history'|'revisio
 }
 export function ReceiptPage() {
   const {letterId='',deliveryId=''}=useParams()
-  const [params]=useSearchParams()
-  const workflowId=params.get('workflowId')
   const data=useData<DeliveryDetail>('/letters/'+letterId+'/deliveries/'+deliveryId)
   const [confirm,setConfirm]=useState(false)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(!data.data)return <State title="Receipt unavailable"/>
   const {delivery,content}=data.data
+  const workflowId=delivery.workflowId
   return <><PageHeader title={content.title||'Received Letter'} actions={<><Badge value={delivery.visibleState}/><ButtonLink to={'/work-queue'+(workflowId?'?workflowId='+workflowId:'')}>Work Queue</ButtonLink></>}/>
   <div className="current-split"><Panel><PanelBody><LetterBody body={content.body}/></PanelBody></Panel><div className="grid gap-4"><Panel><PanelHeader title="Delivery"/><PanelBody className="grid gap-2"><p>{delivery.responsibilityLabel}</p><Badge value={delivery.referenceMode}/><p className="text-xs text-muted">{dateTime(delivery.deliveredAt)} · {humanize(delivery.deliveredState)}</p>{delivery.acknowledgedAt?<Badge value="ACKNOWLEDGED"/>:delivery.acknowledgementId&&<Button variant="primary" onClick={()=>setConfirm(true)}>Acknowledge</Button>}</PanelBody></Panel><Panel><PanelHeader title="Attachments"/><PanelBody><Files files={content.attachments} download={id=>'/letters/'+letterId+'/revisions/'+content.id+'/attachments/'+id}/></PanelBody></Panel></div></div>
   {confirm&&<CommandDialog title="Acknowledge delivery" operation="letter.acknowledge" onClose={()=>setConfirm(false)} perform={reason=>post('/delivery-acknowledgements/'+delivery.acknowledgementId+'/complete',{reason})}/>}</>

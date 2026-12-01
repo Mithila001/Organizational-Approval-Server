@@ -48,3 +48,43 @@ export function autoLayout(d:Definition):Positions {
   const rows:Record<number,number>={}
   return Object.fromEntries(d.nodes.map(n=>{const column=depth[n.checkpoint.key];const row=rows[column]||0;rows[column]=row+1;return [n.checkpoint.key,{x:32+column*285,y:36+row*132}]}))
 }
+
+// Orthogonal routes use facing ports even in very small positive gaps.
+// If the boxes touch or overlap, use exposed outer faces and a bounded corridor.
+export function routeEdge(source:Position,target:Position) {
+  const sx=source.x,sy=source.y,tx=target.x,ty=target.y
+  const scx=sx+nodeWidth/2,scy=sy+nodeHeight/2,tcx=tx+nodeWidth/2,tcy=ty+nodeHeight/2
+  let points:Position[]
+  if(tx>sx+nodeWidth||sx>tx+nodeWidth){
+    const forward=tx>sx
+    const from=forward?sx+nodeWidth:sx,to=forward?tx:tx+nodeWidth
+    const mid=(from+to)/2
+    points=[{x:from,y:scy},{x:mid,y:scy},{x:mid,y:tcy},{x:to,y:tcy}]
+  }else if(ty>sy+nodeHeight||sy>ty+nodeHeight){
+    const down=ty>sy
+    const from=down?sy+nodeHeight:sy,to=down?ty:ty+nodeHeight
+    const mid=(from+to)/2
+    points=[{x:scx,y:from},{x:scx,y:mid},{x:tcx,y:mid},{x:tcx,y:to}]
+  }else{
+    // Both horizontal intervals and vertical intervals touch/overlap.
+    // Exiting from the leftmost box's left face and the rightmost box's right
+    // face avoids crossing either rectangle, even if their centers coincide.
+    const forward=tx>=sx
+    const from=forward?sx:sx+nodeWidth,to=forward?tx+nodeWidth:tx
+    const left=Math.max(0,Math.min(sx,tx)-12),right=Math.max(sx,tx)+nodeWidth+12
+    const outerFrom=forward?left:right,outerTo=forward?right:left
+    const top=Math.max(0,Math.min(sy,ty)-12)
+    points=[{x:from,y:scy},{x:outerFrom,y:scy},{x:outerFrom,y:top},
+      {x:outerTo,y:top},{x:outerTo,y:tcy},{x:to,y:tcy}]
+  }
+  let path='M '+points[0].x+' '+points[0].y
+  let labelX=points[0].x,labelY=points[0].y,longest=-1
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i]
+    const length=Math.abs(b.x-a.x)+Math.abs(b.y-a.y)
+    if(!length)continue
+    path+=a.y===b.y?' H '+b.x:' V '+b.y
+    if(length>longest){longest=length;labelX=(a.x+b.x)/2;labelY=(a.y+b.y)/2}
+  }
+  return {path,labelX,labelY}
+}

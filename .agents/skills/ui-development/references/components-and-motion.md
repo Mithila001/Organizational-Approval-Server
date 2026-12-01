@@ -2,6 +2,7 @@
 
 ## Reuse and visual consistency
 
+- Prefer Ant Design for standard controls, dialogs, feedback and data presentation; preserve shared OAS wrappers where they enforce behavior. Use the App theme provider and the exact pinned version. Keep custom canvas, rich text and specialized workspace interactions when standard components do not fit.
 - Inspect the existing shared buttons, inputs, selects, search controls, filters, tables, pagination, panels, dialogs, and notification system. Extend a suitable component before duplicating markup or styles. Compose smaller primitives into larger components when it improves actual reuse.
 - Standardize control heights, padding, radii, icon sizes, gaps, focus and hover states, and semantic variants. Keep icon-only controls distinct from text-button geometry. Centralize shared spacing, typography, surface, border, and color tokens; do not scatter one-off hex values or override layers.
 - Keep common page shells and repeated list/form patterns consistent, but allow task-specific layout where justified. Avoid a rigid universal page template or an abstraction for a single trivial use. Preserve moderately complex, explicit, maintainable code rather than clever one-liners.

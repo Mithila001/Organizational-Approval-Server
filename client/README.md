@@ -1,6 +1,6 @@
 # Organizational Approval — client
 
-React 19, TypeScript, Vite, Tailwind CSS 4, TanStack React Query, Axios and Lucide. The client uses the current graph backend and real authentication.
+React 19, TypeScript, Vite, Tailwind CSS 4, TanStack React Query, Axios, Ant Design 6.7.2 and Lucide. The client uses the current graph backend and real authentication.
 
 ## Run locally
 
@@ -20,6 +20,14 @@ The protected Super User has no ordinary Letter workspace. It configures the org
 npm run typecheck
 npm run lint
 npm run build
+```
+
+With Node 22+, from the repository root run the isolated regression checks:
+
+```powershell
+node --experimental-strip-types client/scripts/check-graph-routes.mjs
+node --experimental-strip-types client/scripts/check-workflow-recovery.mjs
+node --experimental-strip-types client/scripts/check-workflow-revision.mjs
 ```
 
 The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; older tree/HR features remain unmounted during the transition. Shared UI, theme, authentication and secure token coordination are retained. See [backend integration handover](../server/docs/project/FRONTEND_HANDOVER.md) and [API reference](../server/docs/api/README.md).

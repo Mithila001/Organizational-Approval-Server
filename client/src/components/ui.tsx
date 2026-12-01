@@ -1,20 +1,14 @@
-import { LoaderCircle } from 'lucide-react'
+import { Spin, Switch, Tag } from 'antd'
 import type { ReactNode } from 'react'
 export { Button, ButtonLink, IconButton } from './buttons'
-export { Input, Select, Textarea } from './fields'
+export { ChoiceField, Input, Select, Textarea } from './fields'
 
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
-const tones: Record<Tone, string> = {
-  neutral: 'bg-muted-surface text-muted',
-  info: 'bg-primary-soft text-primary',
-  success: 'bg-success-soft text-success',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
-}
+const tones:Record<Tone,string>={neutral:'default',info:'processing',success:'success',warning:'warning',danger:'error'}
 
-export function StatusBadge({ children, tone = 'neutral' }: { children: ReactNode; tone?: Tone }) {
-  return <span className={'ui-status w-fit ' + tones[tone]}>{children}</span>
+export function StatusBadge({children,tone='neutral'}:{children:ReactNode;tone?:Tone}) {
+  return <Tag color={tones[tone]} style={{marginInlineEnd:0,whiteSpace:'normal'}}>{children}</Tag>
 }
 
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
@@ -44,16 +38,12 @@ export function PanelFooter({ children, className = '' }: { children: ReactNode;
 }
 
 export function SettingSwitch({ label, checked, onChange, disabled = false }: { label: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
-  return <label className="ui-setting-row">
-    <span className="font-medium">{label}</span>
-    <input type="checkbox" role="switch" className="sr-only" checked={checked} onChange={e => onChange(e.target.checked)} disabled={disabled} />
-    <span className="ui-switch-track" aria-hidden="true" />
-  </label>
+  return <div className="ui-setting-row"><span className="font-medium">{label}</span><Switch aria-label={label} checked={checked} onChange={onChange} disabled={disabled}/></div>
 }
 
 export function State({ title, description, loading = false, action }: { title: string; description?: string; loading?: boolean; action?: ReactNode }) {
   return <div className="flex min-h-36 flex-col items-center justify-center gap-2 px-4 py-8 text-center" role={loading ? 'status' : undefined}>
-    {loading && <LoaderCircle size={20} className="animate-spin text-primary" aria-hidden="true" />}
+    {loading && <Spin size="small"/>}
     <p className="font-medium">{title}</p>
     {description && <p className="max-w-md text-sm text-muted">{description}</p>}
     {action && <div className="mt-1">{action}</div>}

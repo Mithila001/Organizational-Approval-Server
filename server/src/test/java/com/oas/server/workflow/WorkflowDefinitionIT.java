@@ -6,6 +6,7 @@ import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
 import com.oas.server.common.FoundationProperties;
+import com.oas.server.common.ListQuery;
 import com.oas.server.letter.LetterService;
 import com.oas.server.media.MediaFiles;
 import com.oas.server.orchestration.GraphLetterActions;
@@ -72,10 +73,157 @@ class WorkflowDefinitionIT {
     var created = tx.execute(status -> definitions.create(actor, "Review"));
     UUID workflow = created.workflowId();
     UUID first = created.versionId();
+    var query = new ListQuery(0, 1, "Designer", ListQuery.Direction.ASC);
+    assertTrue(
+        tx
+            .execute(status -> definitions.staffingRoles(actor, workflow, first, query))
+            .items()
+            .stream()
+            .anyMatch(item -> item.id().equals(role)));
+    var candidates =
+        tx.execute(
+            status ->
+                definitions.staffingChoices(
+                    actor,
+                    workflow,
+                    first,
+                    null,
+                    role,
+                    WorkflowGraph.Type.ENTRY,
+                    Set.of(WorkflowGraph.Action.SUBMIT),
+                    false,
+                    query));
+    assertEquals(
+        List.of(actor),
+        candidates.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
+    jdbc.update(
+        "INSERT INTO user_permission_overrides SELECT ?,id,'DENY' FROM permissions WHERE permission_key='letter.submit'",
+        actor);
+    assertTrue(
+        tx.execute(
+                status ->
+                    definitions.staffingChoices(
+                        actor,
+                        workflow,
+                        first,
+                        null,
+                        role,
+                        WorkflowGraph.Type.ENTRY,
+                        Set.of(WorkflowGraph.Action.SUBMIT),
+                        false,
+                        query))
+            .items()
+            .isEmpty());
+    jdbc.update("DELETE FROM user_permission_overrides WHERE user_id=?", actor);
+    UUID restrictedRole = UUID.randomUUID();
+    UUID restricted = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'RESTRICTED_TEST','Restricted')",
+        restrictedRole);
+    jdbc.update(
+        """
+        INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,account_status,must_change_password)
+        VALUES (?,?,?,'restricted-test','Restricted','unused','ACTIVE',false)
+        """,
+        restricted,
+        restrictedRole,
+        unit);
+    assertThrows(
+        ContractProblem.class,
+        () -> tx.execute(status -> definitions.staffingRoles(restricted, workflow, first, query)));
+    assertThrows(
+        ContractProblem.class,
+        () ->
+            tx.execute(
+                status ->
+                    definitions.staffingChoices(
+                        restricted,
+                        workflow,
+                        first,
+                        null,
+                        role,
+                        WorkflowGraph.Type.ENTRY,
+                        Set.of(WorkflowGraph.Action.SUBMIT),
+                        false,
+                        query)));
     tx.execute(
         status ->
             definitions.replaceDraft(actor, workflow, first, 0, definition(role, actor), null));
     tx.execute(status -> definitions.publish(actor, workflow, first, 0, 1, null));
+    var firstDetail = tx.execute(status -> definitions.definition(actor, workflow, first));
+    assertEquals("Review", firstDetail.workflowName());
+    assertEquals(1, firstDetail.workflowVersion());
+    var entryLabels = firstDetail.staffingLabels().get("entry");
+    assertEquals(role, entryLabels.roleId());
+    assertEquals("Designer", entryLabels.roleName());
+    assertEquals(
+        List.of(new WorkflowDefinitions.AssignedOccupant(actor, "Designer", true)),
+        entryLabels.occupants());
+    // This read is scoped to actual persisted assignments, not the eligible directory.
+    assertTrue(entryLabels.occupants().stream().noneMatch(item -> item.id().equals(restricted)));
+    assertThrows(
+        ContractProblem.class,
+        () -> tx.execute(status -> definitions.definition(restricted, workflow, first)));
+    jdbc.update(
+        "INSERT INTO user_permission_overrides SELECT ?,id,'DENY' FROM permissions WHERE permission_key='letter.submit'",
+        actor);
+    try {
+      var retained = tx.execute(status -> definitions.definition(actor, workflow, first));
+      assertEquals(
+          List.of(new WorkflowDefinitions.AssignedOccupant(actor, "Designer", false)),
+          retained.staffingLabels().get("entry").occupants());
+    } finally {
+      jdbc.update("DELETE FROM user_permission_overrides WHERE user_id=?", actor);
+    }
+    var publishedChoices =
+        tx.execute(
+            status ->
+                definitions.staffingChoices(
+                    actor,
+                    workflow,
+                    first,
+                    firstDetail.checkpointIds().get("entry"),
+                    restrictedRole,
+                    WorkflowGraph.Type.PASSIVE_DELIVERY,
+                    Set.of(),
+                    false,
+                    query));
+    assertEquals(
+        List.of(actor),
+        publishedChoices.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
+    assertThrows(
+        ContractProblem.class,
+        () ->
+            tx.execute(
+                status ->
+                    definitions.staffingChoices(
+                        actor,
+                        workflow,
+                        first,
+                        UUID.randomUUID(),
+                        role,
+                        WorkflowGraph.Type.ENTRY,
+                        Set.of(WorkflowGraph.Action.SUBMIT),
+                        false,
+                        query)));
+    jdbc.update(
+        "INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key IN ('workflow.edit_draft','workflow.staffing_manage')",
+        restrictedRole);
+    assertThrows(
+        ContractProblem.class,
+        () ->
+            tx.execute(
+                status ->
+                    definitions.staffingChoices(
+                        restricted,
+                        workflow,
+                        first,
+                        firstDetail.checkpointIds().get("entry"),
+                        role,
+                        WorkflowGraph.Type.ENTRY,
+                        Set.of(WorkflowGraph.Action.SUBMIT),
+                        false,
+                        query)));
     UUID system = UUID.randomUUID();
     jdbc.update(
         """

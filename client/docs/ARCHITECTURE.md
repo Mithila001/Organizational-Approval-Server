@@ -1,6 +1,6 @@
 # Client architecture
 
-React 19, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query and Axios. The browser presents server-authorized data; it is not an authority engine.
+React 19, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Axios and Ant Design 6.7.2. App provides the Ant Design theme and feedback context using the existing theme preference. The browser presents server-authorized data; it is not an authority engine.
 
 | Path | Responsibility |
 | --- | --- |
@@ -16,9 +16,9 @@ Start from [AuthenticatedApp.tsx](../src/app/AuthenticatedApp.tsx) and the mount
 ## Integration rules
 
 - Read the [frontend integration handover](../../server/docs/project/FRONTEND_HANDOVER.md) and relevant [API guide](../../server/docs/api/README.md) before changing a contract. Request shapes and capabilities are server-defined; do not fabricate missing fields or traces.
-- Keep server state in TanStack Query, include actor, workflow and applied filters in query identity where relevant; invalidate affected data after mutations and avoid stale cross-account or cross-workflow data. Keep unsaved UI/presentation state local. Use the shared authenticated HTTP layer, CSRF and refresh coordination.
+- Keep server state in TanStack Query, include actor, workflow and applied filters in query identity where relevant; invalidate affected data after mutations and avoid stale cross-account or cross-workflow data. Keep unsaved UI/presentation state local. The authenticated shell owns personal workflow selection, resolves it through authorized workspace pages, and shares it across workspace routes. The data router enables the workflow editor leave guard. Unsaved workflow definitions and local positions may be kept in sessionStorage under actor, workflow and version identity for explicit recovery at the same server revision; sign-out and access denial clear the stored recovery. Reasons, credentials and Letter content are not stored there. Use the shared authenticated HTTP layer, CSRF and refresh coordination.
 - Protected setup/forced credential change/reset recovery are separate from ordinary workspaces. UI gates are convenience only, not authorization. Respect 401/403/404, stale preconditions and policy changes; no automatic replay of human decisions or destructive actions.
 - Use exact receipt detail URLs and visible revision context. Work Queue is the unified server collection; do not concatenate paginated categories or infer document links for metadata-only rows.
-- Workflow designer uses [GraphCanvas.tsx](../src/features/current/GraphCanvas.tsx), [graphModel.ts](../src/features/current/graphModel.ts) and workflow pages. Canvas positions and zoom are presentation, not executable graph. Server validation is authoritative; preview is diagnostics/workload, not a replay. Published definitions are immutable. Layout persistence is not currently a server contract.
+- Workflow designer uses [GraphCanvas.tsx](../src/features/current/GraphCanvas.tsx), [graphModel.ts](../src/features/current/graphModel.ts) and workflow pages. Canvas positions and zoom are presentation, not executable graph. Server validation is authoritative; preview is diagnostics/workload, not a replay. Published definitions are immutable. Only version-scoped staffing replacement may change published assignments. Version detail supplies authorized workflow identity/counter and labels for actual assigned occupants, not general directory access. The editor compares definitions by semantic keyed/set content and handles a newer remote revision explicitly without overwriting dirty work. Layout persistence is not currently a server contract.
 
 See [UI guidelines](UI_GUIDELINES.md) and [verification](../README.md#verification). The current alpha still needs real authenticated browser and visual acceptance; don't equate a build with behavioral verification.

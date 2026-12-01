@@ -13,7 +13,7 @@ Design for the hundredth use, not just the first. Make a professional, comfortab
 - In refinement mode, preserve recognizable layout, theme, and behavior; fix actual shortcomings. In explicit redesign or new-design mode, explore a coherent alternative. Respect the user's requested scope in either mode.
 - Prioritize task efficiency, readable hierarchy, shared alignment, appropriate density, and consistent interaction. Use desktop space well by default for working software; adapt to smaller screens without imposing a desktop-first constraint on mobile-first products.
 - Remove redundant UI text, unnecessary containers, and extra steps. Keep content, decision-critical information, warnings, and accessible names. Do not replace deleted filler with decoration.
-- Reuse the existing design system and components. Use restrained, purposeful motion and meaningful semantic colors. Keep implementations understandable and avoid dependencies or abstractions without a clear UI benefit.
+- Use the pinned Ant Design release as the primary library for standard controls, with the theme provider in client/src/app/App.tsx. Reuse OAS wrappers where they enforce application behavior and retain specialized graph and workspace interactions. Do not change the pinned version incidentally. Use restrained, purposeful motion and meaningful semantic colors. Keep implementations understandable and avoid dependencies or abstractions without a clear UI benefit.
 - Preserve domain behavior, data visibility, authorization, API contracts, and concurrency safeguards. Treat backend limitations as constraints, not invitations to invent data or weaken controls. Identify required non-UI changes separately.
 
 ## Load only relevant guidance

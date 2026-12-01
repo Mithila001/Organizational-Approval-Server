@@ -432,6 +432,14 @@
     "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/retire"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/staffing/choices"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/staffing/roles"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/suspension"
   },

@@ -334,6 +334,7 @@ class WorkspaceVisibilityIT {
             .totalItems());
     var fixed = f.tx(() -> f.reader.delivery(f.snapshot, first.id(), fixedReceipt));
     assertEquals("Original visible", fixed.content().title());
+    assertEquals(workflow, fixed.delivery().workflowId());
     assertEquals(submitted.revisionId(), fixed.delivery().visibleRevisionId());
     assertEquals("ACTIVE", fixed.delivery().deliveredState());
     assertTrue(

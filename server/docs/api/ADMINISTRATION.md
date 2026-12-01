@@ -54,10 +54,14 @@ Management uses workflow scope and current capability independently of personal 
 | `PUT /workflows/{workflowId}/versions/{versionId}/resubmission-admission` | Independently toggles admission back into a source version. |
 | `POST /workflows/{workflowId}/versions/{versionId}/retire` | `{expectedVersion,reason?}`; requires closed source admission and no unfinished instances or dispatches. |
 | `GET /workflows/{workflowId}/versions/{versionId}/operations` | Scoped operational metadata for that pinned version. |
+| `GET /workflows/{workflowId}/versions/{versionId}/staffing/roles` | Active ordinary role names for a scoped draft editor; `workflow.edit_draft` and workflow scope required. Search and page are server-side. |
+| `GET /workflows/{workflowId}/versions/{versionId}/staffing/choices` | Minimal eligible account identity and unit name, paged and searched after eligibility filtering. Requires `workflow.staffing_manage` and workflow scope. Draft prospective `roleId`, `type`, `actions`, and `editing` also require `workflow.edit_draft`; published versions use the server checkpoint settings identified by `checkpointId`, ignoring prospective parameters. |
 | `GET /workflows/{workflowId}/termination-impact` and version equivalent | Protected advisory impact before termination. |
 | `POST /workflows/{workflowId}/terminate` and version equivalent | Protected `{expectedVersion,confirm:true,reason?}`; terminates unfinished execution and retains committed history/receipts. |
 
-Resume revalidates operational coverage. A required occupant must have the exact active role and complete capability set for that checkpoint. Do not treat another user's permission or an aggregate role union as coverage for an ineligible occupant. The [WorkflowController](../../src/main/java/com/oas/server/workflow/WorkflowController.java) owns these routes.
+The authorized version detail (`GET /workflows/{workflowId}/versions/{versionId}`) includes `workflowName`, `workflowVersion`, and `staffingLabels` keyed by checkpoint client key. Labels expose only the persisted required role and current assigned occupants of that version, with each occupant's current eligibility calculated using the same complete capability rule as staffing replacement. Retained ineligible assignments are not dropped. The existing workflow read-config capability and workflow scope are required; this projection does not expose unassigned accounts or broaden directory authority.
+
+Staffing choices use live account availability and the complete effective capability set, including overrides. They are a workflow-scoped projection, not general directory authority; commit-time staffing and coverage validation remains authoritative. Resume revalidates operational coverage. A required occupant must have the exact active role and complete capability set for that checkpoint. Do not treat another user's permission or an aggregate role union as coverage for an ineligible occupant. The [WorkflowController](../../src/main/java/com/oas/server/workflow/WorkflowController.java) owns these routes.
 
 ## Global notifications
 

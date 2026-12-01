@@ -1,5 +1,5 @@
 /* Shared primitives; semantic values are defined in index.css. */
-.ui-button {
+a.ui-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: var(--control-height); padding: 0 12px; border: 1px solid transparent;
   border-radius: var(--radius-control); font-size: 13px; font-weight: 600;
@@ -7,12 +7,12 @@
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 .ui-button > svg { flex: 0 0 auto; width: 16px; height: 16px; }
-.ui-button[data-variant="primary"] { color: var(--ui-on-primary); background: var(--ui-primary); border-color: var(--ui-primary); }
-.ui-button[data-variant="primary"]:not(:disabled):hover { background: var(--ui-primary-hover); border-color: var(--ui-primary-hover); }
-.ui-button[data-variant="secondary"] { color: var(--ui-text); background: var(--ui-surface); border-color: var(--ui-border); }
-.ui-button[data-variant="secondary"]:not(:disabled):hover { background: var(--ui-hover); border-color: var(--ui-primary); }
-.ui-button[data-variant="ghost"] { color: var(--ui-muted); background: transparent; }
-.ui-button[data-variant="ghost"]:not(:disabled):hover { color: var(--ui-primary); background: var(--ui-hover); }
+a.ui-button[data-variant="primary"] { color: var(--ui-on-primary); background: var(--ui-primary); border-color: var(--ui-primary); }
+a.ui-button[data-variant="primary"]:not(:disabled):hover { background: var(--ui-primary-hover); border-color: var(--ui-primary-hover); }
+a.ui-button[data-variant="secondary"] { color: var(--ui-text); background: var(--ui-surface); border-color: var(--ui-border); }
+a.ui-button[data-variant="secondary"]:not(:disabled):hover { background: var(--ui-hover); border-color: var(--ui-primary); }
+a.ui-button[data-variant="ghost"] { color: var(--ui-muted); background: transparent; }
+a.ui-button[data-variant="ghost"]:not(:disabled):hover { color: var(--ui-primary); background: var(--ui-hover); }
 .ui-button[data-variant="danger"] { color: var(--ui-danger); background: var(--ui-danger-soft); border-color: color-mix(in srgb, var(--ui-danger) 28%, transparent); }
 .ui-button[data-variant="danger"]:not(:disabled):hover { border-color: var(--ui-danger); }
 .ui-button[data-variant="success"] { color: var(--ui-success); background: var(--ui-success-soft); border-color: color-mix(in srgb, var(--ui-success) 28%, transparent); }
@@ -36,7 +36,7 @@
 .ui-field[readonly], .ui-field:disabled { background: var(--ui-muted-surface); color: var(--ui-muted); }
 .ui-field[aria-invalid="true"] { border-color: var(--ui-danger); }
 input[type="checkbox"] { accent-color: var(--ui-primary); }
-input[type="checkbox"]:not(.sr-only) { width: 15px; height: 15px; flex-shrink: 0; }
+input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; height: 15px; flex-shrink: 0; }
 .ui-panel { min-width: 0; border: 1px solid var(--ui-border); border-radius: var(--radius-panel); background: var(--ui-surface); box-shadow: var(--ui-panel-shadow); }
 .ui-panel-header { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px var(--space-panel); border-bottom: 1px solid var(--ui-border); border-radius: var(--radius-panel) var(--radius-panel) 0 0; background: color-mix(in srgb, var(--ui-muted-surface) 45%, var(--ui-surface)); }
 .ui-panel-header h2 { font-size: 14px; font-weight: 650; line-height: 1.4; }
@@ -156,3 +156,6 @@ input[type="checkbox"]:not(.sr-only) { width: 15px; height: 15px; flex-shrink: 0
 @keyframes ui-toast-in { from { transform: translateX(calc(100% + 24px)); opacity: .4; } to { transform: translateX(0); opacity: 1; } }
 @keyframes ui-toast-out { from { transform: translateX(0); opacity: 1; } to { transform: translateX(calc(100% + 24px)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ui-search-input,.ui-toast-slot { transition: none; } .ui-filter-advanced:not([hidden]),.ui-toast,.ui-toast-slot[data-closing="true"] .ui-toast { animation: none; } }
+
+.app-shell .nav-item, .app-header a { color: var(--ui-text); }
+.app-shell .nav-item[aria-current="page"] { color: var(--ui-primary); }

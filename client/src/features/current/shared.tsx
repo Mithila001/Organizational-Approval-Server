@@ -1,6 +1,7 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Alert, Select as AntSelect, Table } from 'antd'
 import { Link } from 'react-router-dom'
 import { api, errorMessage, getApiProblem } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -33,11 +34,11 @@ export function humanize(value: string | null | undefined) {
 export function dateTime(value: string | null | undefined) { return value ? new Date(value).toLocaleString() : '—' }
 export function Badge({value}: {value: string | null | undefined}) {
   const v = value || ''
-  const tone = ['AVAILABLE','ACTIVE','APPROVED','CURRENT','PUBLISHED','UP','READY','VALID','ACKNOWLEDGED'].includes(v) ? 'success' : ['REJECTED','TERMINATED','DISABLED','DOWN','ERROR','RESET_FAILED'].includes(v) ? 'danger' : /SUSPENDED|UNAVAILABLE|CLOSED|DRAFT|WARNING|NOT_READY/.test(v) ? 'warning' : 'neutral'
+  const tone = ['AVAILABLE','ACTIVE','APPROVED','CURRENT','PUBLISHED','UP','READY','VALID','ACKNOWLEDGED'].includes(v) ? 'success' : ['REJECTED','TERMINATED','DISABLED','DOWN','ERROR','RESET_FAILED'].includes(v) ? 'danger' : /SUSPENDED|UNAVAILABLE|INELIGIBLE|CLOSED|DRAFT|WARNING|NOT_READY/.test(v) ? 'warning' : 'neutral'
   return <StatusBadge tone={tone}>{humanize(value)}</StatusBadge>
 }
 export function ErrorLine({error}: {error: unknown}) {
-  return error ? <div className="rounded border border-danger/30 bg-danger-soft p-3 text-danger" role="alert">{errorMessage(error)}</div> : null
+  return error ? <Alert type="error" showIcon title={errorMessage(error)}/> : null
 }
 export function Loading({error, retry}: {error?: unknown; retry?: () => void}) {
   return error ? <State title="Unable to load" description={errorMessage(error)} action={retry && <Button onClick={retry}>Retry</Button>}/> : <State title="Loading" loading/>
@@ -55,30 +56,37 @@ export function RecordLink({url, children}: {url: string | null; children: React
   return url ? <Link className="font-semibold text-primary hover:underline" to={url}>{children}</Link> : <span>{children}</span>
 }
 export function useList() {
-  const [draft, setDraft] = useState('')
+  const [draft, setDraftValue] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
-  return {draft, setDraft, search, page, setPage, size, setSize: (n: number) => {setSize(n);setPage(0)}, apply: () => {setSearch(draft.trim());setPage(0)}, clear: () => {setDraft('');setSearch('');setPage(0)}}
+  const setDraft = (value: string) => { setDraftValue(value); if (!value.trim() && (draft.trim() || search)) { setSearch(''); setPage(0) } }
+  return {draft, setDraft, search, page, setPage, size, setSize: (n: number) => {setSize(n);setPage(0)}, apply: () => {setSearch(draft.trim());setPage(0)}, clear: () => {setDraftValue('');setSearch('');setPage(0)}}
 }
 export function ListControls({list, children}: {list: ReturnType<typeof useList>; children?: ReactNode}) {
   const [expanded, setExpanded] = useState(false)
   const filterId = useId()
   return <form className="current-list-controls" onSubmit={e=>{e.preventDefault();list.apply()}}>
     <Input label="Search records" hideLabel placeholder="Search" value={list.draft} maxLength={250} onChange={e=>list.setDraft(e.target.value)}/>
-    <Button type="submit">Search</Button>{list.search && <Button onClick={list.clear}>Clear</Button>}
+    <Button type="submit">Search</Button>{(list.draft || list.search) && <Button onClick={list.clear}>Clear</Button>}
     {children && <Button aria-expanded={expanded} aria-controls={filterId} onClick={()=>setExpanded(!expanded)}>Filters</Button>}
-    <label className="ml-auto flex items-center gap-2 text-xs text-muted" onClick={e=>{if(!(e.target instanceof Element && e.target.closest('select')))e.preventDefault()}}>Per page <select className="ui-field" value={list.size} onChange={e=>list.setSize(Number(e.target.value))}>{[10,20,50,100].map(n=><option key={n}>{n}</option>)}</select></label>
+    <div className="ml-auto flex items-center gap-2 text-xs text-muted"><span>Per page</span><AntSelect aria-label="Per page" value={list.size} onChange={list.setSize} options={[10,20,50,100].map(n=>({value:n,label:String(n)}))}/></div>
     {children && <div id={filterId} className="current-filter-fields" hidden={!expanded}>{children}</div>}
   </form>
 }
-export function PagedTable<T>({list, data, headings, render, rowKey, error, pending, retry, filters}: {list: ReturnType<typeof useList>; data?: Paged<T>; headings: string[]; render: (row: T) => ReactNode; rowKey: (row: T) => string; error?: unknown; pending: boolean; retry: () => void; filters?: ReactNode}) {
+export function PagedTable<T extends object>({list,data,columns,rowKey,error,pending,retry,filters}: {
+  list:ReturnType<typeof useList>;data?:Paged<T>;columns:{title:string;render:(row:T)=>ReactNode}[];
+  rowKey:(row:T)=>string;error?:unknown;pending:boolean;retry:()=>void;filters?:ReactNode
+}) {
   return <Panel><ListControls list={list}>{filters}</ListControls>
-    {error || pending ? <Loading error={error} retry={retry}/> : data?.items.length ? <div className="ui-table-wrap"><table className="ui-table"><thead><tr>{headings.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{data.items.map(row=><tr key={rowKey(row)}>{render(row)}</tr>)}</tbody></table></div> : <State title="No records found" action={list.page>0?<Button onClick={()=>list.setPage(0)}>First page</Button>:undefined}/>}
-    {data && <Pagination page={data.page} totalPages={data.totalPages} totalItems={data.totalItems} onChange={list.setPage}/>}
+    {error||pending?<Loading error={error} retry={retry}/>:data?.items.length?<Table<T>
+      rowKey={rowKey} dataSource={data.items} pagination={false} size="small" scroll={{x:'max-content'}}
+      columns={columns.map((column,index)=>({title:column.title,key:String(index),render:(_value:unknown,row:T)=>column.render(row)}))}
+    />:<State title="No records found" action={list.page>0?<Button onClick={()=>list.setPage(0)}>First page</Button>:undefined}/>}
+    {data&&<Pagination page={data.page} pageSize={list.size} totalPages={data.totalPages} totalItems={data.totalItems} onChange={list.setPage}/>}
   </Panel>
 }
-export function CommandDialog({title, operation, onClose, perform, children, danger = false, valid = true}: {title: string; operation?: string; onClose: () => void; perform: (reason?: string) => Promise<unknown>; children?: ReactNode; danger?: boolean; valid?: boolean}) {
+export function CommandDialog({title, operation, onClose, perform, children, danger = false, valid = true, blockAmbiguous = false}: {title: string; operation?: string; onClose: () => void; perform: (reason?: string) => Promise<unknown>; children?: ReactNode; danger?: boolean; valid?: boolean; blockAmbiguous?: boolean}) {
   const {system} = useAuthority()
   const policy = useData<Metadata>(system?'/system/reason-policies':'/me/runtime-metadata',undefined,!!operation)
   const mode = operation ? policy.data?.operations[operation] : 'OFF'
@@ -86,11 +94,13 @@ export function CommandDialog({title, operation, onClose, perform, children, dan
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState<unknown>(null)
   const [blocked,setBlocked] = useState(false)
+  const inFlight=useRef(false)
   const refresh = useRefresh()
-  return <Dialog open title={title} onClose={()=>{if(!busy)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button loading={busy} variant={danger?'danger':'primary'} disabled={blocked || !valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())} onClick={async()=>{
-    setBusy(true);setError(null)
+  return <Dialog open title={title} closable={!busy} onClose={()=>{if(!inFlight.current)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button loading={busy} variant={danger?'danger':'primary'} disabled={blocked || !valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())} onClick={async()=>{
+    if(inFlight.current||blocked||!valid||!mode||(mode==='REQUIRED'&&!reason.trim()))return
+    inFlight.current=true;setBusy(true);setError(null)
     try {await perform(mode==='OFF'?undefined:reason.trim()||undefined);await refresh();toast.success(title+' completed');onClose()}
-    catch(e){setError(e);if(getApiProblem(e).status===409){setBlocked(true);await refresh()}await policy.refetch()} finally {setBusy(false)}
+    catch(e){setError(e);const status=getApiProblem(e).status;if(status===409||(blockAmbiguous&&(!status||status>=500))){setBlocked(true);await refresh()}if(operation)await policy.refetch()} finally {inFlight.current=false;setBusy(false)}
   }}>Confirm</Button></>}>
     <div className="grid gap-3">{children}{operation&&!mode&&<Loading error={policy.error} retry={()=>void policy.refetch()}/>}
     {mode&&mode!=='OFF'&&<Textarea label={mode==='REQUIRED'?'Reason (required)':'Reason (optional)'} value={reason} rows={3} maxLength={1000} disabled={busy} onChange={e=>setReason(e.target.value)}/>}

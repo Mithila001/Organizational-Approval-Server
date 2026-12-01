@@ -13,7 +13,7 @@ export function subscribeToasts(listener: () => void) {
   return () => { listeners.delete(listener) }
 }
 export function getToasts() { return messages }
-export function removeToast(id: number) { publish(messages.filter(message => message.id !== id)) }
+export function removeToast(id: number) { if(messages.some(message=>message.id===id))publish(messages.filter(message=>message.id!==id)) }
 export function clearToasts() { publish([]) }
 function show(tone: ToastTone, title: string, detail?: string) {
   const message: ToastMessage = { id: ++nextId, tone, title, detail, duration: tone === 'error' || tone === 'warning' ? 6500 : 3800 }

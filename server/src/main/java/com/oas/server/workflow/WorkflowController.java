@@ -3,10 +3,12 @@ package com.oas.server.workflow;
 import com.oas.server.common.ListQuery;
 import com.oas.server.common.PageResult;
 import com.oas.server.workflow.definition.WorkflowDefinitions;
+import com.oas.server.workflow.definition.WorkflowGraph;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -254,6 +256,46 @@ class WorkflowController {
   List<WorkflowDefinitions.StaffingVersion> replaceStaffingBatch(
       @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody BulkStaffing body) {
     return definitions.replaceStaffing(actor(jwt), body.targets(), body.reason());
+  }
+
+  @GetMapping("/workflows/{workflowId}/versions/{versionId}/staffing/roles")
+  PageResult<WorkflowDefinitions.StaffingRole> staffingRoles(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID workflowId,
+      @PathVariable UUID versionId,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size) {
+    return definitions.staffingRoles(
+        actor(jwt),
+        workflowId,
+        versionId,
+        new ListQuery(page, size, search, ListQuery.Direction.ASC));
+  }
+
+  @GetMapping("/workflows/{workflowId}/versions/{versionId}/staffing/choices")
+  PageResult<WorkflowDefinitions.StaffingChoice> staffingChoices(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID workflowId,
+      @PathVariable UUID versionId,
+      @RequestParam(required = false) UUID checkpointId,
+      @RequestParam(required = false) UUID roleId,
+      @RequestParam(required = false) WorkflowGraph.Type type,
+      @RequestParam(required = false) Set<WorkflowGraph.Action> actions,
+      @RequestParam(defaultValue = "false") boolean editing,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size) {
+    return definitions.staffingChoices(
+        actor(jwt),
+        workflowId,
+        versionId,
+        checkpointId,
+        roleId,
+        type,
+        actions == null ? Set.of() : actions,
+        editing,
+        new ListQuery(page, size, search, ListQuery.Direction.ASC));
   }
 
   @GetMapping("/workflows/{workflowId}/versions/{versionId}")
