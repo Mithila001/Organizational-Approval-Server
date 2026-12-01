@@ -8,7 +8,7 @@ import type { Position, Positions } from './graphModel'
 import { humanize } from './shared'
 
 const icons={ENTRY:ArrowDownToLine,HUMAN:UserRound,PASSIVE_DELIVERY:CircleCheck,WORKFLOW_NOTIFICATION:Bell,END:CircleStop}
-export function GraphCanvas({definition,positions,onPosition,onLayout,selected,onSelect,editable,preview,onAdd,focusTarget}:{definition:Definition;positions:Positions;onPosition:(key:string,position:Position)=>void;onLayout:()=>void;selected:string;onSelect:(key:string)=>void;editable:boolean;preview:Preview|null;onAdd:(type:CheckpointType,position?:Position)=>void;focusTarget:{key:string}|null}) {
+export function GraphCanvas({definition,positions,onPosition,onLayout,selected,onSelect,editable,movable,preview,onAdd,focusTarget}:{definition:Definition;positions:Positions;onPosition:(key:string,position:Position)=>void;onLayout:()=>void;selected:string;onSelect:(key:string)=>void;editable:boolean;movable:boolean;preview:Preview|null;onAdd:(type:CheckpointType,position?:Position)=>void;focusTarget:{key:string}|null}) {
   const [zoom,setZoom]=useState(1)
   const [connection,setConnection]=useState('')
   const scroll=useRef<HTMLDivElement>(null)
@@ -50,9 +50,9 @@ export function GraphCanvas({definition,positions,onPosition,onLayout,selected,o
         </svg>
         {definition.nodes.map(n=>{
           const key=n.checkpoint.key,pos=coords(key),Icon=icons[n.checkpoint.type],level=severity(key)
-          return <button key={key} type="button" data-graph-key={key} className="current-graph-node" data-type={n.checkpoint.type} data-selected={selected===key} data-severity={level} style={{left:pos.x,top:pos.y,width:nodeWidth,height:nodeHeight}} aria-pressed={selected===key} onClick={()=>onSelect(key)}
-            onPointerDown={e=>{if(!editable||e.button!==0)return;drag.current={key,x:e.clientX,y:e.clientY,start:pos};e.currentTarget.setPointerCapture(e.pointerId);onSelect(key)}}
-            onPointerMove={e=>{const d=drag.current;if(!d||d.key!==key)return;onPosition(key,{x:Math.max(16,d.start.x+(e.clientX-d.x)/zoom),y:Math.max(16,d.start.y+(e.clientY-d.y)/zoom)})}}
+          return <button key={key} type="button" data-graph-key={key} className="current-graph-node" data-movable={movable} data-type={n.checkpoint.type} data-selected={selected===key} data-severity={level} style={{left:pos.x,top:pos.y,width:nodeWidth,height:nodeHeight}} aria-pressed={selected===key} onClick={()=>onSelect(key)}
+            onPointerDown={e=>{if(!movable||e.button!==0)return;drag.current={key,x:e.clientX,y:e.clientY,start:pos};e.currentTarget.setPointerCapture(e.pointerId);onSelect(key)}}
+            onPointerMove={e=>{const d=drag.current;if(!movable||!d||d.key!==key)return;onPosition(key,{x:Math.max(16,d.start.x+(e.clientX-d.x)/zoom),y:Math.max(16,d.start.y+(e.clientY-d.y)/zoom)})}}
             onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}>
             <div className="current-node-type"><Icon size={15}/><span>{labels[n.checkpoint.type]}</span></div><div className="current-node-title">{n.label}</div><span className="current-node-meta">{nodeMeta(n)}</span>
           </button>

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Select as AntSelect, Table } from 'antd'
@@ -63,22 +64,23 @@ export function useList() {
   const setDraft = (value: string) => { setDraftValue(value); if (!value.trim() && (draft.trim() || search)) { setSearch(''); setPage(0) } }
   return {draft, setDraft, search, page, setPage, size, setSize: (n: number) => {setSize(n);setPage(0)}, apply: () => {setSearch(draft.trim());setPage(0)}, clear: () => {setDraftValue('');setSearch('');setPage(0)}}
 }
-export function ListControls({list, children}: {list: ReturnType<typeof useList>; children?: ReactNode}) {
+export function ListControls({list, children, onResetFilters}: {list: ReturnType<typeof useList>; children?: ReactNode; onResetFilters?: () => void}) {
   const [expanded, setExpanded] = useState(false)
   const filterId = useId()
   return <form className="current-list-controls" onSubmit={e=>{e.preventDefault();list.apply()}}>
     <Input label="Search records" hideLabel placeholder="Search" value={list.draft} maxLength={250} onChange={e=>list.setDraft(e.target.value)}/>
-    <Button type="submit">Search</Button>{(list.draft || list.search) && <Button onClick={list.clear}>Clear</Button>}
+    <Button type="submit">Search</Button>{children && (list.draft || list.search) && <Button onClick={list.clear}>Clear</Button>}
     {children && <Button aria-expanded={expanded} aria-controls={filterId} onClick={()=>setExpanded(!expanded)}>Filters</Button>}
+    <Button variant="ghost" aria-label={children ? "Reset filters and search" : "Reset search"} onClick={()=>{list.clear();onResetFilters?.();setExpanded(false)}}><RotateCcw size={15}/>Reset</Button>
     <div className="ml-auto flex items-center gap-2 text-xs text-muted"><span>Per page</span><AntSelect aria-label="Per page" value={list.size} onChange={list.setSize} options={[10,20,50,100].map(n=>({value:n,label:String(n)}))}/></div>
     {children && <div id={filterId} className="current-filter-fields" hidden={!expanded}>{children}</div>}
   </form>
 }
-export function PagedTable<T extends object>({list,data,columns,rowKey,error,pending,retry,filters}: {
+export function PagedTable<T extends object>({list,data,columns,rowKey,error,pending,retry,filters,onResetFilters}: {
   list:ReturnType<typeof useList>;data?:Paged<T>;columns:{title:string;render:(row:T)=>ReactNode}[];
-  rowKey:(row:T)=>string;error?:unknown;pending:boolean;retry:()=>void;filters?:ReactNode
+  rowKey:(row:T)=>string;error?:unknown;pending:boolean;retry:()=>void;filters?:ReactNode;onResetFilters?:()=>void
 }) {
-  return <Panel><ListControls list={list}>{filters}</ListControls>
+  return <Panel><ListControls list={list} onResetFilters={onResetFilters}>{filters}</ListControls>
     {error||pending?<Loading error={error} retry={retry}/>:data?.items.length?<Table<T>
       rowKey={rowKey} dataSource={data.items} pagination={false} size="small" scroll={{x:'max-content'}}
       columns={columns.map((column,index)=>({title:column.title,key:String(index),render:(_value:unknown,row:T)=>column.render(row)}))}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { PasswordChange } from '../../auth/AuthPages'
 import { api } from '../../api/client'
-import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
+import { Button, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
 import { Badge, downloadPrivate, ErrorLine, humanize, Loading, patch, useAuthority, useData, useRefresh } from './shared'
 import { toast } from '../../components/toastStore'
 
@@ -32,7 +33,8 @@ export function FieldInput({field,value,change,disabled=false}:{field:ProfileFie
 }
 export function AccountPage() {
   const {profile,system}=useAuthority()
-  return <><PageHeader title="Account" actions={<ButtonLink to="/change-password">Change password</ButtonLink>}/><Panel className="mb-4"><PanelBody className="flex items-center gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft font-bold text-primary">{profile?.displayName?.split(/\s+/).slice(0,2).map(n=>n[0]).join('')}</span><div><h2 className="font-semibold text-lg">{profile?.displayName}</h2><p className="text-muted">{profile?.username} · {system?'Super User':[profile?.roleName,profile?.unitName].filter(Boolean).join(' · ')}</p></div></PanelBody></Panel>{!system&&<ProfilePanel path="/me/profile" self/>}</>
+  const [passwordOpen,setPasswordOpen]=useState(false)
+  return <><PageHeader title="Account" actions={<Button onClick={()=>setPasswordOpen(true)}>Change password</Button>}/><Panel className="mb-4"><PanelBody className="flex items-center gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft font-bold text-primary">{profile?.displayName?.split(/\s+/).slice(0,2).map(n=>n[0]).join('')}</span><div><h2 className="font-semibold text-lg">{profile?.displayName}</h2><p className="text-muted">{profile?.username} · {system?'Super User':[profile?.roleName,profile?.unitName].filter(Boolean).join(' · ')}</p></div></PanelBody></Panel>{!system&&<ProfilePanel path="/me/profile" self/>}{passwordOpen&&<PasswordChange onClose={()=>setPasswordOpen(false)}/>}</>
 }
 export function ProfilePanel({path,self=false}:{path:string;self?:boolean}) {
   const data=useData<EmployeeProfile>(path)
