@@ -7,8 +7,8 @@ a.ui-button {
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 .ui-button > svg { flex: 0 0 auto; width: 16px; height: 16px; }
-a.ui-button[data-variant="primary"] { color: var(--ui-on-primary); background: var(--ui-primary); border-color: var(--ui-primary); }
-a.ui-button[data-variant="primary"]:not(:disabled):hover { background: var(--ui-primary-hover); border-color: var(--ui-primary-hover); }
+a.ui-button[data-variant="primary"] { color: var(--ui-on-primary); background: var(--ui-primary-action); border-color: var(--ui-primary-action-border); }
+a.ui-button[data-variant="primary"]:not(:disabled):hover { background: var(--ui-primary-action-hover); border-color: var(--ui-primary-action-hover); }
 a.ui-button[data-variant="secondary"] { color: var(--ui-text); background: var(--ui-surface); border-color: var(--ui-control-border); }
 a.ui-button[data-variant="secondary"]:not(:disabled):hover { background: var(--ui-hover); border-color: var(--ui-primary); }
 a.ui-button[data-variant="ghost"] { color: var(--ui-muted); background: transparent; }
@@ -35,7 +35,7 @@ a.ui-button[data-variant="ghost"]:not(:disabled):hover { color: var(--ui-primary
 .ui-field:focus-visible { border-color: var(--ui-primary); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 17%, transparent); }
 .ui-field[readonly], .ui-field:disabled { background: var(--ui-muted-surface); color: var(--ui-muted); }
 .ui-field[aria-invalid="true"] { border-color: var(--ui-danger); }
-input[type="checkbox"] { accent-color: var(--ui-primary); }
+input[type="checkbox"] { accent-color: var(--ui-primary-action); }
 input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; height: 15px; flex-shrink: 0; }
 .ui-panel { min-width: 0; border: 1px solid var(--ui-border); border-radius: var(--radius-panel); background: var(--ui-surface); box-shadow: var(--ui-panel-shadow); }
 .ui-panel-header { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px var(--space-panel); border-bottom: 1px solid var(--ui-border); border-radius: var(--radius-panel) var(--radius-panel) 0 0; background: color-mix(in srgb, var(--ui-muted-surface) 45%, var(--ui-surface)); }
@@ -73,7 +73,7 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 .ui-setting-row:hover { border-color: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border)); }
 .ui-switch-track { display: flex; align-items: center; flex: 0 0 34px; width: 34px; height: 20px; border-radius: 12px; padding: 3px; background: var(--ui-disabled-text); transition: background-color 150ms ease; }
 .ui-switch-track::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: #fff; transform: translateX(0); transition: transform 150ms ease; }
-.ui-setting-row input:checked + .ui-switch-track { background: var(--ui-primary); }
+.ui-setting-row input:checked + .ui-switch-track { background: var(--ui-primary-action); }
 .ui-setting-row input:checked + .ui-switch-track::after { transform: translateX(14px); }
 .ui-setting-row input:focus-visible + .ui-switch-track { outline: 2px solid var(--ui-primary); outline-offset: 3px; }
 .ui-setting-row:has(input:disabled) { opacity: .7; cursor: not-allowed; }
@@ -165,49 +165,66 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 .app-shell .nav-item, .app-header a { color: var(--ui-text); }
 .app-shell .nav-item[aria-current="page"] { color: var(--ui-primary); }
 
-/* Approved blue-led light shell. Navigation foregrounds must be independent of content text. */
-:root[data-theme="light"] :is(.app-header, .app-sidebar) { color: var(--ui-nav-text); border-color: var(--ui-nav-line); }
-:root[data-theme="light"] .app-header a,
-:root[data-theme="light"] .app-header .ui-button[data-variant="ghost"],
-:root[data-theme="light"] .app-sidebar .ui-button[data-variant="ghost"],
-:root[data-theme="light"] .app-shell .nav-item { color: var(--ui-nav-text); }
-:root[data-theme="light"] .app-header .text-muted,
-:root[data-theme="light"] .app-sidebar .nav-group-title { color: var(--ui-nav-muted); }
-:root[data-theme="light"] .app-header :is(.bg-primary, .bg-primary-soft) { background: var(--ui-nav-text); color: var(--ui-primary); }
-:root[data-theme="light"] .app-header .ui-button[data-variant="secondary"] { background: var(--ui-nav-selected); color: var(--ui-nav-text); border-color: var(--ui-nav-line); }
-:root[data-theme="light"] .app-header .ui-button[data-variant="secondary"]:hover:not(:disabled) { background: var(--ui-nav-hover); color: var(--ui-nav-text); border-color: var(--ui-nav-text); }
-:root[data-theme="light"] .app-header a:hover,
-:root[data-theme="light"] .app-header .ui-button[data-variant="ghost"]:hover:not(:disabled),
-:root[data-theme="light"] .app-sidebar .ui-button[data-variant="ghost"]:hover:not(:disabled),
-:root[data-theme="light"] .app-sidebar .nav-item:hover { background: var(--ui-nav-hover); color: var(--ui-nav-text); }
-:root[data-theme="light"] .app-shell .nav-item[aria-current="page"] { background: var(--ui-nav-selected); color: var(--ui-nav-text); }
-:root[data-theme="light"] .nav-item[aria-current="page"]::before { background: var(--ui-nav-text); }
-:root[data-theme="light"] :is(.app-header, .app-sidebar) .border-line,
-:root[data-theme="light"] .app-sidebar .nav-group { border-color: var(--ui-nav-line); }
-:root[data-theme="light"] :is(.app-header, .app-sidebar) :focus-visible { outline: 2px solid var(--ui-nav-text); outline-offset: 2px; }
+/* Shared blue-led shell. Navigation foregrounds must be independent of content text. */
+:root[data-theme] :is(.app-header, .app-sidebar) { color: var(--ui-nav-text); border-color: var(--ui-nav-line); }
+:root[data-theme] .app-header a,
+:root[data-theme] .app-header .ui-button[data-variant="ghost"],
+:root[data-theme] .app-sidebar .ui-button[data-variant="ghost"],
+:root[data-theme] .app-shell .nav-item { color: var(--ui-nav-text); }
+:root[data-theme] .app-header .text-muted,
+:root[data-theme] .app-sidebar .nav-group-title { color: var(--ui-nav-muted); }
+:root[data-theme] .app-header :is(.bg-primary, .bg-primary-soft) { background: var(--ui-nav-text); color: var(--ui-header); }
+:root[data-theme] .app-header .ui-button[data-variant="secondary"] { background: var(--ui-nav-selected); color: var(--ui-nav-text); border-color: var(--ui-nav-line); }
+:root[data-theme] .app-header .ui-button[data-variant="secondary"]:hover:not(:disabled) { background: var(--ui-nav-hover); color: var(--ui-nav-text); border-color: var(--ui-nav-text); }
+:root[data-theme] .app-header a:hover,
+:root[data-theme] .app-header .ui-button[data-variant="ghost"]:hover:not(:disabled),
+:root[data-theme] .app-sidebar .ui-button[data-variant="ghost"]:hover:not(:disabled),
+:root[data-theme] .app-sidebar .nav-item:hover { background: var(--ui-nav-hover); color: var(--ui-nav-text); }
+:root[data-theme] .app-shell .nav-item[aria-current="page"] { background: var(--ui-nav-selected); color: var(--ui-nav-text); }
+:root[data-theme] .nav-item[aria-current="page"]::before { background: var(--ui-nav-text); }
+:root[data-theme] :is(.app-header, .app-sidebar) .border-line,
+:root[data-theme] .app-sidebar .nav-group { border-color: var(--ui-nav-line); }
+:root[data-theme] :is(.app-header, .app-sidebar) :focus-visible { outline: 2px solid var(--ui-nav-text); outline-offset: 2px; }
 
-/* Solid semantic indicators for light mode; soft variants remain useful for alert surfaces. */
-:root[data-theme="light"] .ui-button[data-variant="danger"]:not(:disabled):not(.ant-btn-disabled) {
-  color: var(--ui-on-primary); background: var(--ui-danger); border-color: var(--ui-danger);
+/* Solid semantic indicators in both themes; soft variants remain useful for alert surfaces. */
+:root[data-theme] .ui-button[data-variant="danger"]:not(:disabled):not(.ant-btn-disabled) {
+  color: var(--ui-on-primary); background: var(--ui-danger-fill); border-color: var(--ui-danger-fill);
 }
-:root[data-theme="light"] .ui-button[data-variant="danger"]:not(:disabled):not(.ant-btn-disabled):hover {
+:root[data-theme] .ui-button[data-variant="danger"]:not(:disabled):not(.ant-btn-disabled):hover {
   color: var(--ui-on-primary); background: var(--ui-danger-hover); border-color: var(--ui-danger-hover);
 }
-:root[data-theme="light"] .app-sidebar .ui-button[data-variant="danger"]:not(:disabled):not(.ant-btn-disabled) { border-color: var(--ui-nav-text); }
-:root[data-theme="light"] .ant-tag.ui-status-badge { border-color: transparent; background: var(--ui-neutral-fill); color: var(--ui-on-primary); }
-:root[data-theme="light"] .ant-tag.ui-status-badge[data-tone="info"] { background: var(--ui-primary); }
-:root[data-theme="light"] .ant-tag.ui-status-badge[data-tone="success"] { background: var(--ui-success); }
-:root[data-theme="light"] .ant-tag.ui-status-badge[data-tone="danger"] { background: var(--ui-danger); }
-:root[data-theme="light"] .ant-tag.ui-status-badge[data-tone="warning"] { background: var(--ui-warning-fill); color: var(--ui-on-warning); }
+/* Sign out is a routine session action, not a critical error. Keep it distinct but restrained. */
+:root[data-theme] .app-sidebar .ui-sign-out:not(:disabled):not(.ant-btn-disabled) {
+  background: var(--ui-signout); border-color: var(--ui-signout-border); color: var(--ui-on-primary);
+}
+:root[data-theme] .app-sidebar .ui-sign-out:not(:disabled):not(.ant-btn-disabled):hover,
+:root[data-theme] .app-sidebar .ui-sign-out:not(:disabled):not(.ant-btn-disabled):active {
+  background: var(--ui-signout-hover); border-color: var(--ui-signout-border); color: var(--ui-on-primary);
+}
+:root[data-theme] .ant-tag.ui-status-badge { border-color: transparent; background: var(--ui-neutral-fill); color: var(--ui-on-primary); }
+:root[data-theme] .ant-tag.ui-status-badge[data-tone="info"] { background: var(--ui-primary-action); }
+:root[data-theme] .ant-tag.ui-status-badge[data-tone="success"] { background: var(--ui-success-fill); }
+:root[data-theme] .ant-tag.ui-status-badge[data-tone="danger"] { background: var(--ui-danger-fill); }
+:root[data-theme] .ant-tag.ui-status-badge[data-tone="warning"] { background: var(--ui-warning-fill); color: var(--ui-on-warning); }
 
 /* Balanced islands: the background, one thin outer boundary, and spacing do the work. */
-:root[data-theme="light"] .ui-panel-header { background: var(--ui-surface); border-bottom-color: var(--ui-divider); }
-:root[data-theme="light"] .ui-panel-footer { border-top-color: var(--ui-divider); }
-:root[data-theme="light"] .ui-stat-card {
+:root[data-theme] .ui-panel-header { background: var(--ui-surface); border-bottom-color: var(--ui-divider); }
+:root[data-theme] .ui-panel-footer { border-top-color: var(--ui-divider); }
+:root[data-theme] .ui-stat-card {
   --stat-accent: var(--ui-primary); --stat-soft: var(--ui-primary-soft);
   border: 1px solid var(--ui-border); box-shadow: none;
 }
-:root[data-theme="light"] .ui-stat-card:hover { border-color: var(--stat-accent); background: var(--stat-soft); }
-:root[data-theme="light"] .ui-stat-card .ui-stat-icon { background: var(--stat-accent); color: var(--ui-on-primary); }
-:root[data-theme="light"] .ui-dashboard-table thead { background: var(--ui-muted-surface); }
-:root[data-theme="light"] .ui-dashboard-table tbody tr { border-color: var(--ui-divider); }
+:root[data-theme] .ui-stat-card:hover { border-color: var(--stat-accent); background: var(--stat-soft); }
+:root[data-theme] .ui-stat-card .ui-stat-icon { background: var(--ui-primary-action); color: var(--ui-on-primary); }
+:root[data-theme] .ui-dashboard-table thead { background: var(--ui-muted-surface); }
+:root[data-theme] .ui-dashboard-table tbody tr { border-color: var(--ui-divider); }
+
+/* Dark filled actions retain the chosen blue; a distinct boundary identifies controls.
+   Foreground accents remain lighter for links, outlines, and keyboard focus. */
+:root[data-theme="dark"] :is(.ant-btn-primary, a.ui-button[data-variant="primary"]):not(:disabled):not(.ant-btn-disabled) {
+  border-color: var(--ui-primary-action-border);
+}
+:root[data-theme="dark"] .ui-setting-row input:checked + .ui-switch-track { box-shadow: inset 0 0 0 1px var(--ui-primary-action-border); }
+:root[data-theme="dark"] .ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover { color: var(--ui-primary); }
+:root[data-theme="dark"] .app-header .ui-button[data-variant="ghost"]:hover:not(:disabled),
+:root[data-theme="dark"] .app-sidebar .ui-button[data-variant="ghost"]:hover:not(:disabled) { color: var(--ui-nav-text); }

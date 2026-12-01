@@ -13,20 +13,28 @@ function AppRoot() {
   const dark = theme.theme === 'dark'
   const palette = palettes[theme.theme]
   return <ConfigProvider theme={{ algorithm: [dark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm, antTheme.compactAlgorithm], token: {
-    colorPrimary: palette.primary, colorBgLayout: palette.page,
+    colorPrimary: palette['primary-action'], colorBgLayout: palette.page,
     colorBgContainer: palette.surface, colorBgElevated: dark ? palette['muted-surface'] : palette.surface,
     colorBorder: palette['control-border'], colorText: palette.text,
     colorTextSecondary: palette.muted, colorSuccess: palette.success,
     colorWarning: palette.warning, colorError: palette.danger,
     colorTextLightSolid: palette['on-primary'],
-    ...(!dark ? {
-      colorInfo: palette.primary, colorLink: palette.primary, colorLinkHover: palette['primary-hover'],
-      colorPrimaryHover: palette['primary-hover'], colorPrimaryActive: palette['nav-selected'],
-      colorPrimaryBg: palette['primary-soft'], colorBorderSecondary: palette.border,
-      colorSuccessBg: palette['success-soft'], colorWarningBg: palette['warning-soft'], colorErrorBg: palette['danger-soft'],
+    colorInfo: palette.primary, colorLink: palette.primary, colorLinkHover: palette['primary-hover'],
+    colorPrimaryHover: palette['primary-action-hover'], colorPrimaryActive: palette['nav-selected'],
+    colorPrimaryBg: palette['primary-soft'], colorBorderSecondary: palette.border,
+    colorSuccessBg: palette['success-soft'], colorWarningBg: palette['warning-soft'], colorErrorBg: palette['danger-soft'],
+    ...(dark ? {
+      colorPrimaryText: palette.primary, colorPrimaryTextHover: palette['primary-hover'], colorPrimaryTextActive: palette.primary,
+      colorPrimaryBorder: palette['control-border'], colorPrimaryBorderHover: palette.primary,
+      colorPrimaryBgHover: palette.hover, colorLinkActive: palette.primary,
+      controlOutline: palette['primary-soft'],
     } : {}),
     fontFamily: 'Segoe UI, system-ui, sans-serif', fontSize: 15, controlHeight: 36, borderRadius: 6,
-  }, components: dark ? undefined : {
+  }, components: {
+    ...(dark ? { Button: {
+      defaultHoverColor: palette.primary, defaultHoverBorderColor: palette.primary,
+      defaultActiveColor: palette.primary, defaultActiveBorderColor: palette.primary,
+    } } : {}),
     Table: {
       headerBg: palette['muted-surface'], headerColor: palette.muted,
       borderColor: palette.divider, headerSplitColor: palette.divider, rowHoverBg: palette.hover,

@@ -49,5 +49,5 @@
 .current-designer[data-problems-open=true] .current-designer-controls{max-height:clamp(300px,calc(100dvh - 460px),calc(100dvh - 248px))}
 
 /* Letter side panels are separate working regions, not transparent outlines. */
-:root[data-theme="light"] .current-letter-side .ui-panel { background: var(--ui-surface); }
-:root[data-theme="light"] .current-letter-side .ui-panel-header { background: var(--ui-surface); }
+:root[data-theme] .current-letter-side .ui-panel { background: var(--ui-surface); }
+:root[data-theme] .current-letter-side .ui-panel-header { background: var(--ui-surface); }

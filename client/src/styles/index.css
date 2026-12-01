@@ -11,6 +11,7 @@
   --color-ink: var(--ui-text);
   --color-muted: var(--ui-muted);
   --color-primary: var(--ui-primary);
+  --color-primary-action: var(--ui-primary-action);
   --color-primary-soft: var(--ui-primary-soft);
   --color-on-primary: var(--ui-on-primary);
   --color-danger: var(--ui-danger);
