@@ -4,13 +4,13 @@ The backend is an alpha, MIT-licensed application. Use Java 25 and PostgreSQL 18
 
 ## Native development
 
-Use the root setup, startup and seed scripts in [Development](DEVELOPMENT.md). Local development uses only oas_dev and root .env; the launchers configure Spring Boot automatically. Normal startup preserves records; either explicit seed replaces the local development database.
+Use the root setup, startup and seed scripts in [Development](DEVELOPMENT.md). Local development uses only oas_dev and root .env.dev; the launchers configure Spring Boot automatically. Normal startup preserves records; either explicit seed replaces the local development database.
 
-Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE. Start docker compose --profile scanning up -d clamav and set OAS_DEV_SCANNER_ENABLED=true in root .env when needed.
+Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE. Start docker compose --env-file .env.dev --profile scanning up -d clamav and set OAS_SCANNER_ENABLED=true in root .env.dev when needed.
 
 ## Isolated demo and production
 
-Use the two root Compose files with a distinct project name and an ignored environment file based on `.env.example`. The deployment overlay removes host database/scanner bindings and uses an internal backend network. Choose exactly one actual runtime profile, `demo` or `prod`, and use the same value in `OAS_DEPLOYMENT_PROFILE` and the Compose `--profile` argument. An organization's editable demo designation never changes runtime protections or authorizes development initialization.
+Copy the single root `.env.example` template to `.env.demo` or `.env.prod`. Set `OAS_PROFILE` to match the filename, use a separate `OAS_DB_NAME` and `OAS_DB_USER` (for example oas_demo or oas_prod), unique database and bootstrap passwords, distinct JWT issuer/audience and the actual PEM paths. Production must set `OAS_SCANNER_ENABLED=true`. Use the two root Compose files with a distinct project name and the matching explicit `--env-file` argument. The deployment overlay removes host database/scanner bindings and uses an internal backend network. Choose exactly one actual runtime profile, `demo` or `prod`, and use the same value in `OAS_PROFILE` and the Compose `--profile` argument. An organization's editable demo designation never changes runtime protections or authorizes development initialization.
 
 Example validation/start commands for a deliberately isolated demo:
 
@@ -19,9 +19,11 @@ docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deplo
 docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml --profile demo up -d postgres
 ```
 
+For production, use the same commands with `-p oas-prod --env-file .env.prod --profile prod` in place of the corresponding demo arguments. Never use the dev Compose project or `.env.dev` for deployment.
+
 Use PostgreSQL administration to create a non-superuser login with a privately supplied password and a separate application database owned by that user. Verify the authorized migration target and provide its credentials and signing-key paths to Compose. Never share a production database or volume with a demonstration deployment.
 
-Build the Java 25 server image from the intended revision and record its digest. Promote that image via `OAS_SERVER_IMAGE`; start the server with `up -d --no-build server` using the same project/env/file/profile arguments. Pin verified JDK/JRE and scanner image digests for repeatable production promotion. Production requires a real scanner; the application refuses a production configuration with scanning disabled and readiness remains down if the configured scanner is unavailable. Demo defaults to scanning disabled and therefore cannot accept uploads until a real scanner is configured.
+Build the Java 25 server image from the intended revision and record its digest. Promote that image via `OAS_SERVER_IMAGE`; start the server with `up -d --no-build server` using the same project/env/file/profile arguments. Pin verified JDK/JRE and scanner image digests for repeatable production promotion. Production requires a real scanner; the application refuses a production configuration with scanning disabled and readiness remains down if the configured scanner is unavailable. Demo may leave scanning disabled and therefore cannot accept uploads until a real scanner is configured.
 
 Compose waits for PostgreSQL. For production, start ClamAV, set `OAS_SCANNER_ENABLED=true`, and wait for its health/definitions before allowing traffic. Provision adequate memory for PostgreSQL, the JVM and ClamAV and measure actual usage. The application runs as UID/GID 10001. Named volumes persist media and logs; provision private ownership/permissions before substituting host mounts. Keep signing keys, logs and backups outside the managed media areas.
 

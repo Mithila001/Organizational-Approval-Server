@@ -1,6 +1,6 @@
 # Backend development and initialization
 
-Development uses one application database, oas_dev, owned by the non-superuser oas_dev role. Root .env is the local configuration source. The root Windows scripts inject Spring Boot configuration automatically.
+Development uses one application database, oas_dev, owned by the non-superuser oas_dev role. Root .env.dev is the local configuration source. The root Windows scripts inject Spring Boot configuration automatically.
 
 ## Normal startup
 
@@ -14,7 +14,7 @@ Development uses one application database, oas_dev, owned by the non-superuser o
 
 Setup prepares PostgreSQL, JWT keys and frontend dependencies without deleting database records. Normal startup never reseeds or replaces passwords. Java 25 and PostgreSQL 18 are required. The API binds to loopback. Start the frontend in another terminal with scripts/start-frontend.ps1.
 
-Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE when scanning is disabled. Set OAS_DEV_SCANNER_ENABLED=true in root .env and start docker compose --profile scanning up -d clamav when testing uploads.
+Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE when scanning is disabled. Set OAS_SCANNER_ENABLED=true in root .env.dev and start docker compose --env-file .env.dev --profile scanning up -d clamav when testing uploads.
 
 ## Initialization seed
 
@@ -22,7 +22,7 @@ Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE 
 .\scripts\seed-dev.ps1 -Mode Initialization
 ```
 
-Stop the running backend and disconnect database clients before either seed. This command destroys and recreates oas_dev and creates only the protected Super User. Sign in using OAS_DEV_SUPER_USER_USERNAME and OAS_DEV_INITIAL_PASSWORD from root .env. Complete the mandatory password change, sign in again, configure the organization in the setup UI, and finalize. The state remains INITIALIZING until finalization.
+Stop the running backend and disconnect database clients before either seed. This command destroys and recreates oas_dev and creates only the protected Super User. Sign in using OAS_BOOTSTRAP_USERNAME and OAS_BOOTSTRAP_PASSWORD from root .env.dev. Complete the mandatory password change, sign in again, configure the organization in the setup UI, and finalize. The state remains INITIALIZING until finalization.
 
 ## Full seed
 
@@ -30,7 +30,7 @@ Stop the running backend and disconnect database clients before either seed. Thi
 .\scripts\seed-dev.ps1 -Mode Full
 ```
 
-This also destroys and recreates oas_dev, then uses server/config/dev-organization.seed.json and the ordinary setup/provisioning services to create an ACTIVE organization. All eight accounts use OAS_DEV_SEED_PASSWORD from root .env.
+This also destroys and recreates oas_dev, then uses server/config/dev-organization.seed.json and the ordinary setup/provisioning services to create an ACTIVE organization. All eight accounts use OAS_DEV_SEED_PASSWORD from root .env.dev.
 
 | Username | Role |
 | --- | --- |

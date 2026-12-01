@@ -4,11 +4,13 @@ services:
   postgres:
     image: postgres:18.4
     container_name: oas-postgres
+    labels:
+      com.oas.profile: "${OAS_PROFILE:?Select an environment file with --env-file}"
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD:?Set password in .env}"
+      POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in the selected environment file}"
     ports:
-      - "127.0.0.1:${OAS_DEV_DB_PORT:-5433}:5432"
+      - "127.0.0.1:${OAS_DB_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:

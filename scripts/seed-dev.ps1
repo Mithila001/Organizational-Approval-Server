@@ -4,7 +4,7 @@ Invoke-OasTask {
     if ($Mode -notin @('Initialization','Full')) { throw 'Choose -Mode Initialization or -Mode Full. Both replace local development data.' }
     $config = Get-OasConfig
     Assert-OasSeedConfig $config $Mode
-    $keys = Prepare-OasJava
+    $keys = Prepare-OasJava $config
     Start-OasDatabase $config
     if (-not (Assert-OasRole $config) -or -not (Assert-OasDatabaseOwner $config 'oas_dev')) {
         throw 'Local database is not prepared. Run .\scripts\setup.ps1.'
@@ -23,6 +23,6 @@ Invoke-OasTask {
         Invoke-OasSql $config 'DROP DATABASE oas_dev_seed' | Out-Host
     }
     Write-Host '[Seed] Database recreated. Flyway and seeding will run during backend startup.'
-    Write-Host "Super User: $($config.OAS_DEV_SUPER_USER_USERNAME). See root .env for the login password."
+    Write-Host "Super User: $($config.OAS_BOOTSTRAP_USERNAME). See root .env.dev for the login password."
     Start-OasBackend $config $keys $Mode
 }

@@ -1,7 +1,7 @@
 # Shared helpers for the root Windows development scripts.
 $ErrorActionPreference = 'Stop'
 $script:OasRoot = Split-Path -Parent $PSScriptRoot
-$script:OasEnv = Join-Path $script:OasRoot '.env'
+$script:OasEnv = Join-Path $script:OasRoot '.env.dev'
 
 function Invoke-OasTask([scriptblock]$Action) {
     try { & $Action }
@@ -14,7 +14,7 @@ function Invoke-OasTask([scriptblock]$Action) {
 }
 
 function Read-OasEnv([string]$Path = $script:OasEnv) {
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'Root .env is missing. Run .\scripts\setup.ps1.' }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'Root .env.dev is missing. Run .\scripts\setup.ps1.' }
     $settings = @{}
     $number = 0
     foreach ($line in [IO.File]::ReadAllLines($Path)) {
@@ -45,14 +45,17 @@ function Set-OasSetting([string]$Key,[string]$Value) {
 
 function Get-OasConfig {
     $config = Read-OasEnv
-    foreach ($key in 'POSTGRES_ADMIN_PASSWORD','OAS_DEV_DB_PASSWORD','OAS_DEV_DB_PORT','OAS_DEV_API_PORT','OAS_DEV_FRONTEND_PORT') {
-        if (-not $config[$key]) { throw "Missing $key in root .env. Run .\scripts\setup.ps1." }
+    if ($config.OAS_PROFILE -cne 'dev' -or $config.OAS_DB_NAME -cne 'oas_dev' -or $config.OAS_DB_USER -cne 'oas_dev') {
+        throw 'Development requires OAS_PROFILE=dev, OAS_DB_NAME=oas_dev and OAS_DB_USER=oas_dev in .env.dev. Refusing any other target.'
+    }
+    foreach ($key in 'POSTGRES_ADMIN_PASSWORD','OAS_DB_PASSWORD','OAS_DB_PORT','OAS_API_PORT','OAS_FRONTEND_PORT','OAS_JWT_ISSUER','OAS_JWT_AUDIENCE') {
+        if (-not $config[$key]) { throw "Missing $key in root .env.dev. Run .\scripts\setup.ps1." }
     }
     $ports = @()
-    foreach ($key in 'OAS_DEV_DB_PORT','OAS_DEV_API_PORT','OAS_DEV_FRONTEND_PORT') {
+    foreach ($key in 'OAS_DB_PORT','OAS_API_PORT','OAS_FRONTEND_PORT') {
         $port = 0
         if (-not [int]::TryParse($config[$key],[ref]$port) -or $port -lt 1 -or $port -gt 65535) {
-            throw "$key must be a valid TCP port in root .env."
+            throw "$key must be a valid TCP port in root .env.dev."
         }
         $ports += $port
     }
@@ -62,10 +65,12 @@ function Get-OasConfig {
 
 function Invoke-OasCompose {
     param([hashtable]$Config,[string[]]$Arguments,[string]$InputText)
+    $savedProfile = $env:OAS_PROFILE
+    $env:OAS_PROFILE = 'dev'
     $savedAdmin = $env:POSTGRES_ADMIN_PASSWORD
-    $savedPort = $env:OAS_DEV_DB_PORT
+    $savedPort = $env:OAS_DB_PORT
     $env:POSTGRES_ADMIN_PASSWORD = $Config.POSTGRES_ADMIN_PASSWORD
-    $env:OAS_DEV_DB_PORT = $Config.OAS_DEV_DB_PORT
+    $env:OAS_DB_PORT = $Config.OAS_DB_PORT
     $prefix = @('compose','--project-name','oas','--project-directory',$script:OasRoot,
         '--env-file',$script:OasEnv,'-f',(Join-Path $script:OasRoot 'compose.yaml'))
     try {
@@ -73,8 +78,9 @@ function Invoke-OasCompose {
         else { & docker.exe @prefix @Arguments }
         if ($LASTEXITCODE -ne 0) { throw 'Local Docker/PostgreSQL command failed. Review the output above and Docker Desktop.' }
     } finally {
+        $env:OAS_PROFILE = $savedProfile
         $env:POSTGRES_ADMIN_PASSWORD = $savedAdmin
-        $env:OAS_DEV_DB_PORT = $savedPort
+        $env:OAS_DB_PORT = $savedPort
     }
 }
 
@@ -108,7 +114,7 @@ function Assert-OasDatabaseOwner([hashtable]$Config,[string]$Database) {
 
 function Set-OasDatabasePassword([hashtable]$Config,[bool]$ExistingRole) {
     $previous = $env:PGPASSWORD
-    $env:PGPASSWORD = $Config.OAS_DEV_DB_PASSWORD
+    $env:PGPASSWORD = $Config.OAS_DB_PASSWORD
     try {
         $verb = if ($ExistingRole) { 'ALTER' } else { 'CREATE' }
         $sql = '\getenv app_password PGPASSWORD' + [Environment]::NewLine +
@@ -120,15 +126,15 @@ function Set-OasDatabasePassword([hashtable]$Config,[bool]$ExistingRole) {
 
 function Test-OasDatabaseLogin([hashtable]$Config) {
     $previous = $env:PGPASSWORD
-    $env:PGPASSWORD = $Config.OAS_DEV_DB_PASSWORD
+    $env:PGPASSWORD = $Config.OAS_DB_PASSWORD
     try {
         Invoke-OasCompose -Config $Config -Arguments @('exec','-T','-e','PGPASSWORD','postgres','psql','-X','-w',
             '-h','127.0.0.1','-U','oas_dev','-d','oas_dev','-c','SELECT current_user, current_database()') | Out-Host
-    } catch { throw 'The oas_dev login failed. Check OAS_DEV_DB_PASSWORD in root .env and rerun .\scripts\setup.ps1.' }
+    } catch { throw 'The oas_dev login failed. Check OAS_DB_PASSWORD in root .env.dev and rerun .\scripts\setup.ps1.' }
     finally { $env:PGPASSWORD = $previous }
 }
 
-function Prepare-OasJava {
+function Prepare-OasJava([hashtable]$Config) {
     $runtime = Join-Path $script:OasRoot 'runtime'
     New-Item -ItemType Directory -Force -Path $runtime | Out-Null
     $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' } else { 'java.exe' }
@@ -138,7 +144,18 @@ function Prepare-OasJava {
     
     $privateKey = Join-Path $runtime 'jwt-private.pem'
     $publicKey = Join-Path $runtime 'jwt-public.pem'
-    if (-not (Test-Path -LiteralPath $publicKey)) {
+    if ($Config.OAS_JWT_PRIVATE_KEY_FILE -or $Config.OAS_JWT_PUBLIC_KEY_FILE) {
+        if (-not ($Config.OAS_JWT_PRIVATE_KEY_FILE -and $Config.OAS_JWT_PUBLIC_KEY_FILE)) {
+            throw 'Set both JWT key paths in .env.dev or leave both empty.'
+        }
+        $privateKey = $Config.OAS_JWT_PRIVATE_KEY_FILE
+        $publicKey = $Config.OAS_JWT_PUBLIC_KEY_FILE
+        if (-not [IO.Path]::IsPathRooted($privateKey)) { $privateKey = Join-Path $script:OasRoot $privateKey }
+        if (-not [IO.Path]::IsPathRooted($publicKey)) { $publicKey = Join-Path $script:OasRoot $publicKey }
+        if (-not ((Test-Path -LiteralPath $privateKey -PathType Leaf) -and (Test-Path -LiteralPath $publicKey -PathType Leaf))) {
+            throw 'Both configured JWT key files must exist. Check .env.dev.'
+        }
+    } elseif (-not (Test-Path -LiteralPath $publicKey)) {
         $openssl = (Get-Command openssl.exe -ErrorAction SilentlyContinue).Source
         if (-not $openssl) { $openssl = 'C:\Program Files\Git\usr\bin\openssl.exe' }
         if (-not (Test-Path -LiteralPath $openssl)) { throw 'Install OpenSSL or supply both existing JWT key paths.' }
@@ -158,39 +175,39 @@ function Prepare-OasJava {
 }
 
 function Assert-OasSeedConfig([hashtable]$Config,[string]$Mode) {
-    if ($Config.OAS_DEV_SUPER_USER_USERNAME -notmatch '^[a-z0-9][a-z0-9._-]{0,99}$') { throw 'Set a valid lowercase OAS_DEV_SUPER_USER_USERNAME in root .env.' }
-    if (-not $Config.OAS_DEV_SUPER_USER_DISPLAY_NAME) { throw 'Set OAS_DEV_SUPER_USER_DISPLAY_NAME in root .env.' }
-    $keys = @('OAS_DEV_INITIAL_PASSWORD')
+    if ($Config.OAS_BOOTSTRAP_USERNAME -notmatch '^[a-z0-9][a-z0-9._-]{0,99}$') { throw 'Set a valid lowercase OAS_BOOTSTRAP_USERNAME in root .env.dev.' }
+    if (-not $Config.OAS_BOOTSTRAP_DISPLAY_NAME) { throw 'Set OAS_BOOTSTRAP_DISPLAY_NAME in root .env.dev.' }
+    $keys = @('OAS_BOOTSTRAP_PASSWORD')
     if ($Mode -eq 'Full') { $keys += 'OAS_DEV_SEED_PASSWORD' }
     foreach ($key in $keys) {
-        if ($Config[$key].Length -lt 12 -or $Config[$key].Length -gt 128) { throw "$key must contain 12 to 128 characters in root .env." }
+        if ($Config[$key].Length -lt 12 -or $Config[$key].Length -gt 128) { throw "$key must contain 12 to 128 characters in root .env.dev." }
     }
     if ($Mode -eq 'Full') {
-        if ($Config.OAS_DEV_INITIAL_PASSWORD -ceq $Config.OAS_DEV_SEED_PASSWORD) { throw 'The initial and full-seed passwords must differ.' }
+        if ($Config.OAS_BOOTSTRAP_PASSWORD -ceq $Config.OAS_DEV_SEED_PASSWORD) { throw 'The initial and full-seed passwords must differ.' }
         $fixture = Get-Content -Raw -LiteralPath (Join-Path $script:OasRoot 'server/config/dev-organization.seed.json') | ConvertFrom-Json
-        if ($fixture.employees.username -contains $Config.OAS_DEV_SUPER_USER_USERNAME) { throw 'The Super User username conflicts with a seed employee.' }
+        if ($fixture.employees.username -contains $Config.OAS_BOOTSTRAP_USERNAME) { throw 'The Super User username conflicts with a seed employee.' }
     }
 }
 
 function Start-OasBackend([hashtable]$Config,[hashtable]$Keys,[string]$Mode = 'Normal') {
     $settings = @{
-        SPRING_PROFILES_ACTIVE = 'dev'
-        SPRING_DATASOURCE_URL = "jdbc:postgresql://127.0.0.1:$($Config.OAS_DEV_DB_PORT)/oas_dev"
-        SPRING_DATASOURCE_USERNAME = 'oas_dev'
-        SPRING_DATASOURCE_PASSWORD = $Config.OAS_DEV_DB_PASSWORD
+        SPRING_PROFILES_ACTIVE = $Config.OAS_PROFILE
+        SPRING_DATASOURCE_URL = "jdbc:postgresql://127.0.0.1:$($Config.OAS_DB_PORT)/$($Config.OAS_DB_NAME)"
+        SPRING_DATASOURCE_USERNAME = $Config.OAS_DB_USER
+        SPRING_DATASOURCE_PASSWORD = $Config.OAS_DB_PASSWORD
         SERVER_ADDRESS = '127.0.0.1'
-        SERVER_PORT = $Config.OAS_DEV_API_PORT
-        OAS_SCANNER_ENABLED = if ($Config.OAS_DEV_SCANNER_ENABLED -eq 'true') { 'true' } else { 'false' }
+        SERVER_PORT = $Config.OAS_API_PORT
+        OAS_SCANNER_ENABLED = if ($Config.OAS_SCANNER_ENABLED -eq 'true') { 'true' } else { 'false' }
         OAS_SCANNER_HOST = '127.0.0.1'
         OAS_SCANNER_PORT = '3310'
         OAS_MEDIA_ROOT = Join-Path $script:OasRoot 'server/storage/media'
         OAS_LOG_ROOT = Join-Path $script:OasRoot 'server/storage/logs'
         OAS_JWT_ENABLED = 'true'
-        OAS_JWT_ISSUER = 'oas-local'
-        OAS_JWT_AUDIENCE = 'oas-local-client'
+        OAS_JWT_ISSUER = $Config.OAS_JWT_ISSUER
+        OAS_JWT_AUDIENCE = $Config.OAS_JWT_AUDIENCE
         OAS_JWT_PRIVATE_KEY = $Keys.Private
         OAS_JWT_PUBLIC_KEY = $Keys.Public
-        OAS_ALLOWED_ORIGINS = "http://127.0.0.1:$($Config.OAS_DEV_FRONTEND_PORT)"
+        OAS_ALLOWED_ORIGINS = if ($Config.OAS_ALLOWED_ORIGINS) { $Config.OAS_ALLOWED_ORIGINS } else { "http://127.0.0.1:$($Config.OAS_FRONTEND_PORT)" }
         OAS_BOOTSTRAP_ENABLED = 'false'
         OAS_BOOTSTRAP_USERNAME = ''
         OAS_BOOTSTRAP_DISPLAY_NAME = ''
@@ -205,16 +222,16 @@ function Start-OasBackend([hashtable]$Config,[hashtable]$Keys,[string]$Mode = 'N
     }
     if ($Mode -ne 'Normal') {
         $settings.OAS_BOOTSTRAP_ENABLED = 'true'
-        $settings.OAS_BOOTSTRAP_USERNAME = $Config.OAS_DEV_SUPER_USER_USERNAME
-        $settings.OAS_BOOTSTRAP_DISPLAY_NAME = $Config.OAS_DEV_SUPER_USER_DISPLAY_NAME
-        $settings.OAS_BOOTSTRAP_PASSWORD = $Config.OAS_DEV_INITIAL_PASSWORD
+        $settings.OAS_BOOTSTRAP_USERNAME = $Config.OAS_BOOTSTRAP_USERNAME
+        $settings.OAS_BOOTSTRAP_DISPLAY_NAME = $Config.OAS_BOOTSTRAP_DISPLAY_NAME
+        $settings.OAS_BOOTSTRAP_PASSWORD = $Config.OAS_BOOTSTRAP_PASSWORD
     }
     if ($Mode -eq 'Full') {
         $settings.OAS_DEV_INIT_ENABLED = 'true'
         $settings.OAS_DEV_SHARED_FIXTURE_LOGIN = 'true'
         $settings.OAS_DEV_INIT_CONFIG = Join-Path $script:OasRoot 'server/config/dev-organization.seed.json'
-        $settings.OAS_DEV_SUPER_USER_USERNAME = $Config.OAS_DEV_SUPER_USER_USERNAME
-        $settings.OAS_DEV_SUPER_USER_PASSWORD = $Config.OAS_DEV_INITIAL_PASSWORD
+        $settings.OAS_DEV_SUPER_USER_USERNAME = $Config.OAS_BOOTSTRAP_USERNAME
+        $settings.OAS_DEV_SUPER_USER_PASSWORD = $Config.OAS_BOOTSTRAP_PASSWORD
         $settings.OAS_DEV_SUPER_USER_NEW_PASSWORD = $Config.OAS_DEV_SEED_PASSWORD
         $settings.OAS_DEV_EMPLOYEE_PASSWORD = $Config.OAS_DEV_SEED_PASSWORD
     }
@@ -225,7 +242,7 @@ function Start-OasBackend([hashtable]$Config,[hashtable]$Keys,[string]$Mode = 'N
             $previous[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
             [Environment]::SetEnvironmentVariable($name,$settings[$name],'Process')
         }
-        Write-Host "[Backend] $Mode | oas_dev | http://127.0.0.1:$($Config.OAS_DEV_API_PORT)"
+        Write-Host "[Backend] $Mode | oas_dev | http://127.0.0.1:$($Config.OAS_API_PORT)"
         & .\mvnw.cmd spring-boot:run
         if ($LASTEXITCODE) { throw 'Spring Boot exited unsuccessfully. Review the output above and server/storage/logs/server.log.' }
     } finally {

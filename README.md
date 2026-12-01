@@ -54,7 +54,7 @@ Install Git for Windows, Java 25, Node.js 22.12+, and Docker Desktop with Compos
 .\scripts\setup.ps1
 ```
 
-All local configuration is in root .env. Development uses a single database, oas_dev. Choose one destructive seed to initialize it:
+All local configuration is in root .env.dev. Development uses a single database, oas_dev. Choose one destructive seed to initialize it:
 
 ```powershell
 .\scripts\seed-dev.ps1 -Mode Initialization
@@ -68,7 +68,7 @@ The seed starts the backend. In another terminal, run:
 .\scripts\start-frontend.ps1
 ```
 
-Open http://127.0.0.1:5173. Full seed: sign in as system (default) using OAS_DEV_SEED_PASSWORD in root .env. Initialization seed: use OAS_DEV_INITIAL_PASSWORD, change it, and complete the setup UI. For later starts use the non-destructive start-backend.ps1 script. See [installation](docs/GETTING_STARTED.md) for details.
+Open http://127.0.0.1:5173. Full seed: sign in as system (default) using OAS_DEV_SEED_PASSWORD in root .env.dev. Initialization seed: use OAS_BOOTSTRAP_PASSWORD, change it, and complete the setup UI. For later starts use the non-destructive start-backend.ps1 script. See [installation](docs/GETTING_STARTED.md) for details.
 
 ## Documentation
 
