@@ -128,7 +128,7 @@ function Designer({server,workflowId,workflow}:{server:VersionDefinition;workflo
       invalidatePreview()
       setConflict(previous=>previous&&previous.version>=server.version?previous:server)
       setUncertain(true)
-      setSaveError(previous=>previous||new Error('A newer server revision is available. Local changes have been retained.'))
+      setSaveError((previous:unknown)=>previous||new Error('A newer server revision is available. Local changes have been retained.'))
       return
     }
     adoptServer(server)
