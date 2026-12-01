@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { FileCheck2, LogIn, UserRound } from 'lucide-react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { Dialog } from '../components/Dialog'
 import { Button, Input, Panel } from '../components/ui'
 import { errorMessage } from '../api/client'
 import { useAuth } from './AuthContext'
@@ -81,28 +82,48 @@ export function LoginPage() {
 
 export function PasswordPage() {
   const { profile } = useAuth()
+  if (!profile) return <Navigate to="/login" replace />
+  if (!profile.mustChangePassword) return <Navigate to="/account" replace />
+  return <PasswordChange />
+}
+
+export function PasswordChange({ onClose }: { onClose?: () => void }) {
+  const navigate = useNavigate()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  if (!profile) return <Navigate to="/login" replace />
+  const inFlight = useRef(false)
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (inFlight.current) return
     if (next !== confirm) { setError('Passwords do not match.'); return }
+    inFlight.current = true
     setBusy(true); setError('')
-    try { await changePassword(current, next) } catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
+    try {
+      await changePassword(current, next)
+      navigate('/login', { replace: true })
+    } catch (e) { setError(errorMessage(e)) }
+    finally { inFlight.current = false; setBusy(false) }
   }
+  const close = () => { if (!inFlight.current) onClose?.() }
+  const form = <form onSubmit={submit} className="grid gap-3">
+    <Input label="Current password" type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} required disabled={busy} />
+    <Input label="New password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={next} onChange={e => setNext(e.target.value)} required disabled={busy} />
+    <Input label="Confirm password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={confirm} onChange={e => setConfirm(e.target.value)} required disabled={busy} />
+    <p className="text-xs text-muted">You will need to sign in again after changing your password.</p>
+    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    <div className="flex justify-end gap-2">
+      {onClose ? <Button disabled={busy} onClick={close}>Cancel</Button> : <Button disabled={busy} onClick={() => navigate('/logout')}>Sign out</Button>}
+      <Button type="submit" variant="primary" loading={busy} disabled={busy}>Change password</Button>
+    </div>
+  </form>
+  if (onClose) return <Dialog open title="Change password" closable={!busy} onClose={close}>{form}</Dialog>
   return <main className="grid min-h-screen place-items-center p-4">
     <Panel className="w-full max-w-sm p-6">
       <h1 className="mb-4 text-lg font-semibold">Change password</h1>
-      <form onSubmit={submit} className="grid gap-3">
-        <Input label="Current password" type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} required />
-        <Input label="New password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={next} onChange={e => setNext(e.target.value)} required />
-        <Input label="Confirm password" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} required />
-        {error && <p role="alert" className="text-danger">{error}</p>}
-        <Button type="submit" variant="primary" disabled={busy}>Change password</Button>
-      </form>
+      {form}
     </Panel>
   </main>
 }

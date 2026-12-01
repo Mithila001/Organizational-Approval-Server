@@ -18,6 +18,7 @@
 .current-graph-stage{position:absolute;transform-origin:top left;isolation:isolate}
 .current-graph-edges{position:absolute;inset:0;overflow:visible}
 .current-graph-node{position:absolute;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 10px;border:1px solid var(--ui-border);border-left:3px solid var(--node-accent,var(--ui-primary));border-radius:7px;background:var(--ui-surface);box-shadow:var(--ui-panel-shadow);color:var(--ui-text);touch-action:none;user-select:none;overflow:hidden}
+.current-graph-node[data-movable=true]{cursor:grab}.current-graph-node[data-movable=true]:active{cursor:grabbing}
 .current-graph-node[data-type=ENTRY]{--node-accent:var(--ui-success)}.current-graph-node[data-type=PASSIVE_DELIVERY],.current-graph-node[data-type=WORKFLOW_NOTIFICATION]{--node-accent:var(--ui-teal)}.current-graph-node[data-type=END]{--node-accent:var(--ui-muted)}
 .current-graph-node[data-selected=true]{border-color:var(--ui-primary);box-shadow:0 0 0 2px var(--ui-primary-soft)}.current-graph-node[data-severity=ERROR]{border-color:var(--ui-danger)}.current-graph-node[data-severity=WARNING]{border-color:var(--ui-warning)}
 .current-node-type{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--node-accent,var(--ui-primary));white-space:nowrap}.current-node-title{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;margin-top:4px}.current-node-meta{font-size:11px;color:var(--ui-muted);white-space:nowrap}
