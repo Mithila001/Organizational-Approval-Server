@@ -60,3 +60,5 @@ Use simple KEY=value lines with literal single-line values; avoid variable inter
 The dev database name and role are fixed to oas_dev. The single committed template is .env.example. Copy it to .env.dev, .env.demo or .env.prod, and set OAS_PROFILE to match. All three use the same common names, with environment-only sections at the bottom. Setup creates .env.dev if absent and migrates known legacy development values from old root/client environment files; remove the obsolete files after reviewing them. No launcher reads the plain .env as its normal configuration. Demo and production have separate operator-managed deployment configuration.
 
 See [Development](../server/docs/project/DEVELOPMENT.md), [Deployment](../server/docs/project/DEPLOYMENT.md) and [Troubleshooting](TROUBLESHOOTING.md).
+
+For the expanded Ceylon Axis fixture and optional seed modes, see [Ceylon Axis local fixture](../server/docs/project/DEVELOPMENT.md#ceylon-axis-local-fixture).

@@ -1,0 +1,362 @@
+[
+  {
+    "workflow": "general",
+    "title": "Revised site inspection schedule",
+    "body": "Please confirm a revised inspection slot at the Gampaha commercial project. The site team has completed preparatory checks and requests coordination with the supervising engineer.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "general",
+    "title": "Subcontractor coordination meeting",
+    "body": "Request approval to convene the electrical and civil subcontractors next week to resolve access and sequencing constraints at the Colombo project.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "general",
+    "title": "Request for updated site contact directory",
+    "body": "The project office requests an updated internal contact directory for site supervisors, engineering staff and emergency coordination points.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "general",
+    "title": "Confirmation of client progress meeting",
+    "body": "Please confirm the proposed agenda and attendance for the upcoming client progress meeting. The engineering team will present the current programme and outstanding actions.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "general",
+    "title": "Office equipment relocation",
+    "body": "Request permission to relocate two workstations from the head office to the Gampaha project office for temporary reporting activities.",
+    "state": "REJECTED"
+  },
+  {
+    "workflow": "general",
+    "title": "Site visitor access arrangement",
+    "body": "Please approve the temporary visitor access arrangement for the client inspection. Visitors will be accompanied by the designated site supervisor.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "general",
+    "title": "Project handover meeting agenda",
+    "body": "The team proposes a handover coordination meeting to review outstanding snag items, documents and responsibilities before the scheduled client visit.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "general",
+    "title": "Request for internal transport coordination",
+    "body": "Please coordinate company transport for the engineering team attending the Trincomalee site inspection and confirm the departure arrangements.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "general",
+    "title": "Revision to weekly reporting deadline",
+    "body": "The site team requests an extension of the weekly progress report deadline to allow incorporation of the latest measured work quantities.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "general",
+    "title": "Invitation to quality awareness session",
+    "body": "Request authorization to circulate an invitation to site staff for the internal quality awareness session covering inspection records and corrective actions.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "general",
+    "title": "Temporary access to project office",
+    "body": "Please approve temporary access for the planning engineer to the Kandy site office during the programme review period.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "general",
+    "title": "Confirmation of site meeting minutes",
+    "body": "Please review the circulated meeting minutes and approve their release to the relevant internal departments.",
+    "state": "REJECTED"
+  },
+  {
+    "workflow": "general",
+    "title": "Request for archive reference numbers",
+    "body": "The engineering office requests reference numbers for recently approved correspondence so that project records can be indexed consistently.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "general",
+    "title": "Change of internal meeting venue",
+    "body": "The project team requests a change of venue due to the planned maintenance of the existing meeting room.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "general",
+    "title": "Request for additional printing facilities",
+    "body": "Please approve the temporary use of the head office printing facilities for the upcoming tender document review.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Purchase request for reinforcement steel",
+    "body": "Request review of reinforcement steel requirements for the next foundation pour. Quantities are based on the current bar bending schedule and must be checked before purchase.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Concrete supplier quotation review",
+    "body": "Please assess the supplier quotation for ready-mix concrete, including delivery capacity, specified strength grade and agreed payment terms.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Additional site equipment rental",
+    "body": "Request authorization to rent supplementary compaction equipment for earthwork activities at the Gampaha project.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Procurement of safety helmets",
+    "body": "The site team requests replacement safety helmets for newly mobilized workers. Confirm required quantities and compliance with the approved specification.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Request for scaffolding materials",
+    "body": "Additional scaffold components are required for the next structural work sequence. Please review stock availability before approving procurement.",
+    "state": "REJECTED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Supplier payment certification",
+    "body": "Submit the supplier payment request for verification against the approved purchase order and recorded delivery quantities.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Temporary generator hire",
+    "body": "Request approval to hire a temporary generator while the site electrical supply is undergoing planned maintenance.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Purchase of surveying accessories",
+    "body": "The surveying team requests replacement ranging poles and prism accessories to maintain the scheduled setting-out activities.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Concrete cube testing services",
+    "body": "Request approval for additional independent laboratory testing of concrete cubes in accordance with the project quality plan.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Procurement of drainage pipes",
+    "body": "Please review the proposed purchase of drainage pipes and fittings for the external works package.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Subcontractor interim valuation",
+    "body": "Submit the measured quantities and interim valuation for the external works subcontractor for technical and financial review.",
+    "state": "REJECTED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Revised material delivery programme",
+    "body": "Please approve the revised material delivery sequence to align with the current construction schedule and available storage space.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Purchase of electrical conduits",
+    "body": "The electrical subcontractor requires conduits and accessories for the upcoming slab installation. Confirm quantities and specification compliance.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Request for waterproofing materials",
+    "body": "Please review the waterproofing material requirement for the basement works against the approved material schedule.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Additional site labour authorization",
+    "body": "Request approval for additional temporary labour to complete the scheduled blockwork activities within the agreed programme.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Replacement of damaged hand tools",
+    "body": "Request authorization to replace damaged hand tools identified during the site inventory inspection.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Vehicle maintenance expenditure",
+    "body": "Submit a request for scheduled maintenance of the site utility vehicle. Review expenditure against the approved operations allocation.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Purchase of formwork plywood",
+    "body": "Additional formwork plywood is required for the next slab cycle. Please verify anticipated reuse and current inventory.",
+    "state": "REJECTED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Supplier advance payment request",
+    "body": "Request review of the proposed advance payment for ordered mechanical equipment and confirm the applicable contractual conditions.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Transport of construction materials",
+    "body": "Please authorize the proposed transport arrangement for moving materials between the Colombo warehouse and Kandy project site.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Hire of mobile crane",
+    "body": "Request approval of a mobile crane hire for the planned lifting operation, subject to confirmation of lifting capacity and site access.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Procurement of temporary fencing",
+    "body": "The site team requires temporary fencing to segregate the new work area from pedestrian access.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Purchase of cement and aggregates",
+    "body": "Submit the material purchase request for masonry and minor concrete works based on the revised weekly requirement.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Review of plumbing supplier quotation",
+    "body": "Please compare the proposed plumbing supplier quotation with the current approved schedule and delivery requirements.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Additional project testing allocation",
+    "body": "Request approval of the additional testing allocation required for the revised inspection and test plan.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Procurement of site lighting",
+    "body": "The operations team requests temporary lighting for the upcoming extended working shifts at the project site.",
+    "state": "REJECTED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Renewal of equipment rental agreement",
+    "body": "Request review of the existing equipment rental agreement and proposed extension based on the updated construction programme.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Purchase of fire safety equipment",
+    "body": "Please review the request for additional portable fire extinguishers for the temporary site facilities.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Approval of aggregate delivery charges",
+    "body": "Submit the revised transport charges for aggregate deliveries for verification against the supplier agreement.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Procurement of protective footwear",
+    "body": "Request approval to procure protective footwear for the newly mobilized project team.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Variation estimate for external paving",
+    "body": "Submit the revised estimate for additional external paving works for technical and commercial review.",
+    "state": "REJECTED"
+  },
+  {
+    "workflow": "procurement",
+    "title": "Replacement of site office furniture",
+    "body": "Request review of the replacement furniture requirement for the temporary project administration office.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "technical",
+    "title": "Foundation reinforcement detail revision",
+    "body": "The engineering team proposes revising reinforcement detailing at the footing junction to resolve a constructability concern. Review structural, site safety and commercial implications separately.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "technical",
+    "title": "Waterproofing material substitution",
+    "body": "A proposed alternative waterproofing system is available due to supplier lead times. Review compatibility with the approved technical specification and associated project impacts.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "technical",
+    "title": "Temporary site access modification",
+    "body": "The site team proposes a revised vehicle access route to accommodate the next excavation sequence. Evaluate the engineering, safety and cost implications.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "technical",
+    "title": "Revision to slab opening coordination",
+    "body": "A revised opening position is proposed to resolve a conflict with mechanical services. Confirm the structural and installation implications before authorization.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "technical",
+    "title": "Change to drainage alignment",
+    "body": "The proposed alignment adjustment avoids a previously unidentified utility corridor. Review the technical feasibility and impact on measured quantities.",
+    "state": "REJECTED"
+  },
+  {
+    "workflow": "technical",
+    "title": "Alternative retaining wall construction sequence",
+    "body": "The team proposes a revised sequence for retaining wall construction to improve access for compaction equipment. Assess stability and temporary works considerations.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "technical",
+    "title": "Modification of temporary works arrangement",
+    "body": "Request review of an adjusted temporary works arrangement based on updated site constraints. Confirm the engineering and safety requirements.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "technical",
+    "title": "Revision to concrete pour sequence",
+    "body": "A revised pour sequence is proposed to accommodate plant availability and access restrictions. Review joint locations and coordination requirements.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "technical",
+    "title": "Change to external pavement build-up",
+    "body": "The site team requests consideration of an alternative pavement build-up based on revised ground conditions.",
+    "state": "DRAFT"
+  },
+  {
+    "workflow": "technical",
+    "title": "Adjustment to service trench depth",
+    "body": "A change in service trench depth is proposed to resolve an obstruction. Review the relevant utility clearance requirements and excavation risks.",
+    "state": "APPROVAL"
+  },
+  {
+    "workflow": "technical",
+    "title": "Proposed alternative door schedule",
+    "body": "The coordination team proposes an amended door schedule to resolve supplier availability while maintaining the specified performance requirements.",
+    "state": "APPROVED"
+  },
+  {
+    "workflow": "technical",
+    "title": "Revision to site lifting arrangement",
+    "body": "The operations team proposes an alternative equipment positioning arrangement for the next lifting activity. Review the revised work sequence and associated commercial implications.",
+    "state": "REVIEW"
+  },
+  {
+    "workflow": "technical",
+    "title": "Change to boundary wall detail",
+    "body": "Request review of an amended boundary wall detail following confirmation of the actual site levels.",
+    "state": "APPROVED"
+  }
+]

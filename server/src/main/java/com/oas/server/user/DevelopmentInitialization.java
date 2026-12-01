@@ -382,7 +382,7 @@ public class DevelopmentInitialization {
     Set<String> delegable =
         new HashSet<>(
             jdbc.queryForList(
-                "SELECT permission_key FROM permissions WHERE ordinary_capability AND individual_grantable",
+                "SELECT permission_key FROM permissions WHERE ordinary_capability AND permission_key LIKE 'letter.%'",
                 String.class));
     for (Role role : config.roles()) {
       if (!capabilities.containsAll(role.capabilities())

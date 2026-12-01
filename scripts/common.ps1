@@ -178,11 +178,11 @@ function Assert-OasSeedConfig([hashtable]$Config,[string]$Mode) {
     if ($Config.OAS_BOOTSTRAP_USERNAME -notmatch '^[a-z0-9][a-z0-9._-]{0,99}$') { throw 'Set a valid lowercase OAS_BOOTSTRAP_USERNAME in root .env.dev.' }
     if (-not $Config.OAS_BOOTSTRAP_DISPLAY_NAME) { throw 'Set OAS_BOOTSTRAP_DISPLAY_NAME in root .env.dev.' }
     $keys = @('OAS_BOOTSTRAP_PASSWORD')
-    if ($Mode -eq 'Full') { $keys += 'OAS_DEV_SEED_PASSWORD' }
+    if ($Mode -in @('Organization','Configured','Full','Extended')) { $keys += 'OAS_DEV_SEED_PASSWORD' }
     foreach ($key in $keys) {
         if ($Config[$key].Length -lt 12 -or $Config[$key].Length -gt 128) { throw "$key must contain 12 to 128 characters in root .env.dev." }
     }
-    if ($Mode -eq 'Full') {
+    if ($Mode -in @('Organization','Configured','Full','Extended')) {
         if ($Config.OAS_BOOTSTRAP_PASSWORD -ceq $Config.OAS_DEV_SEED_PASSWORD) { throw 'The initial and full-seed passwords must differ.' }
         $fixture = Get-Content -Raw -LiteralPath (Join-Path $script:OasRoot 'server/config/dev-organization.seed.json') | ConvertFrom-Json
         if ($fixture.employees.username -contains $Config.OAS_BOOTSTRAP_USERNAME) { throw 'The Super User username conflicts with a seed employee.' }
@@ -213,6 +213,7 @@ function Start-OasBackend([hashtable]$Config,[hashtable]$Keys,[string]$Mode = 'N
         OAS_BOOTSTRAP_DISPLAY_NAME = ''
         OAS_BOOTSTRAP_PASSWORD = ''
         OAS_DEV_INIT_ENABLED = 'false'
+        OAS_DEV_ACTIVITY_MODE = ''
         OAS_DEV_SHARED_FIXTURE_LOGIN = 'false'
         OAS_DEV_INIT_CONFIG = ''
         OAS_DEV_SUPER_USER_USERNAME = ''
@@ -226,8 +227,9 @@ function Start-OasBackend([hashtable]$Config,[hashtable]$Keys,[string]$Mode = 'N
         $settings.OAS_BOOTSTRAP_DISPLAY_NAME = $Config.OAS_BOOTSTRAP_DISPLAY_NAME
         $settings.OAS_BOOTSTRAP_PASSWORD = $Config.OAS_BOOTSTRAP_PASSWORD
     }
-    if ($Mode -eq 'Full') {
+    if ($Mode -in @('Organization','Configured','Full','Extended')) {
         $settings.OAS_DEV_INIT_ENABLED = 'true'
+        $settings.OAS_DEV_ACTIVITY_MODE = $Mode
         $settings.OAS_DEV_SHARED_FIXTURE_LOGIN = 'true'
         $settings.OAS_DEV_INIT_CONFIG = Join-Path $script:OasRoot 'server/config/dev-organization.seed.json'
         $settings.OAS_DEV_SUPER_USER_USERNAME = $Config.OAS_BOOTSTRAP_USERNAME

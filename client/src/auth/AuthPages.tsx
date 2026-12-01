@@ -73,7 +73,7 @@ export function LoginPage() {
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-sm font-semibold">{account.username}</span>
                 <span className="block break-words text-xs text-muted">{account.displayName}</span>
-                <span className="mt-1 block break-words text-xs text-muted">{account.unit}</span>
+                <span className="mt-1 block break-words text-xs text-muted">{group.role} · {account.unit}</span>
               </span>
               <span className="shrink-0 text-muted group-hover:text-primary">{busy && selected === account.username ? <span className="text-xs">…</span> : <LogIn size={15} />}</span>
             </button>)}

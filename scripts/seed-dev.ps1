@@ -1,7 +1,7 @@
 param([string]$Mode)
 . "$PSScriptRoot/common.ps1"
 Invoke-OasTask {
-    if ($Mode -notin @('Initialization','Full')) { throw 'Choose -Mode Initialization or -Mode Full. Both replace local development data.' }
+    if ($Mode -notin @('Initialization','Organization','Configured','Full','Extended')) { throw 'Choose -Mode Initialization, Organization, Configured, Full or Extended. All replace local development data.' }
     $config = Get-OasConfig
     Assert-OasSeedConfig $config $Mode
     $keys = Prepare-OasJava $config

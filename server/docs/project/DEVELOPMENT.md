@@ -95,3 +95,19 @@ Use [Deployment](DEPLOYMENT.md) for the durable verification command interface. 
 - `SCANNER_UNAVAILABLE`: configure and ready ClamAV for upload tests. Disabling scanning does not enable unscanned uploads.
 - `RESETTING` / `RESET_FAILED`: use the protected recovery sequence in [Deployment](DEPLOYMENT.md); do not toggle the organization state with SQL.
 - Legacy workflows retained by V5 are non-admitting until explicitly reconfigured. No automatic conversion of active tree instances into DAG instances occurs.
+
+## Ceylon Axis local fixture
+
+The root seed command is destructive **only to the disposable local `oas_dev` database**. Stop the backend and database clients first. The organization contains 40 ordinary employees across four units and seven roles, plus the protected account. The shared fixture password is read from root `.env.dev` as `OAS_DEV_SEED_PASSWORD` (template: `LocalDev12345`); keep the temporary bootstrap credential distinct. Do not reuse these passwords anywhere else.
+
+| Command mode | Data |
+| --- | --- |
+| Initialization | Protected bootstrap only (existing behavior) |
+| Organization | Ceylon Axis identity, roles, profiles and scopes |
+| Configured | Organization plus three published workflows, staffing, exceptions and one inactive account |
+| Full | Configured plus 60 initial Letters, four resubmissions, derived Letters, real revisions, deliveries, notifications and audit |
+| Extended | Full plus a 100-checkpoint unpublished draft and a controlled shared-reviewer suspension |
+
+Run ` .\\scripts\\seed-dev.ps1 -Mode Full ` from the root (without the surrounding spaces). Start the frontend separately using ` .\\scripts\\start-frontend.ps1 `. The local Vite development login picker reads the organization fixture and shared password directly from the local root environment; the roster and secret are excluded from deployment builds. Disabled/suspended fixture accounts are still listed, but real authentication correctly denies them. No attachments or profile photographs are seeded.
+
+`server/config/dev-organization.seed.json` owns the roster and profiles; `dev-workflows.seed.json` owns the graphs, role-based staffing and second procurement version; `dev-activity.seed.json` owns the 60 distinct Letter scenarios. Employee references in workflow fixtures are the numeric suffix of CAE employee numbers. The activity runner requires explicit shared local development initialization and verifies original state counts through real domain actions. It records completed stages transactionally and uses the ordinary delivery processor; it never backdates history or inserts fake business state. If a stage fails, inspect the diagnostics before explicitly retrying or resetting the disposable database. Never use this runner in demo or production.
