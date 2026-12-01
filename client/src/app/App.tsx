@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { App as AntApp, ConfigProvider, theme as antTheme } from 'antd'
 import { useTheme } from '../styles/useTheme'
+import { palettes } from '../styles/palette'
 import { State } from '../components/ui'
 import { ToastViewport } from '../components/ToastViewport'
 
@@ -10,14 +11,26 @@ const AuthenticatedApp = lazy(() => import('./AuthenticatedApp'))
 function AppRoot() {
   const theme = useTheme()
   const dark = theme.theme === 'dark'
+  const palette = palettes[theme.theme]
   return <ConfigProvider theme={{ algorithm: [dark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm, antTheme.compactAlgorithm], token: {
-    colorPrimary: dark ? '#9ac1f1' : '#285a91', colorBgLayout: dark ? '#17212e' : '#dce6ef',
-    colorBgContainer: dark ? '#263648' : '#e6edf3', colorBgElevated: dark ? '#2a3a4e' : '#ebf0f5',
-    colorBorder: dark ? '#3d4e62' : '#b4c5d4', colorText: dark ? '#e0e8f2' : '#1d2b3d',
-    colorTextSecondary: dark ? '#aebed1' : '#465970', colorSuccess: dark ? '#8acba6' : '#246e4b',
-    colorWarning: dark ? '#e4ba72' : '#815a16', colorError: dark ? '#f4a1a1' : '#a63434',
-    colorTextLightSolid: dark ? '#142539' : '#ffffff',
+    colorPrimary: palette.primary, colorBgLayout: palette.page,
+    colorBgContainer: palette.surface, colorBgElevated: dark ? palette['muted-surface'] : palette.surface,
+    colorBorder: palette['control-border'], colorText: palette.text,
+    colorTextSecondary: palette.muted, colorSuccess: palette.success,
+    colorWarning: palette.warning, colorError: palette.danger,
+    colorTextLightSolid: palette['on-primary'],
+    ...(!dark ? {
+      colorInfo: palette.primary, colorLink: palette.primary, colorLinkHover: palette['primary-hover'],
+      colorPrimaryHover: palette['primary-hover'], colorPrimaryActive: palette['nav-selected'],
+      colorPrimaryBg: palette['primary-soft'], colorBorderSecondary: palette.border,
+      colorSuccessBg: palette['success-soft'], colorWarningBg: palette['warning-soft'], colorErrorBg: palette['danger-soft'],
+    } : {}),
     fontFamily: 'Segoe UI, system-ui, sans-serif', fontSize: 15, controlHeight: 36, borderRadius: 6,
+  }, components: dark ? undefined : {
+    Table: {
+      headerBg: palette['muted-surface'], headerColor: palette.muted,
+      borderColor: palette.divider, headerSplitColor: palette.divider, rowHoverBg: palette.hover,
+    },
   } }}><AntApp notification={{stack:false}}><ToastViewport/><Suspense fallback={<State title="Loading application" loading />}>
     <AuthenticatedApp theme={theme} />
   </Suspense></AntApp></ConfigProvider>

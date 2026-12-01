@@ -15,9 +15,11 @@
 - Prefer readable, restrained typography with a small number of roles: page title, section heading, body, and secondary metadata. Avoid decorative all-caps labels and excessive font sizes. Keep numbers and dense lists easy to scan.
 - Make primary actions visually distinguishable from secondary and destructive actions. Reserve emphasis for useful decisions, statuses, and content, not every panel.
 
-## Color and themes
+## Color, surfaces and themes
 
-- Preserve an existing palette and its semantic roles. For a new theme, use a coherent neutral/mid-tone base and a restrained accent; blue is a common preference, not a mandatory brand color.
+- For OAS, follow the approved blue-led light identity and the [UI guidelines](../../../../client/docs/UI_GUIDELINES.md). The [palette module](../../../../client/src/styles/palette.ts) is authoritative; use its semantic roles in CSS/Tailwind and Ant Design. Do not introduce a competing palette or hardcode component colors. Retain the current dark theme until explicitly approved for redesign.
 - Make light mode comfortable through gently differentiated surfaces instead of pure white everywhere. Make dark mode comfortable through layered dark-to-mid tones instead of near-black everywhere. Build related themes through semantic tokens, not mechanical inversion.
-- Differentiate meaningful statuses, categories, selection, and actions with consistent colors and text/icon cues. Avoid both excessive color and unnecessarily monochrome interfaces.
+- Keep shell navigation saturated blue with high-contrast light foregrounds, darkened selected/hover states, and a neutral working area. Use solid semantic status fills with readable labels and solid red destructive/sign-out actions. Keep secondary controls and ordinary content neutral; soft colors may support alert surfaces. Do not change status semantics to fit a color.
+- Separate functional regions using three cooperating cues: page-to-panel tonal separation, a thin outer boundary, and spacing. Use lighter internal dividers, a subtle table-header surface and distinct essential control borders. Avoid heavy outlines, decorative stripes, shadows on ordinary panels, and nested card soup. Use shadows only when an elevated overlay needs them.
+- Use shared spacing and radius tokens; generally 8px within related groups, 16px panel padding and gutters, 24px for larger separation, 8px panel and 6px control radius. Adjust for real density and content, not per-page taste. At a quick glance, regions, section headings and actions should be identifiable while content dominates.
 - Maintain readable contrast in both themes: aim for WCAG AA (4.5:1 normal text, 3:1 large text and essential non-text indicators). Do not achieve subtlety by fading essential labels. Check hover, focus, selected, disabled, and destructive states against their actual backgrounds.

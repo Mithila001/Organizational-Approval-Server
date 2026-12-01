@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
+import { applyTheme, type Theme } from './palette'
 
-export type Theme = 'light' | 'dark'
+export type { Theme } from './palette'
 const key = 'oas-theme'
 
 function initialTheme(): Theme {
@@ -13,10 +14,13 @@ function initialTheme(): Theme {
   return 'light'
 }
 
+// Set the stored palette before the first React render, then keep it synchronized.
+export function initializeTheme() { applyTheme(initialTheme()) }
+
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(initialTheme)
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
+  useLayoutEffect(() => {
+    applyTheme(theme)
     try {
       localStorage.setItem(key, theme)
     } catch {

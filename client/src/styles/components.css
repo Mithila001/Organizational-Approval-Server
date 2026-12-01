@@ -1,4 +1,4 @@
-/* Shared primitives; semantic values are defined in index.css. */
+/* Shared primitives; semantic values are defined in palette.ts and exposed as --ui-* variables. */
 a.ui-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: var(--control-height); padding: 0 12px; border: 1px solid transparent;
@@ -9,7 +9,7 @@ a.ui-button {
 .ui-button > svg { flex: 0 0 auto; width: 16px; height: 16px; }
 a.ui-button[data-variant="primary"] { color: var(--ui-on-primary); background: var(--ui-primary); border-color: var(--ui-primary); }
 a.ui-button[data-variant="primary"]:not(:disabled):hover { background: var(--ui-primary-hover); border-color: var(--ui-primary-hover); }
-a.ui-button[data-variant="secondary"] { color: var(--ui-text); background: var(--ui-surface); border-color: var(--ui-border); }
+a.ui-button[data-variant="secondary"] { color: var(--ui-text); background: var(--ui-surface); border-color: var(--ui-control-border); }
 a.ui-button[data-variant="secondary"]:not(:disabled):hover { background: var(--ui-hover); border-color: var(--ui-primary); }
 a.ui-button[data-variant="ghost"] { color: var(--ui-muted); background: transparent; }
 a.ui-button[data-variant="ghost"]:not(:disabled):hover { color: var(--ui-primary); background: var(--ui-hover); }
@@ -26,12 +26,12 @@ a.ui-button[data-variant="ghost"]:not(:disabled):hover { color: var(--ui-primary
 .ui-button[data-size="compact"] { min-height: 30px; padding: 0 9px; font-size: 12px; }
 .ui-field {
   width: 100%; min-width: 0; min-height: var(--control-height); padding: 7px 11px;
-  background: var(--ui-field); color: var(--ui-text); border: 1px solid var(--ui-border);
+  background: var(--ui-field); color: var(--ui-text); border: 1px solid var(--ui-control-border);
   border-radius: var(--radius-control); font-size: 13px; line-height: 1.4;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 .ui-field::placeholder { color: var(--ui-muted); opacity: .8; }
-.ui-field:not(:disabled):not([readonly]):hover { border-color: color-mix(in srgb, var(--ui-primary) 48%, var(--ui-border)); }
+.ui-field:not(:disabled):not([readonly]):hover { border-color: color-mix(in srgb, var(--ui-primary) 48%, var(--ui-control-border)); }
 .ui-field:focus-visible { border-color: var(--ui-primary); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 17%, transparent); }
 .ui-field[readonly], .ui-field:disabled { background: var(--ui-muted-surface); color: var(--ui-muted); }
 .ui-field[aria-invalid="true"] { border-color: var(--ui-danger); }
@@ -58,7 +58,7 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 .ui-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 13px; }
 .ui-table thead { background: var(--ui-muted-surface); color: var(--ui-muted); }
 .ui-table th { padding: 10px 14px; font-size: 12px; font-weight: 650; border-bottom: 1px solid var(--ui-border); white-space: nowrap; }
-.ui-table td { height: 44px; padding: 7px 14px; border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 72%, transparent); vertical-align: middle; overflow-wrap: anywhere; }
+.ui-table td { height: 44px; padding: 7px 14px; border-bottom: 1px solid color-mix(in srgb, var(--ui-divider) 72%, transparent); vertical-align: middle; overflow-wrap: anywhere; }
 .ui-table tbody tr:last-child td { border-bottom: 0; }
 .ui-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--ui-muted-surface) 20%, var(--ui-surface)); }
 .ui-table tbody tr:hover { background: var(--ui-hover); }
@@ -127,7 +127,7 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 /* Reusable filters and form help. */
 .ui-field-hint { display: grid; place-items: center; width: 22px; height: 22px; flex: 0 0 22px; border-radius: 4px; color: var(--ui-muted); }
 .ui-field-hint:hover, .ui-field-hint[aria-expanded="true"] { background: var(--ui-primary-soft); color: var(--ui-primary); }
-.ui-search-input { display: flex; align-items: center; min-width: 0; height: var(--control-height); gap: 8px; padding: 0 8px 0 11px; border: 1px solid var(--ui-border); border-radius: var(--radius-control); background: var(--ui-field); transition: border-color 140ms ease, box-shadow 140ms ease; }
+.ui-search-input { display: flex; align-items: center; min-width: 0; height: var(--control-height); gap: 8px; padding: 0 8px 0 11px; border: 1px solid var(--ui-control-border); border-radius: var(--radius-control); background: var(--ui-field); transition: border-color 140ms ease, box-shadow 140ms ease; }
 .ui-search-input:focus-within { border-color: var(--ui-primary); box-shadow: 0 0 0 3px color-mix(in srgb,var(--ui-primary) 17%,transparent); }
 .ui-search-input input { flex: 1; width: 100%; min-width: 0; background: transparent; outline: none; font-size: 13px; }
 .ui-search-input input::placeholder { color: var(--ui-muted); opacity: .8; }
@@ -164,3 +164,50 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 
 .app-shell .nav-item, .app-header a { color: var(--ui-text); }
 .app-shell .nav-item[aria-current="page"] { color: var(--ui-primary); }
+
+/* Approved blue-led light shell. Navigation foregrounds must be independent of content text. */
+:root[data-theme="light"] :is(.app-header, .app-sidebar) { color: var(--ui-nav-text); border-color: var(--ui-nav-line); }
+:root[data-theme="light"] .app-header a,
+:root[data-theme="light"] .app-header .ui-button[data-variant="ghost"],
+:root[data-theme="light"] .app-sidebar .ui-button[data-variant="ghost"],
+:root[data-theme="light"] .app-shell .nav-item { color: var(--ui-nav-text); }
+:root[data-theme="light"] .app-header .text-muted,
+:root[data-theme="light"] .app-sidebar .nav-group-title { color: var(--ui-nav-muted); }
+:root[data-theme="light"] .app-header :is(.bg-primary, .bg-primary-soft) { background: var(--ui-nav-text); color: var(--ui-primary); }
+:root[data-theme="light"] .app-header .ui-button[data-variant="secondary"] { background: var(--ui-nav-selected); color: var(--ui-nav-text); border-color: var(--ui-nav-line); }
+:root[data-theme="light"] .app-header .ui-button[data-variant="secondary"]:hover:not(:disabled) { background: var(--ui-nav-hover); color: var(--ui-nav-text); border-color: var(--ui-nav-text); }
+:root[data-theme="light"] .app-header a:hover,
+:root[data-theme="light"] .app-header .ui-button[data-variant="ghost"]:hover:not(:disabled),
+:root[data-theme="light"] .app-sidebar .ui-button[data-variant="ghost"]:hover:not(:disabled),
+:root[data-theme="light"] .app-sidebar .nav-item:hover { background: var(--ui-nav-hover); color: var(--ui-nav-text); }
+:root[data-theme="light"] .app-shell .nav-item[aria-current="page"] { background: var(--ui-nav-selected); color: var(--ui-nav-text); }
+:root[data-theme="light"] .nav-item[aria-current="page"]::before { background: var(--ui-nav-text); }
+:root[data-theme="light"] :is(.app-header, .app-sidebar) .border-line,
+:root[data-theme="light"] .app-sidebar .nav-group { border-color: var(--ui-nav-line); }
+:root[data-theme="light"] :is(.app-header, .app-sidebar) :focus-visible { outline: 2px solid var(--ui-nav-text); outline-offset: 2px; }
+
+/* Solid semantic indicators for light mode; soft variants remain useful for alert surfaces. */
+:root[data-theme="light"] .ui-button[data-variant="danger"]:not(:disabled):not(.ant-btn-disabled) {
+  color: var(--ui-on-primary); background: var(--ui-danger); border-color: var(--ui-danger);
+}
+:root[data-theme="light"] .ui-button[data-variant="danger"]:not(:disabled):not(.ant-btn-disabled):hover {
+  color: var(--ui-on-primary); background: var(--ui-danger-hover); border-color: var(--ui-danger-hover);
+}
+:root[data-theme="light"] .app-sidebar .ui-button[data-variant="danger"]:not(:disabled):not(.ant-btn-disabled) { border-color: var(--ui-nav-text); }
+:root[data-theme="light"] .ant-tag.ui-status-badge { border-color: transparent; background: var(--ui-neutral-fill); color: var(--ui-on-primary); }
+:root[data-theme="light"] .ant-tag.ui-status-badge[data-tone="info"] { background: var(--ui-primary); }
+:root[data-theme="light"] .ant-tag.ui-status-badge[data-tone="success"] { background: var(--ui-success); }
+:root[data-theme="light"] .ant-tag.ui-status-badge[data-tone="danger"] { background: var(--ui-danger); }
+:root[data-theme="light"] .ant-tag.ui-status-badge[data-tone="warning"] { background: var(--ui-warning-fill); color: var(--ui-on-warning); }
+
+/* Balanced islands: the background, one thin outer boundary, and spacing do the work. */
+:root[data-theme="light"] .ui-panel-header { background: var(--ui-surface); border-bottom-color: var(--ui-divider); }
+:root[data-theme="light"] .ui-panel-footer { border-top-color: var(--ui-divider); }
+:root[data-theme="light"] .ui-stat-card {
+  --stat-accent: var(--ui-primary); --stat-soft: var(--ui-primary-soft);
+  border: 1px solid var(--ui-border); box-shadow: none;
+}
+:root[data-theme="light"] .ui-stat-card:hover { border-color: var(--stat-accent); background: var(--stat-soft); }
+:root[data-theme="light"] .ui-stat-card .ui-stat-icon { background: var(--stat-accent); color: var(--ui-on-primary); }
+:root[data-theme="light"] .ui-dashboard-table thead { background: var(--ui-muted-surface); }
+:root[data-theme="light"] .ui-dashboard-table tbody tr { border-color: var(--ui-divider); }
