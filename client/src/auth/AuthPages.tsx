@@ -54,7 +54,7 @@ export function LoginPage() {
   return <main className="min-h-screen lg:grid lg:grid-cols-[300px_minmax(0,1fr)]">
     <aside className="border-b border-line bg-sidebar p-4 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
       {form}
-      <p className="mt-3 px-1 text-xs text-muted">Local development · Click an account to sign in.</p>
+      <p className="mt-3 px-1 text-xs text-muted">Local development · Click an account to sign in. Inactive accounts and changed passwords may require manual handling.</p>
     </aside>
     <section className="min-w-0 px-4 py-5 md:px-6" aria-label="Development accounts">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">

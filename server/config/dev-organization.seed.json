@@ -777,7 +777,8 @@
         "work_location": "colombo",
         "experience_years": 9,
         "safety_training": false,
-        "office_extension": "202"
+        "office_extension": "202",
+        "contact_number": "#202"
       },
       "unitScope": "ALL_UNITS",
       "selectedUnits": [],
@@ -798,7 +799,8 @@
         "work_location": "colombo",
         "experience_years": 4,
         "safety_training": false,
-        "office_extension": "203"
+        "office_extension": "203",
+        "contact_number": "#203"
       },
       "unitScope": "ALL_UNITS",
       "selectedUnits": [],
@@ -843,7 +845,8 @@
         "experience_years": 6,
         "safety_training": false,
         "office_extension": "205",
-        "project_notes": "Head office operations and correspondence."
+        "project_notes": "Head office operations and correspondence.",
+        "contact_number": "#205"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -864,7 +867,8 @@
         "work_location": "colombo",
         "experience_years": 7,
         "safety_training": false,
-        "office_extension": "206"
+        "office_extension": "206",
+        "contact_number": "#206"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -905,7 +909,8 @@
         "work_location": "colombo",
         "experience_years": 2,
         "safety_training": false,
-        "office_extension": "208"
+        "office_extension": "208",
+        "contact_number": "#208"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -928,7 +933,8 @@
         "safety_training": false,
         "office_extension": "209",
         "qualification": "Business administration qualification",
-        "project_notes": "Head office operations and correspondence."
+        "project_notes": "Head office operations and correspondence.",
+        "contact_number": "#209"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -970,7 +976,8 @@
         "work_location": "colombo",
         "experience_years": 5,
         "safety_training": true,
-        "office_extension": "211"
+        "office_extension": "211",
+        "contact_number": "#211"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -991,7 +998,8 @@
         "work_location": "colombo",
         "experience_years": 6,
         "safety_training": true,
-        "office_extension": "212"
+        "office_extension": "212",
+        "contact_number": "#212"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1034,7 +1042,8 @@
         "experience_years": 9,
         "safety_training": true,
         "office_extension": "214",
-        "qualification": "Civil engineering qualification"
+        "qualification": "Civil engineering qualification",
+        "contact_number": "#214"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1056,7 +1065,8 @@
         "experience_years": 10,
         "safety_training": true,
         "office_extension": "215",
-        "qualification": "Civil engineering qualification"
+        "qualification": "Civil engineering qualification",
+        "contact_number": "#215"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1101,7 +1111,8 @@
         "safety_training": true,
         "office_extension": "217",
         "qualification": "Civil engineering qualification",
-        "project_notes": "Design review and coordination for current infrastructure projects."
+        "project_notes": "Design review and coordination for current infrastructure projects.",
+        "contact_number": "#217"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1122,7 +1133,8 @@
         "work_location": "colombo",
         "experience_years": 5,
         "safety_training": true,
-        "office_extension": "218"
+        "office_extension": "218",
+        "contact_number": "#218"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1164,7 +1176,8 @@
         "work_location": "trincomalee",
         "experience_years": 15,
         "safety_training": true,
-        "office_extension": "220"
+        "office_extension": "220",
+        "contact_number": "#220"
       },
       "unitScope": "OWN_AND_SELECTED",
       "selectedUnits": [
@@ -1188,7 +1201,8 @@
         "experience_years": 8,
         "safety_training": true,
         "office_extension": "221",
-        "project_notes": "Site coordination and progress reporting for active building works."
+        "project_notes": "Site coordination and progress reporting for active building works.",
+        "contact_number": "#221"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1230,7 +1244,8 @@
         "work_location": "trincomalee",
         "experience_years": 3,
         "safety_training": true,
-        "office_extension": "223"
+        "office_extension": "223",
+        "contact_number": "#223"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1251,7 +1266,8 @@
         "work_location": "kandy",
         "experience_years": 4,
         "safety_training": true,
-        "office_extension": "224"
+        "office_extension": "224",
+        "contact_number": "#224"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1293,7 +1309,8 @@
         "work_location": "trincomalee",
         "experience_years": 6,
         "safety_training": true,
-        "office_extension": "226"
+        "office_extension": "226",
+        "contact_number": "#226"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1314,7 +1331,8 @@
         "work_location": "kandy",
         "experience_years": 7,
         "safety_training": true,
-        "office_extension": "227"
+        "office_extension": "227",
+        "contact_number": "#227"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1357,7 +1375,8 @@
         "experience_years": 2,
         "safety_training": true,
         "office_extension": "229",
-        "project_notes": "Site coordination and progress reporting for active building works."
+        "project_notes": "Site coordination and progress reporting for active building works.",
+        "contact_number": "#229"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1379,7 +1398,8 @@
         "experience_years": 13,
         "safety_training": true,
         "office_extension": "230",
-        "qualification": "Civil engineering qualification"
+        "qualification": "Civil engineering qualification",
+        "contact_number": "#230"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1422,7 +1442,8 @@
         "experience_years": 15,
         "safety_training": true,
         "office_extension": "232",
-        "qualification": "Civil engineering qualification"
+        "qualification": "Civil engineering qualification",
+        "contact_number": "#232"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1444,7 +1465,8 @@
         "experience_years": 6,
         "safety_training": false,
         "office_extension": "233",
-        "project_notes": "Procurement and expenditure documentation."
+        "project_notes": "Procurement and expenditure documentation.",
+        "contact_number": "#233"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1486,7 +1508,8 @@
         "work_location": "colombo",
         "experience_years": 8,
         "safety_training": false,
-        "office_extension": "235"
+        "office_extension": "235",
+        "contact_number": "#235"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1507,7 +1530,8 @@
         "work_location": "colombo",
         "experience_years": 2,
         "safety_training": false,
-        "office_extension": "236"
+        "office_extension": "236",
+        "contact_number": "#236"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1550,7 +1574,8 @@
         "work_location": "colombo",
         "experience_years": 4,
         "safety_training": false,
-        "office_extension": "238"
+        "office_extension": "238",
+        "contact_number": "#238"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],
@@ -1572,7 +1597,8 @@
         "experience_years": 10,
         "safety_training": false,
         "office_extension": "239",
-        "qualification": "Professional accounting / finance qualification"
+        "qualification": "Professional accounting / finance qualification",
+        "contact_number": "#239"
       },
       "unitScope": "OWN_UNIT",
       "selectedUnits": [],

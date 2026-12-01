@@ -1,6 +1,6 @@
 # Local development on Windows
 
-Local development uses Spring Boot and Vite directly on Windows, with Docker running PostgreSQL. There is exactly one application database, **oas_dev**, shared by both initialization levels. All local configuration is in the ignored root .env.dev.
+Local development uses Spring Boot and Vite directly on Windows, with Docker running PostgreSQL. There is exactly one application database, **oas_dev**, shared by all seed modes. All local configuration is in the ignored root .env.dev.
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ To skip installing frontend dependencies, run `.\scripts\setup.ps1 -SkipFrontend
 
 ## Choose a seed
 
-Stop the backend and disconnect database clients first. Both commands permanently replace the same development database and then start the backend. Choose exactly one:
+Stop the backend and disconnect database clients first. All seed modes permanently replace the same development database and then start the backend. Choose exactly one:
 
 ```powershell
 .\scripts\seed-dev.ps1 -Mode Initialization
@@ -31,11 +31,14 @@ Stop the backend and disconnect database clients first. Both commands permanentl
 | Seed | Result | Login |
 | --- | --- | --- |
 | Initialization | Super User only; organization INITIALIZING | OAS_BOOTSTRAP_USERNAME and OAS_BOOTSTRAP_PASSWORD |
-| Full | ACTIVE organization, units, roles, eight accounts | OAS_DEV_SEED_PASSWORD for every fixture account |
+| Organization | ACTIVE organization with 40 employees and Super User | OAS_DEV_SEED_PASSWORD |
+| Configured | Organization plus three staffed workflows | OAS_DEV_SEED_PASSWORD |
+| Full | Configured plus 60 original Letters and related operational history | OAS_DEV_SEED_PASSWORD |
+| Extended | Full plus the optional stress draft and suspension scenario | OAS_DEV_SEED_PASSWORD |
 
-In Initialization mode, complete the mandatory password change and sign in again to configure and finalize the organization through the frontend. In Full mode the accounts can log in directly. See [Development](../server/docs/project/DEVELOPMENT.md) for the roster.
+In Initialization mode, complete the mandatory password change and sign in again to configure and finalize the organization through the frontend. In Organization, Configured, Full and Extended modes, active fixture accounts can log in directly. Set OAS_DEV_SEED_PASSWORD=LocalDev12345 in your existing root .env.dev if using the default shared fixture credential. The local development login page groups the accounts by role and offers click-to-login. See [Development](../server/docs/project/DEVELOPMENT.md) for details.
 
-The first explicit reseed also removes the obsolete oas_dev_seed database if it exists, is owned by oas_dev, and has no connected sessions. Neither seed drops a Docker volume or touches demo/production. Existing uploaded files on disk are not deleted by database reseeding.
+The first explicit reseed also removes the obsolete oas_dev_seed database if it exists, is owned by oas_dev, and has no connected sessions. No seed mode drops a Docker volume or touches demo/production. Existing uploaded files on disk are not deleted by database reseeding.
 
 ## Everyday startup
 
@@ -55,7 +58,7 @@ Open http://127.0.0.1:5173, or the frontend port configured in root .env.dev. No
 
 ## Configuration
 
-Use simple KEY=value lines with literal single-line values; avoid variable interpolation and escape sequences. Only VITE_API_BASE_URL is explicitly exposed to the browser; never put secrets in that value. The launchers automatically inject the appropriate Spring Boot settings; Vite reads the root .env.dev directly, and Docker Compose uses it for local PostgreSQL. There is no need to export variables from PowerShell.
+Use simple KEY=value lines with literal single-line values; avoid variable interpolation and escape sequences. Deployment builds expose only VITE_API_BASE_URL. The loopback Vite development server additionally embeds the disposable shared fixture credential and account roster for quick login; never put real credentials in those settings. The launchers automatically inject the appropriate Spring Boot settings; Vite reads the root .env.dev directly, and Docker Compose uses it for local PostgreSQL. There is no need to export variables from PowerShell.
 
 The dev database name and role are fixed to oas_dev. The single committed template is .env.example. Copy it to .env.dev, .env.demo or .env.prod, and set OAS_PROFILE to match. All three use the same common names, with environment-only sections at the bottom. Setup creates .env.dev if absent and migrates known legacy development values from old root/client environment files; remove the obsolete files after reviewing them. No launcher reads the plain .env as its normal configuration. Demo and production have separate operator-managed deployment configuration.
 

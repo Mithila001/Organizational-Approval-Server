@@ -22,33 +22,36 @@ Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE 
 .\scripts\seed-dev.ps1 -Mode Initialization
 ```
 
-Stop the running backend and disconnect database clients before either seed. This command destroys and recreates oas_dev and creates only the protected Super User. Sign in using OAS_BOOTSTRAP_USERNAME and OAS_BOOTSTRAP_PASSWORD from root .env.dev. Complete the mandatory password change, sign in again, configure the organization in the setup UI, and finalize. The state remains INITIALIZING until finalization.
+Stop the running backend and disconnect database clients before any seed. This command destroys and recreates oas_dev and creates only the protected Super User. Sign in using OAS_BOOTSTRAP_USERNAME and OAS_BOOTSTRAP_PASSWORD from root .env.dev. Complete the mandatory password change, sign in again, configure the organization in the setup UI, and finalize. The state remains INITIALIZING until finalization.
 
-## Full seed
+## Ceylon Axis local fixture
 
 ```powershell
 .\scripts\seed-dev.ps1 -Mode Full
 ```
 
-This also destroys and recreates oas_dev, then uses server/config/dev-organization.seed.json and the ordinary setup/provisioning services to create an ACTIVE organization. All eight accounts use OAS_DEV_SEED_PASSWORD from root .env.dev.
 
-| Username | Role |
+The root seed command is destructive **only to the disposable local `oas_dev` database**. Stop the backend and database clients first. The organization contains 40 ordinary employees across four units and seven roles, plus the protected account. The shared fixture password is read from root `.env.dev` as `OAS_DEV_SEED_PASSWORD` (template: `LocalDev12345`); keep the temporary bootstrap credential distinct. Do not reuse these passwords anywhere else.
+
+| Command mode | Data |
 | --- | --- |
-| system (configurable) | Protected Super User |
-| creator | Correspondence Officer |
-| reviewer1, reviewer2 | Section Reviewer |
-| approver | Department Approver |
-| recipient | Records Officer |
-| hr.admin | HR Administrator |
-| manager | Workflow Manager |
+| Initialization | Protected bootstrap only (existing behavior) |
+| Organization | Ceylon Axis identity, roles, profiles and scopes |
+| Configured | Organization plus three published workflows, staffing, exceptions and one inactive account |
+| Full | Configured plus 60 initial Letters, four resubmissions, derived Letters, real revisions, deliveries, notifications and audit |
+| Extended | Full plus a 100-checkpoint unpublished draft and a controlled shared-reviewer suspension |
 
-The full seed creates units, roles, employees, profile fields and policy defaults, but no workflows or Letters. Subsequent normal starts preserve these accounts and any password changes. Both seed modes target the fixed local Compose project and database, check ownership, and refuse connected development sessions. The obsolete oas_dev_seed database is removed during the first explicit reseed if present. Existing files on disk are not deleted by reseeding.
+Run `.\scripts\seed-dev.ps1 -Mode Full` from the root. Start the frontend separately using `.\scripts\start-frontend.ps1`. The local Vite development login picker reads the organization fixture and shared password directly from the local root environment; the roster and secret are excluded from deployment builds. Disabled/suspended fixture accounts are still listed, but real authentication correctly denies them. No attachments or profile photographs are seeded.
+
+`server/config/dev-organization.seed.json` owns the roster and profiles; `dev-workflows.seed.json` owns the graphs, role-based staffing and second procurement version; `dev-activity.seed.json` owns the 60 distinct Letter scenarios. Employee references in workflow fixtures are the numeric suffix of CAE employee numbers. The activity runner requires explicit shared local development initialization and verifies original state counts through real domain actions. It records completed stages transactionally and uses the ordinary delivery processor; it never backdates history or inserts fake business state. If a stage fails, inspect the diagnostics before explicitly retrying or resetting the disposable database. Never use this runner in demo or production.
+
+Subsequent normal starts preserve existing accounts and password changes. All seed modes target the fixed local Compose project and database, check ownership and refuse connected development sessions. The obsolete oas_dev_seed database is removed during the first explicit reseed if present. Existing files on disk are not deleted by reseeding.
 
 ```powershell
 .\scripts\check.ps1 -Frontend -SeedAccounts
 ```
 
-This verifies the default full-seed protected credentials and ACTIVE setup without consuming employee credentials.
+This verifies protected credentials and ACTIVE setup. The extended integration test exercises fixture counts, real actions, retry behavior and staffing-only authorization.
 
 ## Bounded JSON development initialization
 
@@ -81,7 +84,7 @@ The example creates `creator`, `reviewer1`, `reviewer2`, `recipient` and `manage
 
 After each employee completes their first-password change, use the workflow APIs in [Administration](../api/ADMINISTRATION.md) and [Letters](../api/LETTERS.md) to create a small published DAG: a creator ENTRY, a reviewer checkpoint staffed by both reviewers, a forward correction checkpoint, a later review checkpoint and END. Configure explicit primary routes for every supported signal. A correction goes forward to a new checkpoint, never back around a cycle. Add a passive recipient delivery branch with personal acknowledgement to demonstrate the independent notification task.
 
-Submit one Letter on version 1, then publish a compatible version 2. Keep version 1's instance draining while admitting new Letters through version 2; both should appear in the appropriate workspace with their distinct responsibilities. Competing same-role reviewer actions use task versions and permit only one commit. The dedicated workflow/runtime/acceptance tests construct these execution cases in disposable databases; the JSON initializer intentionally does not manufacture completed Letter history or bypass forced password changes.
+Submit one Letter on version 1, then publish a compatible version 2. Keep version 1's instance draining while admitting new Letters through version 2; both should appear in the appropriate workspace with their distinct responsibilities. Competing same-role reviewer actions use task versions and permit only one commit. The dedicated workflow/runtime/acceptance tests construct these execution cases in disposable databases; the low-level JSON initializer intentionally does not manufacture completed Letter history or bypass forced password changes.
 
 For low-level initialization, the smoke helper remains available at server/scripts/check-dev-seed.ps1. For local full seeding, use the root check script documented above.
 
@@ -96,18 +99,3 @@ Use [Deployment](DEPLOYMENT.md) for the durable verification command interface. 
 - `RESETTING` / `RESET_FAILED`: use the protected recovery sequence in [Deployment](DEPLOYMENT.md); do not toggle the organization state with SQL.
 - Legacy workflows retained by V5 are non-admitting until explicitly reconfigured. No automatic conversion of active tree instances into DAG instances occurs.
 
-## Ceylon Axis local fixture
-
-The root seed command is destructive **only to the disposable local `oas_dev` database**. Stop the backend and database clients first. The organization contains 40 ordinary employees across four units and seven roles, plus the protected account. The shared fixture password is read from root `.env.dev` as `OAS_DEV_SEED_PASSWORD` (template: `LocalDev12345`); keep the temporary bootstrap credential distinct. Do not reuse these passwords anywhere else.
-
-| Command mode | Data |
-| --- | --- |
-| Initialization | Protected bootstrap only (existing behavior) |
-| Organization | Ceylon Axis identity, roles, profiles and scopes |
-| Configured | Organization plus three published workflows, staffing, exceptions and one inactive account |
-| Full | Configured plus 60 initial Letters, four resubmissions, derived Letters, real revisions, deliveries, notifications and audit |
-| Extended | Full plus a 100-checkpoint unpublished draft and a controlled shared-reviewer suspension |
-
-Run ` .\\scripts\\seed-dev.ps1 -Mode Full ` from the root (without the surrounding spaces). Start the frontend separately using ` .\\scripts\\start-frontend.ps1 `. The local Vite development login picker reads the organization fixture and shared password directly from the local root environment; the roster and secret are excluded from deployment builds. Disabled/suspended fixture accounts are still listed, but real authentication correctly denies them. No attachments or profile photographs are seeded.
-
-`server/config/dev-organization.seed.json` owns the roster and profiles; `dev-workflows.seed.json` owns the graphs, role-based staffing and second procurement version; `dev-activity.seed.json` owns the 60 distinct Letter scenarios. Employee references in workflow fixtures are the numeric suffix of CAE employee numbers. The activity runner requires explicit shared local development initialization and verifies original state counts through real domain actions. It records completed stages transactionally and uses the ordinary delivery processor; it never backdates history or inserts fake business state. If a stage fails, inspect the diagnostics before explicitly retrying or resetting the disposable database. Never use this runner in demo or production.

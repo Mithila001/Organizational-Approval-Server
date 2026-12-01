@@ -93,7 +93,7 @@ Invoke-OasTask {
     Write-Host ''
     Write-Host 'Setup complete. Choose one backend command:' -ForegroundColor Green
     Write-Host '  .\scripts\seed-dev.ps1 -Mode Initialization  # reset; first-run setup'
-    Write-Host '  .\scripts\seed-dev.ps1 -Mode Full            # reset; ready-to-use users'
+    Write-Host '  .\scripts\seed-dev.ps1 -Mode Full            # reset; workflows and sample activity'
     Write-Host '  .\scripts\start-backend.ps1                 # preserve data'
     Write-Host '  .\scripts\start-frontend.ps1                # second terminal'
 }

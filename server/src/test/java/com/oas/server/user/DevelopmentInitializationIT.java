@@ -159,6 +159,77 @@ class DevelopmentInitializationIT {
   }
 
   @Test
+  void extendedCeylonAxisFixtureCreatesRealActivityAndIsRepeatable() throws Exception {
+    environment
+        .withProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", "true")
+        .withProperty("OAS_DEV_INIT_ENABLED", "true")
+        .withProperty("OAS_DEV_ACTIVITY_MODE", "Extended")
+        .withProperty("OAS_DEV_INIT_CONFIG", Path.of("config/dev-organization.seed.json").toAbsolutePath().toString())
+        .withProperty("OAS_DEV_EMPLOYEE_PASSWORD", CURRENT);
+    initialization.initialize(Files.readAllBytes(Path.of("config/dev-organization.seed.json")),
+        "system", BOOTSTRAP, CURRENT);
+
+    var source = new DriverManagerDataSource(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword());
+    var manager = new DataSourceTransactionManager(source);
+    var guard = new AuthorizationGuard(jdbc);
+    var authority = new AccountAuthorityReader(jdbc);
+    var reason = new ReasonPolicyService(jdbc);
+    var audit = new AuditWriter(jdbc);
+    var integrity = new WorkflowIntegrityValidator(jdbc);
+    var definitions = new com.oas.server.workflow.definition.WorkflowDefinitions(jdbc, guard, authority, reason, audit);
+    var execution = new com.oas.server.workflow.execution.GraphExecution(jdbc);
+    var properties = new com.oas.server.common.FoundationProperties(
+        null, null, new com.oas.server.common.FoundationProperties.Limits(1024, 4096, 10, 52428800), null, java.util.List.of());
+    var letterService = new com.oas.server.letter.LetterService(jdbc, guard,
+        org.mockito.Mockito.mock(com.oas.server.media.MediaFiles.class), properties, manager);
+    var graphActions = new com.oas.server.orchestration.GraphLetterActions(jdbc, guard, authority, reason, letterService, execution, audit);
+    var identities = new IdentityConfigurationService(jdbc, guard, authority, reason, integrity, audit);
+    var accounts = new AccountLifecycleService(jdbc, guard, authority, reason, integrity, audit, event -> {});
+    var delivery = new com.oas.server.workflow.execution.GraphDelivery(jdbc, guard, execution, authority, manager);
+    var notifications = new com.oas.server.notification.NotificationService(jdbc, guard, manager, Runnable::run);
+    var seed = new CeylonAxisSeed(environment, jdbc, guard, manager, definitions, graphActions,
+        letterService, identities, accounts, delivery, notifications);
+    seed.run(null);
+    seed.run(null);
+    assertEquals(3, jdbc.queryForObject("SELECT fixture_stage FROM development_initializations", Integer.class));
+    assertTrue(jdbc.queryForObject("SELECT fixture_extended FROM development_initializations", Boolean.class));
+    assertEquals(40, jdbc.queryForObject("SELECT count(*) FROM users WHERE principal_kind='ORDINARY'", Integer.class));
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM workflows", Integer.class));
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM workflow_versions WHERE lifecycle='PUBLISHED'", Integer.class));
+    assertEquals(100, jdbc.queryForObject("""
+        SELECT count(*) FROM workflow_checkpoints c JOIN workflow_versions v ON v.id=c.version_id
+        JOIN workflows w ON w.id=v.workflow_id WHERE w.name='Major Project Authorization'
+        """, Integer.class));
+    assertEquals(60, jdbc.queryForObject("SELECT count(*) FROM letters WHERE source_relationship IS NULL", Integer.class));
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM letters WHERE source_relationship='RESUBMISSION'", Integer.class));
+    assertTrue(jdbc.queryForObject("SELECT count(*) FROM letters WHERE source_relationship='DERIVED'", Integer.class) > 0);
+    assertTrue(jdbc.queryForObject("SELECT count(*) FROM workflow_personal_acknowledgements WHERE acknowledged_at IS NULL", Integer.class) > 0);
+    assertTrue(jdbc.queryForObject("SELECT count(*) FROM workflow_personal_acknowledgements WHERE acknowledged_at IS NOT NULL", Integer.class) > 0);
+    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM media_files", Integer.class));
+
+    // A staffing-only HR actor may change published staffing, but cannot modify a draft.
+    var tx = new org.springframework.transaction.support.TransactionTemplate(manager);
+    UUID managerId = jdbc.queryForObject("SELECT id FROM users WHERE username='dilshan.perera'", UUID.class);
+    UUID hr = jdbc.queryForObject("SELECT id FROM users WHERE username='nirmala.fernando'", UUID.class);
+    UUID workflow = jdbc.queryForObject("SELECT id FROM workflows WHERE name='General Correspondence'", UUID.class);
+    UUID published = jdbc.queryForObject("SELECT current_version_id FROM workflows WHERE id=?", UUID.class, workflow);
+    UUID checkpoint = jdbc.queryForObject("SELECT id FROM workflow_checkpoints WHERE version_id=? AND client_key='review'", UUID.class, published);
+    UUID reviewer = jdbc.queryForObject("SELECT id FROM users WHERE username='suresh.tharmalingam'", UUID.class);
+    long publishedVersion = jdbc.queryForObject("SELECT version FROM workflow_versions WHERE id=?", Long.class, published);
+    tx.execute(s -> definitions.replaceStaffing(hr, java.util.List.of(
+        new com.oas.server.workflow.definition.WorkflowDefinitions.StaffingTarget(workflow,published,checkpoint,publishedVersion,java.util.Set.of(reviewer))),
+        "Verify published staffing authority"));
+    UUID draft = tx.execute(s -> definitions.createDraft(managerId, workflow, published, null));
+    UUID draftCheckpoint = jdbc.queryForObject("SELECT id FROM workflow_checkpoints WHERE version_id=? AND client_key='review'", UUID.class, draft);
+    long draftVersion = jdbc.queryForObject("SELECT version FROM workflow_versions WHERE id=?", Long.class, draft);
+    var denied = assertThrows(com.oas.server.common.ContractProblem.class, () -> tx.execute(s ->
+        definitions.replaceStaffing(hr, java.util.List.of(
+            new com.oas.server.workflow.definition.WorkflowDefinitions.StaffingTarget(workflow,draft,draftCheckpoint,draftVersion,java.util.Set.of(reviewer))),
+            "Attempt draft staffing")));
+    assertEquals("FORBIDDEN", denied.code());
+  }
+
+  @Test
   void invalidReferencesAreRejectedBeforePasswordChangeOrOrganizationWrites() throws Exception {
     byte[] config =
         Files.readString(Path.of("config/dev-organization.example.json"))

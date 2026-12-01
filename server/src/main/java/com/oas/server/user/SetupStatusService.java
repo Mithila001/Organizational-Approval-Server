@@ -180,7 +180,7 @@ public class SetupStatusService {
             SELECT EXISTS(SELECT 1 FROM role_operation_targets t
               JOIN roles r ON r.id=t.target_role_id WHERE r.role_key='SUPER_USER')
             OR EXISTS(SELECT 1 FROM role_delegable_permissions d
-              JOIN permissions p ON p.id=d.permission_id WHERE NOT p.individual_grantable)
+              JOIN permissions p ON p.id=d.permission_id WHERE NOT p.ordinary_capability OR p.permission_key NOT LIKE 'letter.%')
             """,
             Boolean.class))) issues.add(new Issue("INVALID_DELEGATION", "delegation"));
     return new Readiness(issues.isEmpty(), List.copyOf(issues));
