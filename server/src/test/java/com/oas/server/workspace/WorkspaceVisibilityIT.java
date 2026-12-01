@@ -42,11 +42,11 @@ class WorkspaceVisibilityIT {
   private static final ListQuery ALL = new ListQuery(0, 100, null, ListQuery.Direction.ASC);
 
   @Test
-  void defaultWorkflowIsPersonalAndClearedAfterAccessIsLost() {
+  void scopesUnifiedResponsibilitiesPinnedReceiptsAndHistoryBeforeSearchCountAndPagination() {
     var f = new Fixture();
-    var created = f.tx(() -> f.definitions.create(f.creator.id(), "Default workspace"));
-    UUID workflow = created.workflowId();
-    f.publish(workflow, created.versionId());
+    var created = f.tx(() -> f.definitions.create(f.creator.id(), "Approval workspace"));
+    UUID workflow = created.workflowId(), firstVersion = created.versionId();
+    f.publish(workflow, firstVersion);
     assertNull(f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
     assertEquals(
         workflow,
@@ -60,18 +60,7 @@ class WorkspaceVisibilityIT {
     f.tx(() -> f.reader.setDefaultWorkflow(f.reviewer, workflow));
     f.jdbc.update("UPDATE workflows SET suspended_at=clock_timestamp() WHERE id=?", workflow);
     assertEquals(workflow, f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
-    f.jdbc.update("DELETE FROM workflow_staffing WHERE user_id=?", f.reviewer.id());
-    assertNull(f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
-    assertNull(f.jdbc.queryForObject(
-        "SELECT default_workflow_id FROM users WHERE id=?", UUID.class, f.reviewer.id()));
-  }
-
-  @Test
-  void scopesUnifiedResponsibilitiesPinnedReceiptsAndHistoryBeforeSearchCountAndPagination() {
-    var f = new Fixture();
-    var created = f.tx(() -> f.definitions.create(f.creator.id(), "Approval workspace"));
-    UUID workflow = created.workflowId(), firstVersion = created.versionId();
-    f.publish(workflow, firstVersion);
+    f.jdbc.update("UPDATE workflows SET suspended_at=NULL WHERE id=?", workflow);
     assertEquals(1, f.tx(() -> f.reader.workspaces(f.reviewer, ALL, "name")).totalItems());
     assertFalse(
         f.tx(() -> f.reader.workspaces(f.reviewer, ALL, "name")).items().getFirst().historyOnly());
@@ -398,6 +387,10 @@ class WorkspaceVisibilityIT {
         "INSERT INTO user_permission_overrides SELECT ?,id,'DENY' FROM permissions WHERE permission_key='letter.read'",
         f.reviewer.id());
     assertEquals(0, f.tx(() -> f.reader.workspaces(f.reviewer, ALL, "name")).totalItems());
+    assertNull(f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
+    assertNull(
+        f.jdbc.queryForObject(
+            "SELECT default_workflow_id FROM users WHERE id=?", UUID.class, f.reviewer.id()));
     assertThrows(
         SecurityException.class,
         () -> f.tx(() -> f.reader.workspaces(new Actor(f.creator.id(), 99), ALL, "name")));
