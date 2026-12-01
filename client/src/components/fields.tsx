@@ -9,13 +9,13 @@ export type FieldOptions = {
   hint?: string
   hideLabel?: boolean
 }
-type FieldFrameProps = FieldOptions & { id: string; required?: boolean; children: ReactNode }
+type FieldFrameProps = FieldOptions & { id: string; required?: boolean; children: ReactNode; select?: boolean }
 
-function FieldFrame({ id, label, required, error, helperText, hint, hideLabel, children }: FieldFrameProps) {
+function FieldFrame({ id, label, required, error, helperText, hint, hideLabel, children, select }: FieldFrameProps) {
   const [hintOpen, setHintOpen] = useState(false)
   return <div className="grid min-w-0 gap-1.5">
     <div className={'flex min-w-0 items-center gap-1.5 ' + (hideLabel ? 'sr-only' : '')}>
-      <label htmlFor={id} className="text-[13px] font-medium">{label}{required && <span aria-hidden="true" className="ml-0.5 text-danger">*</span>}</label>
+      <label htmlFor={id} onClick={select ? e => e.preventDefault() : undefined} className="text-[13px] font-medium">{label}{required && <span aria-hidden="true" className="ml-0.5 text-danger">*</span>}</label>
       {hint && !hideLabel && <button type="button" className="ui-field-hint" title="Field help" aria-label={'Help for ' + label} aria-expanded={hintOpen} aria-controls={id + '-hint'} onClick={() => setHintOpen(v => !v)}><CircleHelp size={15} /></button>}
     </div>
     {children}
@@ -40,7 +40,7 @@ export function Select({ label, id, error, helperText, hint, hideLabel, classNam
   const generatedId = useId()
   const fieldId = id || generatedId
   const options = { label, error, helperText, hint, hideLabel }
-  return <FieldFrame id={fieldId} required={required} {...options}>
+  return <FieldFrame id={fieldId} required={required} select {...options}>
     <select {...props} id={fieldId} required={required} className={'ui-field ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)}>{children}</select>
   </FieldFrame>
 }

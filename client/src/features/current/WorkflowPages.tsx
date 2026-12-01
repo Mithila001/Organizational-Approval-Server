@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../components/SearchableSelect'
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, Redo2, Undo2, PanelRightClose, PanelRightOpen } from 'lucide-react'
@@ -110,9 +111,9 @@ function NodeFields({node,editable,apply,staffing}:{node:GraphNode;editable:bool
   const [occupants,setOccupants]=useState(node.occupants.join(', '))
   const [search,setSearch]=useState('')
   const [lookup,setLookup]=useState('')
-  const [roleSearch,setRoleSearch]=useState('')
+  const [roleSearch,setRoleSearch]=useState(''),[rolePage,setRolePage]=useState(0)
   const {system,can}=useAuthority()
-  const roleChoices=useData<Paged<Role>>('/roles/choices',{operation:'READ',search:roleSearch||undefined,page:0,size:20},!system&&can('user.read')&&editable&&isStaffed(node.checkpoint.type))
+  const roleChoices=useData<Paged<Role>>('/roles/choices',{operation:'READ',search:roleSearch||undefined,page:rolePage,size:20},!system&&can('user.read')&&editable&&isStaffed(node.checkpoint.type))
   const users=useData<Paged<Employee>>('/users',{roleId:draft.requiredRoleId||undefined,search:lookup||undefined,status:'ACTIVE',page:0,size:20},(editable||!!staffing)&&can('user.read')&&!!draft.requiredRoleId)
   const occupantIds=occupants.split(/[\s,]+/).filter(Boolean)
   const validUuid=(id:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
@@ -120,7 +121,7 @@ function NodeFields({node,editable,apply,staffing}:{node:GraphNode;editable:bool
   const change=(patch:Partial<GraphNode>)=>setDraft(old=>({...old,...patch}))
   return <div className="grid gap-3"><h2 className="font-semibold">{labels[node.checkpoint.type]}</h2><Input label="Name" value={draft.label} maxLength={250} disabled={!editable} onChange={e=>change({label:e.target.value})}/>
   {isStaffed(node.checkpoint.type)&&<>
-    {editable&&can('user.read')&&<><Input label="Find role" value={roleSearch} onChange={e=>setRoleSearch(e.target.value)}/><Select label="Role choices" value={draft.requiredRoleId||''} onChange={e=>{change({requiredRoleId:e.target.value||null});setOccupants('')}}><option value="">Select role</option>{roleChoices.data?.items.map(r=><option key={r.id} value={r.id}>{r.displayName}</option>)}</Select></>}
+    {editable&&can('user.read')&&<SearchableSelect label="Role choices" value={draft.requiredRoleId||''} options={(roleChoices.data?.items||[]).map(r=>({id:r.id,label:r.displayName}))} search={roleSearch} onSearch={v=>{setRoleSearch(v);setRolePage(0)}} onChange={id=>{change({requiredRoleId:id||null});setOccupants('')}} page={rolePage} totalPages={roleChoices.data?.totalPages||0} onPage={setRolePage} loading={roleChoices.isPending} error={!!roleChoices.error}/>}
     <Input label="Required role ID" value={draft.requiredRoleId||''} disabled={!editable} onChange={e=>{change({requiredRoleId:e.target.value||null});setOccupants('')}}/>
     {(editable||staffing)&&can('user.read')&&<><div className="flex items-end gap-2"><Input label="Find occupants" value={search} onChange={e=>setSearch(e.target.value)}/><Button onClick={()=>setLookup(search)}>Search</Button></div>{users.error&&<ErrorLine error={users.error}/>}<div className="max-h-40 overflow-auto rounded border border-line p-2">{users.data?.items.map(u=><label key={u.id} className="flex items-center gap-2 py-1"><input type="checkbox" checked={occupantIds.includes(u.id)} onChange={e=>setOccupants((e.target.checked?[...occupantIds,u.id]:occupantIds.filter(id=>id!==u.id)).join(', '))}/>{u.displayName}</label>)}</div></>}
     <Textarea label="Occupant IDs" rows={3} value={occupants} disabled={!editable&&!staffing} onChange={e=>setOccupants(e.target.value)} helperText="Comma-separated account IDs"/>

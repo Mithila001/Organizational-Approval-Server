@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../components/SearchableSelect'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -11,15 +12,12 @@ function WorkspaceChooser({children}: {children: (workspace: Workspace)=>ReactNo
   const [page,setPage] = useState(0)
   const workspaces=useData<Paged<Workspace>>('/me/workspaces',{search:search||undefined,page,size:20})
   const selected=params.get('workflowId')
-  const current=workspaces.data?.items.find(w=>w.id===selected) || (!selected?workspaces.data?.items[0]:undefined)
+  const [remembered,setRemembered] = useState<Workspace | undefined>()
+  const current=workspaces.data?.items.find(w=>w.id===selected) || (remembered?.id===selected?remembered:undefined) || (!selected?workspaces.data?.items[0]:undefined)
   return <>
-    <div className="current-workspace-bar"><label className="font-semibold" htmlFor="workflow-choice">Workflow</label>
-    <select id="workflow-choice" className="ui-field min-w-48 max-w-full" value={current?.id||''} onChange={e=>setParams({workflowId:e.target.value})}>
-      {!current&&<option value="">Select workflow</option>}{workspaces.data?.items.map(w=><option key={w.id} value={w.id}>{w.name}{w.historyOnly?' · History':''}</option>)}</select>
-    <input className="ui-field" aria-label="Find workflow" placeholder="Find workflow" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);setParams({})}}/>
-    <Button disabled={page===0} onClick={()=>{setPage(p=>p-1);setParams({})}}>Previous</Button><Button disabled={!workspaces.data||page+1>=workspaces.data.totalPages} onClick={()=>{setPage(p=>p+1);setParams({})}}>Next</Button>
+    <div className="current-workspace-bar"><SearchableSelect label="Workflow" value={current?.id||''} options={(workspaces.data?.items||[]).map(w=>({id:w.id,label:w.name+(w.historyOnly?' ? History':'')}))} search={search} onSearch={v=>{if(current){setRemembered(current);if(!selected)setParams({workflowId:current.id})}setSearch(v);setPage(0)}} onChange={id=>{setRemembered(workspaces.data?.items.find(w=>w.id===id));setParams({workflowId:id})}} page={page} totalPages={workspaces.data?.totalPages||0} onPage={setPage} loading={workspaces.isPending} error={!!workspaces.error}/>
     {current&&<Badge value={current.availability}/>}</div>
-    {workspaces.isPending||workspaces.error?<Loading error={workspaces.error} retry={()=>void workspaces.refetch()}/>:current?<div key={current.id}>{children(current)}</div>:<State title="No workflow selected" description="Select an available workflow from your workspaces."/>}
+    {!current&&(workspaces.isPending||workspaces.error)?<Loading error={workspaces.error} retry={()=>void workspaces.refetch()}/>:current?<div key={current.id}>{children(current)}</div>:<State title="No workflow selected" description="Select an available workflow from your workspaces."/>}
   </>
 }
 function NewLetter({workspace}: {workspace: Workspace}) {
@@ -48,8 +46,8 @@ function Queue({workspace,dashboard}: {workspace:Workspace;dashboard:boolean}) {
   return <div className="grid gap-4">
     <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{dashboard?'Work Queue':workspace.name} {counts.data&&<span className="ml-2 text-sm text-muted">{counts.data.total}</span>}</h2><NewLetter workspace={workspace}/></div>
     <PagedTable list={list} data={rows.data} headings={['Letter / responsibility','Kind','Availability','Updated','Action']} rowKey={r=>r.kind+':'+r.id} error={rows.error} pending={rows.isPending} retry={()=>void rows.refetch()} filters={<>
-      <label>Kind<select className="ui-field" value={kind} onChange={e=>{setKind(e.target.value as Kind|'');list.setPage(0)}}><option value="">All</option><option value="DRAFT">Draft</option><option value="HUMAN_TASK">Human task</option><option value="ACKNOWLEDGEMENT">Acknowledgement</option></select></label>
-      <label>Availability<select className="ui-field" value={availability} onChange={e=>{setAvailability(e.target.value);list.setPage(0)}}><option value="">All</option>{['AVAILABLE','WORKFLOW_SUSPENDED','VERSION_SUSPENDED','ADMISSION_CLOSED','COVERAGE_UNAVAILABLE','CAPABILITY_UNAVAILABLE','SOURCE_UNAVAILABLE','WORKFLOW_TERMINATED'].map(s=><option key={s} value={s}>{humanize(s)}</option>)}</select></label>
+      <label onClick={e=>{if(!(e.target instanceof Element && e.target.closest('select')))e.preventDefault()}}>Kind<select className="ui-field" value={kind} onChange={e=>{setKind(e.target.value as Kind|'');list.setPage(0)}}><option value="">All</option><option value="DRAFT">Draft</option><option value="HUMAN_TASK">Human task</option><option value="ACKNOWLEDGEMENT">Acknowledgement</option></select></label>
+      <label onClick={e=>{if(!(e.target instanceof Element && e.target.closest('select')))e.preventDefault()}}>Availability<select className="ui-field" value={availability} onChange={e=>{setAvailability(e.target.value);list.setPage(0)}}><option value="">All</option>{['AVAILABLE','WORKFLOW_SUSPENDED','VERSION_SUSPENDED','ADMISSION_CLOSED','COVERAGE_UNAVAILABLE','CAPABILITY_UNAVAILABLE','SOURCE_UNAVAILABLE','WORKFLOW_TERMINATED'].map(s=><option key={s} value={s}>{humanize(s)}</option>)}</select></label>
     </>} render={r=><>
       <td><RecordLink url={localLetterUrl(r.detailUrl,workspace.id,r.kind==='HUMAN_TASK'?r.id:undefined)}>{r.title||r.responsibilityLabel||'Personal acknowledgement'}</RecordLink>{r.title&&r.responsibilityLabel&&<div className="text-xs text-muted">{r.responsibilityLabel}</div>}{r.inherited&&<span className="text-xs text-muted">Derived Letter</span>}</td>
       <td><StatusBadge tone={r.kind==='HUMAN_TASK'?'info':r.kind==='ACKNOWLEDGEMENT'?'success':'neutral'}>{humanize(r.kind)}</StatusBadge></td>
@@ -67,8 +65,8 @@ function Letters({workspace}: {workspace:Workspace}) {
   if(!workspace.hasDocumentAccess)return <State title="Document access unavailable"/>
   return <div className="grid gap-4"><div className="flex items-center justify-between"><h2 className="font-semibold">{workspace.name}</h2><NewLetter workspace={workspace}/></div>
   <PagedTable list={list} data={rows.data} headings={['Title','Relationship','State','Updated','']} rowKey={r=>r.id} error={rows.error} pending={rows.isPending} retry={()=>void rows.refetch()} filters={<>
-    <label>Relationship<select className="ui-field" value={relationship} onChange={e=>{setRelationship(e.target.value);list.setPage(0)}}><option value="">All</option>{['created','reviewed','received'].map(s=><option key={s} value={s}>{humanize(s)}</option>)}</select></label>
-    <label>State<select className="ui-field" value={state} onChange={e=>{setState(e.target.value);list.setPage(0)}}><option value="">All</option>{['DRAFT','ACTIVE','APPROVED','REJECTED','NEUTRAL','TERMINATED'].map(s=><option key={s} value={s}>{humanize(s)}</option>)}</select></label>
+    <label onClick={e=>{if(!(e.target instanceof Element && e.target.closest('select')))e.preventDefault()}}>Relationship<select className="ui-field" value={relationship} onChange={e=>{setRelationship(e.target.value);list.setPage(0)}}><option value="">All</option>{['created','reviewed','received'].map(s=><option key={s} value={s}>{humanize(s)}</option>)}</select></label>
+    <label onClick={e=>{if(!(e.target instanceof Element && e.target.closest('select')))e.preventDefault()}}>State<select className="ui-field" value={state} onChange={e=>{setState(e.target.value);list.setPage(0)}}><option value="">All</option>{['DRAFT','ACTIVE','APPROVED','REJECTED','NEUTRAL','TERMINATED'].map(s=><option key={s} value={s}>{humanize(s)}</option>)}</select></label>
   </>} render={r=><><td><RecordLink url={localLetterUrl(r.detailUrl,workspace.id)}>{r.title||'Untitled'}</RecordLink></td><td>{r.relationships.map(humanize).join(', ')}</td><td><Badge value={r.state}/></td><td>{dateTime(r.updatedAt)}</td><td><RecordLink url={localLetterUrl(r.detailUrl,workspace.id)}>Open</RecordLink></td></>}/>
   </div>
 }

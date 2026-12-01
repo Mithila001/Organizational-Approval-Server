@@ -11,7 +11,7 @@ OAS is a compact desktop-first working environment used repeatedly by employees 
 
 ## Data and interaction
 
-- One search input per list; useful server-supported filters/sorts only. Reset page on applied filter/size change, recover out-of-range pages after mutation, show item range/page size where useful. Do not sort a single server page as a global collection.
+- Use a single searchable selection input when users need to find and choose an option; show matching choices beneath it and retain server-side pagination. One search input per list; useful server-supported filters/sorts only. Reset page on applied filter/size change, recover out-of-range pages after mutation, show item range/page size where useful. Do not sort a single server page as a global collection.
 - Show real loading, empty, error, permission and unavailable states. Keep work type separate from availability; one unified Work Queue preview/list with readable kind tags, not three independent task dashboards.
 - Only show actions/context supported by current server contract. Reason policy controls whether input is shown/required. Preserve unsaved user intent on recoverable errors; never auto-replay a decision. Use clear confirmation for destructive operations. Exact receipt links and metadata-only obligations follow server authorization.
 - Prefer short familiar labels, progressive details, meaningful status indicators and a clear primary action; never use color alone to communicate errors or warnings.

@@ -1,0 +1,12 @@
+﻿.searchable-select { position: relative; display: grid; min-width: 0; gap: 6px; }
+.searchable-select-input { position: relative; min-width: 0; }
+.searchable-select-input .ui-field { width: 100%; padding-right: 36px; }
+.searchable-select-input > svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ui-muted); pointer-events: none; }
+.searchable-select-popup { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; padding: 4px; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--radius-control); box-shadow: var(--ui-shadow); }
+.searchable-select-options { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
+.searchable-select-option { padding: 8px 10px; border-radius: var(--radius-control); cursor: pointer; overflow-wrap: anywhere; }
+.searchable-select-option.is-active { background: var(--ui-muted-surface); }
+.searchable-select-option[aria-selected="true"] { color: var(--ui-primary); font-weight: 600; }
+.searchable-select-status { color: var(--ui-muted); font-size: 12px; }
+.searchable-select-status:not(:empty) { padding: 8px 10px; }
+.searchable-select-popup > .flex { border-top: 1px solid var(--ui-border); padding: 6px 4px 2px; }
