@@ -5,10 +5,8 @@ export { ChoiceField, Input, Select, Textarea } from './fields'
 
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
-const tones:Record<Tone,string>={neutral:'default',info:'processing',success:'success',warning:'warning',danger:'error'}
-
 export function StatusBadge({children,tone='neutral'}:{children:ReactNode;tone?:Tone}) {
-  return <Tag color={tones[tone]} style={{marginInlineEnd:0,whiteSpace:'normal'}}>{children}</Tag>
+  return <Tag className="ui-status-badge" data-tone={tone}>{children}</Tag>
 }
 
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {

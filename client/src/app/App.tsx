@@ -17,7 +17,7 @@ function AppRoot() {
     colorTextSecondary: dark ? '#aab9cc' : '#536479', colorSuccess: dark ? '#8acba6' : '#246e4b',
     colorWarning: dark ? '#e4ba72' : '#815a16', colorError: dark ? '#f4a1a1' : '#a63434',
     colorTextLightSolid: dark ? '#142539' : '#ffffff',
-    fontFamily: 'Segoe UI, system-ui, sans-serif', controlHeight: 36, borderRadius: 6,
+    fontFamily: 'Segoe UI, system-ui, sans-serif', fontSize: 15, controlHeight: 36, borderRadius: 6,
   } }}><AntApp notification={{stack:false}}><ToastViewport/><Suspense fallback={<State title="Loading application" loading />}>
     <AuthenticatedApp theme={theme} />
   </Suspense></AntApp></ConfigProvider>
