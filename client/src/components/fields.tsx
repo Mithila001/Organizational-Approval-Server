@@ -33,7 +33,7 @@ export function Input({ label, id, error, helperText, hint, hideLabel, className
   const fieldId = id || generatedId
   const options = { label, error, helperText, hint, hideLabel }
   return <FieldFrame id={fieldId} required={required} {...options}>
-    <AntInput {...props} id={fieldId} required={required} className={className} status={error?'error':undefined} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
+    <AntInput autoComplete="off" {...props} id={fieldId} required={required} className={className} status={error?'error':undefined} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
   </FieldFrame>
 }
 
@@ -42,7 +42,7 @@ export function Select({ label, id, error, helperText, hint, hideLabel, classNam
   const fieldId = id || generatedId
   const options = { label, error, helperText, hint, hideLabel }
   return <FieldFrame id={fieldId} required={required} select {...options}>
-    <select {...props} id={fieldId} required={required} className={'ui-field ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)}>{children}</select>
+    <select autoComplete="off" {...props} id={fieldId} required={required} className={'ui-field ' + className} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)}>{children}</select>
   </FieldFrame>
 }
 
@@ -55,7 +55,7 @@ export function ChoiceField({label,id,error,helperText,hint,hideLabel,required,d
   const generatedId=useId(),fieldId=id||generatedId
   const fieldOptions={label,error,helperText,hint,hideLabel}
   return <FieldFrame id={fieldId} required={required} {...fieldOptions}>
-    <AntSelect<string> id={fieldId} aria-label={label} aria-required={required} aria-invalid={!!error}
+    <AntSelect<string> autoComplete="off" id={fieldId} aria-label={label} aria-required={required} aria-invalid={!!error}
       aria-describedby={describedBy(fieldId,fieldOptions)} status={error?'error':undefined}
       className={className} style={{width:'100%'}} disabled={disabled} value={value}
       options={options} onChange={onChange}/>
@@ -67,6 +67,6 @@ export function Textarea({ label, id, error, helperText, hint, hideLabel, classN
   const fieldId = id || generatedId
   const options = { label, error, helperText, hint, hideLabel }
   return <FieldFrame id={fieldId} required={required} {...options}>
-    <AntInput.TextArea {...props} id={fieldId} required={required} className={'min-h-20 resize-y ' + className} status={error?'error':undefined} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
+    <AntInput.TextArea autoComplete="off" {...props} id={fieldId} required={required} className={'min-h-20 resize-y ' + className} status={error?'error':undefined} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(fieldId, options, description)} />
   </FieldFrame>
 }
