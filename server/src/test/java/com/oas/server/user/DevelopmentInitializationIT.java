@@ -28,6 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class DevelopmentInitializationIT {
   @Container
+  @SuppressWarnings("resource") // Testcontainers owns and closes this container.
   static final org.testcontainers.postgresql.PostgreSQLContainer DB =
       new org.testcontainers.postgresql.PostgreSQLContainer("postgres:18.4")
           .withDatabaseName("oas_dev")

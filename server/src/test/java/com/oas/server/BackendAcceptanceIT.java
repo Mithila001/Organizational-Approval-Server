@@ -243,7 +243,7 @@ class BackendAcceptanceIT {
                       "body",
                       "Original body")),
               201);
-      String letter = "/api/v1/letters/" + draft.get("id").asText();
+      String letter = "/api/v1/letters/" + draft.get("id").asString();
       assertEquals(
           1,
           expect(author.request("GET", "/api/v1/me/work-queue/counts" + workspace, null), 200)
@@ -266,9 +266,9 @@ class BackendAcceptanceIT {
                   letter + "/actions",
                   Map.of(
                       "taskId",
-                      submitted.get("taskId").asText(),
+                      submitted.get("taskId").asString(),
                       "expectedRevisionId",
-                      submitted.get("revisionId").asText(),
+                      submitted.get("revisionId").asString(),
                       "action",
                       "VERIFY",
                       "content",
@@ -280,16 +280,16 @@ class BackendAcceptanceIT {
                           "attachmentIds",
                           List.of()))),
               200);
-      assertNotEquals(submitted.get("revisionId").asText(), verified.get("revisionId").asText());
+      assertNotEquals(submitted.get("revisionId").asString(), verified.get("revisionId").asString());
       problem(
           review.request(
               "POST",
               letter + "/actions",
               Map.of(
                   "taskId",
-                  submitted.get("taskId").asText(),
+                  submitted.get("taskId").asString(),
                   "expectedRevisionId",
-                  submitted.get("revisionId").asText(),
+                  submitted.get("revisionId").asString(),
                   "action",
                   "VERIFY")),
           409,
@@ -301,18 +301,18 @@ class BackendAcceptanceIT {
                   letter + "/actions",
                   Map.of(
                       "taskId",
-                      verified.get("taskId").asText(),
+                      verified.get("taskId").asString(),
                       "expectedRevisionId",
-                      verified.get("revisionId").asText(),
+                      verified.get("revisionId").asString(),
                       "action",
                       "APPROVE")),
               200);
-      assertEquals("APPROVED", finalReceipt.get("state").asText());
+      assertEquals("APPROVED", finalReceipt.get("state").asString());
       app.getBean(GraphDelivery.class).deliverPending();
       var ackQueue = expect(receive.request("GET", "/api/v1/me/work-queue" + workspace, null), 200);
       assertEquals(1, ackQueue.get("totalItems").asInt());
       JsonNode acknowledgement = ackQueue.get("items").get(0);
-      assertEquals("ACKNOWLEDGEMENT", acknowledgement.get("kind").asText());
+      assertEquals("ACKNOWLEDGEMENT", acknowledgement.get("kind").asString());
       assertTrue(acknowledgement.path("letterId").isNull());
       assertTrue(acknowledgement.path("title").isNull());
       assertEquals(
@@ -324,7 +324,7 @@ class BackendAcceptanceIT {
               .get("totalItems")
               .asInt());
       String complete =
-          "/api/v1/delivery-acknowledgements/" + acknowledgement.get("id").asText() + "/complete";
+          "/api/v1/delivery-acknowledgements/" + acknowledgement.get("id").asString() + "/complete";
       expect(receive.request("POST", complete, Map.of()), 204);
       expect(receive.request("POST", complete, Map.of()), 204);
       assertEquals(
@@ -427,14 +427,14 @@ class BackendAcceptanceIT {
               operator.request(
                   "POST", reset, resetConfirmation(prepared, "Discard isolated fixture")),
               200);
-      assertEquals("RESET_FAILED", failed.get("state").asText());
-      assertEquals("MEDIA_CLEANUP_FAILED", failed.get("failureCode").asText());
+      assertEquals("RESET_FAILED", failed.get("state").asString());
+      assertEquals("MEDIA_CLEANUP_FAILED", failed.get("failureCode").asString());
       assertTrue(failed.get("requiresFreshLogin").asBoolean());
       problem(operator.request("GET", "/api/v1/auth/me", null), 401, "AUTH_REQUIRED");
       operator.login("http-operator", PASSWORD + "-changed");
       problem(operator.request("GET", "/api/v1/system/overview", null), 503, "MAINTENANCE_MODE");
       var status = expect(operator.request("GET", reset + "/status", null), 200);
-      assertEquals(failed.get("operationId").asText(), status.get("operationId").asText());
+      assertEquals(failed.get("operationId").asString(), status.get("operationId").asString());
       assertEquals(
           0,
           jdbc.queryForObject(
@@ -453,27 +453,27 @@ class BackendAcceptanceIT {
                     "password",
                     PASSWORD + "-changed",
                     "operationId",
-                    failed.get("operationId").asText())),
+                    failed.get("operationId").asString())),
             200);
     var completed =
         expect(
             operator.request(
                 "POST", reset + "/resume", resetConfirmation(recovery, "Resume isolated fixture")),
             200);
-    assertEquals("COMPLETED", completed.get("state").asText());
-    assertEquals(failed.get("operationId").asText(), completed.get("operationId").asText());
+    assertEquals("COMPLETED", completed.get("state").asString());
+    assertEquals(failed.get("operationId").asString(), completed.get("operationId").asString());
     assertEquals(
         "INITIALIZING",
-        expect(operator.request("GET", "/api/v1/system/setup", null), 200).get("state").asText());
+        expect(operator.request("GET", "/api/v1/system/setup", null), 200).get("state").asString());
     assertTrue(jdbc.queryForObject("SELECT count(*) FROM system_reset_events", Integer.class) >= 4);
   }
 
   private static Map<String, Object> resetConfirmation(JsonNode prepared, String reason) {
     return Map.of(
         "token",
-        prepared.get("token").asText(),
+        prepared.get("token").asString(),
         "confirmation",
-        prepared.get("confirmation").asText(),
+        prepared.get("confirmation").asString(),
         "expectedVersion",
         prepared.get("expectedVersion").asLong(),
         "reason",
@@ -506,7 +506,7 @@ class BackendAcceptanceIT {
             List.of());
     problem(employee.request("POST", fields, Map.of("definition", number)), 403, "FORBIDDEN");
     var created = expect(operator.request("POST", fields, Map.of("definition", number)), 201);
-    String numberId = created.get("id").asText();
+    String numberId = created.get("id").asString();
     expect(
         operator.request(
             "POST", fields + "/" + numberId + "/publish", Map.of("expectedVersion", 0)),
@@ -547,7 +547,7 @@ class BackendAcceptanceIT {
             null,
             List.of());
     var hidden = expect(operator.request("POST", fields, Map.of("definition", managed)), 201);
-    String hiddenId = hidden.get("id").asText();
+    String hiddenId = hidden.get("id").asString();
     expect(
         operator.request(
             "POST", fields + "/" + hiddenId + "/publish", Map.of("expectedVersion", 0)),
@@ -641,9 +641,9 @@ class BackendAcceptanceIT {
             .firstValue("content-type")
             .orElse("")
             .startsWith("application/problem+json"));
-    assertEquals(code, body.get("code").asText());
+    assertEquals(code, body.get("code").asString());
     assertEquals(status, body.get("status").asInt());
-    assertFalse(body.get("requestId").asText().isBlank());
+    assertFalse(body.get("requestId").asString().isBlank());
     assertFalse(body.has("trace"));
   }
 
@@ -705,7 +705,7 @@ class BackendAcceptanceIT {
 
     HttpResponse<String> loginResponse(String username, String password) throws Exception {
       token = null;
-      String csrf = expect(request("GET", "/api/v1/auth/csrf", null), 200).get("token").asText();
+      String csrf = expect(request("GET", "/api/v1/auth/csrf", null), 200).get("token").asString();
       return request(
           "POST", "/api/v1/auth/login", Map.of("username", username, "password", password), csrf);
     }
@@ -713,7 +713,7 @@ class BackendAcceptanceIT {
     void login(String username, String password) throws Exception {
       var response = loginResponse(username, password);
       var body = expect(response, 200);
-      token = body.get("accessToken").asText();
+      token = body.get("accessToken").asString();
       assertFalse(body.has("refreshToken"));
       assertTrue(
           response.headers().allValues("set-cookie").stream()
@@ -725,7 +725,7 @@ class BackendAcceptanceIT {
     }
 
     void assertRefreshReplayRevokesFamily() throws Exception {
-      String csrf = expect(request("GET", "/api/v1/auth/csrf", null), 200).get("token").asText();
+      String csrf = expect(request("GET", "/api/v1/auth/csrf", null), 200).get("token").asString();
       String oldRefresh = cookie("oas_refresh");
       String csrfCookie = cookie("XSRF-TOKEN");
       token = null;

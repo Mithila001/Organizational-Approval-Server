@@ -278,7 +278,7 @@ public class AuditReader {
 
   private static String value(JsonNode node, String key) {
     JsonNode value = node.get(key);
-    return value != null && value.isTextual() ? value.asText() : null;
+    return value != null && value.isString() ? value.asString() : null;
   }
 
   private static UUID uuid(JsonNode node, String key) {

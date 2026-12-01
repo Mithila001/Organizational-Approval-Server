@@ -383,15 +383,15 @@ public class ProfileFieldService {
 
   static Field map(ResultSet rs, int row) throws SQLException {
     var roles = new HashSet<UUID>();
-    JSON.readTree(rs.getString("role_ids")).forEach(v -> roles.add(UUID.fromString(v.asText())));
+    JSON.readTree(rs.getString("role_ids")).forEach(v -> roles.add(UUID.fromString(v.asString())));
     var options = new ArrayList<Option>();
     JSON.readTree(rs.getString("options"))
         .forEach(
             v ->
                 options.add(
                     new Option(
-                        v.path("key").asText(),
-                        v.path("label").asText(),
+                        v.path("key").asString(),
+                        v.path("label").asString(),
                         v.path("active").asBoolean())));
     Definition definition =
         new Definition(
