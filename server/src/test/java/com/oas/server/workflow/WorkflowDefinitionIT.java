@@ -66,7 +66,7 @@ class WorkflowDefinitionIT {
     jdbc.update(
         """
         INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key IN
-          ('workflow.create','workflow.read_config','workflow.edit_draft','workflow.publish',
+          ('workflow.create','workflow.read_config','workflow.edit_draft','workflow.publish','workflow.validate',
            'workflow.staffing_manage','workflow.admission_manage','letter.read','letter.create','letter.edit','letter.submit')
         """,
         role);
@@ -146,6 +146,27 @@ class WorkflowDefinitionIT {
                         Set.of(WorkflowGraph.Action.SUBMIT),
                         false,
                         query)));
+    var invalidStaffing =
+        tx.execute(status -> definitions.preview(actor, workflow, definition(role, restricted)));
+    assertFalse(invalidStaffing.valid());
+    var staffingProblem = invalidStaffing.diagnostics().getFirst();
+    assertEquals("INELIGIBLE_OCCUPANT", staffingProblem.code());
+    assertEquals("entry", staffingProblem.references().get("checkpoint"));
+    assertEquals(restricted.toString(), staffingProblem.references().get("occupantId"));
+    assertTrue(staffingProblem.explanation().contains("required role does not match"));
+    var validDefinition = definition(role, actor);
+    var noPrimary =
+        new WorkflowDefinitions.Definition(
+            validDefinition.nodes(),
+            validDefinition.edges(),
+            List.of(),
+            validDefinition.historyPolicy(),
+            validDefinition.resubmissionPolicy());
+    var invalidRoute = tx.execute(status -> definitions.preview(actor, workflow, noPrimary));
+    assertFalse(invalidRoute.valid());
+    assertEquals("MISSING_PRIMARY", invalidRoute.diagnostics().getFirst().code());
+    assertEquals("entry", invalidRoute.diagnostics().getFirst().references().get("checkpoint"));
+    assertEquals("SUBMITTED", invalidRoute.diagnostics().getFirst().references().get("signal"));
     tx.execute(
         status ->
             definitions.replaceDraft(actor, workflow, first, 0, definition(role, actor), null));

@@ -43,3 +43,7 @@
 
 .current-filter-fields > div {min-width:140px;max-width:min(100%,260px)}
 .current-filter-fields .ant-checkbox-wrapper {display:inline-flex;align-items:center;min-height:32px}
+
+/* Keep validation and the affected graph visible together on desktop. */
+.current-designer[data-problems-open=true] .current-graph-scroll{height:clamp(320px,calc(100dvh - 480px),calc(100dvh - 268px))}
+.current-designer[data-problems-open=true] .current-designer-controls{max-height:clamp(300px,calc(100dvh - 460px),calc(100dvh - 248px))}

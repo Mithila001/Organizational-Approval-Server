@@ -47,22 +47,22 @@ class WorkspaceVisibilityIT {
     var created = f.tx(() -> f.definitions.create(f.creator.id(), "Default workspace"));
     UUID workflow = created.workflowId();
     f.publish(workflow, created.versionId());
-    assertEquals(null, f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
+    assertNull(f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
     assertEquals(
         workflow,
         f.tx(() -> f.reader.setDefaultWorkflow(f.reviewer, workflow)).defaultWorkflowId());
     assertEquals(workflow, f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
-    assertEquals(null, f.tx(() -> f.reader.defaultWorkflow(f.creator)).defaultWorkflowId());
+    assertNull(f.tx(() -> f.reader.defaultWorkflow(f.creator)).defaultWorkflowId());
     assertThrows(
         com.oas.server.common.ContractProblem.class,
         () -> f.tx(() -> f.reader.setDefaultWorkflow(f.managerOnly, workflow)));
-    assertEquals(null, f.tx(() -> f.reader.setDefaultWorkflow(f.reviewer, null)).defaultWorkflowId());
+    assertNull(f.tx(() -> f.reader.setDefaultWorkflow(f.reviewer, null)).defaultWorkflowId());
     f.tx(() -> f.reader.setDefaultWorkflow(f.reviewer, workflow));
     f.jdbc.update("UPDATE workflows SET suspended_at=clock_timestamp() WHERE id=?", workflow);
     assertEquals(workflow, f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
     f.jdbc.update("DELETE FROM workflow_staffing WHERE user_id=?", f.reviewer.id());
-    assertEquals(null, f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
-    assertEquals(null, f.jdbc.queryForObject(
+    assertNull(f.tx(() -> f.reader.defaultWorkflow(f.reviewer)).defaultWorkflowId());
+    assertNull(f.jdbc.queryForObject(
         "SELECT default_workflow_id FROM users WHERE id=?", UUID.class, f.reviewer.id()));
   }
 

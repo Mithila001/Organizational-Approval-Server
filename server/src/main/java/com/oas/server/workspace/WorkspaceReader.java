@@ -261,20 +261,10 @@ public class WorkspaceReader {
       )
       """;
 
-  private final JdbcTemplate jdbc;
-  private final AuthorizationGuard guard;
-  private final LetterService letters;
-
-  public WorkspaceReader(JdbcTemplate jdbc, AuthorizationGuard guard, LetterService letters) {
-    this.jdbc = jdbc;
-    this.guard = guard;
-    this.letters = letters;
-  }
-
   private static final String WORKSPACE_CTES =
-        LetterAccessPolicy.visibleCtes()
-            + WORK_CTES
-            + """
+      LetterAccessPolicy.visibleCtes()
+          + WORK_CTES
+          + """
         , membership AS (
           SELECT DISTINCT v.workflow_id FROM eligible_staff s JOIN principal p ON p.id=s.user_id
             JOIN workflow_versions v ON v.id=s.version_id
@@ -309,6 +299,16 @@ public class WorkspaceReader {
           LEFT JOIN workflow_versions current_version ON current_version.id=w.current_version_id
         )
         """;
+
+  private final JdbcTemplate jdbc;
+  private final AuthorizationGuard guard;
+  private final LetterService letters;
+
+  public WorkspaceReader(JdbcTemplate jdbc, AuthorizationGuard guard, LetterService letters) {
+    this.jdbc = jdbc;
+    this.guard = guard;
+    this.letters = letters;
+  }
 
   public PageResult<Workspace> workspaces(Actor actor, ListQuery query, String sort) {
     authorize(actor);

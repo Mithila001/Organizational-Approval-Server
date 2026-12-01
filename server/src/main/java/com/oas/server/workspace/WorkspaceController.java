@@ -35,9 +35,7 @@ class WorkspaceController {
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
     return reader.workspaces(
-        new LetterService.Actor(
-            UUID.fromString(jwt.getSubject()),
-            ((Number) jwt.getClaims().get("credential_version")).intValue()),
+        actor(jwt),
         new ListQuery(page, size, search, direction),
         sort);
   }
@@ -63,5 +61,4 @@ class WorkspaceController {
         UUID.fromString(jwt.getSubject()),
         ((Number) jwt.getClaims().get("credential_version")).intValue());
   }
-
 }

@@ -122,7 +122,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const invalidatePreview=useCallback(()=>{
     validationEpoch.current+=1
     validationInFlight.current=false
-    setEvaluating(false);setPreview(null);setError(null);setResultsOpen(false)
+    setEvaluating(false);setPreview(null);setError(null)
   },[])
   const adoptServer=useCallback((next:VersionDefinition)=>{
     invalidatePreview()
@@ -200,9 +200,29 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
     finally{if(epoch===validationEpoch.current){validationInFlight.current=false;setEvaluating(false)}}
   }
   function connect(){if(!editable||editLocked||pendingStaffing||saveInFlight.current||!node||!newDestination||newSignal===' ')return;const message=connectionError(definition,node.checkpoint.key,newDestination);if(message){setLocalError(message);return}const e:Edge={key:newKey('edge'),source:node.checkpoint.key,destination:newDestination,signals:[newSignal]};modify({...definition,edges:[...definition.edges,e]});setSelected(e.key);setNewDestination('');setNewSignal(' ')}
-  return <div className="current-designer">
+  return <div className="current-designer" data-problems-open={resultsOpen}>
     <PageHeader title={server.workflowName||'Workflow designer'} actions={<><Badge value={server.lifecycle}/><span className="text-xs font-medium">{saving?'Saving...':recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':dirty||pendingStaffing?'Unsaved changes':'Saved'}</span><ButtonLink to="/workflows">Workflows</ButtonLink>{!system&&can('workflow.validate')&&<Button loading={evaluating} disabled={pendingStaffing||saving||!!command||remoteAdvanced||uncertain} onClick={()=>void evaluate()}>Validate</Button>}{editable&&<Button variant="primary" disabled={editLocked||uncertain||remoteAdvanced||pendingStaffing||!dirty} onClick={()=>{setSaveError(null);setLeaveAfterSave(false);setSaveOpen(true)}}>Save</Button>}{editable&&can('workflow.publish')&&<Button variant="success" disabled={dirty||pendingStaffing||!Number.isInteger(server.workflowVersion)||editLocked||uncertain||remoteAdvanced} onClick={()=>setCommand({title:'Publish version',operation:'workflow.publish',description:'The server revalidates the saved graph and staffing. Existing instances retain their pinned version.',perform:async reason=>{try{return await post(versionPath+'/publish',{expectedDraftVersion:baseline.version,expectedWorkflowVersion:server.workflowVersion,reason})}catch(e){const problem=getApiProblem(e);if(problem.status===400&&problem.code){const refs=Object.fromEntries(Object.entries(problem).filter(([key])=>['checkpoint','checkpoints','edge','occupantId','signal'].includes(key)));setPreview({valid:false,workload:null,diagnostics:[{code:problem.code,severity:'ERROR',explanation:problem.detail||'Publishing validation failed.',references:refs}]});setResultsOpen(true)}throw e}}})}>Publish</Button>}</>}/>
     <ErrorLine error={saveError}/>{uncertain&&<div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-warning p-2">The server version must be reviewed before another save. {conflict&&conflict.version===baseline.version&&definitionsEqual(conflict.definition,baseline.definition)&&<Button onClick={()=>{setUncertain(false);setConflict(null);setSaveError(null)}}>Keep edits and allow retry</Button>} {conflict&&<Button onClick={()=>{adoptServer(conflict);setConflict(null);setUncertain(false);setSaveError(null);setPendingStaffingData(null);clearRecovery()}}>{definitionsEqual(conflict.definition,definition)&&!pendingStaffing?'Confirm current server version':'Discard local changes and load server version'}</Button>}<Button onClick={async()=>{try{const latest=await get<VersionDefinition>(versionPath);if(latest.version>=baseline.version)setConflict(latest);else setSaveError(new Error('The refreshed version is older than the confirmed revision.'))}catch(e){setSaveError(e)}}}>Refresh server version</Button></div>}
+    {(resultsOpen||!!preview||!!error)&&<Panel className="mb-3">
+      <PanelHeader title="Problems" actions={<div className="flex items-center gap-2">{preview&&<><span className="text-xs text-danger">{preview.diagnostics.filter(d=>d.severity==='ERROR').length} errors</span><span className="text-xs text-warning">{preview.diagnostics.filter(d=>d.severity==='WARNING').length} warnings</span><Badge value={preview.valid?'VALID':'ERROR'}/></>}<Button variant="ghost" size="compact" onClick={()=>setResultsOpen(v=>!v)} aria-expanded={resultsOpen}>{resultsOpen?'Collapse':'Expand'}</Button></div>}/>
+      {resultsOpen&&<PanelBody className="grid max-h-52 gap-2 overflow-auto">
+        {evaluating&&<State title="Validating" loading/>}<ErrorLine error={error}/>{!evaluating&&!preview&&!error&&<p className="text-xs text-muted">The definition has changed. Validate again to refresh the problems.</p>}{!!error&&!evaluating&&<Button onClick={()=>void evaluate()}>Retry validation</Button>}
+        {preview?.valid&&<p className="text-success text-sm">Workflow is valid. {preview.workload&&<>Maximum {preview.workload.instances} Letter instances · {preview.workload.recipientRecords} recipient records.</>}</p>}
+        {preview?.diagnostics.map((d,i)=>{
+          const references=Object.values(d.references||{}).flatMap(v=>Array.isArray(v)?v:[v])
+          const keys=[...new Set(references.filter((v):v is string=>typeof v==='string'&&(definition.nodes.some(n=>n.checkpoint.key===v)||definition.edges.some(e=>e.key===v))))]
+          const occupantId=d.references?.occupantId
+          const occupant=typeof occupantId==='string'?knownNames[occupantId]||'Selected occupant':null
+          return <div key={i} className="current-diagnostic" data-severity={d.severity}>
+            <strong>{humanize(d.severity)} · {humanize(d.code)}</strong>
+            {occupant&&<span>Employee: {occupant}</span>}
+            {typeof d.references?.signal==='string'&&<span>Action signal: {humanize(d.references.signal)}</span>}
+            <span>{d.explanation}</span>
+            {!!keys.length&&<div className="flex flex-wrap gap-2">{keys.map(key=><Button key={key} size="compact" variant="ghost" disabled={editLocked||pendingStaffing} onClick={()=>{setSelected(key);setTab('configure');setCollapsed(false);setFocusTarget({key})}}>Locate {definition.nodes.find(n=>n.checkpoint.key===key)?.label||'connection'}</Button>)}</div>}
+          </div>
+        })}
+      </PanelBody>}
+    </Panel>}
     <div className="current-designer-body" data-panel-closed={collapsed}>
       <GraphCanvas definition={definition} positions={positions} onPosition={(key,p)=>setPositions(old=>({...old,[key]:p}))} onLayout={()=>setPositions(autoLayout(definition))} selected={selected} onSelect={key=>{if(pendingStaffing||editLocked)return;renaming.current=false;setSelected(key);setTab('configure');setCollapsed(false);setNewDestination('');setNewSignal(' ');setLocalError('')}} editable={editable&&!editLocked&&!pendingStaffing} movable={!editLocked&&!pendingStaffing} preview={preview} onAdd={add} focusTarget={focusTarget}/>
       <aside className="current-designer-panel"><header className="current-designer-panel-header"><div className="flex items-center gap-1"><IconButton label={collapsed?'Open control panel':'Collapse control panel'} disabled={pendingStaffing} onClick={()=>setCollapsed(c=>!c)}>{collapsed?<PanelRightOpen size={17}/>:<PanelRightClose size={17}/>}</IconButton>{!collapsed&&editable&&<><IconButton label="Undo" disabled={!past.length||editLocked||pendingStaffing} onClick={undo}><Undo2 size={16}/></IconButton><IconButton label="Redo" disabled={!future.length||editLocked||pendingStaffing} onClick={redo}><Redo2 size={16}/></IconButton></>}</div></header>
@@ -264,26 +284,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
       </aside>
     </div>
     {canRecover&&recoveryOpen&&recovery&&<Dialog open closable={false} title="Recover workflow changes" onClose={()=>{}} footer={<><Button onClick={()=>{setRecoveryOpen(false);setRecovery(null)}}>Discard recovery</Button><Button variant="primary" disabled={!recoveryAllowed} onClick={()=>{if(!recoveryAllowed)return;invalidatePreview();if(editable)setDefinition(recovery.definition);setPositions(recovery.positions);if(recovery.staffing){setSelected(recovery.staffing.key);setTab('configure');setPendingStaffingData(recovery.staffing)}setRecoveryOpen(false);setRecovery(null)}}>Recover changes</Button></>}><p>{recoveryAllowed?'Unsaved work from this session is available.':'This recovery cannot be applied to the current server revision or with the current permissions.'}</p></Dialog>}
-    {(resultsOpen||preview||error)&&<Panel className="mt-3">
-      <PanelHeader title="Problems" actions={<div className="flex items-center gap-2">{preview&&<><span className="text-xs text-danger">{preview.diagnostics.filter(d=>d.severity==='ERROR').length} errors</span><span className="text-xs text-warning">{preview.diagnostics.filter(d=>d.severity==='WARNING').length} warnings</span><Badge value={preview.valid?'VALID':'ERROR'}/></>}<Button variant="ghost" size="compact" onClick={()=>setResultsOpen(v=>!v)} aria-expanded={resultsOpen}>{resultsOpen?'Collapse':'Expand'}</Button></div>}/>
-      {resultsOpen&&<PanelBody className="grid max-h-72 gap-2 overflow-auto">
-        {evaluating&&<State title="Validating" loading/>}<ErrorLine error={error}/>{!!error&&!evaluating&&<Button onClick={()=>void evaluate()}>Retry validation</Button>}
-        {preview?.valid&&<p className="text-success text-sm">Workflow is valid. {preview.workload&&<>Maximum {preview.workload.instances} Letter instances · {preview.workload.recipientRecords} recipient records.</>}</p>}
-        {preview?.diagnostics.map((d,i)=>{
-          const references=Object.values(d.references||{}).flatMap(v=>Array.isArray(v)?v:[v])
-          const keys=references.filter((v):v is string=>typeof v==='string'&&(definition.nodes.some(n=>n.checkpoint.key===v)||definition.edges.some(e=>e.key===v)))
-          const occupantId=d.references?.occupantId
-          const occupant=typeof occupantId==='string'?knownNames[occupantId]||'Selected occupant':null
-          return <div key={i} className="current-diagnostic" data-severity={d.severity}>
-            <strong>{humanize(d.severity)} · {humanize(d.code)}</strong>
-            {occupant&&<span>Employee: {occupant}</span>}
-            {typeof d.references?.signal==='string'&&<span>Action signal: {humanize(d.references.signal)}</span>}
-            <span>{d.explanation}</span>
-            {!!keys.length&&<div className="flex flex-wrap gap-2">{keys.map(key=><Button key={key} size="compact" variant="ghost" disabled={editLocked||pendingStaffing} onClick={()=>{setSelected(key);setTab('configure');setCollapsed(false);setFocusTarget({key})}}>Locate {definition.nodes.find(n=>n.checkpoint.key===key)?.label||'connection'}</Button>)}</div>}
-          </div>
-        })}
-      </PanelBody>}
-    </Panel>}
+
     {blocker.state==='blocked'&&!saveOpen&&!saving&&!command&&!recoveryOpen&&protectLeave&&<Dialog open title="Unsaved workflow changes" onClose={()=>blocker.reset()} footer={<><Button onClick={()=>blocker.reset()}>Stay here</Button><Button variant="danger" onClick={()=>{clearRecovery();blocker.proceed()}}>Discard and leave</Button><Button variant="primary" disabled={!editable||!dirty||!!shapeError||uncertain||remoteAdvanced||editLocked||pendingStaffing} onClick={()=>{setLeaveAfterSave(true);setSaveOpen(true)}}>Save and leave</Button></>}><p>Your changes have not been saved.</p>{pendingStaffing&&<p>Apply or cancel staffing changes before saving.</p>}{shapeError&&<p role="alert" className="text-danger">{shapeError}</p>}</Dialog>}
     {saveOpen&&<Dialog open title="Save draft" closable={!saving} onClose={()=>{if(!saving){setSaveOpen(false);setLeaveAfterSave(false);setReason('');if(blocker.state==='blocked')blocker.reset()}}} footer={<><Button disabled={saving} onClick={()=>{setSaveOpen(false);setLeaveAfterSave(false);setReason('');if(blocker.state==='blocked')blocker.reset()}}>Cancel</Button><Button variant="primary" loading={saving} disabled={!editable||!dirty||!mode||!!shapeError||uncertain||remoteAdvanced||pendingStaffing||saving||mode==='REQUIRED'&&!reason.trim()} onClick={()=>void save()}>Save</Button></>}><div className="grid gap-3">{!mode&&<Loading error={policy.error} retry={()=>void policy.refetch()}/>} {mode&&mode!=='OFF'&&<Textarea label={mode==='REQUIRED'?'Reason (required)':'Reason (optional)'} value={reason} maxLength={1000} disabled={saving} onChange={e=>setReason(e.target.value)}/>} {shapeError&&<p role="alert" className="text-danger">{shapeError}</p>}<ErrorLine error={saveError}/></div></Dialog>}
     {command&&<CommandDialog title={command.title} operation={command.operation} danger={command.danger} valid={!uncertain&&!remoteAdvanced} blockAmbiguous onClose={()=>{setCommand(null);if(blocker.state==='blocked')blocker.reset()}} perform={command.perform}>{command.description&&<p>{command.description}</p>}</CommandDialog>}

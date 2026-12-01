@@ -51,3 +51,8 @@ These are management operations. Each ordinary manager needs the corresponding c
 Graphs contain typed Entry, Human, Passive Delivery, Workflow Notification and End checkpoints; permitted actions; signal-labelled edges; explicit continuing routes; and pinned history/resubmission policies. Publication validates graph limits and live role/capability coverage. Existing instances continue on their pinned versions after publication of a new current version. A shared task can have several eligible occupants; the first valid commit resolves it for all of them.
 
 For suspension, admission, retirement, termination, profiles and system operations, see [Administration](ADMINISTRATION.md). For exact task/revision/receipt navigation, see [Letters](LETTERS.md).
+
+### Personal default workflow
+
+- `GET /api/v1/me/workspaces/default` resolves the caller's saved preference using the authorized personal workspace catalogue. Returns `defaultWorkflowId` and `defaultWorkflowName` (both null when unset). An inaccessible or permanently terminated workflow is cleared; suspension does not clear it.
+- `PUT /api/v1/me/workspaces/default` accepts `{ "defaultWorkflowId": "<workflow UUID>" }` or `{ "defaultWorkflowId": null }` and returns the same preference shape. Invalid selections return `DEFAULT_WORKFLOW_UNAVAILABLE`. No preference grants workflow or Letter access.

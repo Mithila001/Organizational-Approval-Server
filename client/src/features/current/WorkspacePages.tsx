@@ -1,7 +1,7 @@
 import { useWorkspace } from './WorkspaceContext'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, ClipboardCheck, FileText, ListChecks, Workflow as WorkflowIcon } from 'lucide-react'
 import { ChoiceField, Button, ButtonLink, PageHeader, Panel, PanelHeader, PanelBody, State, StatusBadge } from '../../components/ui'
 import { Badge, CommandDialog, dateTime, ErrorLine, humanize, localLetterUrl, Loading, PagedTable, post, RecordLink, useData, useList, useRefresh } from './shared'
@@ -27,8 +27,9 @@ function NewLetter({workspace}: {workspace: Workspace}) {
   }}>New Letter</Button></div>
 }
 export function WorkspacePage({mode}: {mode:'dashboard'|'queue'|'letters'}) {
+  const location=useLocation()
   if(mode==='dashboard')return <DashboardHome/>
-  return <><PageHeader title={mode==='queue'?'Work Queue':'Letters'}/><WorkspaceChooser>{workspace=>mode==='letters'?<Letters workspace={workspace}/>:<Queue workspace={workspace}/>}</WorkspaceChooser></>
+  return <><PageHeader title={mode==='queue'?'Work Queue':'Letters'}/><WorkspaceChooser>{workspace=>mode==='letters'?<Letters workspace={workspace}/>:<Queue key={workspace.id+':'+location.search} workspace={workspace}/>}</WorkspaceChooser></>
 }
 function DashboardHome() {
   const {id,selected,preference}=useWorkspace()
@@ -56,7 +57,7 @@ function SelectedDashboard({workspace}:{workspace:Workspace}) {
   const letters=useData<Paged<LetterRow>>('/letters',{workflowId:workspace.id,page:0,size:5,sort:'updatedAt',direction:'DESC'},workspace.hasDocumentAccess)
   const navigate=useNavigate()
   const params='?workflowId='+encodeURIComponent(workspace.id)
-  const stats=[{label:'Pending reviews',kind:'HUMAN_TASK',value:counts.data?.humanTasks,icon:ClipboardCheck},{label:'Drafts',kind:'DRAFT',value:counts.data?.drafts,icon:FileText},{label:'Acknowledgements',kind:'ACKNOWLEDGEMENT',value:counts.data?.acknowledgements,icon:ListChecks}]
+  const stats=[{label:'Pending human tasks',kind:'HUMAN_TASK',value:counts.data?.humanTasks,icon:ClipboardCheck},{label:'Drafts',kind:'DRAFT',value:counts.data?.drafts,icon:FileText},{label:'Acknowledgements',kind:'ACKNOWLEDGEMENT',value:counts.data?.acknowledgements,icon:ListChecks}]
   return <><PageHeader title="Dashboard" actions={<NewLetter workspace={workspace}/>}/>
     <div className="mb-4 flex flex-wrap items-center gap-2"><h2 className="font-semibold text-base">{workspace.name}</h2><Badge value={workspace.availability}/>{workspace.historyOnly&&<span className="text-xs text-muted">History only</span>}</div>
     <div className="grid gap-3 md:grid-cols-3 mb-4">{stats.map(({label,kind,value,icon:Icon})=><button key={kind} type="button" className="ui-stat-card w-full text-left" onClick={()=>navigate('/work-queue'+params+'&kind='+kind)}><span className="ui-stat-icon"><Icon size={20}/></span><span className="min-w-0 flex-1"><span className="block text-sm text-muted">{label}</span><strong className="block text-2xl tabular-nums">{value??'—'}</strong></span><ArrowRight size={16} className="text-muted"/></button>)}</div>
