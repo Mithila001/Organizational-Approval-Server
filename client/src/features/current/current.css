@@ -37,3 +37,6 @@
 .current-graph-palette button:hover,.current-graph-palette button:focus-visible{max-width:220px}
 .current-graph-palette button svg{flex:none}
 @media(prefers-reduced-motion:reduce){.current-graph-palette button{transition:none}}
+
+.current-filter-fields > div {min-width:140px;max-width:min(100%,260px)}
+.current-filter-fields .ant-checkbox-wrapper {display:inline-flex;align-items:center;min-height:32px}

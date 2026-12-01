@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../api/client'
-import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, Select, Textarea } from '../../components/ui'
+import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
 import { Badge, downloadPrivate, ErrorLine, humanize, Loading, patch, useAuthority, useData, useRefresh } from './shared'
 import { toast } from '../../components/toastStore'
 
@@ -25,8 +25,8 @@ export function fieldValue(definition:FieldDefinition,value:string):Scalar {
 export function FieldInput({field,value,change,disabled=false}:{field:ProfileField;value:string;change:(v:string)=>void;disabled?:boolean}) {
   const d=field.definition
   const common={label:d.label,required:d.required,value,disabled,hint:d.helpText||undefined}
-  if(d.type==='BOOLEAN')return <Select {...common} onChange={e=>change(e.target.value)}><option value="">Not set</option><option value="true">Yes</option><option value="false">No</option></Select>
-  if(d.type==='SINGLE_SELECT')return <Select {...common} onChange={e=>change(e.target.value)}><option value="">Not set</option>{d.options.filter(o=>o.active||o.key===value).map(o=><option key={o.key} value={o.key} disabled={!o.active}>{o.label}{o.active?'':' (retired)'}</option>)}</Select>
+  if(d.type==='BOOLEAN')return <ChoiceField {...common} onChange={change} options={[{"value":"","label":"Not set"},{"value":"true","label":"Yes"},{"value":"false","label":"No"}]}/>
+  if(d.type==='SINGLE_SELECT')return <ChoiceField {...common} onChange={change} options={[{value:'',label:'Not set'},...d.options.filter(o=>o.active||o.key===value).map(o=>({value:o.key,label:o.label+(o.active?'':' (retired)'),disabled:!o.active}))]}/>
   if(d.type==='LONG_TEXT')return <Textarea {...common} rows={4} maxLength={4000} onChange={e=>change(e.target.value)}/>
   return <Input {...common} type={d.type==='DATE'?'date':d.type==='EMAIL'?'email':d.type==='PHONE'?'tel':'text'} inputMode={d.type==='NUMBER'?'decimal':undefined} maxLength={250} onChange={e=>change(e.target.value)}/>
 }

@@ -1,7 +1,7 @@
 import { Spin, Switch, Tag } from 'antd'
 import type { ReactNode } from 'react'
 export { Button, ButtonLink, IconButton } from './buttons'
-export { Input, Select, Textarea } from './fields'
+export { ChoiceField, Input, Select, Textarea } from './fields'
 
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
