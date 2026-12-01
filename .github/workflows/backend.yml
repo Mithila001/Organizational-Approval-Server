@@ -1,11 +1,8 @@
 name: Backend verification
 
 on:
-  workflow_dispatch:
-  push:
-    paths: ['server/**', '.env.example', 'compose*.yaml', 'scripts/*.ps1', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['server/**', '.env.example', 'compose*.yaml', 'scripts/*.ps1', '.github/workflows/backend.yml']
+    branches: [main]
 
 permissions:
   contents: read

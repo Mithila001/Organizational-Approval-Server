@@ -21,4 +21,6 @@ These describe approved intended behavior. If implementation differs, report the
 - [User guide](USER_GUIDE.md), [acceptance evidence](../server/docs/project/ACCEPTANCE.md), [known alpha limitations](../CHANGELOG.md#limitations).
 - [Planning and historical sources](../planning/README.md). Temporary proposals are not current specifications.
 
+GitHub Actions runs backend and frontend verification on pull requests targeting `main`, and documentation verification on every push to any branch. The workflow definitions in [.github/workflows](../.github/workflows) list the individual checks.
+
 Update the affected authoritative document with the corresponding implementation or approved requirement change. Keep references instead of copying facts between files.

@@ -1,11 +1,7 @@
 name: Documentation verification
 
 on:
-  workflow_dispatch:
   push:
-    paths: ['**/*.md', '.agents/**', 'scripts/check-docs.py', 'scripts/test_check_docs.py', '.github/workflows/docs.yml']
-  pull_request:
-    paths: ['**/*.md', '.agents/**', 'scripts/check-docs.py', 'scripts/test_check_docs.py', '.github/workflows/docs.yml']
 
 permissions:
   contents: read
