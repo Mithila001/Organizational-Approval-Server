@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Select as AntSelect } from 'antd'
+import { Alert, Select as AntSelect, Table } from 'antd'
 import { Link } from 'react-router-dom'
 import { api, errorMessage, getApiProblem } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
@@ -38,7 +38,7 @@ export function Badge({value}: {value: string | null | undefined}) {
   return <StatusBadge tone={tone}>{humanize(value)}</StatusBadge>
 }
 export function ErrorLine({error}: {error: unknown}) {
-  return error ? <div className="rounded border border-danger/30 bg-danger-soft p-3 text-danger" role="alert">{errorMessage(error)}</div> : null
+  return error ? <Alert type="error" showIcon title={errorMessage(error)}/> : null
 }
 export function Loading({error, retry}: {error?: unknown; retry?: () => void}) {
   return error ? <State title="Unable to load" description={errorMessage(error)} action={retry && <Button onClick={retry}>Retry</Button>}/> : <State title="Loading" loading/>
@@ -74,10 +74,16 @@ export function ListControls({list, children}: {list: ReturnType<typeof useList>
     {children && <div id={filterId} className="current-filter-fields" hidden={!expanded}>{children}</div>}
   </form>
 }
-export function PagedTable<T>({list, data, headings, render, rowKey, error, pending, retry, filters}: {list: ReturnType<typeof useList>; data?: Paged<T>; headings: string[]; render: (row: T) => ReactNode; rowKey: (row: T) => string; error?: unknown; pending: boolean; retry: () => void; filters?: ReactNode}) {
+export function PagedTable<T extends object>({list,data,columns,rowKey,error,pending,retry,filters}: {
+  list:ReturnType<typeof useList>;data?:Paged<T>;columns:{title:string;render:(row:T)=>ReactNode}[];
+  rowKey:(row:T)=>string;error?:unknown;pending:boolean;retry:()=>void;filters?:ReactNode
+}) {
   return <Panel><ListControls list={list}>{filters}</ListControls>
-    {error || pending ? <Loading error={error} retry={retry}/> : data?.items.length ? <div className="ui-table-wrap"><table className="ui-table"><thead><tr>{headings.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{data.items.map(row=><tr key={rowKey(row)}>{render(row)}</tr>)}</tbody></table></div> : <State title="No records found" action={list.page>0?<Button onClick={()=>list.setPage(0)}>First page</Button>:undefined}/>}
-    {data && <Pagination page={data.page} totalPages={data.totalPages} totalItems={data.totalItems} onChange={list.setPage}/>}
+    {error||pending?<Loading error={error} retry={retry}/>:data?.items.length?<Table<T>
+      rowKey={rowKey} dataSource={data.items} pagination={false} size="small" scroll={{x:'max-content'}}
+      columns={columns.map((column,index)=>({title:column.title,key:String(index),render:(_value:unknown,row:T)=>column.render(row)}))}
+    />:<State title="No records found" action={list.page>0?<Button onClick={()=>list.setPage(0)}>First page</Button>:undefined}/>}
+    {data&&<Pagination page={data.page} pageSize={list.size} totalPages={data.totalPages} totalItems={data.totalItems} onChange={list.setPage}/>}
   </Panel>
 }
 export function CommandDialog({title, operation, onClose, perform, children, danger = false, valid = true}: {title: string; operation?: string; onClose: () => void; perform: (reason?: string) => Promise<unknown>; children?: ReactNode; danger?: boolean; valid?: boolean}) {
