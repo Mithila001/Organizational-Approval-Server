@@ -158,7 +158,7 @@ class WorkflowDefinitionIT {
     var noPrimary =
         new WorkflowDefinitions.Definition(
             validDefinition.nodes(),
-            validDefinition.edges(),
+            List.of(),
             List.of(),
             validDefinition.historyPolicy(),
             validDefinition.resubmissionPolicy());

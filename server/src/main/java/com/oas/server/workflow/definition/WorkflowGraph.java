@@ -134,13 +134,18 @@ public final class WorkflowGraph {
           } else if (type == Type.HUMAN) {
             derivations.add(edge);
           } else {
-            require(delivery(type), "SECONDARY_END");
+            if (!delivery(type))
+              throw new GraphProblem(
+                  "SECONDARY_END",
+                  Map.of("checkpoint", node.key(), "edge", edge.key(), "signal", action.signal.name()));
             deliveries.add(edge);
           }
         }
         if (continuing == null)
           throw new GraphProblem("MISSING_PRIMARY", Map.of("checkpoint", node.key(), "signal", action.signal.name()));
-        require(derivations.size() < MAX_ACTIONABLE_DESTINATIONS, "FAN_OUT_LIMIT");
+        if (derivations.size() >= MAX_ACTIONABLE_DESTINATIONS)
+          throw new GraphProblem(
+              "FAN_OUT_LIMIT", Map.of("checkpoint", node.key(), "signal", action.signal.name()));
         planned.put(route, new Transition(continuing, derivations, deliveries));
       }
     }
