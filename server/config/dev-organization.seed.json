@@ -1,114 +1,1604 @@
 {
   "schemaVersion": 1,
   "expectedSetupVersion": 0,
-  "organization": { "name": "Harborview Municipal Services", "demoDesignation": true },
-  "reason": "Initialize the disposable development organization",
+  "organization": {
+    "name": "Ceylon Axis Engineering (Pvt) Ltd",
+    "demoDesignation": true
+  },
+  "reason": "Initialize the disposable Ceylon Axis development organization",
   "units": [
-    { "key": "office", "name": "Corporate Services" },
-    { "key": "records", "name": "Records and Registry" },
-    { "key": "hr", "name": "People Operations" }
+    {
+      "key": "corporate",
+      "name": "Corporate Services"
+    },
+    {
+      "key": "engineering",
+      "name": "Engineering & Projects"
+    },
+    {
+      "key": "construction",
+      "name": "Construction & Operations"
+    },
+    {
+      "key": "finance",
+      "name": "Finance & Procurement"
+    }
   ],
   "roles": [
     {
-      "key": "CREATOR", "name": "Correspondence Officer",
-      "capabilities": ["letter.read", "letter.create", "letter.edit", "letter.delete_draft", "letter.submit", "letter.resubmit"],
-      "targets": [], "delegableCapabilities": []
-    },
-    {
-      "key": "REVIEWER", "name": "Section Reviewer",
-      "capabilities": ["letter.read", "letter.edit", "letter.verify", "letter.reject"],
-      "targets": [], "delegableCapabilities": []
-    },
-    {
-      "key": "APPROVER", "name": "Department Approver",
-      "capabilities": ["letter.read", "letter.approve", "letter.reject"],
-      "targets": [], "delegableCapabilities": []
-    },
-    {
-      "key": "RECIPIENT", "name": "Records Officer",
-      "capabilities": ["letter.read", "letter.acknowledge"],
-      "targets": [], "delegableCapabilities": []
-    },
-    {
-      "key": "HR_ADMIN", "name": "HR Administrator",
-      "capabilities": ["unit.read", "user.read", "user.create", "user.profile_edit", "user.credentials_reset", "user.disable", "user.enable"],
+      "key": "MANAGER",
+      "name": "Manager",
+      "capabilities": [
+        "unit.read",
+        "user.read",
+        "user.create",
+        "user.profile_edit",
+        "user.credentials_reset",
+        "user.disable",
+        "user.enable",
+        "unit.manage",
+        "user.role_change",
+        "user.transfer",
+        "user.permission_override",
+        "user.emergency_suspend",
+        "workflow.create",
+        "workflow.read_config",
+        "workflow.validate",
+        "workflow.edit_draft",
+        "workflow.publish",
+        "workflow.staffing_manage",
+        "workflow.suspend_resume",
+        "workflow.admission_manage",
+        "workflow.execution_inspect",
+        "workflow.retire",
+        "audit.read"
+      ],
       "targets": [
-        { "operation": "READ", "role": "CREATOR" },
-        { "operation": "CREATE", "role": "CREATOR" },
-        { "operation": "PROFILE_EDIT", "role": "CREATOR" },
-        { "operation": "RESET", "role": "CREATOR" },
-        { "operation": "DISABLE", "role": "CREATOR" },
-        { "operation": "ENABLE", "role": "CREATOR" },
-        { "operation": "READ", "role": "REVIEWER" },
-        { "operation": "CREATE", "role": "REVIEWER" },
-        { "operation": "PROFILE_EDIT", "role": "REVIEWER" },
-        { "operation": "RESET", "role": "REVIEWER" },
-        { "operation": "DISABLE", "role": "REVIEWER" },
-        { "operation": "ENABLE", "role": "REVIEWER" },
-        { "operation": "READ", "role": "APPROVER" },
-        { "operation": "CREATE", "role": "APPROVER" },
-        { "operation": "PROFILE_EDIT", "role": "APPROVER" },
-        { "operation": "RESET", "role": "APPROVER" },
-        { "operation": "DISABLE", "role": "APPROVER" },
-        { "operation": "ENABLE", "role": "APPROVER" },
-        { "operation": "READ", "role": "RECIPIENT" },
-        { "operation": "CREATE", "role": "RECIPIENT" },
-        { "operation": "PROFILE_EDIT", "role": "RECIPIENT" },
-        { "operation": "RESET", "role": "RECIPIENT" },
-        { "operation": "DISABLE", "role": "RECIPIENT" },
-        { "operation": "ENABLE", "role": "RECIPIENT" }
-      ], "delegableCapabilities": []
+        {
+          "operation": "READ",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "READ",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "READ",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "READ",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "READ",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "CREATE",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "CREATE",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "CREATE",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "CREATE",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "CREATE",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "RESET",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "RESET",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "RESET",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "RESET",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "RESET",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "ROLE_TARGET",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "ROLE_TARGET",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "ROLE_TARGET",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "ROLE_TARGET",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "ROLE_TARGET",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "ROLE_DESTINATION",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "ROLE_DESTINATION",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "ROLE_DESTINATION",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "ROLE_DESTINATION",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "ROLE_DESTINATION",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "TRANSFER",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "TRANSFER",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "TRANSFER",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "TRANSFER",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "TRANSFER",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "OVERRIDE",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "OVERRIDE",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "OVERRIDE",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "OVERRIDE",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "OVERRIDE",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "SUSPEND",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "SUSPEND",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "SUSPEND",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "SUSPEND",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "SUSPEND",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "READ",
+          "role": "MANAGER"
+        },
+        {
+          "operation": "READ",
+          "role": "HR"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "MANAGER"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "HR"
+        }
+      ],
+      "delegableCapabilities": [
+        "letter.acknowledge",
+        "letter.delete_draft",
+        "letter.resubmit",
+        "letter.edit"
+      ]
     },
     {
-      "key": "MANAGER", "name": "Workflow Manager",
-      "capabilities": ["workflow.create", "workflow.read_config", "workflow.validate", "workflow.edit_draft", "workflow.publish", "workflow.staffing_manage", "workflow.suspend_resume", "workflow.admission_manage", "workflow.execution_inspect", "audit.read"],
-      "targets": [], "delegableCapabilities": []
+      "key": "HR",
+      "name": "HR Officer",
+      "capabilities": [
+        "unit.read",
+        "user.read",
+        "user.create",
+        "user.profile_edit",
+        "user.credentials_reset",
+        "user.disable",
+        "user.enable",
+        "workflow.read_config",
+        "workflow.staffing_manage"
+      ],
+      "targets": [
+        {
+          "operation": "READ",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "READ",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "READ",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "READ",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "READ",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "CREATE",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "CREATE",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "CREATE",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "CREATE",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "CREATE",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "RESET",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "RESET",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "RESET",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "RESET",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "RESET",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "DISABLE",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "RECIPIENT"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "COORDINATOR"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "OFFICER"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "REVIEWER"
+        },
+        {
+          "operation": "ENABLE",
+          "role": "APPROVER"
+        },
+        {
+          "operation": "READ",
+          "role": "MANAGER"
+        },
+        {
+          "operation": "READ",
+          "role": "HR"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "MANAGER"
+        },
+        {
+          "operation": "PROFILE_EDIT",
+          "role": "HR"
+        }
+      ],
+      "delegableCapabilities": []
+    },
+    {
+      "key": "RECIPIENT",
+      "name": "Recipient",
+      "capabilities": [
+        "letter.read",
+        "letter.acknowledge"
+      ],
+      "targets": [],
+      "delegableCapabilities": []
+    },
+    {
+      "key": "COORDINATOR",
+      "name": "Project Coordinator",
+      "capabilities": [
+        "letter.read",
+        "letter.create",
+        "letter.edit",
+        "letter.delete_draft",
+        "letter.submit",
+        "letter.resubmit",
+        "letter.acknowledge"
+      ],
+      "targets": [],
+      "delegableCapabilities": []
+    },
+    {
+      "key": "OFFICER",
+      "name": "Project Officer",
+      "capabilities": [
+        "letter.read",
+        "letter.create",
+        "letter.edit",
+        "letter.delete_draft",
+        "letter.submit",
+        "letter.resubmit"
+      ],
+      "targets": [],
+      "delegableCapabilities": []
+    },
+    {
+      "key": "REVIEWER",
+      "name": "Reviewer",
+      "capabilities": [
+        "letter.read",
+        "letter.edit",
+        "letter.verify",
+        "letter.reject"
+      ],
+      "targets": [],
+      "delegableCapabilities": []
+    },
+    {
+      "key": "APPROVER",
+      "name": "Approver",
+      "capabilities": [
+        "letter.read",
+        "letter.approve",
+        "letter.reject"
+      ],
+      "targets": [],
+      "delegableCapabilities": []
     }
   ],
   "profileFields": [
     {
-      "key": "office_extension", "label": "Office extension", "helpText": "Internal telephone extension",
-      "type": "SHORT_TEXT", "required": false, "allRoles": true, "roles": [],
-      "employeeVisible": true, "employeeEditable": true, "displayOrder": 10,
-      "minimum": null, "maximum": null, "options": []
+      "key": "employee_number",
+      "label": "Employee number",
+      "helpText": "",
+      "type": "SHORT_TEXT",
+      "required": true,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 10,
+      "minimum": null,
+      "maximum": null,
+      "options": []
+    },
+    {
+      "key": "designation",
+      "label": "Designation",
+      "helpText": "",
+      "type": "SHORT_TEXT",
+      "required": true,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 20,
+      "minimum": null,
+      "maximum": null,
+      "options": []
+    },
+    {
+      "key": "work_email",
+      "label": "Work email",
+      "helpText": "",
+      "type": "EMAIL",
+      "required": true,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 30,
+      "minimum": null,
+      "maximum": null,
+      "options": []
+    },
+    {
+      "key": "office_extension",
+      "label": "Office extension",
+      "helpText": "",
+      "type": "SHORT_TEXT",
+      "required": false,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": true,
+      "displayOrder": 40,
+      "minimum": null,
+      "maximum": null,
+      "options": []
+    },
+    {
+      "key": "contact_number",
+      "label": "Contact number",
+      "helpText": "",
+      "type": "PHONE",
+      "required": false,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": true,
+      "displayOrder": 50,
+      "minimum": null,
+      "maximum": null,
+      "options": []
+    },
+    {
+      "key": "joined_date",
+      "label": "Joined date",
+      "helpText": "",
+      "type": "DATE",
+      "required": true,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 60,
+      "minimum": null,
+      "maximum": null,
+      "options": []
+    },
+    {
+      "key": "employment_type",
+      "label": "Employment type",
+      "helpText": "",
+      "type": "SINGLE_SELECT",
+      "required": true,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 70,
+      "minimum": null,
+      "maximum": null,
+      "options": [
+        {
+          "key": "permanent",
+          "label": "Permanent",
+          "active": true
+        },
+        {
+          "key": "contract",
+          "label": "Fixed-term contract",
+          "active": true
+        },
+        {
+          "key": "probation",
+          "label": "Probation",
+          "active": true
+        }
+      ]
+    },
+    {
+      "key": "work_location",
+      "label": "Work location",
+      "helpText": "",
+      "type": "SINGLE_SELECT",
+      "required": true,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 80,
+      "minimum": null,
+      "maximum": null,
+      "options": [
+        {
+          "key": "colombo",
+          "label": "Colombo Head Office",
+          "active": true
+        },
+        {
+          "key": "gampaha",
+          "label": "Gampaha Project Site",
+          "active": true
+        },
+        {
+          "key": "trincomalee",
+          "label": "Trincomalee Project Site",
+          "active": true
+        },
+        {
+          "key": "kandy",
+          "label": "Kandy Project Site",
+          "active": true
+        }
+      ]
+    },
+    {
+      "key": "qualification",
+      "label": "Professional qualification",
+      "helpText": "",
+      "type": "SHORT_TEXT",
+      "required": true,
+      "allRoles": false,
+      "roles": [
+        "REVIEWER",
+        "APPROVER"
+      ],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 90,
+      "minimum": null,
+      "maximum": null,
+      "options": []
+    },
+    {
+      "key": "experience_years",
+      "label": "Years of experience",
+      "helpText": "",
+      "type": "NUMBER",
+      "required": false,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 100,
+      "minimum": 0,
+      "maximum": 50,
+      "options": []
+    },
+    {
+      "key": "safety_training",
+      "label": "Safety training completed",
+      "helpText": "",
+      "type": "BOOLEAN",
+      "required": false,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 110,
+      "minimum": null,
+      "maximum": null,
+      "options": []
+    },
+    {
+      "key": "project_notes",
+      "label": "Assigned project notes",
+      "helpText": "",
+      "type": "LONG_TEXT",
+      "required": false,
+      "allRoles": true,
+      "roles": [],
+      "employeeVisible": true,
+      "employeeEditable": false,
+      "displayOrder": 120,
+      "minimum": null,
+      "maximum": null,
+      "options": []
     }
   ],
-  "reasonPolicies": {},
+  "reasonPolicies": {
+    "user.emergency_suspend": "REQUIRED"
+  },
   "employees": [
     {
-      "username": "creator", "displayName": "Nimali Fernando", "role": "CREATOR", "unit": "office",
-      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "214" },
-      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+      "username": "dilshan.perera",
+      "displayName": "Dilshan Perera",
+      "role": "MANAGER",
+      "unit": "corporate",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-001",
+        "designation": "General Manager",
+        "work_email": "dilshan.perera@ceylonaxis.example",
+        "joined_date": "2017-01-01",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 8,
+        "safety_training": false,
+        "project_notes": "Head office operations and correspondence."
+      },
+      "unitScope": "ALL_UNITS",
+      "selectedUnits": [],
+      "workflowScope": "ALL_WORKFLOWS"
     },
     {
-      "username": "reviewer1", "displayName": "Kasun Jayasinghe", "role": "REVIEWER", "unit": "office",
-      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "231" },
-      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+      "username": "chamari.senanayake",
+      "displayName": "Chamari Senanayake",
+      "role": "MANAGER",
+      "unit": "corporate",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-002",
+        "designation": "Operations Manager",
+        "work_email": "chamari.senanayake@ceylonaxis.example",
+        "joined_date": "2018-02-02",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 9,
+        "safety_training": false,
+        "office_extension": "202"
+      },
+      "unitScope": "ALL_UNITS",
+      "selectedUnits": [],
+      "workflowScope": "ALL_WORKFLOWS"
     },
     {
-      "username": "reviewer2", "displayName": "Shalini Wijesinghe", "role": "REVIEWER", "unit": "office",
-      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "232" },
-      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+      "username": "nirmala.fernando",
+      "displayName": "Nirmala Fernando",
+      "role": "HR",
+      "unit": "corporate",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-003",
+        "designation": "HR Manager",
+        "work_email": "nirmala.fernando@ceylonaxis.example",
+        "joined_date": "2023-03-03",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 4,
+        "safety_training": false,
+        "office_extension": "203"
+      },
+      "unitScope": "ALL_UNITS",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "approver", "displayName": "Ruwan de Silva", "role": "APPROVER", "unit": "office",
-      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "205" },
-      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+      "username": "fathima.shazna",
+      "displayName": "Fathima Shazna",
+      "role": "HR",
+      "unit": "corporate",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-004",
+        "designation": "HR Executive",
+        "work_email": "fathima.shazna@ceylonaxis.example",
+        "joined_date": "2024-04-04",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 5,
+        "safety_training": false,
+        "office_extension": "204"
+      },
+      "unitScope": "OWN_AND_SELECTED",
+      "selectedUnits": [
+        "engineering"
+      ],
+      "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "recipient", "displayName": "Tharushi Bandara", "role": "RECIPIENT", "unit": "records",
-      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "310" },
-      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+      "username": "yalini.rajendran",
+      "displayName": "Yalini Rajendran",
+      "role": "HR",
+      "unit": "corporate",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-005",
+        "designation": "HR Assistant",
+        "work_email": "yalini.rajendran@ceylonaxis.example",
+        "joined_date": "2025-05-05",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 6,
+        "safety_training": false,
+        "office_extension": "205",
+        "project_notes": "Head office operations and correspondence."
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "hr.admin", "displayName": "Ishara Ramanayake", "role": "HR_ADMIN", "unit": "hr",
-      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "412" },
-      "unitScope": "ALL_UNITS", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+      "username": "tharushi.bandara",
+      "displayName": "Tharushi Bandara",
+      "role": "RECIPIENT",
+      "unit": "corporate",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-006",
+        "designation": "Records Officer",
+        "work_email": "tharushi.bandara@ceylonaxis.example",
+        "joined_date": "2021-06-06",
+        "employment_type": "probation",
+        "work_location": "colombo",
+        "experience_years": 7,
+        "safety_training": false,
+        "office_extension": "206"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "manager", "displayName": "Dilan Rajapaksa", "role": "MANAGER", "unit": "office",
-      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": { "office_extension": "208" },
-      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "ALL_WORKFLOWS"
+      "username": "mohamed.azeem",
+      "displayName": "Mohamed Azeem",
+      "role": "RECIPIENT",
+      "unit": "corporate",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-007",
+        "designation": "Document Controller",
+        "work_email": "mohamed.azeem@ceylonaxis.example",
+        "joined_date": "2022-07-07",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 8,
+        "safety_training": false
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "nimali.jayasinghe",
+      "displayName": "Nimali Jayasinghe",
+      "role": "COORDINATOR",
+      "unit": "corporate",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-008",
+        "designation": "Administration Executive",
+        "work_email": "nimali.jayasinghe@ceylonaxis.example",
+        "joined_date": "2023-08-08",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 2,
+        "safety_training": false,
+        "office_extension": "208"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "ruwan.de.silva",
+      "displayName": "Ruwan de Silva",
+      "role": "APPROVER",
+      "unit": "corporate",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-009",
+        "designation": "Director of Corporate Services",
+        "work_email": "ruwan.de.silva@ceylonaxis.example",
+        "joined_date": "2019-09-09",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 16,
+        "safety_training": false,
+        "office_extension": "209",
+        "qualification": "Business administration qualification",
+        "project_notes": "Head office operations and correspondence."
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "kasun.wijeratne",
+      "displayName": "Kasun Wijeratne",
+      "role": "COORDINATOR",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-010",
+        "designation": "Project Coordinator",
+        "work_email": "kasun.wijeratne@ceylonaxis.example",
+        "joined_date": "2025-10-10",
+        "employment_type": "permanent",
+        "work_location": "gampaha",
+        "experience_years": 4,
+        "safety_training": true,
+        "office_extension": "210"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "anjali.sivakumar",
+      "displayName": "Anjali Sivakumar",
+      "role": "COORDINATOR",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-011",
+        "designation": "Design Coordinator",
+        "work_email": "anjali.sivakumar@ceylonaxis.example",
+        "joined_date": "2021-11-11",
+        "employment_type": "contract",
+        "work_location": "colombo",
+        "experience_years": 5,
+        "safety_training": true,
+        "office_extension": "211"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "isuru.rathnayake",
+      "displayName": "Isuru Rathnayake",
+      "role": "OFFICER",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-012",
+        "designation": "Civil Engineer",
+        "work_email": "isuru.rathnayake@ceylonaxis.example",
+        "joined_date": "2022-12-12",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 6,
+        "safety_training": true,
+        "office_extension": "212"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "ahamed.irfan",
+      "displayName": "Ahamed Irfan",
+      "role": "OFFICER",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-013",
+        "designation": "Planning Engineer",
+        "work_email": "ahamed.irfan@ceylonaxis.example",
+        "joined_date": "2023-01-13",
+        "employment_type": "permanent",
+        "work_location": "gampaha",
+        "experience_years": 7,
+        "safety_training": true,
+        "project_notes": "Design review and coordination for current infrastructure projects."
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "suresh.tharmalingam",
+      "displayName": "Suresh Tharmalingam",
+      "role": "REVIEWER",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-014",
+        "designation": "Senior Civil Engineer",
+        "work_email": "suresh.tharmalingam@ceylonaxis.example",
+        "joined_date": "2018-02-14",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 9,
+        "safety_training": true,
+        "office_extension": "214",
+        "qualification": "Civil engineering qualification"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "shalini.wijesinghe",
+      "displayName": "Shalini Wijesinghe",
+      "role": "REVIEWER",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-015",
+        "designation": "Senior Design Engineer",
+        "work_email": "shalini.wijesinghe@ceylonaxis.example",
+        "joined_date": "2019-03-15",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 10,
+        "safety_training": true,
+        "office_extension": "215",
+        "qualification": "Civil engineering qualification"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "pradeep.dissanayake",
+      "displayName": "Pradeep Dissanayake",
+      "role": "REVIEWER",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-016",
+        "designation": "Structural Engineer",
+        "work_email": "pradeep.dissanayake@ceylonaxis.example",
+        "joined_date": "2020-04-16",
+        "employment_type": "permanent",
+        "work_location": "gampaha",
+        "experience_years": 11,
+        "safety_training": true,
+        "office_extension": "216",
+        "qualification": "Civil engineering qualification"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "kavitha.nadarajah",
+      "displayName": "Kavitha Nadarajah",
+      "role": "REVIEWER",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-017",
+        "designation": "Quality Assurance Engineer",
+        "work_email": "kavitha.nadarajah@ceylonaxis.example",
+        "joined_date": "2021-05-17",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 12,
+        "safety_training": true,
+        "office_extension": "217",
+        "qualification": "Civil engineering qualification",
+        "project_notes": "Design review and coordination for current infrastructure projects."
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "malith.karunaratne",
+      "displayName": "Malith Karunaratne",
+      "role": "OFFICER",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-018",
+        "designation": "Assistant Engineer",
+        "work_email": "malith.karunaratne@ceylonaxis.example",
+        "joined_date": "2023-06-18",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 5,
+        "safety_training": true,
+        "office_extension": "218"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "chandana.abeysekara",
+      "displayName": "Chandana Abeysekara",
+      "role": "APPROVER",
+      "unit": "engineering",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-019",
+        "designation": "Chief Engineer",
+        "work_email": "chandana.abeysekara@ceylonaxis.example",
+        "joined_date": "2017-07-19",
+        "employment_type": "permanent",
+        "work_location": "gampaha",
+        "experience_years": 14,
+        "safety_training": true,
+        "qualification": "Civil engineering qualification"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "aruna.gunawardena",
+      "displayName": "Aruna Gunawardena",
+      "role": "MANAGER",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-020",
+        "designation": "Construction Manager",
+        "work_email": "aruna.gunawardena@ceylonaxis.example",
+        "joined_date": "2018-08-20",
+        "employment_type": "permanent",
+        "work_location": "trincomalee",
+        "experience_years": 15,
+        "safety_training": true,
+        "office_extension": "220"
+      },
+      "unitScope": "OWN_AND_SELECTED",
+      "selectedUnits": [
+        "engineering"
+      ],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "rifka.nazeer",
+      "displayName": "Rifka Nazeer",
+      "role": "RECIPIENT",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-021",
+        "designation": "Site Administrator",
+        "work_email": "rifka.nazeer@ceylonaxis.example",
+        "joined_date": "2021-09-21",
+        "employment_type": "contract",
+        "work_location": "kandy",
+        "experience_years": 8,
+        "safety_training": true,
+        "office_extension": "221",
+        "project_notes": "Site coordination and progress reporting for active building works."
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "dinesh.herath",
+      "displayName": "Dinesh Herath",
+      "role": "COORDINATOR",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-022",
+        "designation": "Site Coordinator",
+        "work_email": "dinesh.herath@ceylonaxis.example",
+        "joined_date": "2022-10-22",
+        "employment_type": "permanent",
+        "work_location": "gampaha",
+        "experience_years": 2,
+        "safety_training": true,
+        "office_extension": "222"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "kajan.sivarajah",
+      "displayName": "Kajan Sivarajah",
+      "role": "COORDINATOR",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-023",
+        "designation": "Project Coordinator",
+        "work_email": "kajan.sivarajah@ceylonaxis.example",
+        "joined_date": "2023-11-23",
+        "employment_type": "permanent",
+        "work_location": "trincomalee",
+        "experience_years": 3,
+        "safety_training": true,
+        "office_extension": "223"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "lahiru.madushanka",
+      "displayName": "Lahiru Madushanka",
+      "role": "OFFICER",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-024",
+        "designation": "Site Engineer",
+        "work_email": "lahiru.madushanka@ceylonaxis.example",
+        "joined_date": "2024-12-24",
+        "employment_type": "permanent",
+        "work_location": "kandy",
+        "experience_years": 4,
+        "safety_training": true,
+        "office_extension": "224"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "nuwan.ekanayake",
+      "displayName": "Nuwan Ekanayake",
+      "role": "OFFICER",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-025",
+        "designation": "Site Supervisor",
+        "work_email": "nuwan.ekanayake@ceylonaxis.example",
+        "joined_date": "2025-01-25",
+        "employment_type": "permanent",
+        "work_location": "gampaha",
+        "experience_years": 5,
+        "safety_training": true,
+        "project_notes": "Site coordination and progress reporting for active building works."
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "fathima.rizna",
+      "displayName": "Fathima Rizna",
+      "role": "COORDINATOR",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-026",
+        "designation": "Project Coordinator",
+        "work_email": "fathima.rizna@ceylonaxis.example",
+        "joined_date": "2021-02-01",
+        "employment_type": "probation",
+        "work_location": "trincomalee",
+        "experience_years": 6,
+        "safety_training": true,
+        "office_extension": "226"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "vithushan.kanagaratnam",
+      "displayName": "Vithushan Kanagaratnam",
+      "role": "OFFICER",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-027",
+        "designation": "Quantity Surveyor",
+        "work_email": "vithushan.kanagaratnam@ceylonaxis.example",
+        "joined_date": "2022-03-02",
+        "employment_type": "permanent",
+        "work_location": "kandy",
+        "experience_years": 7,
+        "safety_training": true,
+        "office_extension": "227"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "sanduni.pathirana",
+      "displayName": "Sanduni Pathirana",
+      "role": "OFFICER",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-028",
+        "designation": "Assistant Site Engineer",
+        "work_email": "sanduni.pathirana@ceylonaxis.example",
+        "joined_date": "2023-04-03",
+        "employment_type": "permanent",
+        "work_location": "gampaha",
+        "experience_years": 8,
+        "safety_training": true,
+        "office_extension": "228"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "mohamed.fawzan",
+      "displayName": "Mohamed Fawzan",
+      "role": "OFFICER",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-029",
+        "designation": "Site Supervisor",
+        "work_email": "mohamed.fawzan@ceylonaxis.example",
+        "joined_date": "2024-05-04",
+        "employment_type": "permanent",
+        "work_location": "trincomalee",
+        "experience_years": 2,
+        "safety_training": true,
+        "office_extension": "229",
+        "project_notes": "Site coordination and progress reporting for active building works."
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "ramesh.balasubramaniam",
+      "displayName": "Ramesh Balasubramaniam",
+      "role": "REVIEWER",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-030",
+        "designation": "Senior Site Engineer",
+        "work_email": "ramesh.balasubramaniam@ceylonaxis.example",
+        "joined_date": "2022-06-05",
+        "employment_type": "permanent",
+        "work_location": "kandy",
+        "experience_years": 13,
+        "safety_training": true,
+        "office_extension": "230",
+        "qualification": "Civil engineering qualification"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "amila.weerasinghe",
+      "displayName": "Amila Weerasinghe",
+      "role": "REVIEWER",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-031",
+        "designation": "Safety Officer",
+        "work_email": "amila.weerasinghe@ceylonaxis.example",
+        "joined_date": "2017-07-06",
+        "employment_type": "permanent",
+        "work_location": "gampaha",
+        "experience_years": 14,
+        "safety_training": true,
+        "qualification": "Occupational safety qualification"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "saman.wickramasinghe",
+      "displayName": "Saman Wickramasinghe",
+      "role": "APPROVER",
+      "unit": "construction",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-032",
+        "designation": "Head of Construction",
+        "work_email": "saman.wickramasinghe@ceylonaxis.example",
+        "joined_date": "2018-08-07",
+        "employment_type": "permanent",
+        "work_location": "trincomalee",
+        "experience_years": 15,
+        "safety_training": true,
+        "office_extension": "232",
+        "qualification": "Civil engineering qualification"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "hiruni.samarasinghe",
+      "displayName": "Hiruni Samarasinghe",
+      "role": "RECIPIENT",
+      "unit": "finance",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-033",
+        "designation": "Procurement Assistant",
+        "work_email": "hiruni.samarasinghe@ceylonaxis.example",
+        "joined_date": "2023-09-08",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 6,
+        "safety_training": false,
+        "office_extension": "233",
+        "project_notes": "Procurement and expenditure documentation."
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "abdul.rahman",
+      "displayName": "Abdul Rahman",
+      "role": "COORDINATOR",
+      "unit": "finance",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-034",
+        "designation": "Procurement Coordinator",
+        "work_email": "abdul.rahman@ceylonaxis.example",
+        "joined_date": "2024-10-09",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 7,
+        "safety_training": false,
+        "office_extension": "234"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "janani.mahendran",
+      "displayName": "Janani Mahendran",
+      "role": "COORDINATOR",
+      "unit": "finance",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-035",
+        "designation": "Finance Coordinator",
+        "work_email": "janani.mahendran@ceylonaxis.example",
+        "joined_date": "2025-11-10",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 8,
+        "safety_training": false,
+        "office_extension": "235"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "kavindu.silva",
+      "displayName": "Kavindu Silva",
+      "role": "OFFICER",
+      "unit": "finance",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-036",
+        "designation": "Purchasing Officer",
+        "work_email": "kavindu.silva@ceylonaxis.example",
+        "joined_date": "2021-12-11",
+        "employment_type": "probation",
+        "work_location": "colombo",
+        "experience_years": 2,
+        "safety_training": false,
+        "office_extension": "236"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "nadeesha.wijesinghe",
+      "displayName": "Nadeesha Wijesinghe",
+      "role": "APPROVER",
+      "unit": "finance",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-037",
+        "designation": "Finance Executive",
+        "work_email": "nadeesha.wijesinghe@ceylonaxis.example",
+        "joined_date": "2017-01-12",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 8,
+        "safety_training": false,
+        "qualification": "Professional accounting / finance qualification",
+        "project_notes": "Procurement and expenditure documentation."
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "imran.niyas",
+      "displayName": "Imran Niyas",
+      "role": "OFFICER",
+      "unit": "finance",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-038",
+        "designation": "Accounts Officer",
+        "work_email": "imran.niyas@ceylonaxis.example",
+        "joined_date": "2023-02-13",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 4,
+        "safety_training": false,
+        "office_extension": "238"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "deepika.ranasinghe",
+      "displayName": "Deepika Ranasinghe",
+      "role": "REVIEWER",
+      "unit": "finance",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-039",
+        "designation": "Senior Accountant",
+        "work_email": "deepika.ranasinghe@ceylonaxis.example",
+        "joined_date": "2019-03-14",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 10,
+        "safety_training": false,
+        "office_extension": "239",
+        "qualification": "Professional accounting / finance qualification"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "roshan.jayawardena",
+      "displayName": "Roshan Jayawardena",
+      "role": "APPROVER",
+      "unit": "finance",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
+      "profileValues": {
+        "employee_number": "CAE-040",
+        "designation": "Head of Finance",
+        "work_email": "roshan.jayawardena@ceylonaxis.example",
+        "joined_date": "2020-04-15",
+        "employment_type": "permanent",
+        "work_location": "colombo",
+        "experience_years": 11,
+        "safety_training": false,
+        "office_extension": "240",
+        "qualification": "Professional accounting / finance qualification"
+      },
+      "unitScope": "OWN_UNIT",
+      "selectedUnits": [],
+      "workflowScope": "SELECTED_WORKFLOWS"
     }
   ]
 }

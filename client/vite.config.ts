@@ -21,10 +21,39 @@ export default defineConfig(({ mode, command }) => {
   if (exists && env.OAS_PROFILE !== profile) {
     throw new Error('OAS_PROFILE must match .env.' + profile)
   }
+  // The account picker is compiled only into the loopback development server.
+  // Never expose a runtime account list or embed shared credentials in a deployment build.
+  const proxyTarget = env.OAS_API_PROXY_TARGET || ('http://127.0.0.1:' + (env.OAS_API_PORT || '8080'))
+  const localApi = (env.VITE_API_BASE_URL || '/api/v1') === '/api/v1'
+    && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(proxyTarget).hostname)
+  let quickLogin: { organization: string; password: string; groups: { role: string; accounts: { username: string; displayName: string; unit: string }[] }[] } | null = null
+  if (command === 'serve' && profile === 'dev' && localApi && env.OAS_DEV_SEED_PASSWORD) {
+    const fixture = JSON.parse(readFileSync(new URL('../server/config/dev-organization.seed.json', import.meta.url), 'utf8')) as {
+      organization: { name: string }
+      roles: { key: string; name: string }[]
+      units: { key: string; name: string }[]
+      employees: { username: string; displayName: string; role: string; unit: string }[]
+    }
+    quickLogin = {
+      organization: fixture.organization.name,
+      password: env.OAS_DEV_SEED_PASSWORD,
+      groups: [
+        { role: 'Super User', accounts: [{ username: env.OAS_BOOTSTRAP_USERNAME || 'system', displayName: env.OAS_BOOTSTRAP_DISPLAY_NAME || 'Administrator', unit: 'Protected account' }] },
+        ...fixture.roles.map(role => ({
+          role: role.name,
+          accounts: fixture.employees.filter(employee => employee.role === role.key).map(employee => ({
+            username: employee.username, displayName: employee.displayName,
+            unit: fixture.units.find(unit => unit.key === employee.unit)?.name || employee.unit,
+          })),
+        })),
+      ],
+    }
+  }
   return {
     envDir: false,
     define: {
       'import.meta.env.VITE_API_BASE_URL': JSON.stringify(env.VITE_API_BASE_URL || '/api/v1'),
+      'import.meta.env.VITE_DEV_LOGIN': JSON.stringify(quickLogin),
     },
     plugins: [react(), tailwindcss()],
     server: {
@@ -33,7 +62,7 @@ export default defineConfig(({ mode, command }) => {
       strictPort: true,
       proxy: {
         '/api/v1': {
-          target: env.OAS_API_PROXY_TARGET || ('http://127.0.0.1:' + (env.OAS_API_PORT || '8080')),
+          target: proxyTarget,
           changeOrigin: true,
         },
       },

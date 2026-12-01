@@ -126,7 +126,7 @@ public class DevelopmentInitialization {
     this.policies = policies;
     this.accounts = accounts;
     this.tx = new TransactionTemplate(manager);
-    this.tx.setTimeout(60);
+    this.tx.setTimeout(180);
   }
 
   public void initialize(

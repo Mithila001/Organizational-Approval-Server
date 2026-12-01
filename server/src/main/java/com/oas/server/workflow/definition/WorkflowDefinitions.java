@@ -433,6 +433,8 @@ public class WorkflowDefinitions {
       if (version.version() != target.expectedVersion()) throw conflict("STALE_VERSION");
       if (!Set.of("DRAFT", "PUBLISHED").contains(version.lifecycle()))
         throw conflict("VERSION_IMMUTABLE");
+      if ("DRAFT".equals(version.lifecycle()))
+        authorize(actorId, target.workflowId(), "workflow.edit_draft");
     }
 
     String snapshot = audit.actorSnapshot(actorId);

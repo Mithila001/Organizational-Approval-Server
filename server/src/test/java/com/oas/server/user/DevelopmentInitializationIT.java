@@ -140,18 +140,15 @@ class DevelopmentInitializationIT {
     initialization.initialize(config, "system", BOOTSTRAP, CURRENT);
     initialization.initialize(config, "system", BOOTSTRAP, CURRENT);
     assertEquals(
-        java.util.List.of(
-            "approver",
-            "creator",
-            "hr.admin",
-            "manager",
-            "recipient",
-            "reviewer1",
-            "reviewer2",
-            "system"),
-        jdbc.queryForList(
-            "SELECT username FROM users JOIN live_accounts USING (id) ORDER BY username",
-            String.class));
+        41,
+        jdbc.queryForObject("SELECT count(*) FROM users JOIN live_accounts USING (id)", Integer.class));
+    assertEquals(
+        40,
+        jdbc.queryForObject("SELECT count(*) FROM users WHERE principal_kind='ORDINARY'", Integer.class));
+    assertEquals(
+        4, jdbc.queryForObject("SELECT count(*) FROM organizational_units", Integer.class));
+    assertEquals(
+        7, jdbc.queryForObject("SELECT count(*) FROM roles WHERE role_key<>'SUPER_USER'", Integer.class));
     assertEquals(
         0,
         jdbc.queryForObject(
