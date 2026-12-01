@@ -20,7 +20,7 @@ function AppRoot() {
     colorWarning: palette.warning, colorError: palette.danger,
     colorTextLightSolid: palette['on-primary'],
     colorInfo: palette.primary, colorLink: palette.primary, colorLinkHover: palette['primary-hover'],
-    colorPrimaryHover: palette['primary-action-hover'], colorPrimaryActive: palette['nav-selected'],
+    colorPrimaryHover: palette['primary-action-hover'], colorPrimaryActive: palette['primary-action-active'],
     colorPrimaryBg: palette['primary-soft'], colorBorderSecondary: palette.border,
     colorSuccessBg: palette['success-soft'], colorWarningBg: palette['warning-soft'], colorErrorBg: palette['danger-soft'],
     ...(dark ? {

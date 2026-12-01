@@ -228,3 +228,6 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 :root[data-theme="dark"] .ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover { color: var(--ui-primary); }
 :root[data-theme="dark"] .app-header .ui-button[data-variant="ghost"]:hover:not(:disabled),
 :root[data-theme="dark"] .app-sidebar .ui-button[data-variant="ghost"]:hover:not(:disabled) { color: var(--ui-nav-text); }
+
+/* Dark shell controls need a visible boundary without brightening every navigation divider. */
+:root[data-theme="dark"] .app-header .ui-button[data-variant="secondary"]:not(:disabled):not(.ant-btn-disabled) { border-color: var(--ui-control-border); }
