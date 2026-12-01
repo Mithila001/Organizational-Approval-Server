@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Select as AntSelect, Table } from 'antd'
@@ -34,7 +34,7 @@ export function humanize(value: string | null | undefined) {
 export function dateTime(value: string | null | undefined) { return value ? new Date(value).toLocaleString() : '—' }
 export function Badge({value}: {value: string | null | undefined}) {
   const v = value || ''
-  const tone = ['AVAILABLE','ACTIVE','APPROVED','CURRENT','PUBLISHED','UP','READY','VALID','ACKNOWLEDGED'].includes(v) ? 'success' : ['REJECTED','TERMINATED','DISABLED','DOWN','ERROR','RESET_FAILED'].includes(v) ? 'danger' : /SUSPENDED|UNAVAILABLE|CLOSED|DRAFT|WARNING|NOT_READY/.test(v) ? 'warning' : 'neutral'
+  const tone = ['AVAILABLE','ACTIVE','APPROVED','CURRENT','PUBLISHED','UP','READY','VALID','ACKNOWLEDGED'].includes(v) ? 'success' : ['REJECTED','TERMINATED','DISABLED','DOWN','ERROR','RESET_FAILED'].includes(v) ? 'danger' : /SUSPENDED|UNAVAILABLE|INELIGIBLE|CLOSED|DRAFT|WARNING|NOT_READY/.test(v) ? 'warning' : 'neutral'
   return <StatusBadge tone={tone}>{humanize(value)}</StatusBadge>
 }
 export function ErrorLine({error}: {error: unknown}) {
@@ -86,7 +86,7 @@ export function PagedTable<T extends object>({list,data,columns,rowKey,error,pen
     {data&&<Pagination page={data.page} pageSize={list.size} totalPages={data.totalPages} totalItems={data.totalItems} onChange={list.setPage}/>}
   </Panel>
 }
-export function CommandDialog({title, operation, onClose, perform, children, danger = false, valid = true}: {title: string; operation?: string; onClose: () => void; perform: (reason?: string) => Promise<unknown>; children?: ReactNode; danger?: boolean; valid?: boolean}) {
+export function CommandDialog({title, operation, onClose, perform, children, danger = false, valid = true, blockAmbiguous = false}: {title: string; operation?: string; onClose: () => void; perform: (reason?: string) => Promise<unknown>; children?: ReactNode; danger?: boolean; valid?: boolean; blockAmbiguous?: boolean}) {
   const {system} = useAuthority()
   const policy = useData<Metadata>(system?'/system/reason-policies':'/me/runtime-metadata',undefined,!!operation)
   const mode = operation ? policy.data?.operations[operation] : 'OFF'
@@ -94,11 +94,13 @@ export function CommandDialog({title, operation, onClose, perform, children, dan
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState<unknown>(null)
   const [blocked,setBlocked] = useState(false)
+  const inFlight=useRef(false)
   const refresh = useRefresh()
-  return <Dialog open title={title} onClose={()=>{if(!busy)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button loading={busy} variant={danger?'danger':'primary'} disabled={blocked || !valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())} onClick={async()=>{
-    setBusy(true);setError(null)
+  return <Dialog open title={title} closable={!busy} onClose={()=>{if(!inFlight.current)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button loading={busy} variant={danger?'danger':'primary'} disabled={blocked || !valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())} onClick={async()=>{
+    if(inFlight.current||blocked||!valid||!mode||(mode==='REQUIRED'&&!reason.trim()))return
+    inFlight.current=true;setBusy(true);setError(null)
     try {await perform(mode==='OFF'?undefined:reason.trim()||undefined);await refresh();toast.success(title+' completed');onClose()}
-    catch(e){setError(e);if(getApiProblem(e).status===409){setBlocked(true);await refresh()}await policy.refetch()} finally {setBusy(false)}
+    catch(e){setError(e);const status=getApiProblem(e).status;if(status===409||(blockAmbiguous&&(!status||status>=500))){setBlocked(true);await refresh()}if(operation)await policy.refetch()} finally {inFlight.current=false;setBusy(false)}
   }}>Confirm</Button></>}>
     <div className="grid gap-3">{children}{operation&&!mode&&<Loading error={policy.error} retry={()=>void policy.refetch()}/>}
     {mode&&mode!=='OFF'&&<Textarea label={mode==='REQUIRED'?'Reason (required)':'Reason (optional)'} value={reason} rows={3} maxLength={1000} disabled={busy} onChange={e=>setReason(e.target.value)}/>}

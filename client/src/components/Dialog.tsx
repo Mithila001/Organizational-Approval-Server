@@ -11,7 +11,7 @@ export function Dialog({ open, onClose, title, children, footer, wide = false, w
   width?: number
   closable?: boolean
 }) {
-  return <Modal closable={closable} open={open} onCancel={onClose} title={title} footer={footer ?? null} width={width ?? (wide ? 1024 : 512)} centered mask={{ closable: false }} destroyOnHidden>
+  return <Modal closable={closable} keyboard={closable} open={open} onCancel={onClose} title={title} footer={footer ?? null} width={width ?? (wide ? 1024 : 512)} centered mask={{ closable: false }} destroyOnHidden>
     {children}
   </Modal>
 }

@@ -112,7 +112,7 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
   const userLookup=useSelectedNames(path+'/choices',params,missingUsers,allowed&&!!role&&(editable||!!checkpointId))
   const resolved={...names,...(roleLookup.error?{}:roleLookup.data),...(userLookup.error?{}:userLookup.data)}
   const changed=role!==node.requiredRoleId||!sameIds(occupants,node.occupants)
-  const roleError=!!roles.error
+  const roleError=editable&&!!roles.error
   function update(nextRole:string|null,nextOccupants:string[]){
     setRole(nextRole);setOccupants(nextOccupants)
     updatePending(nextRole!==node.requiredRoleId||!sameIds(nextOccupants,node.occupants)?{key:node.checkpoint.key,roleId:nextRole,occupants:nextOccupants}:null)

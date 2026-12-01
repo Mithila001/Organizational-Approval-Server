@@ -53,7 +53,7 @@ export function GraphCanvas({definition,positions,onPosition,onLayout,selected,o
           return <button key={key} type="button" data-graph-key={key} className="current-graph-node" data-type={n.checkpoint.type} data-selected={selected===key} data-severity={level} style={{left:pos.x,top:pos.y,width:nodeWidth,height:nodeHeight}} aria-pressed={selected===key} onClick={()=>onSelect(key)}
             onPointerDown={e=>{if(!editable||e.button!==0)return;drag.current={key,x:e.clientX,y:e.clientY,start:pos};e.currentTarget.setPointerCapture(e.pointerId);onSelect(key)}}
             onPointerMove={e=>{const d=drag.current;if(!d||d.key!==key)return;onPosition(key,{x:Math.max(16,d.start.x+(e.clientX-d.x)/zoom),y:Math.max(16,d.start.y+(e.clientY-d.y)/zoom)})}}
-            onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}>
+            onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}>
             <div className="current-node-type"><Icon size={15}/><span>{labels[n.checkpoint.type]}</span></div><div className="current-node-title">{n.label}</div><span className="current-node-meta">{nodeMeta(n)}</span>
           </button>
         })}

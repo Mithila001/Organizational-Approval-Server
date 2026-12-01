@@ -1,4 +1,4 @@
-import { Checkbox, ConfigProvider, Radio } from 'antd'
+import { Checkbox, ConfigProvider, Radio, Switch } from 'antd'
 import { useState } from 'react'
 import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, State, Textarea } from '../../components/ui'
 import { useAuth } from '../../auth/AuthContext'
@@ -103,5 +103,5 @@ export function SettingsPage(){
   const data=useData<{inAppEnabled:boolean}>('/me/notification-preferences')
   const refresh=useRefresh()
   const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null)
-  return <><PageHeader title="Settings"/><Panel className="max-w-3xl"><PanelHeader title="Notifications"/><PanelBody className="grid gap-3">{data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data&&<label className="ui-setting-row"><span>Optional in-app notifications</span><input type="checkbox" role="switch" className="sr-only" checked={data.data.inAppEnabled} disabled={busy} onChange={async e=>{setBusy(true);setError(null);try{await put('/me/notification-preferences',{inAppEnabled:e.target.checked});await refresh();toast.success('Preference saved')}catch(err){setError(err)}finally{setBusy(false)}}}/><span className="ui-switch-track" aria-hidden="true"/></label>}<p className="text-xs text-muted">Required delivery receipts and personal acknowledgement obligations are unaffected.</p><ErrorLine error={error}/></PanelBody></Panel></>
+  return <><PageHeader title="Settings"/><Panel className="max-w-3xl"><PanelHeader title="Notifications"/><PanelBody className="grid gap-3">{data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data&&<div className="ui-setting-row"><span>Optional in-app notifications</span><Switch aria-label="Optional in-app notifications" checked={data.data.inAppEnabled} loading={busy} disabled={busy} onChange={async checked=>{setBusy(true);setError(null);try{await put('/me/notification-preferences',{inAppEnabled:checked});await refresh();toast.success('Preference saved')}catch(err){setError(err)}finally{setBusy(false)}}}/></div>}<p className="text-xs text-muted">Required delivery receipts and personal acknowledgement obligations are unaffected.</p><ErrorLine error={error}/></PanelBody></Panel></>
 }
