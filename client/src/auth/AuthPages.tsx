@@ -57,22 +57,17 @@ export function LoginPage() {
       <p className="mt-3 px-1 text-xs text-muted">Local development · Click an account to sign in. Inactive accounts and changed passwords may require manual handling.</p>
     </aside>
     <section className="min-w-0 px-4 py-5 md:px-6" aria-label="Development accounts">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-        <div><h2 className="text-xl font-semibold">{picker.organization}</h2><p className="text-xs text-muted">Development accounts</p></div>
-        <span className="rounded-md border border-line bg-surface px-3 py-1 text-xs text-muted">{picker.groups.reduce((total, group) => total + group.accounts.length, 0)} accounts</span>
-      </header>
-      <div className="grid gap-4">
-        {picker.groups.map(group => <section key={group.role} aria-label={group.role}>
+      <div className="columns-[220px] gap-4">
+        {picker.groups.map(group => <section key={group.role} aria-label={group.role} className="mb-4 break-inside-avoid">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">{group.role}<span className="rounded bg-muted-surface px-1.5 text-xs font-normal text-muted">{group.accounts.length}</span></h3>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-2">
+          <div className="grid gap-2">
             {group.accounts.map(account => <button key={account.username} type="button" disabled={busy}
               aria-label={`Sign in as ${account.username}, ${group.role}, ${account.unit}`}
               onClick={() => { setUsername(account.username); setPassword(''); void authenticate(account.username, picker.password) }}
               className="group flex min-h-20 min-w-0 items-start gap-2.5 rounded-lg border border-line bg-surface p-3 text-left transition-colors enabled:hover:border-primary enabled:hover:bg-hover focus-visible:outline-primary disabled:opacity-65 motion-reduce:transition-none">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary"><UserRound size={16} /></span>
               <span className="min-w-0 flex-1">
-                <span className="block break-words text-sm font-semibold">{account.username}</span>
-                <span className="block break-words text-xs text-muted">{account.displayName}</span>
+                <span className="block break-words text-sm font-semibold">{account.displayName}</span>
                 <span className="mt-1 block break-words text-xs text-muted">{group.role} · {account.unit}</span>
               </span>
               <span className="shrink-0 text-muted group-hover:text-primary">{busy && selected === account.username ? <span className="text-xs">…</span> : <LogIn size={15} />}</span>
