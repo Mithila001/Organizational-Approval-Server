@@ -75,7 +75,8 @@ public class LetterService {
       @com.fasterxml.jackson.annotation.JsonProperty("taskId") UUID currentStepId,
       UUID rejectedSourceId,
       String revisionsUrl,
-      String historyUrl) {}
+      String historyUrl,
+      UUID workflowId) {}
 
   public record Summary(
       UUID id,
@@ -433,14 +434,15 @@ public class LetterService {
     var metadata =
         jdbc.queryForObject(
             """
-        SELECT l.author_user_id,l.created_at,i.id FROM letters l
+        SELECT l.author_user_id,l.created_at,i.id,l.workflow_id FROM letters l
         LEFT JOIN workflow_instances i ON i.letter_id=l.id WHERE l.id=?
         """,
             (rs, n) ->
                 new GraphMetadata(
                     rs.getObject(1, UUID.class),
                     rs.getTimestamp(2).toInstant(),
-                    rs.getObject(3, UUID.class)),
+                    rs.getObject(3, UUID.class),
+                    rs.getObject(4, UUID.class)),
             letter);
     UUID revision = grant.revisionId();
     if (revision == null) {
@@ -460,7 +462,8 @@ public class LetterService {
           null,
           null,
           null,
-          null);
+          null,
+          metadata.workflowId());
     }
     var content = readRevision(letter, " AND id=?", revision).content();
     var responsibility = graphAccess.responsibility(actor, letter);
@@ -480,7 +483,8 @@ public class LetterService {
         responsibility.taskId(),
         null,
         path + "/revisions",
-        path + "/history");
+        path + "/history",
+        metadata.workflowId());
   }
 
   private List<String> draftActions(Actor actor) {
@@ -497,7 +501,7 @@ public class LetterService {
     return List.copyOf(actions);
   }
 
-  private record GraphMetadata(UUID author, Instant created, UUID instance) {}
+  private record GraphMetadata(UUID author, Instant created, UUID instance, UUID workflowId) {}
 
   public record GraphEvent(
       UUID id, String action, UUID revisionId, UUID actorId, Instant occurredAt) {}
@@ -1031,7 +1035,8 @@ public class LetterService {
         row.reviewer() ? row.step() : null,
         source,
         draft ? null : path + "/revisions",
-        draft ? null : path + "/history");
+        draft ? null : path + "/history",
+        null);
   }
 
   private static void requireCreate(Access access) {

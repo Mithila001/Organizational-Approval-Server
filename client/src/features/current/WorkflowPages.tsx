@@ -1,7 +1,7 @@
 import { Checkbox } from 'antd'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useBeforeUnload, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { getApiProblem } from '../../api/client'
 import { Plus, Redo2, Undo2, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { Button, ButtonLink, IconButton, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, State, Textarea } from '../../components/ui'
@@ -58,20 +58,17 @@ function WorkflowVersions({workflow:w,close}:{workflow:Workflow;close:()=>void})
   </PanelBody></Panel>
 }
 export function WorkflowEditorPage() {
-  const {workflowId='',versionId=''}=useParams(),[params]=useSearchParams()
-  const name=params.get('name')||''
+  const {workflowId='',versionId=''}=useParams()
   const {profile}=useAuthority()
   const data=useData<VersionDefinition>('/workflows/'+workflowId+'/versions/'+versionId)
-  const catalogue=useData<Paged<Workflow>>('/workflows',{search:name||undefined,page:0,size:100})
-  const workflow=catalogue.data?.items.find(w=>w.id===workflowId)
   const denied=[401,403,404].includes(getApiProblem(data.error).status||0)
   useEffect(()=>{if(denied)try{sessionStorage.removeItem('oas-workflow-recovery:'+profile?.id+':'+workflowId+':'+versionId)}catch{/* Storage may be unavailable. */}},[denied,profile?.id,workflowId,versionId])
   if(denied)return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(!data.data&&(data.isPending||data.error))return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(!data.data)return <State title="Version unavailable"/>
-  return <Designer key={profile?.id+':'+workflowId+':'+versionId} server={data.data} workflowId={workflowId} workflow={workflow} name={name}/>
+  return <Designer key={profile?.id+':'+workflowId+':'+versionId} server={data.data} workflowId={workflowId}/>
 }
-function Designer({server,workflowId,workflow}:{server:VersionDefinition;workflowId:string;workflow?:Workflow;name:string}) {
+function Designer({server,workflowId}:{server:VersionDefinition;workflowId:string}) {
   const {system,can,profile}=useAuthority()
   const editable=!system&&server.lifecycle==='DRAFT'&&can('workflow.edit_draft')
   const recoveryKey='oas-workflow-recovery:'+profile?.id+':'+workflowId+':'+server.id
@@ -178,7 +175,7 @@ function Designer({server,workflowId,workflow}:{server:VersionDefinition;workflo
   }
   function connect(){if(!editable||editLocked||pendingStaffing||saveInFlight.current||!node||!newDestination||newSignal===' ')return;const message=connectionError(definition,node.checkpoint.key,newDestination);if(message){setLocalError(message);return}const e:Edge={key:newKey('edge'),source:node.checkpoint.key,destination:newDestination,signals:[newSignal]};modify({...definition,edges:[...definition.edges,e]});setSelected(e.key);setNewDestination('');setNewSignal(' ')}
   return <div className="current-designer">
-    <PageHeader title={workflow?.name||'Workflow designer'} actions={<><Badge value={server.lifecycle}/><span className="text-xs font-medium">{saving?'Saving...':recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':dirty||pendingStaffing?'Unsaved changes':'Saved'}</span><ButtonLink to="/workflows">Workflows</ButtonLink>{!system&&can('workflow.validate')&&<Button loading={evaluating} disabled={pendingStaffing||saving||!!command||remoteAdvanced} onClick={()=>void evaluate()}>Validate</Button>}{editable&&<Button variant="primary" disabled={editLocked||uncertain||remoteAdvanced||pendingStaffing||!dirty} onClick={()=>{setSaveError(null);setLeaveAfterSave(false);setSaveOpen(true)}}>Save</Button>}{editable&&can('workflow.publish')&&<Button variant="success" disabled={dirty||pendingStaffing||!workflow||editLocked||uncertain||remoteAdvanced} onClick={()=>setCommand({title:'Publish version',operation:'workflow.publish',description:'The server revalidates the saved graph and staffing. Existing instances retain their pinned version.',perform:reason=>post(versionPath+'/publish',{expectedDraftVersion:baseline.version,expectedWorkflowVersion:workflow!.version,reason})})}>Publish</Button>}</>}/>
+    <PageHeader title={server.workflowName||'Workflow designer'} actions={<><Badge value={server.lifecycle}/><span className="text-xs font-medium">{saving?'Saving...':recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':dirty||pendingStaffing?'Unsaved changes':'Saved'}</span><ButtonLink to="/workflows">Workflows</ButtonLink>{!system&&can('workflow.validate')&&<Button loading={evaluating} disabled={pendingStaffing||saving||!!command||remoteAdvanced} onClick={()=>void evaluate()}>Validate</Button>}{editable&&<Button variant="primary" disabled={editLocked||uncertain||remoteAdvanced||pendingStaffing||!dirty} onClick={()=>{setSaveError(null);setLeaveAfterSave(false);setSaveOpen(true)}}>Save</Button>}{editable&&can('workflow.publish')&&<Button variant="success" disabled={dirty||pendingStaffing||!Number.isInteger(server.workflowVersion)||editLocked||uncertain||remoteAdvanced} onClick={()=>setCommand({title:'Publish version',operation:'workflow.publish',description:'The server revalidates the saved graph and staffing. Existing instances retain their pinned version.',perform:reason=>post(versionPath+'/publish',{expectedDraftVersion:baseline.version,expectedWorkflowVersion:server.workflowVersion,reason})})}>Publish</Button>}</>}/>
     <ErrorLine error={saveError}/>{uncertain&&<div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-warning p-2">The server version must be reviewed before another save. {conflict&&conflict.version===baseline.version&&JSON.stringify(conflict.definition)===JSON.stringify(baseline.definition)&&<Button onClick={()=>{setUncertain(false);setConflict(null);setSaveError(null)}}>Keep edits and allow retry</Button>} {conflict&&<Button onClick={()=>{adoptServer(conflict);setConflict(null);setUncertain(false);setSaveError(null);setPendingStaffing(false);setPendingStaffingData(null);clearRecovery()}}>{JSON.stringify(conflict.definition)===JSON.stringify(definition)&&!pendingStaffing?'Confirm current server version':'Discard local changes and load server version'}</Button>}<Button onClick={async()=>{try{setConflict(await get<VersionDefinition>(versionPath))}catch(e){setSaveError(e)}}}>Refresh server version</Button></div>}
     <div className="current-designer-body" data-panel-closed={collapsed}>
       <GraphCanvas definition={definition} positions={positions} onPosition={(key,p)=>setPositions(old=>({...old,[key]:p}))} onLayout={()=>setPositions(autoLayout(definition))} selected={selected} onSelect={key=>{if(pendingStaffing)return;renaming.current=false;setSelected(key);setTab('configure');setCollapsed(false);setNewDestination('');setNewSignal(' ');setLocalError('')}} editable={editable&&!editLocked&&!pendingStaffing} preview={preview} onAdd={add} focusTarget={focusTarget}/>

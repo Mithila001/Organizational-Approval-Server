@@ -23,7 +23,7 @@ export function LetterPage() {
   const data=useData<LetterDetail>('/letters/'+letterId,undefined,!!letterId)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(!data.data)return <State title="Letter unavailable"/>
-  return <LetterEditor key={letterId+':'+(data.data.visibleRevisionId||data.data.draftVersion)+':'+(data.data.taskId||'')} detail={data.data} workflowId={params.get('workflowId')||''} requestedTask={params.get('taskId')}/>
+  return <LetterEditor key={letterId+':'+(data.data.visibleRevisionId||data.data.draftVersion)+':'+(data.data.taskId||'')} detail={data.data} workflowId={data.data.workflowId||''} requestedTask={params.get('taskId')}/>
 }
 function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;workflowId:string;requestedTask:string|null}) {
   const navigate=useNavigate(),refresh=useRefresh()
@@ -109,13 +109,12 @@ function LetterRecords({path,tab,workflowId}:{path:string;tab:'history'|'revisio
 }
 export function ReceiptPage() {
   const {letterId='',deliveryId=''}=useParams()
-  const [params]=useSearchParams()
-  const workflowId=params.get('workflowId')
   const data=useData<DeliveryDetail>('/letters/'+letterId+'/deliveries/'+deliveryId)
   const [confirm,setConfirm]=useState(false)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(!data.data)return <State title="Receipt unavailable"/>
   const {delivery,content}=data.data
+  const workflowId=delivery.workflowId
   return <><PageHeader title={content.title||'Received Letter'} actions={<><Badge value={delivery.visibleState}/><ButtonLink to={'/work-queue'+(workflowId?'?workflowId='+workflowId:'')}>Work Queue</ButtonLink></>}/>
   <div className="current-split"><Panel><PanelBody><LetterBody body={content.body}/></PanelBody></Panel><div className="grid gap-4"><Panel><PanelHeader title="Delivery"/><PanelBody className="grid gap-2"><p>{delivery.responsibilityLabel}</p><Badge value={delivery.referenceMode}/><p className="text-xs text-muted">{dateTime(delivery.deliveredAt)} · {humanize(delivery.deliveredState)}</p>{delivery.acknowledgedAt?<Badge value="ACKNOWLEDGED"/>:delivery.acknowledgementId&&<Button variant="primary" onClick={()=>setConfirm(true)}>Acknowledge</Button>}</PanelBody></Panel><Panel><PanelHeader title="Attachments"/><PanelBody><Files files={content.attachments} download={id=>'/letters/'+letterId+'/revisions/'+content.id+'/attachments/'+id}/></PanelBody></Panel></div></div>
   {confirm&&<CommandDialog title="Acknowledge delivery" operation="letter.acknowledge" onClose={()=>setConfirm(false)} perform={reason=>post('/delivery-acknowledgements/'+delivery.acknowledgementId+'/complete',{reason})}/>}</>

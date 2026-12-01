@@ -14,13 +14,16 @@ function useWorkspaceState() {
   const [selectedId, setSelectedId] = useState<string | null>(urlId)
   useEffect(() => { if (urlId) setSelectedId(urlId) }, [urlId])
   const id = urlId || selectedId
-  const selected = useQuery({ queryKey: ['workspace-selection', profile?.id, id], enabled: !!profile && !!id && profile.principalKind !== 'SUPER_USER' && profile.roleKey !== 'SUPER_USER', queryFn: async ({signal}) => {
-    for (let page=0; ; page++) {
+  const selected = useQuery({ queryKey: ['current', profile?.id, 'workspace-selection', id, profile?.roleKey, profile?.capabilities, profile?.setupState], enabled: !!profile && !!id && profile.principalKind !== 'SUPER_USER' && profile.roleKey !== 'SUPER_USER' && profile.setupState === 'ACTIVE', staleTime: 0, refetchOnWindowFocus: true, queryFn: async ({signal}) => {
+    let limit=1
+    for (let page=0; page<limit; page++) {
       const result=await get<Paged<Workspace>>('/me/workspaces', {page,size:100}, signal)
       const found=result.items.find(item=>item.id===id)
       if(found)return found
+      if(page===0)limit=Math.max(1,result.totalPages)
       if(page+1>=result.totalPages)return null
     }
+    return null
   }})
   function choose(workspace:Workspace) {
     setSelectedId(workspace.id)

@@ -89,7 +89,18 @@ public class WorkflowDefinitions {
       long version,
       String lifecycle,
       Map<String, UUID> checkpointIds,
-      Definition definition) {}
+      Definition definition,
+      String workflowName,
+      long workflowVersion,
+      Map<String, StaffingLabels> staffingLabels) {}
+
+  public record AssignedOccupant(UUID id, String displayName, boolean eligible) {}
+
+  public record StaffingLabels(UUID roleId, String roleName, List<AssignedOccupant> occupants) {}
+
+  private record StaffingIdentity(String displayName, Actor actor) {}
+
+  private record VersionRead(long version, String lifecycle, String workflowName, long workflowVersion) {}
 
   private record Assignment(UUID userId, UUID id) {}
 
@@ -237,10 +248,11 @@ public class WorkflowDefinitions {
     var rows =
         jdbc.query(
             """
-        SELECT version,lifecycle FROM workflow_versions
-        WHERE id=? AND workflow_id=? AND definition_format='DAG' FOR SHARE
+        SELECT v.version,v.lifecycle,w.name,w.version
+        FROM workflow_versions v JOIN workflows w ON w.id=v.workflow_id
+        WHERE v.id=? AND v.workflow_id=? AND v.definition_format='DAG' FOR SHARE OF v
         """,
-            (rs, n) -> new Draft(rs.getLong(1), rs.getString(2)),
+            (rs, n) -> new VersionRead(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4)),
             versionId,
             workflowId);
     if (rows.isEmpty()) throw missing();
@@ -252,12 +264,70 @@ public class WorkflowDefinitions {
         },
         versionId);
     var row = rows.getFirst();
+    Definition definition = readDefinition(versionId);
     return new VersionDefinition(
         versionId,
         row.version(),
         row.lifecycle(),
         Map.copyOf(checkpointIds),
-        readDefinition(versionId));
+        definition,
+        row.workflowName(),
+        row.workflowVersion(),
+        staffingLabels(versionId, definition));
+  }
+
+  // Do not turn a configuration read into directory access. Only identities
+  // referenced by this authorized version's actual assignments are projected.
+  private Map<String, StaffingLabels> staffingLabels(UUID versionId, Definition definition) {
+    Map<UUID, String> roles = new HashMap<>();
+    jdbc.query(
+        """
+        SELECT DISTINCT r.id,r.display_name FROM workflow_checkpoints c
+        JOIN roles r ON r.id=c.required_role_id WHERE c.version_id=?
+        """,
+        rs -> { roles.put(rs.getObject(1, UUID.class), rs.getString(2)); },
+        versionId);
+    Map<UUID, StaffingIdentity> accounts = new HashMap<>();
+    jdbc.query(
+        """
+        SELECT u.id,u.display_name,u.principal_kind,u.role_id,u.unit_id,
+          (live.id IS NOT NULL AND NOT u.must_change_password),
+          ARRAY(SELECT p.permission_key FROM effective_capabilities p WHERE p.user_id=u.id)
+        FROM users u LEFT JOIN live_accounts live ON live.id=u.id
+        WHERE EXISTS(SELECT 1 FROM workflow_staffing s
+          WHERE s.version_id=? AND s.user_id=u.id AND s.ended_at IS NULL)
+        """,
+        rs -> {
+          UUID id = rs.getObject(1, UUID.class);
+          accounts.put(id, new StaffingIdentity(
+              rs.getString(2),
+              new Actor(id, "ORDINARY".equals(rs.getString(3)), rs.getBoolean(6),
+                  rs.getObject(4, UUID.class), rs.getObject(5, UUID.class),
+                  Set.of((String[]) rs.getArray(7).getArray()))));
+        },
+        versionId);
+    Map<String, StaffingLabels> result = new HashMap<>();
+    for (Node node : definition.nodes()) {
+      var checkpoint = node.checkpoint();
+      if (checkpoint.type() != WorkflowGraph.Type.ENTRY
+          && checkpoint.type() != WorkflowGraph.Type.HUMAN
+          && checkpoint.type() != WorkflowGraph.Type.PASSIVE_DELIVERY) continue;
+      var required = WorkflowEligibility.requiredCapabilities(
+          checkpoint.type(), checkpoint.actions(), node.editingEnabled());
+      var occupants = node.occupants().stream()
+          .map(id -> {
+            var account = accounts.get(id);
+            return new AssignedOccupant(id,
+                account == null ? null : account.displayName(),
+                account != null && node.requiredRoleId() != null
+                    && WorkflowEligibility.eligible(node.requiredRoleId(), required, account.actor()));
+          })
+          .sorted(java.util.Comparator.comparing(AssignedOccupant::id))
+          .toList();
+      result.put(checkpoint.key(),
+          new StaffingLabels(node.requiredRoleId(), roles.get(node.requiredRoleId()), occupants));
+    }
+    return Map.copyOf(result);
   }
 
   @Transactional(readOnly = true)
