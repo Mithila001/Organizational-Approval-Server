@@ -11,10 +11,10 @@ function AppRoot() {
   const theme = useTheme()
   const dark = theme.theme === 'dark'
   return <ConfigProvider theme={{ algorithm: [dark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm, antTheme.compactAlgorithm], token: {
-    colorPrimary: dark ? '#82acdf' : '#2c619b', colorBgLayout: dark ? '#192331' : '#edf2f7',
-    colorBgContainer: dark ? '#243142' : '#fdfefe', colorBgElevated: dark ? '#243142' : '#fdfefe',
-    colorBorder: dark ? '#3d4e62' : '#ced9e6', colorText: dark ? '#e2e8f0' : '#24364c',
-    colorTextSecondary: dark ? '#aab9cc' : '#536479', colorSuccess: dark ? '#8acba6' : '#246e4b',
+    colorPrimary: dark ? '#9ac1f1' : '#285a91', colorBgLayout: dark ? '#17212e' : '#dce6ef',
+    colorBgContainer: dark ? '#263648' : '#e6edf3', colorBgElevated: dark ? '#2a3a4e' : '#ebf0f5',
+    colorBorder: dark ? '#3d4e62' : '#b4c5d4', colorText: dark ? '#e0e8f2' : '#1d2b3d',
+    colorTextSecondary: dark ? '#aebed1' : '#465970', colorSuccess: dark ? '#8acba6' : '#246e4b',
     colorWarning: dark ? '#e4ba72' : '#815a16', colorError: dark ? '#f4a1a1' : '#a63434',
     colorTextLightSolid: dark ? '#142539' : '#ffffff',
     fontFamily: 'Segoe UI, system-ui, sans-serif', fontSize: 15, controlHeight: 36, borderRadius: 6,

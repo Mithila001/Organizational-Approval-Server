@@ -4,7 +4,7 @@ import { api } from '../../api/client'
 import { ChoiceField, Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, State, Textarea } from '../../components/ui'
 import { Pagination } from '../../components/Pagination'
 import { toast } from '../../components/toastStore'
-function LetterBody({body}:{body:string}) { return <div className="letter-prose whitespace-pre-wrap">{body||'—'}</div> }
+function LetterBody({body}:{body:string}) { return <div className="letter-prose max-w-[75ch] whitespace-pre-wrap">{body||'—'}</div> }
 import { Badge, CommandDialog, dateTime, downloadPrivate, ErrorLine, humanize, Loading, localLetterUrl, post, put, RecordLink, useAuthority, useData, useRefresh } from './shared'
 import type { Attachment, Delivery, DeliveryDetail, Draft, Entry, HistoryEvent, LetterDetail, Paged, Revision, RevisionRow } from './contracts'
 
@@ -72,10 +72,10 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
     <ErrorLine error={error}/>
     <div className="current-split">
       <Panel><PanelBody className="grid gap-4">
-      {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)}/><Textarea label="Body" value={body} rows={18} maxLength={100000} disabled={busy} onChange={e=>setBody(e.target.value)}/></>:<><h2 className="text-lg font-semibold">{detail.title||'Untitled'}</h2><LetterBody body={detail.body}/></>}
+      {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} onChange={e=>setTitle(e.target.value)}/><Textarea label="Body" value={body} rows={18} maxLength={100000} disabled={busy} onChange={e=>setBody(e.target.value)}/></>:<LetterBody body={detail.body}/>}
       {editing&&<div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">{draft&&actions.includes('SAVE')&&<Button variant="primary" loading={busy} disabled={!dirty||title.length>250||content.body.length>100000} onClick={()=>void save()}>Save draft</Button>}{!draft&&<Button disabled={busy||staged.length>0} onClick={()=>{setEditing(false);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments)}}>Discard edits</Button>}</div>}
       </PanelBody></Panel>
-      <div className="grid gap-4">
+      <div className="current-letter-side grid gap-4">
         <Panel><PanelHeader title="Actions"/><PanelBody className="grid gap-2">
           {draft&&actions.includes('SUBMIT')&&<><Button variant="primary" disabled={dirty||!validContent||busy} onClick={()=>setCommand('submit')}>Submit</Button>{dirty&&<p className="text-xs text-muted">Save changes before submitting.</p>}</>}
           {draft&&actions.includes('DELETE')&&<Button variant="danger" disabled={busy} onClick={()=>setCommand('delete')}>Delete draft</Button>}
@@ -116,6 +116,6 @@ export function ReceiptPage() {
   const {delivery,content}=data.data
   const workflowId=delivery.workflowId
   return <><PageHeader title={content.title||'Received Letter'} actions={<><Badge value={delivery.visibleState}/><ButtonLink to={'/work-queue'+(workflowId?'?workflowId='+workflowId:'')}>Work Queue</ButtonLink></>}/>
-  <div className="current-split"><Panel><PanelBody><LetterBody body={content.body}/></PanelBody></Panel><div className="grid gap-4"><Panel><PanelHeader title="Delivery"/><PanelBody className="grid gap-2"><p>{delivery.responsibilityLabel}</p><Badge value={delivery.referenceMode}/><p className="text-xs text-muted">{dateTime(delivery.deliveredAt)} · {humanize(delivery.deliveredState)}</p>{delivery.acknowledgedAt?<Badge value="ACKNOWLEDGED"/>:delivery.acknowledgementId&&<Button variant="primary" onClick={()=>setConfirm(true)}>Acknowledge</Button>}</PanelBody></Panel><Panel><PanelHeader title="Attachments"/><PanelBody><Files files={content.attachments} download={id=>'/letters/'+letterId+'/revisions/'+content.id+'/attachments/'+id}/></PanelBody></Panel></div></div>
+  <div className="current-split"><Panel><PanelBody><LetterBody body={content.body}/></PanelBody></Panel><div className="current-letter-side grid gap-4"><Panel><PanelHeader title="Delivery"/><PanelBody className="grid gap-2"><p>{delivery.responsibilityLabel}</p><Badge value={delivery.referenceMode}/><p className="text-xs text-muted">{dateTime(delivery.deliveredAt)} · {humanize(delivery.deliveredState)}</p>{delivery.acknowledgedAt?<Badge value="ACKNOWLEDGED"/>:delivery.acknowledgementId&&<Button variant="primary" onClick={()=>setConfirm(true)}>Acknowledge</Button>}</PanelBody></Panel><Panel><PanelHeader title="Attachments"/><PanelBody><Files files={content.attachments} download={id=>'/letters/'+letterId+'/revisions/'+content.id+'/attachments/'+id}/></PanelBody></Panel></div></div>
   {confirm&&<CommandDialog title="Acknowledge delivery" operation="letter.acknowledge" onClose={()=>setConfirm(false)} perform={reason=>post('/delivery-acknowledgements/'+delivery.acknowledgementId+'/complete',{reason})}/>}</>
 }

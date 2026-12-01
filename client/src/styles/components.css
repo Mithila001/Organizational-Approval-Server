@@ -46,7 +46,7 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 @container (max-width: 760px) { .ui-panel-grid { grid-template-columns: minmax(0,1fr); } }
 .ui-panel-grid > .ui-panel { display: flex; flex-direction: column; }
 .ui-page-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; min-height: 38px; margin-bottom: var(--space-gap); }
-.ui-page-header h1 { font-size: 21px; font-weight: 650; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.ui-page-header h1 { font-size: 24px; font-weight: 650; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .ui-status { display: inline-flex; align-items: center; gap: 6px; min-height: 23px; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 .ui-status::before { content: ""; flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .ant-tag.ui-status-badge { margin-inline-end: 0; padding: 1px 8px; color: var(--ui-text); background: var(--ui-muted-surface); border-color: var(--ui-border); font-size: 13px; line-height: 1.5; white-space: normal; }
@@ -83,7 +83,7 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 .nav-item[aria-current="page"]::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--ui-primary); }
 .app-header .ui-button[data-size="icon"] { color: var(--ui-text); }
 .app-header .ui-button[data-size="icon"]:hover { color: var(--ui-primary); }
-.ui-page-enter { min-width: 0; animation: ui-enter 160ms ease-out; }
+.ui-page-enter { min-width: 0; }
 .ui-dialog[open] { animation: ui-dialog-in 150ms ease-out; }
 .ui-dialog::backdrop { background: #101b2b66; }
 @keyframes ui-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }

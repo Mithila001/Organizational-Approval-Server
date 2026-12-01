@@ -55,7 +55,7 @@ function Letters({workspace}: {workspace:Workspace}) {
   <PagedTable list={list} data={rows.data}  rowKey={r=>r.id} error={rows.error} pending={rows.isPending} retry={()=>void rows.refetch()} onResetFilters={()=>{setRelationship('');setState('')}} filters={<>
     <ChoiceField label="Relationship" value={relationship} onChange={value=>{setRelationship(value);list.setPage(0)}} options={[{value:'',label:'All'},...["created","reviewed","received"].map(s=>({value:s,label:humanize(s)}))]}/>
     <ChoiceField label="State" value={state} onChange={value=>{setState(value);list.setPage(0)}} options={[{value:'',label:'All'},...["DRAFT","ACTIVE","APPROVED","REJECTED","NEUTRAL","TERMINATED"].map(s=>({value:s,label:humanize(s)}))]}/>
-  </>} columns={[{title:"Title",render:r=><><RecordLink url={localLetterUrl(r.detailUrl,workspace.id)}>{r.title||'Untitled'}</RecordLink></>},{title:"Relationship",render:r=><>{r.relationships.map(humanize).join(', ')}</>},{title:"State",render:r=><><Badge value={r.state}/></>},{title:"Updated",render:r=><>{dateTime(r.updatedAt)}</>},{title:"",render:r=><><RecordLink url={localLetterUrl(r.detailUrl,workspace.id)}>Open</RecordLink></>}]}/>
+  </>} columns={[{title:"Title",render:r=><RecordLink url={localLetterUrl(r.detailUrl,workspace.id)}>{r.title||'Untitled'}</RecordLink>},{title:"Relationship",render:r=><span className="text-muted">{r.relationships.map(humanize).join(', ')}</span>},{title:"State",render:r=><Badge value={r.state}/>},{title:"Updated",render:r=><span className="text-muted">{dateTime(r.updatedAt)}</span>}]}/>
   </div>
 }
 export function PersonalWorkspaces() {

@@ -4,6 +4,8 @@
 .current-filter-fields:not([hidden]){flex:0 0 100%;display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding-top:4px}.current-filter-fields label:not(.flex){display:grid;gap:4px;font-size:12px}.current-filter-fields label.flex{font-size:12px;min-height:32px}
 .current-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-gap)}
 .current-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:var(--space-gap);align-items:start}
+.current-letter-side .ui-panel{background:transparent;box-shadow:none}
+.current-letter-side .ui-panel-header{background:transparent}
 .current-form{display:grid;gap:12px}.current-form label{display:grid;gap:4px}.current-form label.inline{display:flex;align-items:center;gap:8px}
 .current-form textarea.ui-field{min-height:100px;resize:vertical}.current-table-link{color:var(--ui-primary);font-weight:600}
 @container(max-width:760px){.current-split,.current-counts{grid-template-columns:1fr}}
