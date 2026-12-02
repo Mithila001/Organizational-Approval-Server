@@ -4,9 +4,10 @@ import { Bell, Check, ChevronRight, FileCheck2, Workflow, Power, Moon, PanelLeft
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isMockMode } from '../api/client'
 import { visibleNavigation } from '../app/navigation'
-import { Button, ButtonLink, IconButton, Input, State }  from '../components/ui'
+import { Button, IconButton, Input, State }  from '../components/ui'
 import { Dialog } from '../components/Dialog'
 import { Badge, Loading, useData } from '../features/current/shared'
+import { NotificationsPage } from '../features/current/RecordsPages'
 import { useWorkspace } from '../features/current/WorkspaceContext'
 import type { DeliveryDetail, Employee, LetterDetail, Paged, VersionDefinition, Workspace } from '../features/current/contracts'
 import type { Profile } from '../api/types'
@@ -19,6 +20,7 @@ function initialCollapsed() {
 export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; profile?: Profile; onLogout?: () => Promise<void> }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed)
   const [signingOut, setSigningOut] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const location = useLocation()
   const content = useRef<HTMLElement>(null)
   const system = profile?.principalKind === 'SUPER_USER' || profile?.roleKey === 'SUPER_USER'
@@ -76,7 +78,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
         {!system && !recovery && profile?.setupState==='ACTIVE' && <WorkspaceSelector/>}
         {isMockMode && <span className="mr-1 rounded bg-warning-soft px-2 py-1 text-[11px] font-semibold text-warning">Mock mode</span>}
         <IconButton label={theme.theme === 'light' ? 'Use dark theme' : 'Use light theme'} onClick={theme.toggleTheme}>{theme.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</IconButton>
-        {!system && <ButtonLink to="/notifications" variant="ghost" size="icon" aria-label="Notifications" title="Notifications"><Bell size={18} /></ButtonLink>}
+        {!system && active && <IconButton label="Notifications" aria-haspopup="dialog" onClick={()=>setNotificationsOpen(true)}><Bell size={18} /></IconButton>}
         <div className="mx-1.5 h-7 border-l border-line" />
         <Link to={recovery?"/system/factory-reset":"/account"} aria-label="Account" title="Account" className="flex min-h-9 items-center gap-2 rounded-md px-1.5 hover:bg-hover">
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary">{initials}</span>
@@ -85,6 +87,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
         </Link>
       </div>
     </header>
+    {notificationsOpen&&<Dialog open title="Notifications" wide onClose={()=>setNotificationsOpen(false)}><div className="notifications-dialog-body"><NotificationsPage onOpenLetter={()=>setNotificationsOpen(false)}/></div></Dialog>}
     <aside id="application-sidebar" className="app-sidebar flex flex-col border-r border-line bg-sidebar px-2 py-3">
       <div className="mb-2 flex shrink-0 justify-end sidebar-toggle-row">
         <IconButton label={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} className="sidebar-toggle" aria-expanded={!effectiveCollapsed} aria-controls="application-sidebar" disabled={designer} onClick={() => setCollapsed(value => !value)}>

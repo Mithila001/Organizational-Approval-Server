@@ -87,7 +87,7 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
   const [page,setPage]=useState(0),[roleSearch,setRoleSearch]=useState(''),[rolePage,setRolePage]=useState(0)
   const [eligibility,setEligibility]=useState('all'),[sort,setSort]=useState('name'),[direction,setDirection]=useState('ASC')
   const [chosen,setChosen]=useState<Record<string,string>>({})
-  const [viewSelected,setViewSelected]=useState(false)
+  const viewSelected=step===2
   const path='/workflows/'+workflowId+'/versions/'+versionId+'/staffing'
   const type=node.checkpoint.type
   const prospective={type,actions:selectedActions.join(',')||undefined,editing}
@@ -134,7 +134,7 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
     queryFn:async({signal})=>checkedSelection(await get<unknown>(path+'/choices',{
       ...params,includeIneligible:true,selectedIds:selectedIds.join(','),page:0,size:100,
     },signal),selectedIds),
-    enabled:choicesEnabled&&step===1&&selectedIds.length>0,
+    enabled:choicesEnabled&&step>0&&selectedIds.length>0,
     retry:false,staleTime:0,
   })
   const names={...knownNames,...chosen}
@@ -161,7 +161,7 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
     if(locked||next?.active===false||next?.id===role)return
     const select=()=>{
       if(next)setChosen(old=>({...old,[next.id]:next.displayName}))
-      update(next?.id||null,[]);setPage(0);setViewSelected(false)
+      update(next?.id||null,[]);setPage(0)
       if(!next)setStep(1)
     }
     if(occupants.length)modal.confirm({title:'Change required role?',content:'Changing the role clears the selected occupants.',okText:'Change role',onOk:select})
@@ -205,7 +205,7 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
     </div>
     <div className="staffing-requirement-actions">
       <span className="staffing-field-label">Actions</span>
-      {type==='HUMAN'&&editable?<div className="staffing-actions" role="group" aria-label="Checkpoint actions">
+      {type==='HUMAN'&&editable&&!viewSelected?<div className="staffing-actions" role="group" aria-label="Checkpoint actions">
         {actions.map(a=><Checkbox key={a} disabled={locked} checked={selectedActions.includes(a)} onChange={e=>updateRequirements(e.target.checked?[...selectedActions,a]:selectedActions.filter(v=>v!==a))}>{humanize(a)}</Checkbox>)}
         <Checkbox checked={editing} disabled={locked} onChange={e=>updateRequirements(selectedActions,e.target.checked)}>Content editing</Checkbox>
       </div>:<p className="staffing-action-summary">{selectedActions.map(humanize).join(', ')||'No human actions'}{editing?' · Content editing':''}</p>}
@@ -217,13 +217,13 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
   </section>
   return <Modal className="staffing-dialog" open={!hidden}
     title={<div className="staffing-title"><span>{editable?'Configure staffing':'Replace staffing'}</span><span className="staffing-title-context" title={node.label}>{node.label||labels[type]}{node.label&&node.label!==labels[type]?' · '+labels[type]:''}</span></div>}
-    width="min(1280px, calc(100vw - 32px))" centered onCancel={cancel} mask={{closable:false}}
+    width="clamp(min(760px, calc(100vw - 32px)), 80vw, 1600px)" centered onCancel={cancel} mask={{closable:false}}
     footer={<div className="staffing-footer">
-      <div className="staffing-footer-summary">{step===0?<><span className="text-muted">Selected role</span><strong>{roleName}</strong></>:<><strong>{occupants.length} / {limit} selected</strong>{selectionChecking?<span className="text-muted">Checking eligibility…</span>:invalidCount>0?<span className="text-danger">{invalidCount} need review</span>:null}</>}</div>
-      <Steps className="staffing-steps" size="small" current={step} items={[{title:'Requirements & role'},{title:'Configure occupants'}]}/>
+      <div className="staffing-footer-summary">{step===0?<><span className="text-muted">Selected role</span><strong>{roleName}</strong></>:<><strong>{occupants.length} / {limit} selected</strong>{selectionChecking?<span className="sr-only" role="status">Checking eligibility…</span>:invalidCount>0?<span className="text-danger">{invalidCount} need review</span>:null}</>}</div>
+      <div className="staffing-steps-cell"><Steps className="staffing-steps" size="small" current={editable?step:step-1} items={[...(editable?[{title:'Requirements & role'}]:[]),{title:'Configure occupants'},{title:'Review selection'}]}/></div>
       <div className="staffing-navigation">
-        {editable&&<Button disabled={step===0||locked} onClick={()=>setStep(0)}>Previous</Button>}
-        {step===0?<Button variant="primary" disabled={!role||locked||!roleValid} onClick={()=>{setPage(0);setStep(1)}}>Next</Button>:<Button variant="primary" disabled={!canApply} onClick={applyStaffing}>{editable?'Apply staffing':'Continue'}</Button>}
+        {(editable||viewSelected)&&<Button disabled={step===0||locked} onClick={()=>setStep(step-1)}>Previous</Button>}
+        {step===0?<Button variant="primary" disabled={!role||locked||!roleValid} onClick={()=>{setPage(0);setStep(1)}}>Next</Button>:step===1?<Button variant="primary" onClick={()=>setStep(2)}>Next</Button>:<Button variant="primary" disabled={!canApply} onClick={applyStaffing}>{editable?'Apply staffing':'Continue'}</Button>}
       </div>
     </div>}>
     {step===0?<div className="staffing-step">
@@ -273,15 +273,15 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
         </div>
         <Button variant="ghost" disabled={!filtersChanged} onClick={resetFilters}><RotateCcw size={15}/> Reset filters</Button>
       </div>}
-      <section className="staffing-selection" aria-label="Selected occupants">
+      {!viewSelected&&<section className="staffing-selection" aria-label="Selected occupants">
         <div className="staffing-selection-count" aria-live="polite" aria-atomic="true"><strong>{occupants.length} / {limit} selected</strong>{invalidCount>0&&<span className="text-danger">{invalidCount} need review</span>}{selectionChecking&&<span className="text-muted">Checking…</span>}</div>
         <div className="staffing-selection-preview">
           {!occupants.length&&<span className="text-muted">No employees selected</span>}
           {selectedDetails.slice(0,2).map(item=><Tag key={item.id} className="staffing-selected-tag" color={item.invalid?'error':undefined} title={item.reason?item.name+': '+item.reason:item.name} closable={!locked&&allowed} onClose={e=>{e.preventDefault();removeOccupant(item.id)}}><span>{item.name}</span></Tag>)}
           {occupants.length>2&&<span className="text-muted">+{occupants.length-2} more</span>}
         </div>
-        <Button variant="ghost" className="staffing-view-selected" aria-pressed={viewSelected} disabled={!viewSelected&&!occupants.length} onClick={()=>setViewSelected(value=>!value)}>{viewSelected?'Back to employees':'View selected'}</Button>
-      </section>
+        <Button variant="ghost" className="staffing-view-selected" onClick={()=>setStep(2)}>View selected</Button>
+      </section>}
       {occupants.length>limit&&<p role="alert" className="staffing-notice text-danger">Remove {occupants.length-limit} occupants to meet the limit.</p>}
       {coverageRequired&&!occupants.length&&<p role="alert" className="staffing-notice text-danger">This operational checkpoint needs at least one eligible occupant.</p>}
       {editable&&type!=='PASSIVE_DELIVERY'&&!occupants.length&&<p className="staffing-notice text-warning">Staffing is required before publication.</p>}
@@ -293,7 +293,7 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
             <div className="staffing-selected-identity"><strong>{item.name}</strong>{item.current&&<span className="text-xs text-muted">{item.current.unitName}</span>}{item.invalid&&<p className="text-xs text-danger">{item.reason}</p>}</div>
             <div className="staffing-selected-status">{item.invalid?<Badge value="INELIGIBLE"/>:selectionChecking?<span className="text-xs text-muted">Checking…</span>:selectedCheck.isSuccess&&item.current?.eligible?<Badge value="AVAILABLE"/>:<span className="text-xs text-muted">{selectedCheck.isError?'Check failed':'Not checked'}</span>}</div>
             {!locked&&allowed&&<IconButton label={'Remove '+item.name} onClick={()=>removeOccupant(item.id)}><X size={16}/></IconButton>}
-          </li>)}</ul>:<State title="No employees selected" action={<Button onClick={()=>setViewSelected(false)}>Browse employees</Button>}/>}
+          </li>)}</ul>:<State title="No employees selected" action={<Button onClick={()=>setStep(1)}>Browse employees</Button>}/>}
         </div>
       </div>:hasChoices?<div className="staffing-list">
         <ErrorLine error={users.error}/>

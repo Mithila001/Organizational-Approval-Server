@@ -56,15 +56,15 @@
 /* Staffing is a bounded two-step configuration workspace; the list is the
    primary scrolling region. All colors come from the approved OAS palette. */
 .staffing-dialog.ant-modal{max-width:calc(100vw - 32px)}
-.staffing-dialog :is(.ant-modal-container,.ant-modal-content){display:flex;flex-direction:column;min-height:0;max-height:88dvh;padding:16px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-surface);box-shadow:var(--ui-shadow)}
+.staffing-dialog :is(.ant-modal-container,.ant-modal-content){display:flex;flex-direction:column;min-height:0;height:80dvh;padding:16px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-surface);box-shadow:var(--ui-shadow)}
 .staffing-dialog .ant-modal-header{flex:none;margin-bottom:12px;padding:0 44px 12px 0;border-bottom:1px solid var(--ui-divider);background:var(--ui-surface)}
-.staffing-dialog .ant-modal-body{display:flex;flex-direction:column;min-height:0;flex:0 1 auto;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ui-control-border) transparent}
+.staffing-dialog .ant-modal-body{display:flex;flex-direction:column;min-height:0;flex:1 1 0;overflow:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--ui-control-border) transparent}
 .staffing-dialog .ant-modal-footer{flex:none;margin-top:12px}
-.staffing-dialog .ant-modal-close{width:32px;height:32px;top:12px;inset-inline-end:12px;color:var(--ui-muted);border:1px solid transparent;background:transparent}
-.staffing-dialog .ant-modal-close:hover{color:var(--ui-primary);background:var(--ui-hover)}
+.staffing-dialog .ant-modal-close{width:32px;height:32px;top:12px;inset-inline-end:12px;color:var(--ui-danger);border:1px solid var(--ui-danger);background:transparent}
+.staffing-dialog .ant-modal-close:hover{color:var(--ui-danger);background:color-mix(in srgb, var(--ui-danger) 12%, var(--ui-surface))}
 .staffing-title{display:grid;gap:3px;font-size:18px;line-height:1.35;font-weight:600;color:var(--ui-text)}
 .staffing-title-context{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-muted);font-size:12px;font-weight:400}
-.staffing-step{display:flex;flex-direction:column;min-width:0;min-height:0;flex:0 1 auto;gap:12px}
+.staffing-step{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1 0 100%;gap:12px}
 .staffing-step>*{flex-shrink:0}
 .staffing-requirements{display:grid;grid-template-columns:minmax(128px,.85fr) minmax(260px,1.8fr) minmax(150px,1fr);align-items:stretch;padding:12px 0;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-muted-surface)}
 .staffing-requirements>div{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-width:0;padding-inline:14px}
@@ -98,8 +98,8 @@
 .staffing-selected-tag>span:first-child{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .staffing-selection .staffing-view-selected{margin-inline-start:auto;min-height:28px;height:28px;padding-inline:7px;color:var(--ui-primary);font-size:12px}
 .staffing-selection .staffing-view-selected:disabled{color:var(--ui-disabled-text)}
-.staffing-list{display:flex;flex-direction:column;min-height:120px;min-width:0;flex:0 1 auto;overflow:hidden;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-surface)}
-.staffing-table-region{flex:0 1 auto;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ui-control-border) transparent}
+.staffing-list{display:flex;flex-direction:column;min-height:120px;min-width:0;flex:1 1 0;overflow:hidden;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-surface)}
+.staffing-table-region{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ui-control-border) transparent}
 .staffing-table-region:focus-visible{outline-offset:-2px}
 .staffing-table .ant-table{background:var(--ui-surface);font-size:13px}
 .staffing-role-table{min-width:520px}
@@ -122,18 +122,18 @@
 .staffing-list .ui-pagination{flex:none;min-height:38px;padding-inline:12px;border-color:var(--ui-divider);background:var(--ui-surface)}
 .staffing-list>.ui-button{margin:8px}
 .staffing-dialog .ant-pagination-item-active a{color:var(--ui-primary)}
-.staffing-selected-region{max-height:320px}
 .staffing-selected-list{list-style:none;padding:0;margin:0}
-.staffing-selected-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:48px;padding:8px 12px}
+.staffing-selected-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:48px;padding:8px 12px;background:var(--ui-muted-surface)}
 .staffing-selected-list>li+li{border-top:1px solid var(--ui-divider)}
 .staffing-selected-list>li>.ui-button{color:var(--ui-muted)}
 .staffing-empty{border:1px solid var(--ui-border);border-radius:8px}
 .staffing-notice{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .staffing-footnote{color:var(--ui-muted);font-size:12px;line-height:1.45}
-.staffing-footer{display:grid;grid-template-columns:minmax(120px,1fr) minmax(220px,360px) auto;align-items:center;gap:16px;padding-top:12px;border-top:1px solid var(--ui-divider);text-align:start}
+.staffing-footer{display:grid;grid-template-columns:minmax(150px,max-content) minmax(0,1fr) minmax(220px,max-content);align-items:center;gap:16px;padding-top:12px;border-top:1px solid var(--ui-divider);text-align:start}
 .staffing-footer-summary{display:grid;gap:2px;font-size:12px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
 .staffing-footer-summary strong{font-size:13px;font-weight:600}
-.staffing-steps{width:100%;min-width:0}
+.staffing-steps-cell{display:flex;justify-content:center;align-items:center;min-width:0;align-self:stretch;border-inline:1px solid var(--ui-divider);padding-inline:16px}
+.staffing-steps{width:100%;max-width:520px;min-width:0}
 .staffing-navigation{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .staffing-navigation .ui-button{min-width:96px;min-height:36px}
 .staffing-navigation .ui-button[data-variant=primary]{min-width:112px}
@@ -141,12 +141,12 @@
   .staffing-requirements{grid-template-columns:minmax(110px,.8fr) minmax(220px,1.7fr) minmax(120px,1fr)}
   .staffing-requirements>div{padding-inline:10px}
   .staffing-footer{grid-template-columns:minmax(0,1fr) auto;gap:10px}
-  .staffing-steps{grid-column:1/-1;grid-row:1;max-width:420px;justify-self:center}
+  .staffing-steps-cell{grid-column:1/-1;grid-row:1;border-inline:0;border-bottom:1px solid var(--ui-divider);padding:0 0 10px}.staffing-steps{max-width:520px}
   .staffing-footer-summary,.staffing-navigation{grid-row:2}
 }
 @media(max-width:720px){
   .staffing-dialog.ant-modal{max-width:calc(100vw - 16px);margin:8px auto}
-  .staffing-dialog :is(.ant-modal-container,.ant-modal-content){max-height:92dvh;padding:12px}
+  .staffing-dialog :is(.ant-modal-container,.ant-modal-content){height:calc(100dvh - 24px);padding:12px}
   .staffing-requirements{grid-template-columns:minmax(0,1fr);padding:0 12px}
   .staffing-requirements>div{padding:10px 0}
   .staffing-requirements>div+div{border-inline-start:0;border-top:1px solid var(--ui-divider)}

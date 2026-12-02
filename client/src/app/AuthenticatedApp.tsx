@@ -12,7 +12,7 @@ import { WorkflowList, WorkflowEditorPage } from '../features/current/WorkflowPa
 import { EmployeesPage, NewEmployeePage, EmployeePage, UnitsPage, RolesPage } from '../features/current/IdentityPages'
 import { AccountPage } from '../features/current/ProfilePages'
 import { SystemOverviewPage, SetupPage, ProfileFieldsPage, ReasonPoliciesPage, FactoryResetPage, SettingsPage } from '../features/current/SystemPages'
-import { AuditPage, NotificationsPage } from '../features/current/RecordsPages'
+import { AuditPage } from '../features/current/RecordsPages'
 import { useAuthority } from '../features/current/shared'
 import '../features/current/current.css'
 
@@ -54,7 +54,7 @@ function AppRoutes({theme}:{theme:ThemeControls}){
         <Route path="letters/:letterId" element={<LetterPage/>}/>
         <Route path="letters/:letterId/deliveries/:deliveryId" element={<ReceiptPage/>}/>
         <Route path="my-workflows" element={<PersonalWorkspaces/>}/>
-        <Route path="notifications" element={<NotificationsPage/>}/>
+        <Route path="notifications" element={<Navigate to="/" replace/>}/>
         <Route path="settings" element={<SettingsPage/>}/>
       </Route>
       <Route element={<Gate active keys={['user.read','user.create']}/>}>
