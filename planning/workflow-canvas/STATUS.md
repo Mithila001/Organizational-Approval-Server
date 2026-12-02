@@ -66,11 +66,11 @@ Tested commit: `05c28cf` (`feature-a`). Worktree was clean at test start. No sou
 | T07 | BLOCKED | Both-theme screenshot/layout checks only; full mixed/error/warning edge state and hit-target cases incomplete. |
 | T08 | BLOCKED | Default-route label overlap was fixed; manual segment/label dragging and adversarial geometry cases not all run. |
 | T09 | BLOCKED | Wheel anchor, Fit, resize, Escape and pan smoke checks passed; touchpad and all pan modes/outer bounds not tested. |
-| T10 | BLOCKED | No complete snapping/Alt/guides/palette-drop sequence. |
-| T11 | BLOCKED | Ctrl+A, group movement and undo passed; marquee/modifiers/align/distribute incomplete. |
-| T12 | BLOCKED | Browser palette-created Passive delivery and Workflow notification with numbered names; Entry, Human and End also present. All types via all supported creation methods, rename, deletion and reopen not fully tested. |
-| T13 | BLOCKED | On the disposable draft, Delete key opened confirmation; Cancel left 3 edges unchanged. Confirm removed one edge; Ctrl+Z restored, Ctrl+Shift+Z removed, and Ctrl+Z restored again. Node/multi-delete, primary cleanup and layout restoration remain untested. |
-| T14 | BLOCKED | Escape cancelled drag/connect; text/modal shortcuts, blur and lost capture matrix incomplete. |
+| T10 | BLOCKED | Browser drag snapped node position to multiples of 16; Alt drag bypassed snapping. Palette click created both delivery/notification nodes. Alignment guides and palette drag/drop were not covered. |
+| T11 | BLOCKED | Ctrl+A selected all five nodes; Ctrl-click toggled one off; Shift-click added it. Marquee selected Entry. Group drag/undo passed earlier. Align left and Distribute X changed positions; Ctrl+Z restored them. Remaining modifier combinations and spacing assertions are incomplete. |
+| T12 | BLOCKED | Browser palette-created Passive delivery and Workflow notification with numbered names; Entry, Human and End also present. Custom notification rename to “Notice QA” and Ctrl+Z restore passed. All types via all supported creation methods, deletion/reopen and all tooltips not fully tested. |
+| T13 | BLOCKED | Delete key opened edge confirmation; Cancel left 3 edges unchanged. Confirm removed one edge; undo/redo/undo restored it. Confirming deletion of Entry removed its three attached edges atomically; Ctrl+Z restored Entry and all three edges. Multi-node deletion, primary cleanup and attached manual layout restoration remain untested. |
+| T14 | BLOCKED | Escape cancelled drag/connect. Ctrl+A in the name textbox selected its 23 characters natively. Staffing modal, reason field, blur and lost-capture shortcut cases remain incomplete. |
 | T15 | BLOCKED | Published layout movement emitted no PUT; structural operation denial was not tested against server. Reviewer got client route guard ?Access unavailable? for draft; that is not server evidence. |
 | T16 | BLOCKED | Published layout reload persisted with no PUT; corrupt/legacy storage, navigation prompt and route data validation not exhaustively tested. |
 | T17 | BLOCKED | Recovery survived reload and draft save succeeded; conflict/second editor and confirmed-key persistence matrix incomplete. |
