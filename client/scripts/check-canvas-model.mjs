@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { availableSignals, changeSignals, connectionError, groupLayout, makeNode, movePositions, nextNodeName, parseEdgeLayouts, reconcileEdgeLayouts, reconnectEdge, removeNodes, selectKeys, setPrimary } from '../src/features/current/graphModel.ts'
+import { availableSignals, changeSignals, connectionError, groupLayout, makeNode, movePositions, nextNodeName, parseEdgeLayouts, reconcileEdgeLayouts, reconnectEdge, removeNodes, selectKeys, setPrimary, zoomScroll } from '../src/features/current/graphModel.ts'
 import { restoreWorkflowPositions, restoreWorkflowEdgeLayouts, parseWorkflowRecovery } from '../src/features/current/workflowRecovery.ts'
 
 const node=(key,type,actions)=>{const n=makeNode(type);return {...n,checkpoint:{...n.checkpoint,key,...(actions?{actions}: {})}}}
@@ -51,6 +51,7 @@ assert.equal(nextNodeName('HUMAN',[{...nodes[1],label:'Human responsibility 7'}]
 assert.equal(nextNodeName('HUMAN',[{...nodes[1],label:'human responsibility 1'}]),'Human responsibility 2')
 assert.equal(nextNodeName('HUMAN',[],9),'Human responsibility 9')
 const positions={a:{x:32,y:32},b:{x:160,y:96},c:{x:336,y:160}}
+assert.equal(zoomScroll(1000,500,1000,1.5),1250,'zoom keeps the world point under the cursor with a stage inset')
 const moved=movePositions(positions,['a','b'],{x:22,y:25},true)
 assert.deepEqual(moved.a,{x:48,y:64})
 assert.deepEqual(moved.b,{x:176,y:128})

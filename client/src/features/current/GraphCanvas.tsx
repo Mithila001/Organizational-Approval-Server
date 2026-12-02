@@ -4,7 +4,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import { ArrowDownToLine, Bell, CircleCheck, CircleStop, Grid2X2, UserRound, Waypoints, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui'
 import type { CheckpointType, Definition, Edge, GraphNode, Preview } from './contracts'
-import { autoLayout, availableSignals, clamp, connectionError, GRID, labels, movePositions, nearestFraction, nodeHeight, nodeTypes, nodeWidth, routeEdge, selectKeys, MAX_NODES, MAX_POSITION } from './graphModel'
+import { autoLayout, availableSignals, clamp, connectionError, GRID, labels, movePositions, nearestFraction, nodeHeight, nodeTypes, nodeWidth, placeEdgeLabel, routeEdge, selectKeys, zoomScroll, MAX_NODES, MAX_POSITION } from './graphModel'
 import type { EdgeLayout, EdgeLayouts, Position, Positions } from './graphModel'
 import { humanize } from './shared'
 
@@ -64,6 +64,7 @@ function signalLabel(definition:Definition,edge:Edge){
 
 export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect,onLayoutChange,onLayout,editable,movable,preview,onAdd,onConnect,onReconnect,onDelete,onUndo,onRedo,focusTarget}:Props) {
   const [zoom,setZoom]=useState(1),[snap,setSnap]=useState(true),[find,setFind]=useState('')
+  const [viewport,setViewport]=useState({x:0,y:0})
   const [draft,setDraft]=useState<Layout|null>(null),[guides,setGuides]=useState<Guide[]>([])
   const [marquee,setMarquee]=useState<ReturnType<typeof rectBetween>|null>(null)
   const [connection,setConnection]=useState<ConnectMode|null>(null),[cursor,setCursor]=useState<Position|null>(null)
@@ -72,7 +73,19 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
   const gesture=useRef<Gesture|null>(null),draftRef=useRef<Layout|null>(null),space=useRef(false)
   const connectionRef=useRef<ConnectMode|null>(null),zoomRef=useRef(1)
   const pendingScroll=useRef<Position|null>(null),lastFocus=useRef<{key:string}|null>(null),initialViewport=useRef(false)
+  const previousViewport=useRef(viewport)
   const markerPrefix='graph-'+useId().replace(/[^a-zA-Z0-9_-]/g,'')
+  useLayoutEffect(()=>{
+    const el=scroll.current;if(!el)return
+    const update=()=>setViewport({x:el.clientWidth,y:el.clientHeight})
+    update();const observer=new ResizeObserver(update);observer.observe(el)
+    return()=>observer.disconnect()
+  },[])
+  useLayoutEffect(()=>{
+    const el=scroll.current,previous=previousViewport.current
+    if(el&&initialViewport.current){el.scrollLeft+=viewport.x-previous.x;el.scrollTop+=viewport.y-previous.y}
+    previousViewport.current=viewport
+  },[viewport])
   const fallback=useMemo(()=>autoLayout(definition),[definition])
   const actual=draft?.positions||positions,layouts=draft?.edges||edgeLayouts
   const coords=useMemo(()=>Object.fromEntries(definition.nodes.map(n=>[n.checkpoint.key,actual[n.checkpoint.key]||fallback[n.checkpoint.key]||{x:32,y:32}])),[definition,actual,fallback])
@@ -93,9 +106,7 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     const nodeBoxes=Object.values(coords).map(n=>({...n,width:nodeWidth,height:nodeHeight}))
     const rendered=routes.map(item=>{
     const height=item.lines.length*12+5
-    const options=item.candidates.map(p=>({x:p.axis==='x'?p.x-item.width/2:p.x+8,y:p.axis==='x'?p.y-height-5:p.y-height/2,width:item.width,height}))
-    const overlaps=(a:typeof options[number],b:typeof options[number])=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y
-    const chosen=layouts[item.edge.key]?.labelFraction!==undefined?options[0]:options.find(p=>p.x>=0&&p.y>=0&&!nodeBoxes.some(n=>overlaps(p,n))&&!labelBoxes.some(b=>overlaps(p,b)))||options[0]
+    const chosen=placeEdgeLabel(item.candidates,item.width,height,[...nodeBoxes,...labelBoxes],layouts[item.edge.key]?.labelFraction!==undefined)
     labelBoxes.push(chosen)
     return {...item,label:chosen}
     })
@@ -129,7 +140,7 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     if(z===previous)return
     const rect=el.getBoundingClientRect(),x=clientX===undefined?el.clientWidth/2:clientX-rect.left,y=clientY===undefined?el.clientHeight/2:clientY-rect.top
     const prior=pendingScroll.current||{x:el.scrollLeft,y:el.scrollTop}
-    pendingScroll.current={x:(prior.x+x)*z/previous-x,y:(prior.y+y)*z/previous-y}
+    pendingScroll.current={x:zoomScroll(prior.x,x,viewport.x,z/previous),y:zoomScroll(prior.y,y,viewport.y,z/previous)}
     zoomRef.current=z;setZoom(z)
   }
   useLayoutEffect(()=>{if(pendingScroll.current){scroll.current?.scrollTo(pendingScroll.current.x,pendingScroll.current.y);pendingScroll.current=null}},[zoom])
@@ -146,25 +157,26 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     }
     el.addEventListener('wheel',wheel,{passive:false})
     return()=>el.removeEventListener('wheel',wheel)
-  },[]) // eslint-disable-line react-hooks/exhaustive-deps
+  },[viewport]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     if(!focusTarget||lastFocus.current===focusTarget)return
     lastFocus.current=focusTarget
     const element=Array.from(scroll.current?.querySelectorAll<HTMLElement|SVGElement>('[data-graph-key]')||[]).find(el=>el.getAttribute('data-graph-key')===focusTarget.key)
     element?.focus({preventScroll:true})
     const edge=definition.edges.find(e=>e.key===focusTarget.key),point=positions[edge?.source||focusTarget.key]||fallback[edge?.source||focusTarget.key]
-    if(point)scroll.current?.scrollTo({left:Math.max(0,point.x*zoom-80),top:Math.max(0,point.y*zoom-80),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
-  },[focusTarget,definition,positions,fallback,zoom])
+    if(point)scroll.current?.scrollTo({left:viewport.x+Math.max(0,point.x*zoom-80),top:viewport.y+Math.max(0,point.y*zoom-80),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+  },[focusTarget,definition,positions,fallback,zoom,viewport])
   useEffect(()=>{
-    const el=scroll.current;if(initialViewport.current||!el||!definition.nodes.length)return
+    const el=scroll.current;if(initialViewport.current||!el||!definition.nodes.length||!viewport.x||!viewport.y)return
     initialViewport.current=true
     const points=definition.nodes.map(n=>positions[n.checkpoint.key]||fallback[n.checkpoint.key])
-    if(!points.some(p=>p.x*zoom<el.clientWidth&&p.y*zoom<el.clientHeight))el.scrollTo({left:Math.max(0,points[0].x*zoom-32),top:Math.max(0,points[0].y*zoom-32)})
-  },[definition,positions,fallback,zoom])
+    const visible=points.some(p=>p.x*zoom<el.clientWidth&&p.y*zoom<el.clientHeight)
+    el.scrollTo({left:viewport.x+(visible?0:Math.max(0,points[0].x*zoom-32)),top:viewport.y+(visible?0:Math.max(0,points[0].y*zoom-32))})
+  },[definition,positions,fallback,zoom,viewport])
   function focus(key:string){
     if(!key||!coords[key])return
     const p=coords[key]
-    scroll.current?.scrollTo({left:Math.max(0,p.x*zoom-80),top:Math.max(0,p.y*zoom-80),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+    scroll.current?.scrollTo({left:viewport.x+Math.max(0,p.x*zoom-80),top:viewport.y+Math.max(0,p.y*zoom-80),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
     if(movable)onSelect([key])
   }
   function fit(){
@@ -173,7 +185,7 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     const ys=[...Object.values(coords).flatMap(p=>[p.y,p.y+nodeHeight]),...allPoints.map(p=>p.y),...labelBoxes.flatMap(b=>[b.y,b.y+b.height])]
     const left=xs.length?Math.min(...xs):0,top=ys.length?Math.min(...ys):0,right=xs.length?Math.max(...xs):840,bottom=ys.length?Math.max(...ys):520
     const z=clamp(Math.min((el.clientWidth-48)/Math.max(1,right-left),(el.clientHeight-48)/Math.max(1,bottom-top),1),MIN_ZOOM,MAX_ZOOM)
-    const offset={x:Math.max(0,left*z-24),y:Math.max(0,top*z-24)}
+    const offset={x:viewport.x+Math.max(0,left*z-24),y:viewport.y+Math.max(0,top*z-24)}
     if(z===zoomRef.current)el.scrollTo(offset.x,offset.y)
     else {pendingScroll.current=offset;zoomRef.current=z;setZoom(z)}
   }
@@ -310,8 +322,8 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
         onContextMenu={e=>{if(e.button===2)e.preventDefault()}} onPointerDown={onCanvasDown} onPointerMove={onMove} onPointerUp={onUp}
         onPointerCancel={cancel} onLostPointerCapture={()=>{if(gesture.current)cancel()}}>
         {!definition.nodes.length&&<div className="current-graph-empty"><Waypoints size={36} strokeWidth={1.3}/><span>Add a checkpoint to begin</span></div>}
-        <div style={{width:width*zoom,height:height*zoom,position:'relative',overflow:'clip'}}>
-          <div ref={stage} className="current-graph-stage" style={{width,height,transform:'scale('+zoom+')'}}>
+        <div style={{width:width*zoom+viewport.x*2,height:height*zoom+viewport.y*2,position:'relative',overflow:'clip'}}>
+          <div ref={stage} className="current-graph-stage" style={{left:viewport.x,top:viewport.y,width,height,transform:'scale('+zoom+')'}}>
             <svg aria-label="Workflow connections" className="current-graph-edges" width={width} height={height}>
               <defs>{['normal','primary','error','warning'].map(kind=><marker key={kind} id={markerPrefix+'-'+kind} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" className={'current-arrow-'+kind}/></marker>)}</defs>
               {rendered.map(({edge,lines,route,label})=>{

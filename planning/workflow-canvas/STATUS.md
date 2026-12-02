@@ -1,5 +1,18 @@
 # Workflow canvas delivery — Part 1 handoff
 
+## Part 2 handoff ? 2026-12-02
+
+Branch `feature-a`; Part 1 base `5f766f3`, implementation `d7a993b`. Part 2 changes are in the working tree; record the resulting commit when committed. The complete Part 3 matrix has not been run.
+
+- Fixed automatic connection-label placement to consider both sides of segments and bounded clearance around nodes. Manual anchors retain their existing offset. On the published fixture no label/node overlaps remained at desktop or 1024?768 dark Fit. Tight layouts can place a label farther from its line; general obstacle avoidance remains out of scope. Focused assertions are in `check-graph-routes.mjs`.
+- Added viewport-sized scroll margins around the stage to preserve cursor anchoring when the graph is smaller than the viewport. Existing world coordinates, node positions and saved layouts are unchanged. Fit, initial viewport and locate account for the margin; resize preserves the stage position. Wide-view wheel zoom preserved the cursor world point within 0.3 units, resize preserved the stage origin, Fit included all six fixture nodes, and drag/undo restored position. `check-canvas-model.mjs` checks the zoom offset calculation. Scroll bounds still apply at the outer edge of the new margins.
+- From `client`, initial typecheck, lint, build and all five focused scripts passed. After fixes, typecheck, lint, build, route and canvas-model checks passed; lint has 23 existing warnings and build warns about large chunks. From root, `python scripts/check-docs.py` passed. `git diff --check` was clean.
+- Real browser and existing API: created disposable draft `Canvas Part 2 verification 2026-12-02`, workflow `b8290568-f829-4d7d-9a81-bdf4918c282d`, version `8f0e2701-000c-40e4-8176-edf1f8e867f5`; the fixture remains in the development database. Added three unstaffed checkpoints, connected Entry to Human and saved. Inspector reconnection to End and Ctrl+Z worked. Escape cancelled a node drag and a connection gesture. Staffing role/employee flow preserved a selection across filtering, applied role/occupant/editing, recovered pending changes after reload, and discarded pending changes through the confirmation. The earlier applied changes were discarded on leaving.
+- Published fixture: layout movement survived reload without a PUT or dirty status; Ctrl+A, group drag and undo worked. A restricted Reviewer was blocked by the client route guard from the disposable draft; this does not prove server rejection or restricted picker behavior. `WorkflowDefinitionIT` passed on a disposable PostgreSQL 18.4 Testcontainers database (1 test, zero failures/errors/skips), including server-side restricted metadata and eligibility cases.
+- A temporary synthetic fixture rendered 100 nodes/400 edges without console errors; a 15-step drag took 838 ms end-to-end. It was removed. This is a smoke observation, not a frame-time benchmark. Hardware touchpad, dual-session conflicts and restricted-picker browser behavior remain for Part 3 or an environment with suitable fixtures. No owner database reset, reseed, deployment or backend changes were made.
+
+Part 3 should run its prescribed acceptance matrix and record precise outcomes. Recheck zoom/pan at the outer scroll margins, narrow layouts, staffing permission scenarios and stress performance on representative hardware. Do not treat the selective Part 2 checks as full acceptance.
+
 Branch: feature-a. Implementation base: 5f766f34dee809bf12905498d86349b0ff456aad (contains the reviewed c3faa31 staffing/layout changes and PLAN.md). The implementation commit containing this handoff is the Part 1 revision; use git log and diff from the base above.
 
 ## Scope and status

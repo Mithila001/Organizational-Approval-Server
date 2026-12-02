@@ -15,6 +15,14 @@ export const nodeDescriptions: Record<CheckpointType,string> = {
   END:'Explicitly terminates an actionable Letter path. Has no outgoing connections.',
 }
 export const MAX_NODES=100, MAX_EDGES=400, GRID=16, MAX_POSITION=100000
+export function zoomScroll(scroll:number,cursor:number,inset:number,ratio:number){return inset+(scroll+cursor-inset)*ratio-cursor}
+export function placeEdgeLabel(candidates:{x:number;y:number;axis:'x'|'y'}[],width:number,height:number,obstacles:{x:number;y:number;width:number;height:number}[],manual:boolean){
+  const options=candidates.flatMap(p=>p.axis==='x'
+    ? [p.y-height-5,p.y+5].map(y=>({x:p.x-width/2,y,width,height}))
+    : [p.x+8,p.x-width-8].map(x=>({x,y:p.y-height/2,width,height})))
+  options.push(...candidates.filter(p=>p.axis==='x').flatMap(p=>[p.y-nodeHeight/2-height-5,p.y+nodeHeight/2+5].map(y=>({x:p.x-width/2,y,width,height}))))
+  return manual?options[0]:options.find(a=>a.x>=0&&a.y>=0&&!obstacles.some(b=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y))||options[0]
+}
 export function nextNodeName(type:CheckpointType,nodes:GraphNode[],minimum=1):string {
   const prefix=labels[type]+' '
   const names=new Set(nodes.map(n=>n.label.trim().toLowerCase()))

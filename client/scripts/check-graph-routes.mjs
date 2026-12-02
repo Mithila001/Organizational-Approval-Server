@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
-import { nodeHeight, nodeWidth, routeEdge, nearestFraction, pointAlong } from '../src/features/current/graphModel.ts'
+import { nodeHeight, nodeWidth, routeEdge, nearestFraction, pointAlong, placeEdgeLabel } from '../src/features/current/graphModel.ts'
+
+const labelAnchor={x:270,y:79,axis:'x'}, obstacles=[{x:32,y:36,width:190,height:86},{x:317,y:36,width:190,height:86}]
+const placed=placeEdgeLabel([labelAnchor],99,17,obstacles,false)
+assert.ok(obstacles.every(b=>placed.x+placed.width<=b.x||placed.x>=b.x+b.width||placed.y+placed.height<=b.y||placed.y>=b.y+b.height),'automatic label avoids narrow-gap nodes')
+assert.equal(placeEdgeLabel([labelAnchor],99,17,obstacles,true).y,57,'manual anchor retains its original offset')
 
 let checked=0
 function onBoundary(p,b){
