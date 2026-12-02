@@ -67,6 +67,7 @@
 .current-node-port{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;border:2px solid var(--ui-primary);background:var(--ui-surface);color:var(--ui-primary);transform:translateY(-50%);opacity:0;pointer-events:none;cursor:crosshair;z-index:3;padding:0}
 .current-node-port-in{left:-7px}.current-node-port-out{right:-7px}
 .current-node-shell:hover .current-node-port,.current-node-shell:focus-within .current-node-port,.current-node-shell:has([data-selected=true]) .current-node-port,.current-node-shell[data-connect-state=valid] .current-node-port{opacity:1;pointer-events:auto}
+.current-node-shell[data-has-output=true] .current-node-port-out{opacity:1;pointer-events:auto}
 .current-node-shell[data-connect-state=valid] .current-graph-node{border-color:var(--ui-success)}
 .current-node-shell[data-connect-state=valid][data-connect-hover=true] .current-graph-node{box-shadow:0 0 0 3px var(--ui-success-soft)}
 .current-node-shell[data-connect-state=invalid][data-connect-hover=true] .current-graph-node{border-color:var(--ui-danger);box-shadow:0 0 0 3px var(--ui-danger-soft)}

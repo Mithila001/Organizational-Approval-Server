@@ -47,8 +47,8 @@ export function Select({ label, id, error, helperText, hint, hideLabel, classNam
 }
 
 // The active application uses controlled values, not fabricated native change events.
-export function ChoiceField({label,id,error,helperText,hint,hideLabel,required,disabled,value,options,onChange,className}: FieldOptions & {
-  id?:string;required?:boolean;disabled?:boolean;value:string
+export function ChoiceField({label,id,error,helperText,hint,hideLabel,required,disabled,value,options,onChange,className,popupMatchSelectWidth}: FieldOptions & {
+  id?:string;required?:boolean;disabled?:boolean;value:string;popupMatchSelectWidth?:boolean
   options:{value:string;label:ReactNode;disabled?:boolean}[]
   onChange:(value:string)=>void;className?:string
 }) {
@@ -57,7 +57,7 @@ export function ChoiceField({label,id,error,helperText,hint,hideLabel,required,d
   return <FieldFrame id={fieldId} required={required} {...fieldOptions}>
     <AntSelect<string> autoComplete="off" id={fieldId} aria-label={label} aria-required={required} aria-invalid={!!error}
       aria-describedby={describedBy(fieldId,fieldOptions)} status={error?'error':undefined}
-      className={className} style={{width:'100%'}} disabled={disabled} value={value}
+      className={className} style={{width:'100%'}} disabled={disabled} value={value} popupMatchSelectWidth={popupMatchSelectWidth}
       options={options} onChange={onChange}/>
   </FieldFrame>
 }

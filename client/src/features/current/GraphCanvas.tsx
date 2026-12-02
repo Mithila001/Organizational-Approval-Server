@@ -348,7 +348,7 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
             {definition.nodes.map(n=>{
               const key=n.checkpoint.key,pos=coords[key],Icon=icons[n.checkpoint.type],level=severity(key),out=availableSignals(definition,key).length>0,incoming=n.checkpoint.type!=='ENTRY'
               const problem=active?connectionProblems[key]||'':'',compatible=active?(problem?'invalid':'valid'):undefined
-              return <div key={key} data-canvas-node={key} data-connect-state={compatible} data-connect-hover={target===key} className="current-node-shell" style={{left:pos.x,top:pos.y,width:nodeWidth,height:nodeHeight}}>
+              return <div key={key} data-canvas-node={key} data-has-output={definition.edges.some(e=>e.source===key)} data-connect-state={compatible} data-connect-hover={target===key} className="current-node-shell" style={{left:pos.x,top:pos.y,width:nodeWidth,height:nodeHeight}}>
                 <button type="button" data-graph-key={key} className="current-graph-node" data-movable={movable} data-type={n.checkpoint.type} data-selected={selectedSet.has(key)} data-severity={level} style={{width:nodeWidth,height:nodeHeight}} aria-pressed={selectedSet.has(key)} title={n.label}
                   onPointerDown={e=>nodeDown(e,key)} onClick={e=>{if(e.detail!==0||!movable)return;if(connectionRef.current)finishConnection(connectionRef.current,key);else onSelect(selectKeys(selection.filter(k=>nodeMap.has(k)),[key],modeOf(e)))}}>
                   <div className="current-node-type"><Icon size={15}/><span>{labels[n.checkpoint.type]}</span></div><div className="current-node-title">{n.label}</div><span className="current-node-meta">{nodeMeta(n)}</span>

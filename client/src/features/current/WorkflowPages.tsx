@@ -495,7 +495,7 @@ function EdgeFields({edge,definition,editable,change,onError,onDelete,onReconnec
   const targetOptions=definition.nodes.filter(n=>n.checkpoint.key===edge.destination||!connectionError(definition,edge.source,n.checkpoint.key,edge.signals,edge.key)).map(n=>({value:n.checkpoint.key,label:n.label}))
   return <div className="grid gap-3">
     <h2 className="font-semibold">Connection</h2>
-    {editable?<><ChoiceField label="Source" value={edge.source} options={sourceOptions} onChange={value=>onReconnect(value,edge.destination)}/><ChoiceField label="Destination" value={edge.destination} options={targetOptions} onChange={value=>onReconnect(edge.source,value)}/></>:<p>{source?.label} → {target?.label}</p>}
+    {editable?<><ChoiceField label="Source" value={edge.source} options={sourceOptions} popupMatchSelectWidth={false} onChange={value=>onReconnect(value,edge.destination)}/><ChoiceField label="Destination" value={edge.destination} options={targetOptions} popupMatchSelectWidth={false} onChange={value=>onReconnect(edge.source,value)}/></>:<p>{source?.label} → {target?.label}</p>}
     {source?.checkpoint.actions.map(a=>{
       const signal=signals[a],checked=edge.signals.includes(signal),primary=definition.primaryRoutes.some(p=>p.edgeKey===edge.key&&p.route.signal===signal)
       return <div key={signal} className="grid gap-2 rounded border border-line p-2"><Checkbox disabled={!editable} checked={checked} onChange={e=>{
