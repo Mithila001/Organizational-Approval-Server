@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { parseWorkflowRecovery } from '../src/features/current/workflowRecovery.ts'
+import { parseWorkflowRecovery, restoreWorkflowPositions } from '../src/features/current/workflowRecovery.ts'
 
 const valid = { schema: 1, baseVersion: 3, definition: { nodes: [], edges: [], primaryRoutes: [], historyPolicy: 'PARTICIPANT_REVISIONS', resubmissionPolicy: 'CURRENT' }, positions: {} }
 assert.deepEqual(parseWorkflowRecovery(JSON.stringify(valid)), valid)
@@ -13,3 +13,8 @@ assert.deepEqual(parseWorkflowRecovery(JSON.stringify(withNode)), withNode)
 const withConfiguration = {...withNode, staffing: {...withNode.staffing, actions:['VERIFY'], editingEnabled:true}}
 assert.deepEqual(parseWorkflowRecovery(JSON.stringify(withConfiguration)), withConfiguration)
 assert.equal(parseWorkflowRecovery(JSON.stringify({...withConfiguration, staffing:{...withConfiguration.staffing, actions:['INVALID']}})), null)
+
+const defaults={n:{x:32,y:36},other:{x:317,y:36}}
+assert.deepEqual(restoreWorkflowPositions(JSON.stringify({n:{x:100,y:200},other:{x:-1,y:3},removed:{x:1,y:1}}),defaults),{n:{x:100,y:200},other:defaults.other})
+assert.deepEqual(restoreWorkflowPositions('{',defaults),defaults)
+assert.deepEqual(restoreWorkflowPositions(JSON.stringify({n:{x:1e10,y:1}}),defaults),defaults)

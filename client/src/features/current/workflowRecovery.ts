@@ -3,6 +3,21 @@ import type { Positions } from './graphModel'
 
 export type StaffingRecovery = { key: string; roleId: string | null; occupants: string[]; actions?: GraphNode['checkpoint']['actions']; editingEnabled?: boolean }
 export type WorkflowRecovery = { schema: 1; baseVersion: number; definition: Definition; positions: Positions; staffing?: StaffingRecovery }
+// Personal layout is separate from unsaved business configuration.
+export function restoreWorkflowPositions(raw: string | null, defaults: Positions): Positions {
+  try {
+    const value:unknown = JSON.parse(raw || 'null')
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return defaults
+    const saved = value as Record<string, unknown>
+    return Object.fromEntries(Object.entries(defaults).map(([key, fallback])=>{
+      const point=saved[key]
+      if(!point||typeof point!=='object')return [key,fallback]
+      const {x,y}=point as {x?:unknown;y?:unknown}
+      return [key,typeof x==='number'&&typeof y==='number'&&Number.isFinite(x)&&Number.isFinite(y)&&
+        x>=0&&y>=0&&x<=100000&&y<=100000?{x,y}:fallback]
+    }))
+  } catch { return defaults }
+}
 export function parseWorkflowRecovery(raw: string | null): WorkflowRecovery | null {
   try {
     const value = JSON.parse(raw || 'null')

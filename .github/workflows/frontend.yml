@@ -25,3 +25,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
+      - run: |
+          node --experimental-strip-types scripts/check-staffing-model.mjs
+          node --experimental-strip-types scripts/check-workflow-recovery.mjs
+          node --experimental-strip-types scripts/check-workflow-revision.mjs

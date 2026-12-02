@@ -1,9 +1,9 @@
 import { lazy, Suspense } from 'react'
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Link, RouterProvider } from 'react-router-dom'
 import { App as AntApp, ConfigProvider, theme as antTheme } from 'antd'
 import { useTheme } from '../styles/useTheme'
 import { palettes } from '../styles/palette'
-import { State } from '../components/ui'
+import { Button, State } from '../components/ui'
 import { ToastViewport } from '../components/ToastViewport'
 
 const AuthenticatedApp = lazy(() => import('./AuthenticatedApp'))
@@ -44,5 +44,11 @@ function AppRoot() {
   </Suspense></AntApp></ConfigProvider>
 }
 
-const router = createBrowserRouter([{ path: '*', element: <AppRoot /> }])
+function RouteFailure() {
+  return <main className="min-h-screen flex items-center justify-center p-6">
+    <State title="Unable to display this page" description="An unexpected error occurred. Reload the page to retry. Unsaved workflow changes may be available for recovery."
+      action={<div className="flex flex-wrap justify-center items-center gap-3"><Button variant="primary" onClick={()=>window.location.reload()}>Reload page</Button><Link to="/workflows" className="font-medium text-primary">Workflows</Link></div>}/>
+  </main>
+}
+const router = createBrowserRouter([{ path: '*', element: <AppRoot />, errorElement: <RouteFailure /> }])
 export function App() { return <RouterProvider router={router} /> }

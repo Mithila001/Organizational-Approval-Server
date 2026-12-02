@@ -15,12 +15,25 @@ export function GraphCanvas({definition,positions,onPosition,onLayout,selected,o
   const stage=useRef<HTMLDivElement>(null)
   const pan=useRef<{x:number;y:number;left:number;top:number}|null>(null)
   const lastFocus=useRef<{key:string}|null>(null)
+  const initialViewport=useRef(false)
   const drag=useRef<{key:string;x:number;y:number;start:Position}|null>(null)
   const fallback=autoLayout(definition)
   const coords=(key:string)=>positions[key]||fallback[key]||{x:32,y:32}
   const width=Math.max(840,...definition.nodes.map(n=>coords(n.checkpoint.key).x+nodeWidth+60))
   const height=Math.max(520,...definition.nodes.map(n=>coords(n.checkpoint.key).y+nodeHeight+60))
   useEffect(()=>{if(!focusTarget||lastFocus.current===focusTarget)return;lastFocus.current=focusTarget;const element=Array.from(scroll.current?.querySelectorAll<HTMLElement>('[data-graph-key]')||[]).find(el=>el.dataset.graphKey===focusTarget.key);element?.focus({preventScroll:true});const edge=definition.edges.find(e=>e.key===focusTarget.key);const key=edge?.source||focusTarget.key;const point=positions[key]||autoLayout(definition)[key];if(point)scroll.current?.scrollTo({left:Math.max(0,point.x*zoom-80),top:Math.max(0,point.y*zoom-80),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},[focusTarget,definition,positions,zoom])
+  useEffect(()=>{
+    const el=scroll.current
+    if(initialViewport.current||!el||!definition.nodes.length)return
+    initialViewport.current=true
+    const defaults=autoLayout(definition)
+    const points=definition.nodes.map(n=>positions[n.checkpoint.key]||defaults[n.checkpoint.key])
+    const visible=points.some(p=>p.x*zoom<el.clientWidth&&p.y*zoom<el.clientHeight)
+    if(!visible){
+      const first=points[0]
+      el.scrollTo({left:Math.max(0,first.x*zoom-32),top:Math.max(0,first.y*zoom-32)})
+    }
+  },[definition,positions,zoom])
   const diagnostics=preview?.diagnostics||[]
   const severity=(key:string)=>diagnostics.find(d=>Object.values(d.references||{}).some(value=>value===key||Array.isArray(value)&&value.includes(key)))?.severity
   function focus(key:string) {

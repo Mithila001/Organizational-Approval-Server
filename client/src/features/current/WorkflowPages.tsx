@@ -9,7 +9,7 @@ import { Button, ButtonLink, IconButton, Input, PageHeader, Panel, PanelBody, Pa
 import { Dialog } from '../../components/Dialog'
 import { Badge, CommandDialog, ErrorLine, get, humanize, Loading, PagedTable, post, put, RecordLink, useAuthority, useData, useList, useRefresh } from './shared'
 import { GraphCanvas } from './GraphCanvas'
-import { parseWorkflowRecovery } from './workflowRecovery'
+import { parseWorkflowRecovery, restoreWorkflowPositions } from './workflowRecovery'
 import { definitionsEqual, incomingRevision } from './workflowRevision'
 import type { StaffingRecovery, WorkflowRecovery } from './workflowRecovery'
 import { autoLayout, changeSignals, connectionError, isActionable, isStaffed, makeNode, newKey, removeEdge, removeNode, setPrimary, signals } from './graphModel'
@@ -69,8 +69,12 @@ export function WorkflowEditorPage() {
   const path='/workflows/'+workflowId+'/versions/'+versionId
   const data=useQuery({queryKey:['current',profile?.id,path,undefined],queryFn:({signal})=>get<VersionDefinition>(path,undefined,signal),enabled:!!profile,staleTime:0,refetchOnMount:'always'})
   const denied=[401,403,404].includes(getApiProblem(data.error).status||0)
-  useEffect(()=>{if(denied)try{sessionStorage.removeItem('oas-workflow-recovery:'+profile?.id+':'+workflowId+':'+versionId)}catch{/* Storage may be unavailable. */}},[denied,profile?.id,workflowId,versionId])
+  useEffect(()=>{if(denied)try{
+    sessionStorage.removeItem('oas-workflow-recovery:'+profile?.id+':'+workflowId+':'+versionId)
+    localStorage.removeItem('oas-workflow-layout:'+profile?.id+':'+workflowId+':'+versionId)
+  }catch{/* Storage may be unavailable. */}},[denied,profile?.id,workflowId,versionId])
   if(denied)return <Loading error={data.error} retry={()=>void data.refetch()}/>
+  if(data.isFetching&&!data.isFetchedAfterMount)return <Loading/>
   if(!data.data&&(data.isPending||data.error))return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(!data.data)return <State title="Version unavailable"/>
   return <Designer key={profile?.id+':'+workflowId+':'+versionId} server={data.data} workflowId={workflowId}/>
@@ -88,7 +92,18 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const policy=useData<Metadata>('/me/runtime-metadata',undefined,saveOpen)
   const refresh=useRefresh()
   const queryClient=useQueryClient()
-  const [positions,setPositions]=useState<Positions>(()=>autoLayout(server.definition))
+  const layoutKey='oas-workflow-layout:'+profile?.id+':'+workflowId+':'+server.id
+  const [positions,setPositions]=useState<Positions>(()=>{
+    const defaults=autoLayout(server.definition)
+    try{return restoreWorkflowPositions(localStorage.getItem(layoutKey),defaults)}catch{return defaults}
+  })
+  useEffect(()=>{
+    try{
+      const saved=Object.fromEntries(baseline.definition.nodes
+        .filter(n=>positions[n.checkpoint.key]).map(n=>[n.checkpoint.key,positions[n.checkpoint.key]]))
+      localStorage.setItem(layoutKey,JSON.stringify(saved))
+    }catch{/* Storage may be unavailable. */}
+  },[layoutKey,baseline.definition,positions])
   const [past,setPast]=useState<Definition[]>([]),[future,setFuture]=useState<Definition[]>([])
   const [selected,setSelected]=useState('')
   const [tab,setTab]=useState<'policies'|'configure'|'records'>('policies')
@@ -106,7 +121,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const knownNames={...chosenNames}
   for(const entry of Object.values(server.staffingLabels||{})){
     if(entry.roleId&&entry.roleName)knownNames[entry.roleId]=entry.roleName
-    for(const occupant of entry.occupants)if(occupant.displayName)knownNames[occupant.id]=occupant.displayName
+    for(const occupant of entry.occupants||[])if(occupant.displayName)knownNames[occupant.id]=occupant.displayName
   }
   const rememberNames=(names:Record<string,string>)=>setChosenNames(previous=>({...previous,...names}))
   const renaming=useRef(false)
@@ -255,7 +270,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
                 invalidatePreview();setDefinition(next);setBaseline({...baseline,version:result.version,definition:next});setPendingStaffingData(null)
                 try{
                   const confirmed=await get<VersionDefinition>(versionPath)
-                  if(confirmed.version===result.version){setDefinition(confirmed.definition);setBaseline(confirmed)}
+                  if(confirmed.version===result.version){setDefinition(confirmed.definition);setBaseline(confirmed);queryClient.setQueryData(['current',profile?.id,versionPath,undefined],confirmed)}
                   else{if(confirmed.version>result.version)setConflict(confirmed);setUncertain(true)}
                 }catch{setUncertain(true);setSaveError(new Error('Staffing was saved, but the version could not be refreshed.'))}
                 return result
