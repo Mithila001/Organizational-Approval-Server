@@ -96,7 +96,8 @@ public class WorkflowDefinitions {
 
   public record AssignedOccupant(UUID id, String displayName, boolean eligible) {}
 
-  public record StaffingLabels(UUID roleId, String roleName, List<AssignedOccupant> occupants) {}
+  public record StaffingLabels(
+      UUID roleId, String roleName, List<AssignedOccupant> occupants, boolean coverageRequired) {}
 
   private record StaffingIdentity(String displayName, Actor actor) {}
 
@@ -316,6 +317,7 @@ public class WorkflowDefinitions {
                       Set.of((String[]) rs.getArray(7).getArray()))));
         },
         versionId);
+    Set<String> coverageRequired = new WorkflowCoverage(jdbc).requiredCheckpointKeys(versionId);
     Map<String, StaffingLabels> result = new HashMap<>();
     for (Node node : definition.nodes()) {
       var checkpoint = node.checkpoint();
@@ -342,7 +344,9 @@ public class WorkflowDefinitions {
               .toList();
       result.put(
           checkpoint.key(),
-          new StaffingLabels(node.requiredRoleId(), roles.get(node.requiredRoleId()), occupants));
+          new StaffingLabels(
+              node.requiredRoleId(), roles.get(node.requiredRoleId()), occupants,
+              coverageRequired.contains(checkpoint.key())));
     }
     return Map.copyOf(result);
   }
@@ -576,7 +580,10 @@ public class WorkflowDefinitions {
     if (type == null) return staffingRoles(actorId, workflow, version, query);
     var actor = authorize(actorId, workflow, "workflow.edit_draft");
     if (!"DRAFT".equals(lockVersion(workflow, version).lifecycle())) throw conflict("VERSION_IMMUTABLE");
-    requireProspectiveStaffing(new UUID(0, 0), type, actions, editing);
+    // A draft Human checkpoint can have no actions yet. Role counts in that
+    // state are provisional (Read/Edit); occupant selection still needs an action.
+    if (!(type == WorkflowGraph.Type.HUMAN && actions != null && actions.isEmpty()))
+      requireProspectiveStaffing(new UUID(0, 0), type, actions, editing);
     boolean mayStaff = actor.capabilities().contains("workflow.staffing_manage");
     var required = WorkflowEligibility.requiredCapabilities(type, actions, editing);
     var counts = mayStaff ? required : Set.of("not-a-capability");
@@ -647,7 +654,22 @@ public class WorkflowDefinitions {
       UUID actor, UUID workflow, UUID version, UUID checkpointId, UUID roleId,
       WorkflowGraph.Type type, Set<WorkflowGraph.Action> actions, boolean editing,
       boolean includeIneligible, UUID unitId, String eligibility, String sort, ListQuery query) {
+    return staffingChoices(actor, workflow, version, checkpointId, roleId, type, actions, editing,
+        includeIneligible, unitId, null, null, eligibility, sort, query);
+  }
+
+  @Transactional
+  public PageResult<StaffingChoice> staffingChoices(
+      UUID actor, UUID workflow, UUID version, UUID checkpointId, UUID roleId,
+      WorkflowGraph.Type type, Set<WorkflowGraph.Action> actions, boolean editing,
+      boolean includeIneligible, UUID unitId, String unitSearch, Set<UUID> selectedIds,
+      String eligibility, String sort, ListQuery query) {
     var viewer = authorize(actor, workflow, "workflow.staffing_manage");
+    if (selectedIds != null && (selectedIds.size() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS
+        || selectedIds.stream().anyMatch(java.util.Objects::isNull)))
+      throw invalid("INVALID_STAFFING_FILTER");
+    if (unitSearch != null && unitSearch.length() > 250)
+      throw invalid("INVALID_STAFFING_FILTER");
     var current = lockVersion(workflow, version);
     if ("PUBLISHED".equals(current.lifecycle())) {
       if (checkpointId == null) throw invalid("INVALID_STAFFING_TARGET");
@@ -721,7 +743,18 @@ public class WorkflowDefinitions {
         )
         """.formatted(visibleDetails);
     String where = " FROM candidates WHERE (eligible OR details_visible)";
-    if (unitId != null) { where += " AND unit_id=?"; args.add(unitId); }
+    if (unitId != null) {
+      where += " AND unit_id=?";
+      args.add(unitId);
+    }
+    if (unitSearch != null && !unitSearch.isBlank()) {
+      where += " AND unit_name ILIKE ? ESCAPE '!'";
+      args.add(new ListQuery(0, 1, unitSearch, ListQuery.Direction.ASC).literalSubstring());
+    }
+    if (selectedIds != null) {
+      where += " AND id=ANY(?::uuid[])";
+      args.add(selectedIds.stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}")));
+    }
     where += switch (eligibility) {
       case "all" -> "";
       case "eligible" -> " AND eligible";
@@ -1140,7 +1173,9 @@ public class WorkflowDefinitions {
           if (WorkflowEligibility.eligible(node.requiredRoleId(), required, actor)) continue;
           // Only disclose live account details to a viewer with the corresponding unit scope.
           if (viewer != null && !account.system()
-              && (viewer.system() || viewer.scope().includesUnit(viewer.unitId(), account.unitId()))) {
+              && (viewer.system() || (viewer.capabilities().contains("user.read")
+                  && viewer.targets().contains(new EffectiveAuthority.Target("user.read", account.roleId()))
+                  && viewer.scope().includesUnit(viewer.unitId(), account.unitId())))) {
             var missing = new java.util.TreeSet<>(required);
             missing.removeAll(account.capabilities());
             List<String> reasons = new java.util.ArrayList<>();
@@ -1614,6 +1649,7 @@ public class WorkflowDefinitions {
       case "PRIMARY_COUNT" -> "Reduce the number of continuing routes.";
       case "RECIPIENT_OUT_OF_SCOPE" -> "Choose recipients within the permitted administrative scope.";
       case "INELIGIBLE_OCCUPANT" -> "The selected account is unavailable for this assignment.";
+      case "INVALID_STAFFING_FILTER" -> "Review the staffing filters or selected employee IDs.";
       default -> "Invalid workflow definition. Review the configuration (" + code + ").";
     };
     return new ContractProblem(HttpStatus.BAD_REQUEST, code, explanation, references);

@@ -30,7 +30,7 @@ export interface Version { id: string; lifecycle: string; number: number; source
 export interface StaffingRole { id: string; displayName: string; active: boolean; eligibleCount: number; units: { id: string; name: string; count: number }[] }
 export interface StaffingChoice { id: string; username: string; displayName: string; unitName: string; eligible: boolean; accountStatus: string | null; capabilities: string[]; fullCapabilitiesVisible: boolean; reasons: string[] }
 export interface AssignedOccupant { id: string; displayName: string | null; eligible: boolean }
-export interface StaffingLabels { roleId: string | null; roleName: string | null; occupants: AssignedOccupant[] }
+export interface StaffingLabels { roleId: string | null; roleName: string | null; occupants: AssignedOccupant[]; coverageRequired?: boolean }
 export interface VersionDefinition { id: string; lifecycle: string; version: number; checkpointIds: Record<string,string>; definition: Definition; workflowName: string; workflowVersion: number; staffingLabels: Record<string,StaffingLabels> }
 export interface Preview { valid: boolean; diagnostics: { code: string; explanation: string; severity: string; references: Record<string, unknown> }[]; workload: { instances: number; recipientRecords: number } | null }
 export interface Role { id: string; key: string; displayName: string; active: boolean; version: number }

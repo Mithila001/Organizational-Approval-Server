@@ -105,6 +105,16 @@ class WorkflowDefinitionIT {
         Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "all", "name", query));
     assertTrue(prospectiveChoices.items().getFirst().eligible());
     assertFalse(prospectiveChoices.items().getFirst().fullCapabilitiesVisible());
+    var selected = tx.execute(status -> definitions.staffingChoices(
+        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
+        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "Office", Set.of(actor),
+        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
+    assertEquals(List.of(actor), selected.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
+    var hidden = tx.execute(status -> definitions.staffingChoices(
+        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
+        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "Nonexistent", Set.of(actor),
+        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
+    assertTrue(hidden.items().isEmpty());
     jdbc.update(
         "INSERT INTO user_permission_overrides SELECT ?,id,'DENY' FROM permissions WHERE permission_key='letter.submit'",
         actor);
@@ -166,7 +176,12 @@ class WorkflowDefinitionIT {
     assertEquals("INELIGIBLE_OCCUPANT", staffingProblem.code());
     assertEquals("entry", staffingProblem.references().get("checkpoint"));
     assertEquals(restricted.toString(), staffingProblem.references().get("occupantId"));
-    assertTrue(staffingProblem.explanation().contains("required role does not match"));
+    assertEquals("The selected account is unavailable for this assignment.", staffingProblem.explanation());
+    jdbc.update("INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key='user.read'", role);
+    jdbc.update("INSERT INTO role_operation_targets VALUES (?,'user.read',?)", role, restrictedRole);
+    var visibleProblem = tx.execute(status -> definitions.preview(actor, workflow, definition(role, restricted)))
+        .diagnostics().getFirst();
+    assertTrue(visibleProblem.explanation().contains("required role does not match"));
     var validDefinition = definition(role, actor);
     var incompleteWorkflow = tx.execute(status -> definitions.create(actor, "Incomplete draft"));
     UUID incomplete = incompleteWorkflow.versionId();
@@ -207,6 +222,7 @@ class WorkflowDefinitionIT {
     assertEquals(1, firstDetail.workflowVersion());
     var entryLabels = firstDetail.staffingLabels().get("entry");
     assertEquals(role, entryLabels.roleId());
+    assertTrue(entryLabels.coverageRequired());
     assertEquals("Designer", entryLabels.roleName());
     assertEquals(
         List.of(new WorkflowDefinitions.AssignedOccupant(actor, "Designer", true)),

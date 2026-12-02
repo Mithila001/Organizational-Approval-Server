@@ -286,6 +286,8 @@ class WorkflowController {
       @RequestParam(defaultValue = "false") boolean editing,
       @RequestParam(defaultValue = "false") boolean includeIneligible,
       @RequestParam(required = false) UUID unitId,
+      @RequestParam(required = false) String unitSearch,
+      @RequestParam(required = false) Set<UUID> selectedIds,
       @RequestParam(defaultValue = "all") String eligibility,
       @RequestParam(defaultValue = "name") String sort,
       @RequestParam(defaultValue = "ASC") ListQuery.Direction direction,
@@ -300,7 +302,7 @@ class WorkflowController {
         roleId,
         type,
         actions == null ? Set.of() : actions,
-        editing, includeIneligible, unitId, eligibility, sort,
+        editing, includeIneligible, unitId, unitSearch, selectedIds, eligibility, sort,
         new ListQuery(page, size, search, direction));
   }
 

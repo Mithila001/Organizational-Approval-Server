@@ -2658,6 +2658,9 @@
       },
       "StaffingLabels": {
         "properties": {
+          "coverageRequired": {
+            "type": "boolean"
+          },
           "occupants": {
             "items": {
               "$ref": "#/components/schemas/AssignedOccupant"
@@ -15083,6 +15086,27 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unitSearch",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "selectedIds",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
             }
           },
           {
