@@ -52,10 +52,17 @@
 :root[data-theme] .current-letter-side .ui-panel { background: var(--ui-surface); }
 :root[data-theme] .current-letter-side .ui-panel-header { background: var(--ui-surface); }
 
-/* Staffing wizard table and selected occupants share the body. */
-.staffing-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,25%);gap:16px;align-items:start}
-.staffing-selected{border-left:1px solid var(--ui-border);padding-left:16px;min-width:0}
-@media(max-width:1050px){.staffing-workspace{grid-template-columns:minmax(0,1fr)}.staffing-selected{border-left:0;border-top:1px solid var(--ui-border);padding:12px 0 0}}
+/* Staffing wizard */
+.staffing-footer{display:flex;align-items:center;justify-content:center;position:relative;min-height:52px}
+.staffing-steps{width:min(420px,45%)}
+.staffing-navigation{display:flex;gap:8px;position:absolute;right:0}
+.staffing-navigation .ui-button{min-width:112px;min-height:40px}
+.staffing-requirements{display:flex;justify-content:flex-end}
+.staffing-requirements>div{display:grid;gap:6px;min-width:25%}
+.staffing-dialog .ant-modal-close{width:36px;height:36px;color:var(--ui-text);border:1px solid var(--ui-border);background:var(--ui-surface)}
+.staffing-dialog .ant-modal-body{scrollbar-width:thin;scrollbar-color:var(--ui-control-border) transparent}
+.staffing-dialog .ant-table-row{cursor:pointer}
+@media(max-width:800px){.staffing-footer{flex-wrap:wrap;gap:12px}.staffing-steps{width:100%;max-width:420px}.staffing-navigation{position:static;justify-content:flex-end;width:100%}.staffing-requirements{justify-content:flex-start}}
 
 /* Full-viewport grid tracks the camera; no native scrolling or finite stage. */
 .current-graph-scroll{touch-action:none;overscroll-behavior:contain;user-select:none;cursor:grab}

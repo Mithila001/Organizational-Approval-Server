@@ -417,7 +417,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
         {tab==='policies'&&<><ChoiceField label="History policy" hint="Controls which committed revisions authorized participants can read for this Letter. Existing access rules still apply." disabled={!editable||editLocked} value={definition.historyPolicy} onChange={value=>modify({...definition,historyPolicy:value as Definition['historyPolicy']})} options={[{"value":"PARTICIPANT_REVISIONS","label":"Participant revisions"},{"value":"FULL_COMMITTED_HISTORY","label":"Full committed history"}]}/><ChoiceField label="Resubmission policy" hint="Determines whether an eligible resubmission uses the current or source workflow version. The source version must remain operational, valid and open; there is no automatic fallback." value={definition.resubmissionPolicy} disabled={!editable||editLocked} onChange={value=>modify({...definition,resubmissionPolicy:value as Definition['resubmissionPolicy']})} options={[{"value":"CURRENT","label":"Current version"},{"value":"SOURCE","label":"Source version"}]}/></>}
         {tab==='configure'&&node&&<>
           <NodeFields key={selected+':'+(server.lifecycle==='PUBLISHED'?baseline.version:'')}
-            node={node} workflowId={workflowId} workflowName={server.workflowName||'Workflow'} versionId={server.id}
+            node={node} workflowId={workflowId} versionId={server.id}
             checkpointId={baseline.checkpointIds[node.checkpoint.key]}
             editable={editable} locked={editLocked||uncertain||remoteAdvanced}
             assigned={server.staffingLabels?.[node.checkpoint.key]} knownNames={knownNames} rememberNames={rememberNames}
