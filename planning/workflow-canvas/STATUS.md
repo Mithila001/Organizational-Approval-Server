@@ -49,3 +49,33 @@ Part 1 source implementation is present, not runtime-accepted. No server code, A
 Run one initial typecheck/lint/build and all five existing/new client scripts, fix failures with targeted reruns. Verify pointer capture / cancellation, actual scroll geometry and cursor-centered zoom at small scales, touchpad behavior, marquee, selection and undo/redo, path halo without rectangle, edge hit area and endpoint handles, label collision/legibility, confirmation/modal focus, palette drop/click, and published movable layout. Inspect 100-node/400-edge performance and light/dark theme. Check staffing pending Apply and conflict/save integration with real authorized dev test data. Inspect runtime selection/route geometry around overlapping nodes and labels with insufficient clearance. Preserve existing contracts and do not rebuild unrelated UI. Update this STATUS.md after Part 2 with results, fixes, head and test blockers. Then Part 3 executes the matrix in PLAN.md.
 
 No core requested feature intentionally omitted; implementation may contain unverified defects. Known deliberate simplifications are one movable manual segment per edge, relative attached label position, endpoint-safe routing rather than global obstacle avoidance, and desktop-oriented gestures. No claim of compile/runtime readiness until Part 2.
+
+
+## Part 3 acceptance ? 2026-12-02
+
+Tested commit: `05c28cf` (`feature-a`). Worktree was clean at test start. No source changes were made during Part 3. Client gate on this commit: typecheck PASS; lint PASS with 23 warnings; build PASS with existing >500 kB chunk warnings; graph route (157 cases), canvas model/layout, staffing model, workflow recovery and workflow revision (10 cases) scripts PASS. Root `git diff --check` PASS. The focused canvas scripts are in frontend CI. The disposable `WorkflowDefinitionIT` was already green on identical backend source at Part 2: 1 test, zero failures/errors/skips; backend unchanged, so it was not rerun. Documentation checker is run after this update.
+
+| ID | Status | Evidence / limitation |
+|---|---|---|
+| T01 | BLOCKED | Part 2 exercised click-to-connect Entry?Human and inspector selection; drag, dropdown, delivery, notification and End equivalence were not all run. |
+| T02 | BLOCKED | Multi-signal picker and cancel were not fully exercised in Part 3. |
+| T03 | BLOCKED | Pure model checks cover topology rules; no full browser matrix including >400-edge interaction. |
+| T04 | BLOCKED | Inspector destination reconnect and undo passed on disposable draft; source reconnect and incompatible/duplicate/cycle/primary cancel cases incomplete. |
+| T05 | BLOCKED | No complete continuing-route/fan-out browser sequence. |
+| T06 | BLOCKED | Unstaffed draft save passed in Part 2; validate/publish diagnostics sequence not exercised. |
+| T07 | BLOCKED | Both-theme screenshot/layout checks only; full mixed/error/warning edge state and hit-target cases incomplete. |
+| T08 | BLOCKED | Default-route label overlap was fixed; manual segment/label dragging and adversarial geometry cases not all run. |
+| T09 | BLOCKED | Wheel anchor, Fit, resize, Escape and pan smoke checks passed; touchpad and all pan modes/outer bounds not tested. |
+| T10 | BLOCKED | No complete snapping/Alt/guides/palette-drop sequence. |
+| T11 | BLOCKED | Ctrl+A, group movement and undo passed; marquee/modifiers/align/distribute incomplete. |
+| T12 | BLOCKED | Numbered Entry/Human/End additions observed; all five types, rename, deletion and reopen not fully tested. |
+| T13 | BLOCKED | No complete confirm/cancel deletion and atomic undo matrix. |
+| T14 | BLOCKED | Escape cancelled drag/connect; text/modal shortcuts, blur and lost capture matrix incomplete. |
+| T15 | BLOCKED | Published layout movement emitted no PUT; structural operation denial was not tested against server. Reviewer got client route guard ?Access unavailable? for draft; that is not server evidence. |
+| T16 | BLOCKED | Published layout reload persisted with no PUT; corrupt/legacy storage, navigation prompt and route data validation not exhaustively tested. |
+| T17 | BLOCKED | Recovery survived reload and draft save succeeded; conflict/second editor and confirmed-key persistence matrix incomplete. |
+| T18 | BLOCKED | Basic save and discard dialogs observed; reason policies, 409, failure and revocation cases not run. |
+| T19 | BLOCKED | Two-step staffing, filter-retained selection, Apply, recovery and Cancel/discard observed; cross-unit restricted picker unavailable to reviewer account. Existing disposable server integration passed restricted metadata/eligibility assertions. |
+| T20 | BLOCKED | Temporary 100-node/400-edge fixture rendered with no console errors; one 15-step drag took 838 ms. No repeat zoom/long-label or hardware performance benchmark. |
+
+Readiness: automated client gate passes. Part 3 acceptance is **incomplete / not release-ready** because the matrix contains unrun cases, including authorization and persistence conflict scenarios. Reproduce the known environment block by using the Reviewer fixture against draft `b8290568-f829-4d7d-9a81-bdf4918c282d`, version `8f0e2701-000c-40e4-8176-edf1f8e867f5`: client route guard displays Access unavailable before the staffing picker. No production/owner data was changed. The Part 2 disposable draft remains in the local dev database. No deployment or merge performed.
