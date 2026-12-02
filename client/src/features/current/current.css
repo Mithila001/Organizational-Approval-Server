@@ -53,16 +53,124 @@
 :root[data-theme] .current-letter-side .ui-panel-header { background: var(--ui-surface); }
 
 /* Staffing wizard */
-.staffing-footer{display:flex;align-items:center;justify-content:center;position:relative;min-height:52px}
-.staffing-steps{width:min(420px,45%)}
-.staffing-navigation{display:flex;gap:8px;position:absolute;right:0}
-.staffing-navigation .ui-button{min-width:112px;min-height:40px}
-.staffing-requirements{display:flex;justify-content:flex-end}
-.staffing-requirements>div{display:grid;gap:6px;min-width:25%}
-.staffing-dialog .ant-modal-close{width:36px;height:36px;color:var(--ui-text);border:1px solid var(--ui-border);background:var(--ui-surface)}
-.staffing-dialog .ant-modal-body{scrollbar-width:thin;scrollbar-color:var(--ui-control-border) transparent}
-.staffing-dialog .ant-table-row{cursor:pointer}
-@media(max-width:800px){.staffing-footer{flex-wrap:wrap;gap:12px}.staffing-steps{width:100%;max-width:420px}.staffing-navigation{position:static;justify-content:flex-end;width:100%}.staffing-requirements{justify-content:flex-start}}
+/* Staffing is a bounded two-step configuration workspace; the list is the
+   primary scrolling region. All colors come from the approved OAS palette. */
+.staffing-dialog.ant-modal{max-width:calc(100vw - 32px)}
+.staffing-dialog :is(.ant-modal-container,.ant-modal-content){display:flex;flex-direction:column;min-height:0;max-height:88dvh;padding:16px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-surface);box-shadow:var(--ui-shadow)}
+.staffing-dialog .ant-modal-header{flex:none;margin-bottom:12px;padding:0 44px 12px 0;border-bottom:1px solid var(--ui-divider);background:var(--ui-surface)}
+.staffing-dialog .ant-modal-body{display:flex;flex-direction:column;min-height:0;flex:0 1 auto;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ui-control-border) transparent}
+.staffing-dialog .ant-modal-footer{flex:none;margin-top:12px}
+.staffing-dialog .ant-modal-close{width:32px;height:32px;top:12px;inset-inline-end:12px;color:var(--ui-muted);border:1px solid transparent;background:transparent}
+.staffing-dialog .ant-modal-close:hover{color:var(--ui-primary);background:var(--ui-hover)}
+.staffing-title{display:grid;gap:3px;font-size:18px;line-height:1.35;font-weight:600;color:var(--ui-text)}
+.staffing-title-context{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-muted);font-size:12px;font-weight:400}
+.staffing-step{display:flex;flex-direction:column;min-width:0;min-height:0;flex:0 1 auto;gap:12px}
+.staffing-step>*{flex-shrink:0}
+.staffing-requirements{display:grid;grid-template-columns:minmax(128px,.85fr) minmax(260px,1.8fr) minmax(150px,1fr);align-items:stretch;padding:12px 0;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-muted-surface)}
+.staffing-requirements>div{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-width:0;padding-inline:14px}
+.staffing-requirements>div+div{border-inline-start:1px solid var(--ui-border)}
+.staffing-field-label{color:var(--ui-muted);font-size:12px;font-weight:500;line-height:1.4}
+.staffing-role-name{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.staffing-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.staffing-actions .ant-checkbox-wrapper{margin:0;font-size:13px}
+.staffing-action-summary{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.staffing-permissions{display:flex;flex-wrap:wrap;gap:4px}
+.staffing-permissions .ant-tag{margin:0;padding:1px 7px;font-size:12px;line-height:18px;color:var(--ui-text);background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:4px}
+.staffing-list-heading{display:flex;align-items:center;gap:8px;min-width:0}
+.staffing-list-heading h2{margin:0;font-size:15px;line-height:1.4;font-weight:600;color:var(--ui-text)}
+.staffing-list-heading>span:last-child{margin-inline-start:auto}
+.staffing-role-toolbar,.staffing-filter-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.staffing-role-search{flex:0 1 340px;min-width:min(200px,100%)}
+.staffing-clear-role{margin-inline-start:auto}
+.staffing-employee-search{flex:1 1 240px;min-width:190px}
+.staffing-unit-filter{flex:1 1 200px;min-width:170px;max-width:280px}
+.staffing-eligibility-filter{flex:0 0 142px;width:142px}
+.staffing-sort{display:flex;align-items:center;gap:4px;flex:none}
+.staffing-sort .ant-select{width:112px}
+.staffing-role-toolbar .ant-input-affix-wrapper,.staffing-filter-toolbar .ant-input-affix-wrapper,.staffing-filter-toolbar .ant-select,.staffing-role-toolbar .ui-button,.staffing-filter-toolbar .ui-button{height:34px;min-height:34px}
+.staffing-role-toolbar .ant-input-prefix,.staffing-filter-toolbar .ant-input-prefix{color:var(--ui-muted)}
+.staffing-role-toolbar .ui-button,.staffing-filter-toolbar .ui-button{font-size:13px}
+.staffing-selection{display:flex;align-items:center;gap:8px 12px;min-width:0;flex-wrap:wrap;padding:7px 10px;border:1px solid var(--ui-border);border-radius:6px;background:var(--ui-primary-soft);font-size:12px}
+.staffing-selection-count{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:none}
+.staffing-selection-preview{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 180px;flex-wrap:wrap}
+.staffing-selected-tag.ant-tag{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%;margin:0;white-space:normal;font-size:12px;line-height:20px;padding-inline:7px}
+.staffing-selected-tag.ant-tag:not(.ant-tag-error){color:var(--ui-text);background:var(--ui-surface);border-color:var(--ui-border)}
+.staffing-selected-tag>span:first-child{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.staffing-selection .staffing-view-selected{margin-inline-start:auto;min-height:28px;height:28px;padding-inline:7px;color:var(--ui-primary);font-size:12px}
+.staffing-selection .staffing-view-selected:disabled{color:var(--ui-disabled-text)}
+.staffing-list{display:flex;flex-direction:column;min-height:120px;min-width:0;flex:0 1 auto;overflow:hidden;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-surface)}
+.staffing-table-region{flex:0 1 auto;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ui-control-border) transparent}
+.staffing-table-region:focus-visible{outline-offset:-2px}
+.staffing-table .ant-table{background:var(--ui-surface);font-size:13px}
+.staffing-role-table{min-width:520px}
+.staffing-employee-table{min-width:680px}
+.staffing-table .ant-table-thead>tr>th{position:sticky;top:0;z-index:2;background:var(--ui-muted-surface);font-size:12px;font-weight:600;padding-block:9px;color:var(--ui-muted)}
+.staffing-table .ant-table-tbody>tr>td{padding-block:9px;overflow-wrap:anywhere;vertical-align:middle}
+.staffing-table .ant-table-tbody>tr:last-child>td{border-bottom:0}
+.staffing-table .ant-table-tbody>tr.ant-table-row-selected>td{background:var(--ui-primary-soft)}
+.staffing-table .ant-table-tbody>tr.staffing-row-selectable{cursor:pointer}
+.staffing-table .ant-table-tbody>tr.staffing-row-disabled{cursor:default}
+.staffing-row-name{font-weight:500}
+.staffing-unit-list{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:12px}
+.staffing-unit-list>span{max-width:100%;overflow-wrap:anywhere}
+.staffing-unit-list>span+span::before{content:'·';margin-inline-end:9px;color:var(--ui-muted)}
+.staffing-employee-name,.staffing-selected-identity{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.staffing-employee-name strong,.staffing-selected-identity strong{font-size:13px;font-weight:600}
+.staffing-employee-name>span{font-size:12px;color:var(--ui-muted)}
+.staffing-eligibility{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.staffing-capabilities{font-size:12px;line-height:1.5;color:var(--ui-text);overflow-wrap:anywhere}
+.staffing-list .ui-pagination{flex:none;min-height:38px;padding-inline:12px;border-color:var(--ui-divider);background:var(--ui-surface)}
+.staffing-list>.ui-button{margin:8px}
+.staffing-dialog .ant-pagination-item-active a{color:var(--ui-primary)}
+.staffing-selected-region{max-height:320px}
+.staffing-selected-list{list-style:none;padding:0;margin:0}
+.staffing-selected-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:48px;padding:8px 12px}
+.staffing-selected-list>li+li{border-top:1px solid var(--ui-divider)}
+.staffing-selected-list>li>.ui-button{color:var(--ui-muted)}
+.staffing-empty{border:1px solid var(--ui-border);border-radius:8px}
+.staffing-notice{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.staffing-footnote{color:var(--ui-muted);font-size:12px;line-height:1.45}
+.staffing-footer{display:grid;grid-template-columns:minmax(120px,1fr) minmax(220px,360px) auto;align-items:center;gap:16px;padding-top:12px;border-top:1px solid var(--ui-divider);text-align:start}
+.staffing-footer-summary{display:grid;gap:2px;font-size:12px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.staffing-footer-summary strong{font-size:13px;font-weight:600}
+.staffing-steps{width:100%;min-width:0}
+.staffing-navigation{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.staffing-navigation .ui-button{min-width:96px;min-height:36px}
+.staffing-navigation .ui-button[data-variant=primary]{min-width:112px}
+@media(max-width:980px){
+  .staffing-requirements{grid-template-columns:minmax(110px,.8fr) minmax(220px,1.7fr) minmax(120px,1fr)}
+  .staffing-requirements>div{padding-inline:10px}
+  .staffing-footer{grid-template-columns:minmax(0,1fr) auto;gap:10px}
+  .staffing-steps{grid-column:1/-1;grid-row:1;max-width:420px;justify-self:center}
+  .staffing-footer-summary,.staffing-navigation{grid-row:2}
+}
+@media(max-width:720px){
+  .staffing-dialog.ant-modal{max-width:calc(100vw - 16px);margin:8px auto}
+  .staffing-dialog :is(.ant-modal-container,.ant-modal-content){max-height:92dvh;padding:12px}
+  .staffing-requirements{grid-template-columns:minmax(0,1fr);padding:0 12px}
+  .staffing-requirements>div{padding:10px 0}
+  .staffing-requirements>div+div{border-inline-start:0;border-top:1px solid var(--ui-divider)}
+  .staffing-role-search,.staffing-employee-search{flex:1 1 100%;min-width:0}
+  .staffing-unit-filter{flex:1 1 170px;max-width:none;min-width:0}
+  .staffing-eligibility-filter{flex:1 1 130px}
+  .staffing-selection-preview{flex-basis:100%;order:2}
+  .staffing-selection .staffing-view-selected{margin-inline-start:auto}
+  .staffing-role-toolbar .staffing-clear-role{margin-inline-start:0}
+}
+@media(max-width:720px),(max-height:660px){
+  /* When controls alone consume most of a short viewport, let the body scroll
+     instead of starving the list. The header and action footer stay visible. */
+  .staffing-dialog .ant-modal-body{display:block;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ui-control-border) transparent}
+  .staffing-step{display:grid}
+  .staffing-list{display:block;min-height:0}
+  .staffing-table-region{max-height:none}
+}
+@media(max-width:420px){
+  .staffing-footer{grid-template-columns:minmax(0,1fr);gap:8px}
+  .staffing-footer-summary{grid-row:2;grid-column:1}
+  .staffing-navigation{grid-row:3;grid-column:1}
+  .staffing-navigation .ui-button{flex:1}
+}
 
 /* Full-viewport grid tracks the camera; no native scrolling or finite stage. */
 .current-graph-scroll{touch-action:none;overscroll-behavior:contain;user-select:none;cursor:grab}
