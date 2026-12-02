@@ -5,6 +5,7 @@ import { Link, useBeforeUnload, useNavigate, useParams } from 'react-router-dom'
 import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, Select, StatusBadge, Textarea } from '../../components/ui'
 import { isMockMode } from '../../api/client'
 import { Dialog } from '../../components/Dialog'
+import { useConfirm } from '../../components/useConfirm'
 import { toast } from '../../components/toastStore'
 import { ErrorMessage, QueryState } from '../../components/QueryState'
 import { ReasonDialog } from '../../components/ReasonDialog'
@@ -32,6 +33,7 @@ function SubmitDialog({ letter, onClose, onDone }: { letter: LetterDetail; onClo
 }
 
 function Editor({ initial }: { initial: LetterDetail }) {
+  const confirm = useConfirm()
   const cache = useQueryClient()
   const navigate = useNavigate()
   const [letter, setLetter] = useState(initial)
@@ -105,9 +107,9 @@ function Editor({ initial }: { initial: LetterDetail }) {
   const locked = busy || uploading
   return <>
     <PageHeader title={letter.title || 'Untitled Letter'} actions={<><ButtonLink to="/letters" variant="ghost"><ArrowLeft />Letters</ButtonLink><Button disabled={locked} onClick={() => void run(async () => {
-      if (dirty && !window.confirm('Discard unsaved changes and reload the saved Letter?')) return
+      if (dirty && !await confirm('Discard unsaved changes and reload the saved Letter?')) return
       apply(await letterApi.detail(letter.id))
-    })}><RefreshCw />Reload</Button>{allowed('COPY') && <Button disabled={locked} onClick={() => void run(async () => { if (dirty && !window.confirm('Copy the saved Letter, ignoring unsaved changes?')) return; const value = await letterApi.copy(letter.id, false); invalidate(); toast.success('Draft created'); navigate('/letters/' + value.id) })}><Copy />Copy</Button>}{allowed('CORRECT') && <Button variant="primary" disabled={locked} onClick={() => void run(async () => { const value = await letterApi.copy(letter.id, true); invalidate(); toast.success('Correction draft created'); navigate('/letters/' + value.id) })}>Create correction</Button>}</>} />
+    })}><RefreshCw />Reload</Button>{allowed('COPY') && <Button disabled={locked} onClick={() => void run(async () => { if (dirty && !await confirm('Copy the saved Letter, ignoring unsaved changes?')) return; const value = await letterApi.copy(letter.id, false); invalidate(); toast.success('Draft created'); navigate('/letters/' + value.id) })}><Copy />Copy</Button>}{allowed('CORRECT') && <Button variant="primary" disabled={locked} onClick={() => void run(async () => { const value = await letterApi.copy(letter.id, true); invalidate(); toast.success('Correction draft created'); navigate('/letters/' + value.id) })}>Create correction</Button>}</>} />
     {letter.rejectedSourceId && <p className="mb-3 text-sm text-muted">Correction of <Link className="text-primary underline" to={'/letters/' + letter.rejectedSourceId}>rejected Letter</Link></p>}
     <div className="letter-workspace">
       <Panel className="flex flex-col">

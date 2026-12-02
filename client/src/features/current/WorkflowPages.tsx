@@ -1,6 +1,7 @@
-import { Checkbox, Segmented, Table } from 'antd'
+import { App, Checkbox, Segmented, Table } from 'antd'
 import { NodeFields } from './WorkflowNodeFields'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { getApiProblem } from '../../api/client'
 import { Plus, Redo2, Undo2, PanelRightClose, PanelRightOpen } from 'lucide-react'
@@ -65,7 +66,8 @@ function WorkflowVersions({workflow:w,close}:{workflow:Workflow;close:()=>void})
 export function WorkflowEditorPage() {
   const {workflowId='',versionId=''}=useParams()
   const {profile}=useAuthority()
-  const data=useData<VersionDefinition>('/workflows/'+workflowId+'/versions/'+versionId)
+  const path='/workflows/'+workflowId+'/versions/'+versionId
+  const data=useQuery({queryKey:['current',profile?.id,path,undefined],queryFn:({signal})=>get<VersionDefinition>(path,undefined,signal),enabled:!!profile,staleTime:0,refetchOnMount:'always'})
   const denied=[401,403,404].includes(getApiProblem(data.error).status||0)
   useEffect(()=>{if(denied)try{sessionStorage.removeItem('oas-workflow-recovery:'+profile?.id+':'+workflowId+':'+versionId)}catch{/* Storage may be unavailable. */}},[denied,profile?.id,workflowId,versionId])
   if(denied)return <Loading error={data.error} retry={()=>void data.refetch()}/>
@@ -75,6 +77,7 @@ export function WorkflowEditorPage() {
 }
 function Designer({server,workflowId}:{server:VersionDefinition;workflowId:string}) {
   const {system,can,profile}=useAuthority()
+  const {modal}=App.useApp()
   const editable=!system&&server.lifecycle==='DRAFT'&&can('workflow.edit_draft')
   const recoveryKey='oas-workflow-recovery:'+profile?.id+':'+workflowId+':'+server.id
   const [recovery,setRecovery]=useState<WorkflowRecovery|null>(()=>{try{return parseWorkflowRecovery(sessionStorage.getItem(recoveryKey))}catch{return null}})
@@ -84,6 +87,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const [saveOpen,setSaveOpen]=useState(false),[saving,setSaving]=useState(false),[saveError,setSaveError]=useState<unknown>(null),[conflict,setConflict]=useState<VersionDefinition|null>(null),[uncertain,setUncertain]=useState(false),[leaveAfterSave,setLeaveAfterSave]=useState(false),[reason,setReason]=useState('')
   const policy=useData<Metadata>('/me/runtime-metadata',undefined,saveOpen)
   const refresh=useRefresh()
+  const queryClient=useQueryClient()
   const [positions,setPositions]=useState<Positions>(()=>autoLayout(server.definition))
   const [past,setPast]=useState<Definition[]>([]),[future,setFuture]=useState<Definition[]>([])
   const [selected,setSelected]=useState('')
@@ -164,7 +168,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   },[blocker,protectLeave])
   function clearRecovery(){try{sessionStorage.removeItem(recoveryKey)}catch{/* Storage may be unavailable. */}}
   const mode=policy.data?.operations['workflow.edit_draft']
-  const shapeError=definition.nodes.some(n=>!n.label.trim()) ? 'Every checkpoint needs a name.' : definition.nodes.some(n=>isStaffed(n.checkpoint.type)&&!n.requiredRoleId) ? 'Choose a required role for every staffed checkpoint before saving.' : definition.edges.some(e=>!e.signals.length) ? 'Every connection needs at least one signal.' : ''
+  const shapeError=definition.nodes.some(n=>!n.label.trim()) ? 'Every checkpoint needs a name.' : definition.edges.some(e=>!e.signals.length) ? 'Every connection needs at least one signal.' : ''
   async function save(){
     if(!editable||saveInFlight.current||saving||uncertain||remoteAdvanced||pendingStaffing||!!command||evaluating||!dirty||shapeError||!mode||mode==='REQUIRED'&&!reason.trim())return
     saveInFlight.current=true
@@ -174,7 +178,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
       const revision=await put<number>(versionPath+'/definition',{expectedVersion:baseline.version,definition:snapshot,reason:mode==='OFF'?undefined:reason.trim()||undefined})
       setBaseline({...baseline,version:revision,definition:snapshot});clearRecovery();setSaveOpen(false);setReason('');invalidatePreview()
       let canLeave=true
-      try {const confirmed=await get<VersionDefinition>(versionPath);if(confirmed.version===revision){setBaseline(confirmed);setDefinition(confirmed.definition)}else if(confirmed.version>revision){canLeave=false;setUncertain(true);setConflict(confirmed);setSaveError(new Error('The draft changed again after this save. Review the latest version.'))}else{setUncertain(true);setSaveError(new Error('Save succeeded, but the refreshed version was older. Refresh before publishing.'))}} catch {setSaveError(new Error('Save succeeded, but refreshing the version failed. Reload before publishing.'));setUncertain(true)}
+      try {const confirmed=await get<VersionDefinition>(versionPath);if(confirmed.version===revision){setBaseline(confirmed);setDefinition(confirmed.definition);queryClient.setQueryData(['current',profile?.id,versionPath,undefined],confirmed)}else if(confirmed.version>revision){canLeave=false;setUncertain(true);setConflict(confirmed);setSaveError(new Error('The draft changed again after this save. Review the latest version.'))}else{setUncertain(true);setSaveError(new Error('Save succeeded, but the refreshed version was older. Refresh before publishing.'))}} catch {setSaveError(new Error('Save succeeded, but refreshing the version failed. Reload before publishing.'));setUncertain(true)}
       void refresh()
       if(leaveAfterSave && blocker.state==='blocked' && canLeave)blocker.proceed()
     } catch(e){
@@ -186,7 +190,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   }
   function modify(next:Definition,coalesce=false){if(!editable||editLocked||saveInFlight.current)return;if(!coalesce)setPast(old=>[...old.slice(-39),definition]);setFuture([]);setDefinition(next);if(selected&&!next.nodes.some(n=>n.checkpoint.key===selected)&&!next.edges.some(e=>e.key===selected))setSelected('');invalidatePreview();setLocalError('')}
   function add(type:CheckpointType,position?:{x:number;y:number}){if(!editable||editLocked||pendingStaffing||saveInFlight.current||definition.nodes.length>=100)return;const n=makeNode(type);const next={...definition,nodes:[...definition.nodes,n]};setPositions(old=>({...old,[n.checkpoint.key]:position||autoLayout(next)[n.checkpoint.key]}));modify(next);setSelected(n.checkpoint.key);setTab('configure')}
-  function updateNode(next:GraphNode,coalesce=false){if(!editable||editLocked||saveInFlight.current)return;const old=definition.nodes.find(n=>n.checkpoint.key===next.checkpoint.key);if(!old)return;const changed=old.checkpoint.actions.join()!==next.checkpoint.actions.join();if(changed&&definition.edges.some(e=>e.source===next.checkpoint.key&&e.signals.some(s=>!next.checkpoint.actions.some(a=>signals[a]===s)))&&!window.confirm('Removing this action also removes its connection signals and continuing routes. Continue?'))return;const edges=changed?definition.edges.map(e=>e.source===next.checkpoint.key?{...e,signals:e.signals.filter(s=>next.checkpoint.actions.some(a=>signals[a]===s))}:e).filter(e=>e.signals.length):definition.edges;modify({...definition,nodes:definition.nodes.map(n=>n.checkpoint.key===next.checkpoint.key?next:n),edges,primaryRoutes:definition.primaryRoutes.filter(p=>edges.some(e=>e.key===p.edgeKey&&e.signals.includes(p.route.signal)))},coalesce)}
+  function updateNode(next:GraphNode,coalesce=false,done?:()=>void){if(!editable||editLocked||saveInFlight.current)return;const old=definition.nodes.find(n=>n.checkpoint.key===next.checkpoint.key);if(!old)return;const changed=old.checkpoint.actions.join()!==next.checkpoint.actions.join();const apply=()=>{const edges=changed?definition.edges.map(e=>e.source===next.checkpoint.key?{...e,signals:e.signals.filter(s=>next.checkpoint.actions.some(a=>signals[a]===s))}:e).filter(e=>e.signals.length):definition.edges;modify({...definition,nodes:definition.nodes.map(n=>n.checkpoint.key===next.checkpoint.key?next:n),edges,primaryRoutes:definition.primaryRoutes.filter(p=>edges.some(e=>e.key===p.edgeKey&&e.signals.includes(p.route.signal)))},coalesce);done?.()};if(changed&&definition.edges.some(e=>e.source===next.checkpoint.key&&e.signals.some(s=>!next.checkpoint.actions.some(a=>signals[a]===s))))modal.confirm({title:'Remove action?',content:'This also removes its connection signals and continuing routes.',onOk:apply});else apply()}
   function undo(){if(!editable||editLocked||pendingStaffing||saveInFlight.current)return;const previous=past.at(-1);if(!previous)return;setFuture(f=>[definition,...f]);setPast(p=>p.slice(0,-1));setDefinition(previous);if(!previous.nodes.some(n=>n.checkpoint.key===selected)&&!previous.edges.some(e=>e.key===selected))setSelected('');invalidatePreview()}
   function redo(){if(!editable||editLocked||pendingStaffing||saveInFlight.current)return;const next=future[0];if(!next)return;setPast(p=>[...p,definition]);setFuture(f=>f.slice(1));setDefinition(next);if(!next.nodes.some(n=>n.checkpoint.key===selected)&&!next.edges.some(e=>e.key===selected))setSelected('');invalidatePreview()}
   async function evaluate(){
@@ -234,7 +238,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
             checkpointId={baseline.checkpointIds[node.checkpoint.key]}
             editable={editable} locked={editLocked||(!editable&&(uncertain||remoteAdvanced))}
             assigned={server.staffingLabels?.[node.checkpoint.key]} knownNames={knownNames} rememberNames={rememberNames}
-            apply={updateNode} rename={value=>{updateNode({...node,label:value},renaming.current);renaming.current=true}} endRename={()=>{renaming.current=false}}
+            apply={(next,done)=>updateNode(next,false,done)} rename={value=>{updateNode({...node,label:value},renaming.current);renaming.current=true}} endRename={()=>{renaming.current=false}}
             pendingData={pendingStaffingData?.key===selected?pendingStaffingData:null} setPendingData={setPendingStaffingData}
             navigationBlocked={blocker.state==='blocked'}
             replace={canReplaceStaffing&&isStaffed(node.checkpoint.type)&&!!baseline.checkpointIds[node.checkpoint.key]?users=>{
@@ -275,7 +279,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
             {localError&&<p role="alert" className="text-danger">{localError}</p>}
             <Button variant="primary" disabled={!newDestination||newSignal===' '} onClick={connect}>Connect</Button>
           </div>}
-          {editable&&!editLocked&&!pendingStaffing&&<Button variant="danger" onClick={()=>{if(window.confirm('Delete checkpoint and its connected edges?')){modify(removeNode(definition,selected));setSelected('')}}}>Delete checkpoint</Button>}
+          {editable&&!editLocked&&!pendingStaffing&&<Button variant="danger" onClick={()=>modal.confirm({title:'Delete checkpoint and its connected edges?',onOk:()=>{modify(removeNode(definition,selected));setSelected('')}})}>Delete checkpoint</Button>}
         </>}
         {tab==='configure'&&edge&&<EdgeFields edge={edge} definition={definition} editable={editable&&!editLocked} change={modify}/>}
         {tab==='configure'&&!node&&!edge&&<State title="Select a checkpoint or connection"/>}
@@ -291,8 +295,9 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   </div>
 }
 function EdgeFields({edge,definition,editable,change}:{edge:Edge;definition:Definition;editable:boolean;change:(d:Definition)=>void}) {
+  const {modal}=App.useApp()
   const source=definition.nodes.find(n=>n.checkpoint.key===edge.source),target=definition.nodes.find(n=>n.checkpoint.key===edge.destination)
-  return <div className="grid gap-3"><h2 className="font-semibold">Connection</h2><p>{source?.label} → {target?.label}</p>{source?.checkpoint.actions.map(a=>{const signal=signals[a],checked=edge.signals.includes(signal),primary=definition.primaryRoutes.some(p=>p.edgeKey===edge.key&&p.route.signal===signal);return <div key={signal} className="grid gap-2 rounded border border-line p-2"><Checkbox disabled={!editable} checked={checked} onChange={e=>{const next=e.target.checked?[...edge.signals,signal]:edge.signals.filter(s=>s!==signal);if(!next.length){if(window.confirm('Removing the last signal deletes this connection. Continue?'))change(removeEdge(definition,edge.key));return}change(changeSignals(definition,edge,next))}}>{humanize(signal)}</Checkbox>{checked&&(target?.checkpoint.type==='HUMAN'||target?.checkpoint.type==='END')&&<Checkbox className="pl-5 text-xs" disabled={!editable} checked={primary} onChange={e=>change(setPrimary(definition,edge,signal,e.target.checked))}>Continue original Letter</Checkbox>}{checked&&!primary&&target?.checkpoint.type==='HUMAN'&&<p className="pl-5 text-xs text-muted">Derived Letter</p>}</div>})}{editable&&<Button variant="danger" onClick={()=>change(removeEdge(definition,edge.key))}>Delete connection</Button>}</div>
+  return <div className="grid gap-3"><h2 className="font-semibold">Connection</h2><p>{source?.label} → {target?.label}</p>{source?.checkpoint.actions.map(a=>{const signal=signals[a],checked=edge.signals.includes(signal),primary=definition.primaryRoutes.some(p=>p.edgeKey===edge.key&&p.route.signal===signal);return <div key={signal} className="grid gap-2 rounded border border-line p-2"><Checkbox disabled={!editable} checked={checked} onChange={e=>{const next=e.target.checked?[...edge.signals,signal]:edge.signals.filter(s=>s!==signal);if(!next.length){modal.confirm({title:'Removing the last signal deletes this connection. Continue?',onOk:()=>change(removeEdge(definition,edge.key))});return}change(changeSignals(definition,edge,next))}}>{humanize(signal)}</Checkbox>{checked&&(target?.checkpoint.type==='HUMAN'||target?.checkpoint.type==='END')&&<Checkbox className="pl-5 text-xs" disabled={!editable} checked={primary} onChange={e=>change(setPrimary(definition,edge,signal,e.target.checked))}>Continue original Letter</Checkbox>}{checked&&!primary&&target?.checkpoint.type==='HUMAN'&&<p className="pl-5 text-xs text-muted">Derived Letter</p>}</div>})}{editable&&<Button variant="danger" onClick={()=>change(removeEdge(definition,edge.key))}>Delete connection</Button>}</div>
 }
 function VersionOperations({workflowId,server,command,locked}:{workflowId:string;server:VersionDefinition;command:(c:PendingCommand)=>void;locked:boolean}) {
   const {system,can}=useAuthority()

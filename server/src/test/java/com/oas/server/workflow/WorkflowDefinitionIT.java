@@ -96,6 +96,15 @@ class WorkflowDefinitionIT {
     assertEquals(
         List.of(actor),
         candidates.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
+    var prospectiveRoles = tx.execute(status -> definitions.staffingRoles(
+        actor, workflow, first, WorkflowGraph.Type.ENTRY,
+        Set.of(WorkflowGraph.Action.SUBMIT), false, query));
+    assertEquals(1, prospectiveRoles.items().getFirst().eligibleCount());
+    var prospectiveChoices = tx.execute(status -> definitions.staffingChoices(
+        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
+        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "all", "name", query));
+    assertTrue(prospectiveChoices.items().getFirst().eligible());
+    assertFalse(prospectiveChoices.items().getFirst().fullCapabilitiesVisible());
     jdbc.update(
         "INSERT INTO user_permission_overrides SELECT ?,id,'DENY' FROM permissions WHERE permission_key='letter.submit'",
         actor);
@@ -114,6 +123,10 @@ class WorkflowDefinitionIT {
                         query))
             .items()
             .isEmpty());
+    assertTrue(tx.execute(status -> definitions.staffingChoices(
+        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
+        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "all", "name", query))
+        .items().isEmpty());
     jdbc.update("DELETE FROM user_permission_overrides WHERE user_id=?", actor);
     UUID restrictedRole = UUID.randomUUID();
     UUID restricted = UUID.randomUUID();
@@ -165,7 +178,7 @@ class WorkflowDefinitionIT {
     var incompleteDefinition = new WorkflowDefinitions.Definition(incompleteNodes,
         validDefinition.edges(), validDefinition.primaryRoutes(), validDefinition.historyPolicy(),
         validDefinition.resubmissionPolicy());
-    assertEquals(1L, tx.execute(status -> definitions.replaceDraft(
+    assertEquals(Long.valueOf(1L), tx.execute(status -> definitions.replaceDraft(
         actor, incompleteWorkflow.workflowId(), incomplete, 0, incompleteDefinition, null)));
     var reopened = tx.execute(status ->
         definitions.definition(actor, incompleteWorkflow.workflowId(), incomplete)).definition();

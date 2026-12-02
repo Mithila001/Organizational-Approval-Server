@@ -27,8 +27,8 @@ export interface Edge { key: string; source: string; destination: string; signal
 export interface Definition { nodes: GraphNode[]; edges: Edge[]; primaryRoutes: { route: { checkpoint: string; signal: Signal }; edgeKey: string }[]; historyPolicy: 'PARTICIPANT_REVISIONS' | 'FULL_COMMITTED_HISTORY'; resubmissionPolicy: 'CURRENT' | 'SOURCE' }
 export interface Workflow { id: string; name: string; currentVersionId: string | null; mode: string; suspended: boolean; terminated: boolean; version: number }
 export interface Version { id: string; lifecycle: string; number: number; sourceAdmission: boolean; suspended: boolean; version: number }
-export interface StaffingRole { id: string; displayName: string }
-export interface StaffingChoice { id: string; username: string; displayName: string; unitName: string }
+export interface StaffingRole { id: string; displayName: string; active: boolean; eligibleCount: number; units: { id: string; name: string; count: number }[] }
+export interface StaffingChoice { id: string; username: string; displayName: string; unitName: string; eligible: boolean; accountStatus: string | null; capabilities: string[]; fullCapabilitiesVisible: boolean; reasons: string[] }
 export interface AssignedOccupant { id: string; displayName: string | null; eligible: boolean }
 export interface StaffingLabels { roleId: string | null; roleName: string | null; occupants: AssignedOccupant[] }
 export interface VersionDefinition { id: string; lifecycle: string; version: number; checkpointIds: Record<string,string>; definition: Definition; workflowName: string; workflowVersion: number; staffingLabels: Record<string,StaffingLabels> }

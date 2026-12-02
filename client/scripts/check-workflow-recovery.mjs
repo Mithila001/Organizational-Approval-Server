@@ -10,3 +10,6 @@ assert.equal(parseWorkflowRecovery(JSON.stringify({...valid, positions: {node: {
 assert.equal(parseWorkflowRecovery(JSON.stringify({...valid, staffing: {key:'missing', roleId:null, occupants:[]}})), null)
 const withNode = {...valid, definition: {...valid.definition, nodes: [{checkpoint: {key: 'n', type: 'ENTRY', actions: ['SUBMIT'], recipientLimit: 0}, label: 'Entry', occupants: []}]}, staffing: {key: 'n', roleId: 'role', occupants: ['employee']}}
 assert.deepEqual(parseWorkflowRecovery(JSON.stringify(withNode)), withNode)
+const withConfiguration = {...withNode, staffing: {...withNode.staffing, actions:['VERIFY'], editingEnabled:true}}
+assert.deepEqual(parseWorkflowRecovery(JSON.stringify(withConfiguration)), withConfiguration)
+assert.equal(parseWorkflowRecovery(JSON.stringify({...withConfiguration, staffing:{...withConfiguration.staffing, actions:['INVALID']}})), null)

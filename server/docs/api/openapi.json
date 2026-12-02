@@ -477,6 +477,27 @@
         },
         "type": "object"
       },
+      "DefaultWorkflowChoice": {
+        "properties": {
+          "defaultWorkflowId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DefaultWorkflowPreference": {
+        "properties": {
+          "defaultWorkflowId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "defaultWorkflowName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Delegation": {
         "properties": {
           "expectedVersion": {
@@ -2597,12 +2618,34 @@
       },
       "StaffingChoice": {
         "properties": {
+          "accountStatus": {
+            "type": "string"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
           "displayName": {
             "type": "string"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "fullCapabilitiesVisible": {
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "unitName": {
             "type": "string"
@@ -2633,12 +2676,25 @@
       },
       "StaffingRole": {
         "properties": {
+          "active": {
+            "type": "boolean"
+          },
           "displayName": {
             "type": "string"
+          },
+          "eligibleCount": {
+            "format": "int64",
+            "type": "integer"
           },
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/StaffingUnit"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2667,6 +2723,22 @@
           },
           "workflowId": {
             "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "StaffingUnit": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           }
         },
@@ -7875,6 +7947,156 @@
           }
         ],
         "summary": "List personal workflow identities across current, draining and historical work",
+        "tags": [
+          "workspace-controller"
+        ]
+      }
+    },
+    "/api/v1/me/workspaces/default": {
+      "get": {
+        "operationId": "defaultWorkflow",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultWorkflowPreference"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Authentication required or invalid"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Access denied or password change required"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get the optional personal default workflow; clear inaccessible defaults",
+        "tags": [
+          "workspace-controller"
+        ]
+      },
+      "put": {
+        "operationId": "setDefaultWorkflow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultWorkflowChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultWorkflowPreference"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Authentication required or invalid"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Access denied or password change required"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Resource state changed or operation conflicts with current data"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported request media type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Set or clear the personal default workflow",
         "tags": [
           "workspace-controller"
         ]
@@ -14847,6 +15069,55 @@
           },
           {
             "in": "query",
+            "name": "includeIneligible",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unitId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eligibility",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "default": "ASC",
+              "enum": [
+                "ASC",
+                "DESC"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "search",
             "required": false,
             "schema": {
@@ -14969,6 +15240,48 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ENTRY",
+                "HUMAN",
+                "PASSIVE_DELIVERY",
+                "WORKFLOW_NOTIFICATION",
+                "END"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actions",
+            "required": false,
+            "schema": {
+              "items": {
+                "enum": [
+                  "SUBMIT",
+                  "VERIFY",
+                  "APPROVE",
+                  "REJECT"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "in": "query",
+            "name": "editing",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           },
           {

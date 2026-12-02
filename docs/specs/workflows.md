@@ -12,6 +12,8 @@ Status: approved current product requirements. See [Letter lifecycle](letters-an
 
 Draft definitions may be saved with no required role or occupants on a staffed checkpoint, provided there are no occupants without a role. Publication requires an active ordinary required role on every staffed checkpoint and complete operational coverage. Draft recovery and personal canvas layout do not change business authority.
 
+The staffing editor groups role discovery and employee selection into two steps. Human Responsibility actions and content editing determine prospective eligibility; changing them refreshes discovery without silently removing selected occupants. The server remains authoritative at save and publication. Employee details and ineligibility reasons are limited by the caller's existing directory authority.
+
 ## Staffing, coverage and emergencies
 
 - **WA-03, WA-05, WA-08, WA-19, WA-37:** Multiple occupants of the required role may share a checkpoint; each acting occupant independently needs the complete required capability set and valid account state. Never combine partial permissions. Staffing is independently changeable per version without structural publication or rewriting Letter paths. Staffing changes to draft versions additionally require draft-edit authority; staffing-only managers may modify published versions within their authorized workflow scope. Valid replacement exposes affected unfinished tasks to replacement occupants and preserves prior actor attribution. Report retained ineligible assignments; do not automatically remove or repair them. Ineligible occupants cannot act.

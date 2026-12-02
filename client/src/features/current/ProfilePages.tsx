@@ -4,6 +4,7 @@ import { api } from '../../api/client'
 import { Button, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
 import { Badge, downloadPrivate, ErrorLine, humanize, Loading, patch, useAuthority, useData, useRefresh } from './shared'
 import { toast } from '../../components/toastStore'
+import { useConfirm } from '../../components/useConfirm'
 
 export type FieldType='SHORT_TEXT'|'LONG_TEXT'|'NUMBER'|'DATE'|'EMAIL'|'PHONE'|'BOOLEAN'|'SINGLE_SELECT'
 export interface FieldDefinition {key:string;label:string;helpText:string|null;type:FieldType;required:boolean;allRoles:boolean;roleIds:string[];employeeVisible:boolean;employeeEditable:boolean;displayOrder:number;minimum:number|null;maximum:number|null;options:{key:string;label:string;active:boolean}[]}
@@ -43,6 +44,7 @@ export function ProfilePanel({path,self=false}:{path:string;self?:boolean}) {
   return <ProfileEditor key={data.data.userId+':'+data.data.version} path={path} profile={data.data} self={self}/>
 }
 function ProfileEditor({path,profile,self}:{path:string;profile:EmployeeProfile;self:boolean}) {
+  const confirm=useConfirm()
   const refresh=useRefresh(),{can}=useAuthority()
   const editable=self||can('user.profile_edit')
   const [name,setName]=useState(profile.displayName)
@@ -53,7 +55,7 @@ function ProfileEditor({path,profile,self}:{path:string;profile:EmployeeProfile;
   return <Panel><PanelHeader title="Employee profile"/><PanelBody className="grid gap-4">
     {!!profile.missingRequiredFieldIds.length&&<div className="rounded bg-warning-soft p-3 text-warning">{profile.missingRequiredFieldIds.length} required profile field(s) missing.</div>}
     <div className="grid items-start gap-3 sm:grid-cols-2"><Input label="Display name" maxLength={250} value={name} disabled={!editable||busy} onChange={e=>setName(e.target.value)}/>{profile.fields.map(f=><FieldInput key={f.field.id} field={f.field} value={changes[f.field.id]??String(f.value??'')} disabled={!editable||!f.editable||busy} change={v=>setChanges(old=>({...old,[f.field.id]:v}))}/>)}</div>
-    <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">{profile.photoPresent&&<Button onClick={async()=>{try{await downloadPrivate(path+'/photo','profile-photo')}catch(e){setError(e)}}}>Download photo</Button>}{editable&&<><label className="grid gap-1 text-xs text-muted">Replace photo<input type="file" className="ui-field" accept="image/png,image/jpeg" disabled={busy} onChange={e=>{if(e.target.files?.[0])void photo(e.target.files[0]);e.target.value=''}}/></label>{profile.photoPresent&&<Button variant="danger" disabled={busy} onClick={()=>{if(window.confirm('Remove profile photograph?'))void photo(null)}}>Remove photo</Button>}</>}</div>
+    <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">{profile.photoPresent&&<Button onClick={async()=>{try{await downloadPrivate(path+'/photo','profile-photo')}catch(e){setError(e)}}}>Download photo</Button>}{editable&&<><label className="grid gap-1 text-xs text-muted">Replace photo<input type="file" className="ui-field" accept="image/png,image/jpeg" disabled={busy} onChange={e=>{if(e.target.files?.[0])void photo(e.target.files[0]);e.target.value=''}}/></label>{profile.photoPresent&&<Button variant="danger" disabled={busy} onClick={async()=>{if(await confirm('Remove profile photograph?'))void photo(null)}}>Remove photo</Button>}</>}</div>
     <ErrorLine error={error}/>{editable&&<div className="flex justify-end"><Button variant="primary" loading={busy} disabled={!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button></div>}
   </PanelBody></Panel>
 }

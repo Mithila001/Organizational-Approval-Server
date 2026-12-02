@@ -217,14 +217,16 @@ class LetterMediaIT {
     fixture.jdbc.execute(
         "ALTER TABLE media_files ADD CONSTRAINT force_ready_rollback CHECK (state<>'READY') NOT VALID");
     try {
+      var existing = fixture.jdbc.queryForList(
+          "SELECT id FROM media_files WHERE upload_letter_id=?", UUID.class, draft.id());
       assertThrows(
           DataIntegrityViolationException.class,
           () -> fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes)));
-      UUID orphan =
-          fixture.jdbc.queryForObject(
-              "SELECT id FROM media_files WHERE upload_letter_id=? ORDER BY created_at DESC LIMIT 1",
-              UUID.class,
-              draft.id());
+      var added = fixture.jdbc.queryForList(
+          "SELECT id FROM media_files WHERE upload_letter_id=?", UUID.class, draft.id()).stream()
+          .filter(id -> !existing.contains(id)).toList();
+      assertEquals(1, added.size());
+      UUID orphan = added.getFirst();
       assertTrue(Files.isRegularFile(root.resolve("ready/images").resolve(orphan.toString())));
       assertThrows(
           MediaProblem.class, () -> fixture.uploads.preview(fixture.author, draft.id(), orphan));
