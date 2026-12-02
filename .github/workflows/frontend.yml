@@ -29,3 +29,5 @@ jobs:
           node --experimental-strip-types scripts/check-staffing-model.mjs
           node --experimental-strip-types scripts/check-workflow-recovery.mjs
           node --experimental-strip-types scripts/check-workflow-revision.mjs
+          node --experimental-strip-types scripts/check-graph-routes.mjs
+          node --experimental-strip-types scripts/check-canvas-model.mjs

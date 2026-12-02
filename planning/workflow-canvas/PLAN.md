@@ -1,6 +1,6 @@
 # Workflow canvas interaction and layout improvement
 
-Status: planned; Part 1 not started.
+Status: Part 1 implementation committed; local compile/browser refinement and acceptance pending. Read [STATUS.md](STATUS.md) before Part 2.
 Branch: feature-a.
 Source baseline: c3faa31c86d5e70027edc06a71b389475eab3137 (2026-12-02). This replaces the earlier review baseline f71b0049ce52e15e6a690075968ec1308a413daf. Preserve all five intervening commits.
 

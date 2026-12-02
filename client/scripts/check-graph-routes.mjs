@@ -1,21 +1,24 @@
 import assert from 'node:assert/strict'
-import { nodeHeight, nodeWidth, routeEdge } from '../src/features/current/graphModel.ts'
+import { nodeHeight, nodeWidth, routeEdge, nearestFraction, pointAlong } from '../src/features/current/graphModel.ts'
 
 let checked=0
 function onBoundary(p,b){
   return (p.x===b.x||p.x===b.x+nodeWidth)&&p.y>=b.y&&p.y<=b.y+nodeHeight
     ||(p.y===b.y||p.y===b.y+nodeHeight)&&p.x>=b.x&&p.x<=b.x+nodeWidth
 }
-function check(source,target){
-  const route=routeEdge(source,target),parts=route.path.split(' ')
-  let x=Number(parts[1]),y=Number(parts[2]),labelOnPath=false
-  assert.equal(parts[0],'M')
-  assert.ok(onBoundary({x,y},source),'source port must lie on its node boundary')
-  for(let i=3;i<parts.length;i+=2){
-    assert.ok(['H','V'].includes(parts[i]))
-    const nextX=parts[i]==='H'?Number(parts[i+1]):x
-    const nextY=parts[i]==='V'?Number(parts[i+1]):y
-    assert.ok(Number.isFinite(nextX)&&Number.isFinite(nextY))
+function outside(p,b){
+  return !(p.x>b.x&&p.x<b.x+nodeWidth&&p.y>b.y&&p.y<b.y+nodeHeight)
+}
+function check(source,target,layout){
+  const route=routeEdge(source,target,layout),points=route.points
+  assert.ok(points.length>=2)
+  assert.ok(onBoundary(points[0],source),'source port must lie on its node boundary')
+  assert.ok(onBoundary(points.at(-1),target),'target port must lie on its node boundary')
+  let labelOnPath=false
+  for(let i=1;i<points.length;i++){
+    const {x,y}=points[i-1],{x:nextX,y:nextY}=points[i]
+    assert.ok([x,y,nextX,nextY].every(Number.isFinite))
+    assert.ok(x===nextX||y===nextY,'orthogonal centerline')
     assert.ok(x!==nextX||y!==nextY,'no zero-length segment')
     for(const box of [source,target]){
       const crosses=y===nextY
@@ -24,19 +27,41 @@ function check(source,target){
       assert.equal(crosses,false,'route crosses its checkpoint: '+route.path)
     }
     labelOnPath ||= y===nextY
-      ?route.labelY===y&&route.labelX>=Math.min(x,nextX)&&route.labelX<=Math.max(x,nextX)
-      :route.labelX===x&&route.labelY>=Math.min(y,nextY)&&route.labelY<=Math.max(y,nextY)
-    x=nextX;y=nextY
+      ?Math.abs(route.labelY-y)<1e-7&&route.labelX>=Math.min(x,nextX)-1e-7&&route.labelX<=Math.max(x,nextX)+1e-7
+      :Math.abs(route.labelX-x)<1e-7&&route.labelY>=Math.min(y,nextY)-1e-7&&route.labelY<=Math.max(y,nextY)+1e-7
   }
-  assert.ok(onBoundary({x,y},target),'target port must lie on its node boundary')
-  assert.ok(labelOnPath,'label must be anchored to an actual segment')
+  assert.ok(labelOnPath,'label anchor must be attached to an actual segment')
+  // Inspect the actual rounded SVG path, not only its orthogonal centerline.
+  const tokens=route.path.split(' ');let index=0,current
+  const point=()=>{const p={x:Number(tokens[index++]),y:Number(tokens[index++])};assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.y));return p}
+  while(index<tokens.length){
+    const command=tokens[index++]
+    if(command==='M'){assert.equal(index,1);current=point();assert.deepEqual(current,points[0]);continue}
+    assert.ok(current&&['L','Q'].includes(command),'unexpected path instruction '+command)
+    const control=command==='Q'?point():null,end=point()
+    if(control){
+      assert.ok(Math.hypot(current.x-control.x,current.y-control.y)<=10+1e-7,'radius bound')
+      assert.ok(Math.hypot(end.x-control.x,end.y-control.y)<=10+1e-7,'radius bound')
+    }
+    for(let i=0;i<=20;i++){
+      const t=i/20,u=1-t
+      const p=control?{x:u*u*current.x+2*u*t*control.x+t*t*end.x,y:u*u*current.y+2*u*t*control.y+t*t*end.y}
+        :{x:current.x+(end.x-current.x)*t,y:current.y+(end.y-current.y)*t}
+      // Ignore floating point epsilon on a checkpoint boundary.
+      const inside=b=>p.x>b.x+1e-7&&p.x<b.x+nodeWidth-1e-7&&p.y>b.y+1e-7&&p.y<b.y+nodeHeight-1e-7
+      assert.ok(![source,target].some(inside),'rounded path enters endpoint: '+route.path)
+    }
+    current=end
+  }
+  assert.deepEqual(current,points.at(-1))
+  assert.ok(outside(points[0],source)&&outside(points.at(-1),target))
   checked++
+  return route
 }
 check({x:32,y:36},{x:400,y:136})
 check({x:400,y:136},{x:32,y:36})
 check({x:50,y:200},{x:60,y:20})
 check({x:50,y:20},{x:60,y:200})
-// Systematically cover forward/backward, aligned, close gaps, touching and overlapping boxes.
 for(const dx of [-400,-191,-190,-189,-15,0,15,189,190,191,205,400]){
   for(const dy of [-200,-87,-86,-85,-8,0,8,85,86,87,101,200]){
     check({x:450,y:240},{x:450+dx,y:240+dy})
@@ -44,4 +69,23 @@ for(const dx of [-400,-191,-190,-189,-15,0,15,189,190,191,205,400]){
 }
 check({x:16,y:16},{x:17,y:17})
 check({x:16,y:16},{x:16,y:16})
+check({x:0,y:0},{x:0,y:0})
+const source={x:32,y:32},target={x:480,y:200}
+const auto=check(source,target)
+assert.ok(auto.path.includes(' Q '),'ordinary elbows are rounded')
+const handle=auto.handles[0]
+assert.ok(handle)
+const moved={source:'a',destination:'b',segment:handle.segment,axis:handle.axis,delta:24,labelFraction:.4}
+const manual=check(source,target,moved)
+assert.ok(manual.manualApplied)
+assert.notEqual(manual.path,auto.path)
+const anchor=pointAlong(manual.points,.4)
+assert.ok(Math.abs(anchor.x-manual.labelX)<1e-7&&Math.abs(anchor.y-manual.labelY)<1e-7)
+const fraction=nearestFraction(manual.points,anchor)
+assert.ok(Math.abs(fraction-.4)<1e-6)
+assert.equal(check(source,target,{...moved,delta:1e6}).manualApplied,false)
+assert.equal(check(source,target).path,auto.path,'reset restores automatic routing')
+const aligned={x:480,y:32},straight=check(source,aligned)
+assert.ok(straight.handles.length)
+assert.ok(check(source,aligned,{...moved,segment:straight.handles[0].segment,axis:straight.handles[0].axis,delta:45}).manualApplied,'straight edges can acquire a dogleg')
 console.log('Graph route checks passed: '+checked)

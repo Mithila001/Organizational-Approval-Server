@@ -1,10 +1,11 @@
-import { App, Checkbox, Modal, Select, Steps, Table, Tag } from 'antd'
+import { App, Checkbox, Modal, Select, Steps, Table, Tag, Tooltip } from 'antd'
+import { CircleHelp } from 'lucide-react'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, ChoiceField, Input, Textarea } from '../../components/ui'
 import { Badge, ErrorLine, get, humanize, useAuthority } from './shared'
 import { checkedSelection, invalidSelectedIds, readStaffingChoices, readStaffingRoles, requiredPermissions, staffingLimit } from './staffingModel'
-import { isDelivery, isStaffed, labels } from './graphModel'
+import { isDelivery, isStaffed, labels, nodeDescriptions } from './graphModel'
 import type { Action, GraphNode, StaffingChoice, StaffingLabels, StaffingRole } from './contracts'
 import type { StaffingRecovery } from './workflowRecovery'
 
@@ -31,7 +32,7 @@ export function NodeFields({node,workflowId,workflowName,versionId,checkpointId,
   const retained=assigned?.roleId===node.requiredRoleId?assigned?.occupants.filter(o=>!o.eligible&&node.occupants.includes(o.id))||[]:[]
   const change=(patch:Partial<GraphNode>)=>{if(writable)apply({...node,...patch})}
   return <div className="grid gap-3">
-    <h2 className="font-semibold">{labels[node.checkpoint.type]}</h2>
+    <div className="flex items-center gap-2"><h2 className="font-semibold">{labels[node.checkpoint.type]}</h2><Tooltip title={nodeDescriptions[node.checkpoint.type]} trigger={['hover','focus']}><button type="button" className="current-node-help" aria-label={'About '+labels[node.checkpoint.type]}><CircleHelp size={16}/></button></Tooltip></div>
     <Input label="Name" error={!node.label.trim()?'Name is required.':undefined} value={node.label} maxLength={250} disabled={!writable} onChange={e=>rename(e.target.value)} onBlur={endRename}/>
     {isStaffed(node.checkpoint.type)&&<div className="grid gap-2">
       <h3 className="font-semibold">Staffing</h3>

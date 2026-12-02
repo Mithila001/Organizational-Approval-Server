@@ -56,3 +56,43 @@
 .staffing-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,25%);gap:16px;align-items:start}
 .staffing-selected{border-left:1px solid var(--ui-border);padding-left:16px;min-width:0}
 @media(max-width:1050px){.staffing-workspace{grid-template-columns:minmax(0,1fr)}.staffing-selected{border-left:0;border-top:1px solid var(--ui-border);padding:12px 0 0}}
+
+/* Canvas interaction: stage coordinates, not viewport pixels, own the grid. */
+.current-graph-scroll{background-image:none;touch-action:none;overscroll-behavior:contain;user-select:none}
+.current-graph-stage{background-image:radial-gradient(var(--ui-border) 1px,transparent 1px);background-size:16px 16px}
+.current-graph-edges,.current-graph-overlay{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.current-graph-edges{z-index:0}.current-graph-overlay{z-index:2}
+.current-node-shell{position:absolute;z-index:1;pointer-events:none}
+.current-node-shell .current-graph-node{inset:0;pointer-events:auto}
+.current-node-port{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;border:2px solid var(--ui-primary);background:var(--ui-surface);color:var(--ui-primary);transform:translateY(-50%);opacity:0;pointer-events:none;cursor:crosshair;z-index:3;padding:0}
+.current-node-port-in{left:-7px}.current-node-port-out{right:-7px}
+.current-node-shell:hover .current-node-port,.current-node-shell:focus-within .current-node-port,.current-node-shell:has([data-selected=true]) .current-node-port,.current-node-shell[data-connect-state=valid] .current-node-port{opacity:1;pointer-events:auto}
+.current-node-shell[data-connect-state=valid] .current-graph-node{border-color:var(--ui-success)}
+.current-node-shell[data-connect-state=valid][data-connect-hover=true] .current-graph-node{box-shadow:0 0 0 3px var(--ui-success-soft)}
+.current-node-shell[data-connect-state=invalid][data-connect-hover=true] .current-graph-node{border-color:var(--ui-danger);box-shadow:0 0 0 3px var(--ui-danger-soft)}
+.current-node-port:focus-visible{opacity:1;pointer-events:auto;outline:2px solid var(--ui-primary);outline-offset:2px}
+.current-edge{outline:none}
+.current-edge:focus-visible{outline:none}
+.current-edge-line{pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
+.current-edge-hit{pointer-events:stroke;cursor:pointer}
+.current-edge-halo{stroke:var(--ui-primary);stroke-width:7;stroke-opacity:0;pointer-events:none;stroke-linecap:round;stroke-linejoin:round}
+.current-edge[data-selected=true] .current-edge-halo,.current-edge:focus-visible .current-edge-halo{stroke-opacity:.28}
+.current-edge[data-selected=true] .current-edge-line,.current-edge:focus-visible .current-edge-line,.current-edge:hover .current-edge-line{stroke-width:3}
+.current-edge[data-selected=true]:not(.current-edge-error):not(.current-edge-warning) .current-edge-line{stroke:var(--ui-primary)}
+.current-edge-label-group{pointer-events:all;cursor:pointer}
+.current-edge-label-bg{fill:var(--ui-muted-surface);stroke:var(--ui-border);stroke-width:.65}
+.current-edge-label{paint-order:normal;stroke:none;fill:var(--ui-text);font-size:10px}
+.current-edge-preview{stroke:var(--ui-primary);stroke-width:2;stroke-dasharray:5 4;pointer-events:none}
+.current-edge-preview[data-invalid=true]{stroke:var(--ui-danger)}
+.current-route-handle,.current-reconnect-handle{fill:var(--ui-primary);stroke:var(--ui-surface);stroke-width:1.5;pointer-events:all}
+.current-reconnect-handle{cursor:crosshair}
+.current-label-handle{fill:transparent;stroke:var(--ui-primary);stroke-width:1;stroke-dasharray:3 2;pointer-events:all;cursor:move}
+.current-graph-guide{stroke:var(--ui-primary);stroke-width:1;stroke-dasharray:4 4;opacity:.8;pointer-events:none}
+.current-graph-marquee{fill:var(--ui-primary-soft);fill-opacity:.45;stroke:var(--ui-primary);stroke-dasharray:4 3;stroke-width:1;pointer-events:none}
+.current-graph-snap{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;height:28px;border-radius:6px;border:1px solid var(--ui-border);color:var(--ui-muted);background:var(--ui-surface)}
+.current-graph-snap[aria-pressed=true]{color:var(--ui-primary);border-color:var(--ui-primary);background:var(--ui-primary-soft)}
+.current-node-help{display:inline-grid;place-items:center;padding:2px;color:var(--ui-muted);cursor:help}
+.current-node-help:hover,.current-node-help:focus-visible{color:var(--ui-primary)}
+
+.current-graph-scroll:focus-visible{outline-offset:-2px}
+.current-graph-snap:focus-visible,.current-node-help:focus-visible{outline:2px solid var(--ui-primary);outline-offset:2px}
