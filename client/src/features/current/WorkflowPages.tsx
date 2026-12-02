@@ -269,7 +269,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   function selectCanvas(keys:string[]){
     if(!canMoveCanvas)return
     const valid=keys.filter(key=>definition.nodes.some(n=>n.checkpoint.key===key)||definition.edges.some(e=>e.key===key))
-    renaming.current=false;setSelection(valid);setTab('configure');if(valid.length)setCollapsed(false)
+    renaming.current=false;setSelection(valid);setTab('configure')
     setNewDestination('');setNewSignal(' ');setLocalError('')
   }
   function add(type:CheckpointType,position?:Position){
@@ -286,7 +286,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
       }
     }
     if(modify(next,false,{...positions,[n.checkpoint.key]:point||autoLayout(next)[n.checkpoint.key]})){
-      setSelected(n.checkpoint.key);setTab('configure');setCollapsed(false);setFocusTarget({key:n.checkpoint.key})
+      setSelected(n.checkpoint.key);setTab('configure')
     }
   }
   function updateNode(next:GraphNode,coalesce=false,done?:()=>void){
@@ -324,7 +324,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
     if(problem){setLocalError(problem);return}
     const edge:Edge={key:newKey('edge'),source,destination,signals:chosen}
     if(modify({...definition,edges:[...definition.edges,edge]},false,undefined,fromDialog)){
-      setSelected(edge.key);setTab('configure');setCollapsed(false);setNewDestination('');setNewSignal(' ')
+      setSelected(edge.key);setTab('configure');setNewDestination('');setNewSignal(' ')
     }
   }
   function requestConnection(source:string,destination:string){
@@ -402,7 +402,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
             {occupant&&<span>Employee: {occupant}</span>}
             {typeof d.references?.signal==='string'&&<span>Action signal: {humanize(d.references.signal)}</span>}
             <span>{d.explanation}</span>
-            {!!keys.length&&<div className="flex flex-wrap gap-2">{keys.map(key=><Button key={key} size="compact" variant="ghost" disabled={editLocked||pendingStaffing} onClick={()=>{setSelected(key);setTab('configure');setCollapsed(false);setFocusTarget({key})}}>Locate {definition.nodes.find(n=>n.checkpoint.key===key)?.label||'connection'}</Button>)}</div>}
+            {!!keys.length&&<div className="flex flex-wrap gap-2">{keys.map(key=><Button key={key} size="compact" variant="ghost" disabled={editLocked||pendingStaffing} onClick={()=>{setSelected(key);setTab('configure');setFocusTarget({key})}}>Locate {definition.nodes.find(n=>n.checkpoint.key===key)?.label||'connection'}</Button>)}</div>}
           </div>
         })}
       </PanelBody>}

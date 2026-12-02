@@ -1,5 +1,5 @@
 import type { Definition, Edge, GraphNode } from './contracts'
-import { parseEdgeLayouts } from './graphModel.ts'
+import { MAX_POSITION, parseEdgeLayouts } from './graphModel.ts'
 import type { EdgeLayouts, Positions } from './graphModel'
 
 export type StaffingRecovery = { key: string; roleId: string | null; occupants: string[]; actions?: GraphNode['checkpoint']['actions']; editingEnabled?: boolean }
@@ -16,7 +16,7 @@ export function restoreWorkflowPositions(raw: string | null, defaults: Positions
       if(!point||typeof point!=='object')return [key,fallback]
       const {x,y}=point as {x?:unknown;y?:unknown}
       return [key,typeof x==='number'&&typeof y==='number'&&Number.isFinite(x)&&Number.isFinite(y)&&
-        x>=0&&y>=0&&x<=100000&&y<=100000?{x,y}:fallback]
+        Math.abs(x)<=MAX_POSITION&&Math.abs(y)<=MAX_POSITION?{x,y}:fallback]
     }))
   } catch { return defaults }
 }
@@ -35,7 +35,7 @@ export function parseWorkflowRecovery(raw: string | null): WorkflowRecovery | nu
     if (!definition.nodes.every((n:GraphNode)=>n && n.checkpoint && typeof n.checkpoint.key==='string' && ['ENTRY','HUMAN','PASSIVE_DELIVERY','WORKFLOW_NOTIFICATION','END'].includes(n.checkpoint.type) && typeof n.label==='string' && Array.isArray(n.occupants) && Array.isArray(n.checkpoint.actions))) return null
     if (!definition.edges.every((e:Edge)=>e && typeof e.key==='string' && typeof e.source==='string' && typeof e.destination==='string' && Array.isArray(e.signals))) return null
     if (!definition.primaryRoutes.every((p:{route:{checkpoint:string;signal:string};edgeKey:string})=>p && p.route && typeof p.route.checkpoint==='string' && typeof p.route.signal==='string' && typeof p.edgeKey==='string')) return null
-    if (!value.positions || typeof value.positions!=='object' || !Object.values(value.positions).every((p:unknown)=>!!p && typeof p==='object' && Number.isFinite((p as {x:number}).x) && Number.isFinite((p as {y:number}).y) && (p as {x:number}).x>=0 && (p as {y:number}).y>=0 && (p as {x:number}).x<=100000 && (p as {y:number}).y<=100000)) return null
+    if (!value.positions || typeof value.positions!=='object' || !Object.values(value.positions).every((p:unknown)=>!!p && typeof p==='object' && Number.isFinite((p as {x:number}).x) && Number.isFinite((p as {y:number}).y) && Math.abs((p as {x:number}).x)<=MAX_POSITION && Math.abs((p as {y:number}).y)<=MAX_POSITION)) return null
     if (value.staffing && (typeof value.staffing.key !== 'string' || !(value.staffing.roleId === null || typeof value.staffing.roleId === 'string') || !Array.isArray(value.staffing.occupants) || value.staffing.occupants.length > 100 || !value.staffing.occupants.every((id:unknown)=>typeof id==='string') || !definition.nodes.some((n:GraphNode)=>n.checkpoint.key===value.staffing.key))) return null
     if (value.staffing?.actions && (!Array.isArray(value.staffing.actions) || !value.staffing.actions.every((a:unknown)=>typeof a==='string' && ['SUBMIT','VERIFY','APPROVE','REJECT'].includes(a)))) return null
     if (value.staffing?.editingEnabled !== undefined && typeof value.staffing.editingEnabled !== 'boolean') return null

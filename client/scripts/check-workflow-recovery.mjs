@@ -15,6 +15,11 @@ assert.deepEqual(parseWorkflowRecovery(JSON.stringify(withConfiguration)), withC
 assert.equal(parseWorkflowRecovery(JSON.stringify({...withConfiguration, staffing:{...withConfiguration.staffing, actions:['INVALID']}})), null)
 
 const defaults={n:{x:32,y:36},other:{x:317,y:36}}
-assert.deepEqual(restoreWorkflowPositions(JSON.stringify({n:{x:100,y:200},other:{x:-1,y:3},removed:{x:1,y:1}}),defaults),{n:{x:100,y:200},other:defaults.other})
+assert.deepEqual(restoreWorkflowPositions(JSON.stringify({n:{x:100,y:200},other:{x:-1,y:3},removed:{x:1,y:1}}),defaults),{n:{x:100,y:200},other:{x:-1,y:3}})
 assert.deepEqual(restoreWorkflowPositions('{',defaults),defaults)
 assert.deepEqual(restoreWorkflowPositions(JSON.stringify({n:{x:1e10,y:1}}),defaults),defaults)
+
+assert.deepEqual(restoreWorkflowPositions(JSON.stringify({n:{x:-100001,y:1}}),defaults),defaults)
+assert.deepEqual(restoreWorkflowPositions(JSON.stringify({schema:2,positions:{n:{x:-128,y:-256}}}),defaults),{...defaults,n:{x:-128,y:-256}})
+assert.deepEqual(parseWorkflowRecovery(JSON.stringify({...valid,positions:{n:{x:-128,y:-256}}}))?.positions,{n:{x:-128,y:-256}})
+assert.equal(parseWorkflowRecovery(JSON.stringify({...valid,positions:{n:{x:-100001,y:0}}})),null)

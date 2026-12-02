@@ -6,6 +6,9 @@ const placed=placeEdgeLabel([labelAnchor],99,17,obstacles,false)
 assert.ok(obstacles.every(b=>placed.x+placed.width<=b.x||placed.x>=b.x+b.width||placed.y+placed.height<=b.y||placed.y>=b.y+b.height),'automatic label avoids narrow-gap nodes')
 assert.equal(placeEdgeLabel([labelAnchor],99,17,obstacles,true).y,57,'manual anchor retains its original offset')
 
+const shiftedLabel=placeEdgeLabel([{...labelAnchor,x:labelAnchor.x-600,y:labelAnchor.y-300}],99,17,obstacles.map(b=>({...b,x:b.x-600,y:b.y-300})),false)
+assert.deepEqual(shiftedLabel,{...placed,x:placed.x-600,y:placed.y-300},'label placement is translation invariant across the origin')
+
 let checked=0
 function onBoundary(p,b){
   return (p.x===b.x||p.x===b.x+nodeWidth)&&p.y>=b.y&&p.y<=b.y+nodeHeight
@@ -75,6 +78,17 @@ for(const dx of [-400,-191,-190,-189,-15,0,15,189,190,191,205,400]){
 check({x:16,y:16},{x:17,y:17})
 check({x:16,y:16},{x:16,y:16})
 check({x:0,y:0},{x:0,y:0})
+// Translation across the origin must not change routing topology or clearance.
+for(const dx of [-400,-191,-190,-189,-15,0,15,189,190,191,205,400]){
+  for(const dy of [-200,-87,-86,-85,-8,0,8,85,86,87,101,200]){
+    check({x:-450,y:-240},{x:-450+dx,y:-240+dy})
+  }
+}
+check({x:-100,y:-100},{x:-100,y:-100})
+const signedSource={x:-600,y:-240},signedTarget={x:-100,y:-80}
+const signedAuto=check(signedSource,signedTarget)
+const signedHandle=signedAuto.handles[0]
+assert.ok(check(signedSource,signedTarget,{source:'a',destination:'b',segment:signedHandle.segment,axis:signedHandle.axis,delta:24}).manualApplied)
 const source={x:32,y:32},target={x:480,y:200}
 const auto=check(source,target)
 assert.ok(auto.path.includes(' Q '),'ordinary elbows are rounded')

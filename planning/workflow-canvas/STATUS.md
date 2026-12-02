@@ -115,3 +115,15 @@ The Playwright browser service reported its Chrome instance was already in use; 
 ### Updated disposition
 
 The source changes compile and the relevant model/server checks pass, but T01/T07 and T04 need post-fix browser confirmation; T02's reported setup did not meet the picker precondition, and its valid multi-signal interaction is still unverified. T03, T08, T14 and T17-T20 remain as listed above. Current acceptance tally: **9 PASS, 0 confirmed FAIL, 11 BLOCKED**. Readiness remains **not release-ready** until the applicable browser checks pass or the owner accepts the listed limitations. No commit, deployment, or existing-database operation was performed.
+
+## Owner feedback refinement — 2026-12-02
+
+Base: `53471aa` (preserves all eight Part 2/3 commits after `d7a993b`). The owner requested six canvas interaction refinements after reviewing the UI. This source update supersedes the scroll-margin approach and prior input-port/gesture requirements. Earlier Part 2/3 evidence above applies to its tested revisions, not to this new revision.
+
+- Full-viewport dot grid; camera translation/scale over signed world coordinates, with no native scrollbars or content-sized stage boundary. A symmetric ±100000 world-unit safety bound remains for persisted node positions and legacy layouts are readable.
+- Left-button background drag pans; Shift/Ctrl/Cmd + drag selects a rectangle. Node and connection gestures do not pan. Right-click no longer pans. Wheel zoom, Fit and explicit Find/Locate remain.
+- Palette drag/drop and click insertion preserve the camera. Only explicitly opening the right inspector changes its collapsed state.
+- Outgoing plus buttons appear on structurally editable sources with configured action signals. Receive-only checkpoints have no connection-start affordance or input circles. Destination bodies accept valid connections; selected-edge reconnection uses square path handles.
+- Retains the Part 2 two-sided label collision search (now accepts negative coordinates) and the Part 3 endpoint-selector popup sizing fix. The always-visible source plus preserves direct pointer access alongside existing edges. Native-scroll-only zoom helper and its assertion are replaced by camera transform tests.
+
+Standalone camera module: PASS under Node 22.16 with `--experimental-strip-types`, checking signed world coordinates, cursor-anchored zoom (15–180%), pan, centering and fit. The copied camera source's Git blob hash matches the repository blob `60ee802ae6c62b41cd56b83023eb584263a07c73`. Updated route, model and recovery scripts cover signed coordinates and preserved label search. Repository clone is unavailable in the current container (GitHub DNS lookup fails), so full client typecheck/lint/build, complete scripts and browser verification were not run on this new revision. Owner will evaluate these six changes manually. No backend, database, dependency, or deployment changes.

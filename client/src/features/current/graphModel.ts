@@ -15,13 +15,12 @@ export const nodeDescriptions: Record<CheckpointType,string> = {
   END:'Explicitly terminates an actionable Letter path. Has no outgoing connections.',
 }
 export const MAX_NODES=100, MAX_EDGES=400, GRID=16, MAX_POSITION=100000
-export function zoomScroll(scroll:number,cursor:number,inset:number,ratio:number){return inset+(scroll+cursor-inset)*ratio-cursor}
 export function placeEdgeLabel(candidates:{x:number;y:number;axis:'x'|'y'}[],width:number,height:number,obstacles:{x:number;y:number;width:number;height:number}[],manual:boolean){
   const options=candidates.flatMap(p=>p.axis==='x'
     ? [p.y-height-5,p.y+5].map(y=>({x:p.x-width/2,y,width,height}))
     : [p.x+8,p.x-width-8].map(x=>({x,y:p.y-height/2,width,height})))
   options.push(...candidates.filter(p=>p.axis==='x').flatMap(p=>[p.y-nodeHeight/2-height-5,p.y+nodeHeight/2+5].map(y=>({x:p.x-width/2,y,width,height}))))
-  return manual?options[0]:options.find(a=>a.x>=0&&a.y>=0&&!obstacles.some(b=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y))||options[0]
+  return manual?options[0]:options.find(a=>!obstacles.some(b=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y))||options[0]
 }
 export function nextNodeName(type:CheckpointType,nodes:GraphNode[],minimum=1):string {
   const prefix=labels[type]+' '
@@ -143,9 +142,9 @@ function automaticPoints(source:Position,target:Position):Position[] {
     // face avoids crossing either rectangle, even if their centers coincide.
     const forward=tx>=sx
     const from=forward?sx:sx+nodeWidth,to=forward?tx+nodeWidth:tx
-    const left=Math.max(0,Math.min(sx,tx)-12),right=Math.max(sx,tx)+nodeWidth+12
+    const left=Math.min(sx,tx)-12,right=Math.max(sx,tx)+nodeWidth+12
     const outerFrom=forward?left:right,outerTo=forward?right:left
-    const top=Math.max(0,Math.min(sy,ty)-12)
+    const top=Math.min(sy,ty)-12
     points=[{x:from,y:scy},{x:outerFrom,y:scy},{x:outerFrom,y:top},
       {x:outerTo,y:top},{x:outerTo,y:tcy},{x:to,y:tcy}]
   }
@@ -175,7 +174,7 @@ function crossesBox(s:Segment,box:Position){
 }
 function validRoute(points:Position[],source:Position,target:Position){
   const segments=segmentsOf(points)
-  return points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<=MAX_POSITION+512&&p.y<=MAX_POSITION+512)&&
+  return points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=MAX_POSITION+512&&Math.abs(p.y)<=MAX_POSITION+512)&&
     segments.every((s,i)=>(s.a.x===s.b.x||s.a.y===s.b.y)&&s.length>0&&!crossesBox(s,source)&&!crossesBox(s,target)&&
       (!i||segments[i-1].axis!==s.axis||(segments[i-1].b[s.axis]-segments[i-1].a[s.axis])*(s.b[s.axis]-s.a[s.axis])>0))
 }
@@ -204,7 +203,7 @@ export function roundedPath(points:Position[],radius=10,boxes:Position[]=[]){
     if(!r){path+=' L '+fmt(b);continue}
     const p={x:b.x+(a.x-b.x)*r/before,y:b.y+(a.y-b.y)*r/before}
     const q={x:b.x+(c.x-b.x)*r/after,y:b.y+(c.y-b.y)*r/after}
-    // A corner on an endpoint boundary (e.g. a restored position at zero)
+    // A corner on an endpoint boundary (e.g. overlapping checkpoints)
     // may not have clearance for a curve. Retain the square corner there.
     const minX=Math.min(p.x,b.x,q.x),maxX=Math.max(p.x,b.x,q.x)
     const minY=Math.min(p.y,b.y,q.y),maxY=Math.max(p.y,b.y,q.y)
@@ -258,8 +257,8 @@ export function movePositions(start:Positions,keys:string[],delta:Position,snap:
   const anchor=start[present[0]]
   const dx=snap?Math.round((anchor.x+delta.x)/GRID)*GRID-anchor.x:delta.x
   const dy=snap?Math.round((anchor.y+delta.y)/GRID)*GRID-anchor.y:delta.y
-  const x=clamp(dx,16-Math.min(...present.map(k=>start[k].x)),MAX_POSITION-Math.max(...present.map(k=>start[k].x)))
-  const y=clamp(dy,16-Math.min(...present.map(k=>start[k].y)),MAX_POSITION-Math.max(...present.map(k=>start[k].y)))
+  const x=clamp(dx,-MAX_POSITION-Math.min(...present.map(k=>start[k].x)),MAX_POSITION-Math.max(...present.map(k=>start[k].x)))
+  const y=clamp(dy,-MAX_POSITION-Math.min(...present.map(k=>start[k].y)),MAX_POSITION-Math.max(...present.map(k=>start[k].y)))
   return {...start,...Object.fromEntries(present.map(k=>[k,{x:start[k].x+x,y:start[k].y+y}]))}
 }
 export function selectKeys(current:string[],incoming:string[],mode:'replace'|'add'|'toggle'):string[]{

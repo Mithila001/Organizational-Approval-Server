@@ -1,22 +1,23 @@
 import { Select as AntSelect } from 'antd'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
-import { ArrowDownToLine, Bell, CircleCheck, CircleStop, Grid2X2, UserRound, Waypoints, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowDownToLine, Bell, CircleCheck, CircleStop, Grid2X2, Plus, UserRound, Waypoints, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui'
 import type { CheckpointType, Definition, Edge, GraphNode, Preview } from './contracts'
-import { autoLayout, availableSignals, clamp, connectionError, GRID, labels, movePositions, nearestFraction, nodeHeight, nodeTypes, nodeWidth, placeEdgeLabel, routeEdge, selectKeys, zoomScroll, MAX_NODES, MAX_POSITION } from './graphModel'
+import { autoLayout, availableSignals, clamp, connectionError, GRID, labels, movePositions, nearestFraction, nodeHeight, nodeTypes, nodeWidth, placeEdgeLabel, routeEdge, selectKeys, MAX_NODES, MAX_POSITION } from './graphModel'
 import type { EdgeLayout, EdgeLayouts, Position, Positions } from './graphModel'
 import { humanize } from './shared'
+import { centerCamera, fitCamera, panCamera, screenToWorld, zoomCamera } from './canvasViewport.ts'
+import type { CanvasCamera } from './canvasViewport.ts'
 
 const icons={ENTRY:ArrowDownToLine,HUMAN:UserRound,PASSIVE_DELIVERY:CircleCheck,WORKFLOW_NOTIFICATION:Bell,END:CircleStop}
-const MIN_ZOOM=.15,MAX_ZOOM=1.8
 type Layout={positions:Positions;edges:EdgeLayouts}
 type ConnectMode={source:string;edgeKey?:string;endpoint?:'source'|'destination'}
 type SelectionMode='replace'|'add'|'toggle'
 type Guide={axis:'x'|'y';value:number}
 type GestureBase={id:number;client:Position;start:Position;moved:boolean}
 type GestureAction=(
-  |{kind:'pan';left:number;top:number}
+  |{kind:'pan';camera:CanvasCamera}
   |{kind:'node';key:string;keys:string[];initial:Positions;mode:SelectionMode}
   |{kind:'marquee';initial:string[];mode:SelectionMode}
   |{kind:'connect';connection:ConnectMode}
@@ -63,29 +64,20 @@ function signalLabel(definition:Definition,edge:Edge){
 }
 
 export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect,onLayoutChange,onLayout,editable,movable,preview,onAdd,onConnect,onReconnect,onDelete,onUndo,onRedo,focusTarget}:Props) {
-  const [zoom,setZoom]=useState(1),[snap,setSnap]=useState(true),[find,setFind]=useState('')
-  const [viewport,setViewport]=useState({x:0,y:0})
+  const [camera,setCamera]=useState<CanvasCamera>({x:0,y:0,zoom:1}),[snap,setSnap]=useState(true),[find,setFind]=useState('')
+  const zoom=camera.zoom
+  // At low zoom, draw every second/fourth grid line to avoid a noisy dot field.
+  const gridStep=GRID*zoom*(zoom<.35?4:zoom<.65?2:1)
+  const [panning,setPanning]=useState(false)
   const [draft,setDraft]=useState<Layout|null>(null),[guides,setGuides]=useState<Guide[]>([])
   const [marquee,setMarquee]=useState<ReturnType<typeof rectBetween>|null>(null)
   const [connection,setConnection]=useState<ConnectMode|null>(null),[cursor,setCursor]=useState<Position|null>(null)
   const [target,setTarget]=useState(''),[notice,setNotice]=useState('')
-  const scroll=useRef<HTMLDivElement>(null),stage=useRef<HTMLDivElement>(null)
-  const gesture=useRef<Gesture|null>(null),draftRef=useRef<Layout|null>(null),space=useRef(false)
-  const connectionRef=useRef<ConnectMode|null>(null),zoomRef=useRef(1)
-  const pendingScroll=useRef<Position|null>(null),lastFocus=useRef<{key:string}|null>(null),initialViewport=useRef(false)
-  const previousViewport=useRef(viewport)
+  const viewport=useRef<HTMLDivElement>(null),stage=useRef<HTMLDivElement>(null)
+  const gesture=useRef<Gesture|null>(null),draftRef=useRef<Layout|null>(null)
+  const connectionRef=useRef<ConnectMode|null>(null),cameraRef=useRef<CanvasCamera>({x:0,y:0,zoom:1})
+  const lastFocus=useRef<{key:string}|null>(null),initialViewport=useRef(false)
   const markerPrefix='graph-'+useId().replace(/[^a-zA-Z0-9_-]/g,'')
-  useLayoutEffect(()=>{
-    const el=scroll.current;if(!el)return
-    const update=()=>setViewport({x:el.clientWidth,y:el.clientHeight})
-    update();const observer=new ResizeObserver(update);observer.observe(el)
-    return()=>observer.disconnect()
-  },[])
-  useLayoutEffect(()=>{
-    const el=scroll.current,previous=previousViewport.current
-    if(el&&initialViewport.current){el.scrollLeft+=viewport.x-previous.x;el.scrollTop+=viewport.y-previous.y}
-    previousViewport.current=viewport
-  },[viewport])
   const fallback=useMemo(()=>autoLayout(definition),[definition])
   const actual=draft?.positions||positions,layouts=draft?.edges||edgeLayouts
   const coords=useMemo(()=>Object.fromEntries(definition.nodes.map(n=>[n.checkpoint.key,actual[n.checkpoint.key]||fallback[n.checkpoint.key]||{x:32,y:32}])),[definition,actual,fallback])
@@ -113,81 +105,107 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     return {rendered,labelBoxes}
   },[routes,layouts,coords])
   const allPoints=[...Object.values(coords),...routes.flatMap(r=>r.route.points)]
-  const width=Math.max(840,...Object.values(coords).map(p=>p.x+nodeWidth+60),...allPoints.map(p=>p.x+60),...labelBoxes.map(b=>b.x+b.width+30))
-  const height=Math.max(520,...Object.values(coords).map(p=>p.y+nodeHeight+60),...allPoints.map(p=>p.y+60),...labelBoxes.map(b=>b.y+b.height+30))
+  const transform='translate('+camera.x+' '+camera.y+') scale('+zoom+')'
   const diagnostics=preview?.diagnostics||[]
   const severity=(key:string)=>diagnostics.find(d=>Object.values(d.references||{}).some(value=>value===key||Array.isArray(value)&&value.includes(key)))?.severity
+  function updateCamera(next:CanvasCamera){
+    cameraRef.current=next;setCamera(next)
+  }
   function world(x:number,y:number):Position {
-    const rect=stage.current?.getBoundingClientRect()
-    return rect?{x:(x-rect.left)/zoomRef.current,y:(y-rect.top)/zoomRef.current}:{x:0,y:0}
+    const rect=viewport.current?.getBoundingClientRect()
+    return rect?screenToWorld(cameraRef.current,{x:x-rect.left,y:y-rect.top}):{x:0,y:0}
+  }
+  function viewportSize():Position{
+    const el=viewport.current
+    return {x:el?.clientWidth||0,y:el?.clientHeight||0}
+  }
+  function centerOn(point:Position){
+    updateCamera(centerCamera(cameraRef.current,point,viewportSize()))
+  }
+  function dropPosition(point:Position,shouldSnap:boolean):Position{
+    const coordinate=(v:number)=>clamp(shouldSnap?Math.round(v/GRID)*GRID:v,-MAX_POSITION,MAX_POSITION)
+    return {x:coordinate(point.x-nodeWidth/2),y:coordinate(point.y-nodeHeight/2)}
+  }
+  function addAtViewport(type:CheckpointType){
+    const size=viewportSize(),center=screenToWorld(cameraRef.current,{x:size.x/2,y:size.y/2})
+    const occupied=Object.values(coords),stepX=Math.ceil((nodeWidth+24)/GRID)*GRID,stepY=Math.ceil((nodeHeight+24)/GRID)*GRID
+    let point=dropPosition(center,snap)
+    if(occupied.some(p=>Math.abs(p.x-point.x)<nodeWidth+12&&Math.abs(p.y-point.y)<nodeHeight+12)){
+      // Choose a nearby free slot, preferring candidates still inside the viewport.
+      const offsets=[{x:0,y:0}]
+      for(let ring=1;ring<=5;ring++)for(let y=-ring;y<=ring;y++)for(let x=-ring;x<=ring;x++)if(Math.max(Math.abs(x),Math.abs(y))===ring)offsets.push({x:x*stepX,y:y*stepY})
+      const candidates=offsets.map(o=>dropPosition({x:center.x+o.x,y:center.y+o.y},snap)).filter(candidate=>!occupied.some(p=>Math.abs(p.x-candidate.x)<nodeWidth+12&&Math.abs(p.y-candidate.y)<nodeHeight+12))
+      const view=cameraRef.current
+      point=candidates.find(p=>p.x*view.zoom+view.x>=0&&p.y*view.zoom+view.y>=0&&(p.x+nodeWidth)*view.zoom+view.x<=size.x&&(p.y+nodeHeight)*view.zoom+view.y<=size.y)||candidates[0]||point
+    }
+    onAdd(type,point)
   }
   function setPreviewLayout(value:Layout|null){draftRef.current=value;setDraft(value)}
   function setConnect(value:ConnectMode|null){connectionRef.current=value;setConnection(value);setTarget('');setCursor(null)}
   function cancel(){
     const id=gesture.current?.id;gesture.current=null
-    if(id!==undefined&&scroll.current?.hasPointerCapture(id))scroll.current.releasePointerCapture(id)
-    setPreviewLayout(null);setMarquee(null);setGuides([]);setConnect(null)
+    if(id!==undefined&&viewport.current?.hasPointerCapture(id))viewport.current.releasePointerCapture(id)
+    setPreviewLayout(null);setMarquee(null);setGuides([]);setConnect(null);setPanning(false)
   }
   useEffect(()=>{cancel();setNotice('')},[definition,editable,movable]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
-    const blur=()=>{space.current=false;cancel()}
+    const blur=()=>cancel()
     window.addEventListener('blur',blur)
     return()=>window.removeEventListener('blur',blur)
   },[]) // eslint-disable-line react-hooks/exhaustive-deps
   function zoomAt(next:number,clientX?:number,clientY?:number){
-    const el=scroll.current;if(!el)return
-    const z=clamp(next,MIN_ZOOM,MAX_ZOOM),previous=zoomRef.current
-    if(z===previous)return
-    const rect=el.getBoundingClientRect(),x=clientX===undefined?el.clientWidth/2:clientX-rect.left,y=clientY===undefined?el.clientHeight/2:clientY-rect.top
-    const prior=pendingScroll.current||{x:el.scrollLeft,y:el.scrollTop}
-    pendingScroll.current={x:zoomScroll(prior.x,x,viewport.x,z/previous),y:zoomScroll(prior.y,y,viewport.y,z/previous)}
-    zoomRef.current=z;setZoom(z)
+    const el=viewport.current;if(!el||gesture.current)return
+    const rect=el.getBoundingClientRect()
+    const anchor={x:clientX===undefined?el.clientWidth/2:clientX-rect.left,y:clientY===undefined?el.clientHeight/2:clientY-rect.top}
+    updateCamera(zoomCamera(cameraRef.current,next,anchor))
   }
-  useLayoutEffect(()=>{if(pendingScroll.current){scroll.current?.scrollTo(pendingScroll.current.x,pendingScroll.current.y);pendingScroll.current=null}},[zoom])
   useEffect(()=>{
-    const el=scroll.current;if(!el)return
+    const el=viewport.current;if(!el)return
     const wheel=(e:WheelEvent)=>{
-      if(isTextControl(e.target)||gesture.current)return
-      if(e.shiftKey||(!e.ctrlKey&&Math.abs(e.deltaX)>Math.abs(e.deltaY))){
-        e.preventDefault();el.scrollLeft+=e.deltaX||e.deltaY;return
-      }
+      if(isTextControl(e.target))return
       e.preventDefault()
-      const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?el.clientHeight:1)
-      zoomAt(zoomRef.current*Math.exp(-delta*.0018),e.clientX,e.clientY)
+      if(gesture.current)return
+      const unit=e.deltaMode===1?16:e.deltaMode===2?el.clientHeight:1
+      if(e.shiftKey||(!e.ctrlKey&&Math.abs(e.deltaX)>Math.abs(e.deltaY))){
+        updateCamera(panCamera(cameraRef.current,{x:-(e.deltaX||e.deltaY)*unit,y:0}));return
+      }
+      zoomAt(cameraRef.current.zoom*Math.exp(-e.deltaY*unit*.0018),e.clientX,e.clientY)
     }
     el.addEventListener('wheel',wheel,{passive:false})
     return()=>el.removeEventListener('wheel',wheel)
-  },[viewport]) // eslint-disable-line react-hooks/exhaustive-deps
+  },[]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     if(!focusTarget||lastFocus.current===focusTarget)return
     lastFocus.current=focusTarget
-    const element=Array.from(scroll.current?.querySelectorAll<HTMLElement|SVGElement>('[data-graph-key]')||[]).find(el=>el.getAttribute('data-graph-key')===focusTarget.key)
+    const element=Array.from(viewport.current?.querySelectorAll<HTMLElement|SVGElement>('[data-graph-key]')||[]).find(el=>el.getAttribute('data-graph-key')===focusTarget.key)
     element?.focus({preventScroll:true})
     const edge=definition.edges.find(e=>e.key===focusTarget.key),point=positions[edge?.source||focusTarget.key]||fallback[edge?.source||focusTarget.key]
-    if(point)scroll.current?.scrollTo({left:viewport.x+Math.max(0,point.x*zoom-80),top:viewport.y+Math.max(0,point.y*zoom-80),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
-  },[focusTarget,definition,positions,fallback,zoom,viewport])
-  useEffect(()=>{
-    const el=scroll.current;if(initialViewport.current||!el||!definition.nodes.length||!viewport.x||!viewport.y)return
+    if(point)centerOn({x:point.x+nodeWidth/2,y:point.y+nodeHeight/2})
+  },[focusTarget,definition,positions,fallback]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(()=>{
+    const el=viewport.current
+    if(initialViewport.current||!el||!el.clientWidth||!el.clientHeight)return
     initialViewport.current=true
     const points=definition.nodes.map(n=>positions[n.checkpoint.key]||fallback[n.checkpoint.key])
-    const visible=points.some(p=>p.x*zoom<el.clientWidth&&p.y*zoom<el.clientHeight)
-    el.scrollTo({left:viewport.x+(visible?0:Math.max(0,points[0].x*zoom-32)),top:viewport.y+(visible?0:Math.max(0,points[0].y*zoom-32))})
-  },[definition,positions,fallback,zoom,viewport])
+    // Initialize once, even for an empty workflow. Insertion and model updates
+    // never relocate the viewport; only navigation gestures and explicit tools do.
+    if(!points.length){centerOn({x:0,y:0});return}
+    if(!points.some(p=>p.x+nodeWidth>0&&p.y+nodeHeight>0&&p.x<el.clientWidth&&p.y<el.clientHeight)){
+      const p=points[0];centerOn({x:p.x+nodeWidth/2,y:p.y+nodeHeight/2})
+    }
+  },[definition,positions,fallback]) // eslint-disable-line react-hooks/exhaustive-deps
   function focus(key:string){
     if(!key||!coords[key])return
     const p=coords[key]
-    scroll.current?.scrollTo({left:viewport.x+Math.max(0,p.x*zoom-80),top:viewport.y+Math.max(0,p.y*zoom-80),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+    centerOn({x:p.x+nodeWidth/2,y:p.y+nodeHeight/2})
     if(movable)onSelect([key])
   }
   function fit(){
-    const el=scroll.current;if(!el)return
+    if(gesture.current)return
     const xs=[...Object.values(coords).flatMap(p=>[p.x,p.x+nodeWidth]),...allPoints.map(p=>p.x),...labelBoxes.flatMap(b=>[b.x,b.x+b.width])]
     const ys=[...Object.values(coords).flatMap(p=>[p.y,p.y+nodeHeight]),...allPoints.map(p=>p.y),...labelBoxes.flatMap(b=>[b.y,b.y+b.height])]
-    const left=xs.length?Math.min(...xs):0,top=ys.length?Math.min(...ys):0,right=xs.length?Math.max(...xs):840,bottom=ys.length?Math.max(...ys):520
-    const z=clamp(Math.min((el.clientWidth-48)/Math.max(1,right-left),(el.clientHeight-48)/Math.max(1,bottom-top),1),MIN_ZOOM,MAX_ZOOM)
-    const offset={x:viewport.x+Math.max(0,left*z-24),y:viewport.y+Math.max(0,top*z-24)}
-    if(z===zoomRef.current)el.scrollTo(offset.x,offset.y)
-    else {pendingScroll.current=offset;zoomRef.current=z;setZoom(z)}
+    if(!xs.length){updateCamera(centerCamera({x:0,y:0,zoom:1},{x:0,y:0},viewportSize()));return}
+    updateCamera(fitCamera({left:Math.min(...xs),top:Math.min(...ys),right:Math.max(...xs),bottom:Math.max(...ys)},viewportSize()))
   }
   function hitNode(x:number,y:number){
     const element=document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-canvas-node]')
@@ -215,19 +233,13 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     else onConnect(mode.source,key)
   }
   function begin(event:ReactPointerEvent,action:GestureAction){
-    const el=scroll.current;if(!el||gesture.current||!event.isPrimary)return
+    const el=viewport.current;if(!el||gesture.current||!event.isPrimary)return
     event.preventDefault();event.stopPropagation()
     el.focus({preventScroll:true})
     gesture.current={...action,id:event.pointerId,client:{x:event.clientX,y:event.clientY},start:world(event.clientX,event.clientY),moved:false} as Gesture
     el.setPointerCapture(event.pointerId)
   }
-  function pan(event:ReactPointerEvent){
-    if(event.button!==1&&event.button!==2&&!(event.button===0&&space.current))return false
-    const el=scroll.current;if(!el)return false
-    setConnect(null);begin(event,{kind:'pan',left:el.scrollLeft,top:el.scrollTop});return true
-  }
   function nodeDown(event:ReactPointerEvent,key:string){
-    if(pan(event))return
     if(event.button!==0||!movable||gesture.current)return
     const active=connectionRef.current
     if(active){event.preventDefault();event.stopPropagation();finishConnection(active,key);return}
@@ -237,17 +249,18 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     begin(event,{kind:'node',key,keys,initial:coords,mode})
   }
   function startConnection(event:ReactPointerEvent,mode:ConnectMode){
-    if(pan(event))return
-    if(!editable||event.button!==0||gesture.current)return
+    if(!editable||event.button!==0||gesture.current||!event.isPrimary)return
     setNotice('');setConnect(mode);setCursor(world(event.clientX,event.clientY))
     begin(event,{kind:'connect',connection:mode})
   }
   function onCanvasDown(event:ReactPointerEvent<HTMLDivElement>){
-    if(pan(event))return
-    if(event.button!==0||!movable)return
-    if(connectionRef.current){cancel();return}
+    if(event.button!==0||gesture.current||!event.isPrimary)return
     if((event.target as Element).closest('[data-graph-key],[data-canvas-node],[data-canvas-control]'))return
-    begin(event,{kind:'marquee',initial:selection.filter(k=>nodeMap.has(k)),mode:modeOf(event)})
+    if(connectionRef.current){cancel();return}
+    const mode=modeOf(event)
+    if(movable&&mode!=='replace'){
+      begin(event,{kind:'marquee',initial:selection.filter(k=>nodeMap.has(k)),mode})
+    }else begin(event,{kind:'pan',camera:cameraRef.current})
   }
   function onMove(event:ReactPointerEvent<HTMLDivElement>){
     const g=gesture.current,p=world(event.clientX,event.clientY),key=connectionRef.current?hitNode(event.clientX,event.clientY):''
@@ -255,13 +268,13 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     if(g.id!==event.pointerId)return
     const dx=event.clientX-g.client.x,dy=event.clientY-g.client.y
     g.moved ||= Math.hypot(dx,dy)>3
-    if(g.kind==='pan'){event.currentTarget.scrollLeft=g.left-dx;event.currentTarget.scrollTop=g.top-dy;return}
+    if(g.kind==='pan'){if(g.moved){setPanning(true);updateCamera(panCamera(g.camera,{x:dx,y:dy}))}return}
     if(g.kind==='connect'){setCursor(p);setTarget(key);return}
     if(!g.moved)return
     if(g.kind==='marquee'){setMarquee(rectBetween(g.start,p));return}
     if(g.kind==='node'){
       if(!g.keys.length)return
-      const next=alignDrag(g.initial,g.keys,{x:p.x-g.start.x,y:p.y-g.start.y},snap&&!event.altKey,zoomRef.current)
+      const next=alignDrag(g.initial,g.keys,{x:p.x-g.start.x,y:p.y-g.start.y},snap&&!event.altKey,cameraRef.current.zoom)
       setGuides(next.guides);setPreviewLayout({positions:next.positions,edges:edgeLayouts});return
     }
     const current=routes.find(r=>r.edge.key===g.edge.key);if(!current)return
@@ -280,7 +293,10 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     gesture.current=null
     if(event.currentTarget.hasPointerCapture(g.id))event.currentTarget.releasePointerCapture(g.id)
     const p=world(event.clientX,event.clientY),pending=draftRef.current
-    if(g.kind==='connect'){
+    if(g.kind==='pan'){
+      setPanning(false)
+      if(!g.moved&&movable)onSelect([])
+    }else if(g.kind==='connect'){
       if(g.moved)finishConnection(g.connection,hitNode(event.clientX,event.clientY))
       else {setConnect(g.connection);setCursor(p)}
     }else if(g.kind==='node'&&movable){
@@ -293,10 +309,9 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     setPreviewLayout(null);setMarquee(null);setGuides([])
   }
   function keyboard(event:ReactKeyboardEvent<HTMLDivElement>){
-    if(!scroll.current?.contains(event.target as Node)||isTextControl(event.target)||event.defaultPrevented)return
+    if(!viewport.current?.contains(event.target as Node)||isTextControl(event.target)||event.defaultPrevented)return
     const mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase()
     if(key==='escape'){event.preventDefault();cancel();setNotice('');return}
-    if(event.code==='Space'&&event.target===scroll.current){event.preventDefault();space.current=true;return}
     if(!movable||gesture.current||connectionRef.current)return
     if(mod&&key==='a'){event.preventDefault();onSelect(definition.nodes.map(n=>n.checkpoint.key))}
     if(mod&&key==='z'){event.preventDefault();if(event.shiftKey)onRedo();else onUndo()}
@@ -307,30 +322,33 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
   const connectionSource=active?(active.edgeKey&&active.endpoint==='source'?definition.edges.find(e=>e.key===active.edgeKey)?.destination:active.source):undefined
   const sourcePoint=connectionSource?coords[connectionSource]:undefined
   const targetProblem=active&&target?connectionProblems[target]||'':''
-  const previewPath=sourcePoint&&cursor?('M '+(sourcePoint.x+nodeWidth/2)+' '+(sourcePoint.y+nodeHeight/2)+' L '+cursor.x+' '+cursor.y):''
-  return <div className="current-graph-canvas" onKeyDown={keyboard} onKeyUp={e=>{if(e.code==='Space')space.current=false}}>
+  const reconnectRoute=active?.edgeKey?routes.find(r=>r.edge.key===active.edgeKey)?.route:null
+  const fixedPoint=reconnectRoute?(active?.endpoint==='source'?reconnectRoute.points.at(-1):reconnectRoute.points[0]):sourcePoint?{x:sourcePoint.x+nodeWidth,y:sourcePoint.y+nodeHeight/2}:null
+  const previewPath=fixedPoint&&cursor?('M '+fixedPoint.x+' '+fixedPoint.y+' L '+cursor.x+' '+cursor.y):''
+  return <div className="current-graph-canvas" onKeyDown={keyboard}>
     <div className="current-graph-toolbar">
-      <IconButton label="Zoom out" onClick={()=>zoomAt(zoomRef.current-.15)}><ZoomOut size={17}/></IconButton><span className="text-xs tabular-nums text-muted">{Math.round(zoom*100)}%</span><IconButton label="Zoom in" onClick={()=>zoomAt(zoomRef.current+.15)}><ZoomIn size={17}/></IconButton>
+      <IconButton label="Zoom out" onClick={()=>zoomAt(cameraRef.current.zoom-.15)}><ZoomOut size={17}/></IconButton><span className="text-xs tabular-nums text-muted">{Math.round(zoom*100)}%</span><IconButton label="Zoom in" onClick={()=>zoomAt(cameraRef.current.zoom+.15)}><ZoomIn size={17}/></IconButton>
       <Button size="compact" onClick={fit}>Fit</Button><Button size="compact" disabled={!movable} onClick={onLayout}><Waypoints size={15}/> Auto layout</Button>
       <button type="button" className="current-graph-snap" aria-pressed={snap} title="Snap to grid and alignment guides (Alt bypasses)" onClick={()=>setSnap(v=>!v)}><Grid2X2 size={15}/> Snap</button>
       <AntSelect<string> autoComplete="off" className="ml-auto min-w-32 max-w-48" aria-label="Find checkpoint" value={find} onChange={value=>{setFind(value);focus(value)}} options={[{value:'',label:'Find checkpoint'},...definition.nodes.map(n=>({value:n.checkpoint.key,label:n.label}))]}/>
     </div>
     <div className="current-graph-area">
-      <div className="current-graph-scroll" ref={scroll} tabIndex={0} aria-label="Workflow canvas" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null)){space.current=false;if(!gesture.current)setConnect(null)}}}
+      <div className="current-graph-scroll" ref={viewport} tabIndex={0} aria-label="Workflow canvas" data-panning={panning} data-connecting={!!active}
+        style={{backgroundSize:gridStep+'px '+gridStep+'px',backgroundPosition:(camera.x-gridStep/2)+'px '+(camera.y-gridStep/2)+'px'}}
+        onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null)&&!gesture.current)setConnect(null)}}
         onDragOver={e=>{if(editable&&e.dataTransfer.types.includes('application/x-oas-checkpoint'))e.preventDefault()}}
-        onDrop={e=>{if(!editable||!e.dataTransfer.types.includes('application/x-oas-checkpoint'))return;e.preventDefault();const type=e.dataTransfer.getData('application/x-oas-checkpoint') as CheckpointType,p=world(e.clientX,e.clientY);if(nodeTypes.includes(type)){const n={x:clamp(p.x-nodeWidth/2,16,MAX_POSITION),y:clamp(p.y-nodeHeight/2,16,MAX_POSITION)};onAdd(type,snap&&!e.altKey?{x:Math.round(n.x/GRID)*GRID,y:Math.round(n.y/GRID)*GRID}:n)}}}
-        onContextMenu={e=>{if(e.button===2)e.preventDefault()}} onPointerDown={onCanvasDown} onPointerMove={onMove} onPointerUp={onUp}
+        onDrop={e=>{if(!editable||!e.dataTransfer.types.includes('application/x-oas-checkpoint'))return;e.preventDefault();const type=e.dataTransfer.getData('application/x-oas-checkpoint') as CheckpointType,p=world(e.clientX,e.clientY);if(nodeTypes.includes(type))onAdd(type,dropPosition(p,snap&&!e.altKey))}}
+        onPointerDown={onCanvasDown} onPointerMove={onMove} onPointerUp={onUp}
         onPointerCancel={cancel} onLostPointerCapture={()=>{if(gesture.current)cancel()}}>
         {!definition.nodes.length&&<div className="current-graph-empty"><Waypoints size={36} strokeWidth={1.3}/><span>Add a checkpoint to begin</span></div>}
-        <div style={{width:width*zoom+viewport.x*2,height:height*zoom+viewport.y*2,position:'relative',overflow:'clip'}}>
-          <div ref={stage} className="current-graph-stage" style={{left:viewport.x,top:viewport.y,width,height,transform:'scale('+zoom+')'}}>
-            <svg aria-label="Workflow connections" className="current-graph-edges" width={width} height={height}>
+        <svg aria-label="Workflow connections" className="current-graph-edges" width="100%" height="100%">
               <defs>{['normal','primary','error','warning'].map(kind=><marker key={kind} id={markerPrefix+'-'+kind} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" className={'current-arrow-'+kind}/></marker>)}</defs>
+              <g transform={transform}>
               {rendered.map(({edge,lines,route,label})=>{
                 const primary=edge.signals.every(s=>definition.primaryRoutes.some(p=>p.edgeKey===edge.key&&p.route.signal===s)),level=severity(edge.key)
                 const kind=level==='ERROR'?'error':level==='WARNING'?'warning':primary?'primary':'normal'
                 return <g key={edge.key} data-graph-key={edge.key} data-selected={selectedSet.has(edge.key)} className={'current-edge current-edge-'+kind} role="button" tabIndex={0} aria-label={'Connection: '+lines.join(', ')}
-                  onPointerDown={e=>{if(pan(e))return;if(e.button===0){e.stopPropagation();if(connectionRef.current){cancel();return}if(movable){onSelect([edge.key]);e.currentTarget.focus({preventScroll:true})}}}}
+                  onPointerDown={e=>{if(e.button===0){e.stopPropagation();if(connectionRef.current){cancel();return}if(movable){onSelect([edge.key]);e.currentTarget.focus({preventScroll:true})}}}}
                   onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(movable)onSelect([edge.key])}}}>
                   <title>{lines.join(' / ')}</title>
                   <path d={route.path} className="current-edge-halo" fill="none" vectorEffect="non-scaling-stroke"/>
@@ -343,34 +361,43 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
                 </g>
               })}
               {previewPath&&<path d={previewPath} className="current-edge-preview" data-invalid={!!targetProblem} fill="none" vectorEffect="non-scaling-stroke"/>}
-              {guides.map(g=><path key={g.axis} d={g.axis==='x'?'M '+g.value+' 0 V '+height:'M 0 '+g.value+' H '+width} className="current-graph-guide" vectorEffect="non-scaling-stroke"/>)}
+              </g>
+              {guides.map(g=>g.axis==='x'?<line key="x" x1={camera.x+g.value*zoom} x2={camera.x+g.value*zoom} y1="0" y2="100%" className="current-graph-guide"/>:<line key="y" x1="0" x2="100%" y1={camera.y+g.value*zoom} y2={camera.y+g.value*zoom} className="current-graph-guide"/>)}
             </svg>
+            <div ref={stage} className="current-graph-stage" style={{transform:'translate('+camera.x+'px,'+camera.y+'px) scale('+zoom+')'}}>
             {definition.nodes.map(n=>{
-              const key=n.checkpoint.key,pos=coords[key],Icon=icons[n.checkpoint.type],level=severity(key),out=availableSignals(definition,key).length>0,incoming=n.checkpoint.type!=='ENTRY'
+              const key=n.checkpoint.key,pos=coords[key],Icon=icons[n.checkpoint.type],level=severity(key),out=availableSignals(definition,key).length>0
               const problem=active?connectionProblems[key]||'':'',compatible=active?(problem?'invalid':'valid'):undefined
-              return <div key={key} data-canvas-node={key} data-has-output={definition.edges.some(e=>e.source===key)} data-connect-state={compatible} data-connect-hover={target===key} className="current-node-shell" style={{left:pos.x,top:pos.y,width:nodeWidth,height:nodeHeight}}>
+              return <div key={key} data-canvas-node={key} data-connect-state={compatible} data-connect-hover={target===key} className="current-node-shell" style={{left:pos.x,top:pos.y,width:nodeWidth,height:nodeHeight}}>
                 <button type="button" data-graph-key={key} className="current-graph-node" data-movable={movable} data-type={n.checkpoint.type} data-selected={selectedSet.has(key)} data-severity={level} style={{width:nodeWidth,height:nodeHeight}} aria-pressed={selectedSet.has(key)} title={n.label}
                   onPointerDown={e=>nodeDown(e,key)} onClick={e=>{if(e.detail!==0||!movable)return;if(connectionRef.current)finishConnection(connectionRef.current,key);else onSelect(selectKeys(selection.filter(k=>nodeMap.has(k)),[key],modeOf(e)))}}>
                   <div className="current-node-type"><Icon size={15}/><span>{labels[n.checkpoint.type]}</span></div><div className="current-node-title">{n.label}</div><span className="current-node-meta">{nodeMeta(n)}</span>
                 </button>
-                {editable&&incoming&&<button type="button" className="current-node-port current-node-port-in" aria-label={'Connect to '+n.label} title={problem||'Input connection'} onPointerDown={e=>{if(pan(e))return;e.stopPropagation();if(connectionRef.current){e.preventDefault();finishConnection(connectionRef.current,key)}}} onClick={e=>{if(e.detail===0&&connectionRef.current)finishConnection(connectionRef.current,key)}}/>}
-                {editable&&out&&<button type="button" className="current-node-port current-node-port-out" aria-label={'Connect from '+n.label} title="Drag or click to connect" onPointerDown={e=>startConnection(e,{source:key})} onClick={e=>{if(e.detail===0){setConnect({source:key});setNotice('Choose a destination checkpoint.')}}}/>}
+                {editable&&out&&<button type="button" className="current-node-port current-node-port-out" data-active={!!active} tabIndex={active?-1:0} aria-label={'Start connection from '+n.label} title="Start connection (click or drag)" onPointerDown={e=>startConnection(e,{source:key})} onClick={e=>{if(e.detail===0){setConnect({source:key});setNotice('Choose a destination checkpoint.');viewport.current?.focus({preventScroll:true})}}}><Plus size={12} strokeWidth={2.5}/></button>}
               </div>
             })}
-            <svg className="current-graph-overlay" width={width} height={height} aria-label="Connection layout controls">
-              {rendered.filter(r=>selection.length===1&&selectedSet.has(r.edge.key)&&movable).map(({edge,route,label})=><g key={edge.key}>
-                {(route.manualApplied?route.handles.filter(h=>h.segment===layouts[edge.key]?.segment&&h.axis===layouts[edge.key]?.axis):route.handles).map(h=><rect key={h.segment} x={h.point.x-(h.axis==='x'?4:10)} y={h.point.y-(h.axis==='x'?10:4)} width={h.axis==='x'?8:20} height={h.axis==='x'?20:8} rx={3} className="current-route-handle" style={{cursor:h.axis==='x'?'ew-resize':'ns-resize'}} onPointerDown={e=>{if(pan(e))return;if(e.button===0)begin(e,{kind:'segment',edge,segment:h.segment,axis:h.axis,delta:h.delta})}}><title>Drag connection segment</title></rect>)}
-                <rect x={label.x} y={label.y} width={label.width} height={label.height} rx={3} className="current-label-handle" onPointerDown={e=>{if(pan(e))return;if(e.button===0)begin(e,{kind:'label',edge})}}><title>Drag label along connection</title></rect>
-                {editable&&(['source','destination'] as const).map(endpoint=>{const p=endpoint==='source'?route.points[0]:route.points.at(-1)!;return <circle key={endpoint} cx={p.x} cy={p.y} r={5.5} className="current-reconnect-handle" onPointerDown={e=>startConnection(e,{source:edge.source,edgeKey:edge.key,endpoint})}><title>Reconnect {endpoint}</title></circle>})}
+            </div>
+            <svg className="current-graph-overlay" width="100%" height="100%" aria-label="Connection layout controls">
+              <g transform={transform}>
+              {rendered.filter(r=>!active&&selection.length===1&&selectedSet.has(r.edge.key)&&movable).map(({edge,route,label})=><g key={edge.key}>
+                {(route.manualApplied?route.handles.filter(h=>h.segment===layouts[edge.key]?.segment&&h.axis===layouts[edge.key]?.axis):route.handles).map(h=><rect key={h.segment} x={h.point.x-(h.axis==='x'?4:10)} y={h.point.y-(h.axis==='x'?10:4)} width={h.axis==='x'?8:20} height={h.axis==='x'?20:8} rx={3} className="current-route-handle" style={{cursor:h.axis==='x'?'ew-resize':'ns-resize'}} onPointerDown={e=>{if(e.button===0)begin(e,{kind:'segment',edge,segment:h.segment,axis:h.axis,delta:h.delta})}}><title>Drag connection segment</title></rect>)}
+                <rect x={label.x} y={label.y} width={label.width} height={label.height} rx={3} className="current-label-handle" onPointerDown={e=>{if(e.button===0)begin(e,{kind:'label',edge})}}><title>Drag label along connection</title></rect>
+                {editable&&(['source','destination'] as const).map(endpoint=>{
+                  const points=route.points,p=endpoint==='source'?points[0]:points.at(-1)!,next=endpoint==='source'?points[1]:points.at(-2)!
+                  const length=Math.hypot(next.x-p.x,next.y-p.y)
+                  if(!length)return null
+                  const distance=Math.min(18,length/2)
+                  const x=p.x+(next.x-p.x)*distance/length,y=p.y+(next.y-p.y)*distance/length
+                  return <rect key={endpoint} x={x-4} y={y-4} width={8} height={8} rx={1} className="current-reconnect-handle" onPointerDown={e=>startConnection(e,{source:edge.source,edgeKey:edge.key,endpoint})}><title>Reconnect {endpoint}</title></rect>
+                })}
               </g>)}
               {marquee&&<rect {...marquee} className="current-graph-marquee" vectorEffect="non-scaling-stroke"/>}
+              </g>
             </svg>
-          </div>
-        </div>
       </div>
-      {editable&&<div className="current-graph-palette" aria-label="Checkpoint palette">{nodeTypes.map(type=>{const Icon=icons[type];return <button key={type} type="button" draggable disabled={definition.nodes.length>=MAX_NODES} aria-label={'Place '+labels[type]} onDragStart={e=>e.dataTransfer.setData('application/x-oas-checkpoint',type)} onClick={()=>onAdd(type)}><Icon size={17}/><span>{labels[type]}</span></button>})}</div>}
+      {editable&&<div className="current-graph-palette" aria-label="Checkpoint palette">{nodeTypes.map(type=>{const Icon=icons[type];return <button key={type} type="button" draggable disabled={definition.nodes.length>=MAX_NODES} aria-label={'Place '+labels[type]} onDragStart={e=>e.dataTransfer.setData('application/x-oas-checkpoint',type)} onClick={()=>addAtViewport(type)}><Icon size={17}/><span>{labels[type]}</span></button>})}</div>}
     </div>
-    <div className="current-graph-legend"><span><i className="legend-primary"/> Continuing route</span><span><i className="legend-secondary"/> Other or mixed route</span><span role="status" className={targetProblem?'text-danger':''}>{targetProblem||notice||(active?'Choose destination · Esc cancels':'')}</span><span className="ml-auto">{selection.length>1?selection.length+' selected · ':''}{definition.nodes.length} checkpoints · {definition.edges.length} connections</span></div>
+    <div className="current-graph-legend"><span><i className="legend-primary"/> Continuing route</span><span><i className="legend-secondary"/> Other or mixed route</span><span role="status" className={targetProblem?'text-danger':''}>{targetProblem||notice||(active?'Choose destination · Esc cancels':'Drag background to pan · Shift/Ctrl + drag to select')}</span><span className="ml-auto">{selection.length>1?selection.length+' selected · ':''}{definition.nodes.length} checkpoints · {definition.edges.length} connections</span></div>
   </div>
 }
 function nodeMeta(node:GraphNode) {
