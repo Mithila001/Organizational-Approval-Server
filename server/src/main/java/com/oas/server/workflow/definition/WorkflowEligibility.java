@@ -22,6 +22,7 @@ public final class WorkflowEligibility {
   public static boolean eligible(UUID roleId, Set<String> required, Actor actor) {
     return actor.ordinary()
         && actor.available()
+        && roleId != null
         && roleId.equals(actor.roleId())
         && actor.capabilities().containsAll(required);
   }

@@ -155,6 +155,24 @@ class WorkflowDefinitionIT {
     assertEquals(restricted.toString(), staffingProblem.references().get("occupantId"));
     assertTrue(staffingProblem.explanation().contains("required role does not match"));
     var validDefinition = definition(role, actor);
+    var incompleteWorkflow = tx.execute(status -> definitions.create(actor, "Incomplete draft"));
+    UUID incomplete = incompleteWorkflow.versionId();
+    var incompleteNodes = validDefinition.nodes().stream().map(n ->
+        n.checkpoint().type() == WorkflowGraph.Type.ENTRY
+            ? new WorkflowDefinitions.Node(n.checkpoint(), n.label(), null, n.editingEnabled(),
+                n.referenceMode(), n.acknowledgementMode(), n.recipientSelector(), Set.of())
+            : n).toList();
+    var incompleteDefinition = new WorkflowDefinitions.Definition(incompleteNodes,
+        validDefinition.edges(), validDefinition.primaryRoutes(), validDefinition.historyPolicy(),
+        validDefinition.resubmissionPolicy());
+    assertEquals(1L, tx.execute(status -> definitions.replaceDraft(
+        actor, incompleteWorkflow.workflowId(), incomplete, 0, incompleteDefinition, null)));
+    var reopened = tx.execute(status ->
+        definitions.definition(actor, incompleteWorkflow.workflowId(), incomplete)).definition();
+    assertEquals(incompleteNodes.size(), reopened.nodes().size());
+    assertNull(reopened.nodes().stream().filter(n -> n.checkpoint().key().equals("entry")).findFirst().orElseThrow().requiredRoleId());
+    assertThrows(ContractProblem.class, () -> tx.execute(status ->
+        definitions.publish(actor, incompleteWorkflow.workflowId(), incomplete, 0, 1, null)));
     var noPrimary =
         new WorkflowDefinitions.Definition(
             validDefinition.nodes(),

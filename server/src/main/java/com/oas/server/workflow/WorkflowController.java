@@ -263,13 +263,14 @@ class WorkflowController {
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID workflowId,
       @PathVariable UUID versionId,
+      @RequestParam(required = false) WorkflowGraph.Type type,
+      @RequestParam(required = false) Set<WorkflowGraph.Action> actions,
+      @RequestParam(defaultValue = "false") boolean editing,
       @RequestParam(required = false) String search,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
     return definitions.staffingRoles(
-        actor(jwt),
-        workflowId,
-        versionId,
+        actor(jwt), workflowId, versionId, type, actions == null ? Set.of() : actions, editing,
         new ListQuery(page, size, search, ListQuery.Direction.ASC));
   }
 
@@ -283,6 +284,11 @@ class WorkflowController {
       @RequestParam(required = false) WorkflowGraph.Type type,
       @RequestParam(required = false) Set<WorkflowGraph.Action> actions,
       @RequestParam(defaultValue = "false") boolean editing,
+      @RequestParam(defaultValue = "false") boolean includeIneligible,
+      @RequestParam(required = false) UUID unitId,
+      @RequestParam(defaultValue = "all") String eligibility,
+      @RequestParam(defaultValue = "name") String sort,
+      @RequestParam(defaultValue = "ASC") ListQuery.Direction direction,
       @RequestParam(required = false) String search,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
@@ -294,8 +300,8 @@ class WorkflowController {
         roleId,
         type,
         actions == null ? Set.of() : actions,
-        editing,
-        new ListQuery(page, size, search, ListQuery.Direction.ASC));
+        editing, includeIneligible, unitId, eligibility, sort,
+        new ListQuery(page, size, search, direction));
   }
 
   @GetMapping("/workflows/{workflowId}/versions/{versionId}")
