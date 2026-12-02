@@ -12,7 +12,7 @@ const actions:Action[]=['SUBMIT','VERIFY','APPROVE','REJECT']
 function sameIds(a:string[],b:string[]){return a.length===b.length&&a.every(id=>b.includes(id))}
 
 interface NodeFieldsProps {
-  node:GraphNode;workflowId:string;versionId:string;checkpointId?:string
+  node:GraphNode;workflowId:string;workflowName:string;versionId:string;checkpointId?:string
   editable:boolean;locked:boolean;assigned?:StaffingLabels;knownNames:Record<string,string>
   rememberNames:(names:Record<string,string>)=>void
   apply:(node:GraphNode,done?:()=>void)=>void;rename:(value:string)=>void;endRename:()=>void
@@ -21,7 +21,7 @@ interface NodeFieldsProps {
   navigationBlocked:boolean
 }
 
-export function NodeFields({node,workflowId,versionId,checkpointId,editable,locked,assigned,knownNames,rememberNames,apply,rename,endRename,replace,pendingData,setPendingData,navigationBlocked}:NodeFieldsProps) {
+export function NodeFields({node,workflowId,workflowName,versionId,checkpointId,editable,locked,assigned,knownNames,rememberNames,apply,rename,endRename,replace,pendingData,setPendingData,navigationBlocked}:NodeFieldsProps) {
   const {can}=useAuthority()
   const {modal}=App.useApp()
   const mayConfigure=editable&&(!node.occupants.length||can('workflow.staffing_manage'))
@@ -56,7 +56,7 @@ export function NodeFields({node,workflowId,versionId,checkpointId,editable,lock
     </>}
     {node.checkpoint.type==='PASSIVE_DELIVERY'&&<Input label="Recipient limit" type="number" min={0} max={100} value={node.checkpoint.recipientLimit} disabled={!writable} onChange={e=>change({checkpoint:{...node.checkpoint,recipientLimit:Number(e.target.value)}})}/>}
     {node.checkpoint.type==='WORKFLOW_NOTIFICATION'&&<Textarea label="Recipient selector (JSON)" value={node.recipientSelector||''} rows={4} disabled={!writable} onChange={e=>change({recipientSelector:e.target.value})} helperText="Supported: originatingCreator, actualParticipants, accountIds, roleIds"/>}
-    {open&&(mayConfigure||replace)&&<StaffingDialog node={node} workflowId={workflowId} versionId={versionId} checkpointId={checkpointId} editable={editable} locked={locked} hidden={navigationBlocked} initial={pendingData} assigned={assigned} knownNames={knownNames}
+    {open&&(mayConfigure||replace)&&<StaffingDialog node={node} workflowId={workflowId} workflowName={workflowName} versionId={versionId} checkpointId={checkpointId} editable={editable} locked={locked} hidden={navigationBlocked} initial={pendingData} assigned={assigned} knownNames={knownNames}
       updatePending={setPendingData} close={()=>setOpen(false)} commit={(selection,names)=>{
         rememberNames(names)
         if(editable)apply({...node,requiredRoleId:selection.roleId,occupants:selection.occupants,checkpoint:{...node.checkpoint,actions:selection.actions||node.checkpoint.actions},editingEnabled:selection.editingEnabled??node.editingEnabled},()=>{setPendingData(null);setOpen(false)})
@@ -66,13 +66,13 @@ export function NodeFields({node,workflowId,versionId,checkpointId,editable,lock
 }
 
 interface StaffingDialogProps {
-  node:GraphNode;workflowId:string;versionId:string;checkpointId?:string;editable:boolean;locked:boolean;hidden:boolean
+  node:GraphNode;workflowId:string;workflowName:string;versionId:string;checkpointId?:string;editable:boolean;locked:boolean;hidden:boolean
   initial:StaffingRecovery|null;assigned?:StaffingLabels;knownNames:Record<string,string>
   updatePending:(value:StaffingRecovery|null)=>void;close:()=>void
   commit:(value:StaffingRecovery,names:Record<string,string>)=>void
 }
 
-function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,hidden,initial,assigned,knownNames,updatePending,close,commit}:StaffingDialogProps) {
+function StaffingDialog({node,workflowId,workflowName,versionId,checkpointId,editable,locked,hidden,initial,assigned,knownNames,updatePending,close,commit}:StaffingDialogProps) {
   const {profile,system,can}=useAuthority(),allowed=!system&&can('workflow.staffing_manage')
   const {modal}=App.useApp()
   const [step,setStep]=useState(editable?0:1)
@@ -161,7 +161,7 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
   function resetFilters(){setSearch('');setUnitSearch('');setEligibility('all');setSort('name');setDirection('ASC');setPage(0)}
   const permissions=requiredPermissions(type,selectedActions,editing)
   const readable=(key:string)=>humanize(key.replace(/^letter\./,''))
-  return <Modal open={!hidden} title={<div className="grid gap-1"><span>{editable?'Configure staffing':'Replace staffing'}</span><span className="text-xs font-normal text-muted">{node.label} · {labels[type]}</span></div>} width="80vw" centered onCancel={cancel} mask={{closable:false}} styles={{body:{height:'calc(80dvh - 140px)',overflowY:'auto'}}}
+  return <Modal open={!hidden} title={<div className="grid gap-1"><span>{editable?'Configure staffing':'Replace staffing'}</span><span className="text-xs font-normal text-muted">{workflowName} / {node.label} · {labels[type]}</span></div>} width="80vw" centered onCancel={cancel} mask={{closable:false}} styles={{body:{height:'calc(80dvh - 140px)',overflowY:'auto'}}}
     footer={<div className="flex flex-wrap items-center gap-3 border-t border-line pt-3"><Steps className="min-w-48 flex-1" size="small" current={step} items={[{title:'Select role'},{title:'Configure occupants'}]}/><Button onClick={cancel}>Cancel</Button>{editable&&<Button disabled={step===0||locked} onClick={()=>setStep(0)}>Previous</Button>}{step===0?<Button variant="primary" disabled={!role||locked||!roleValid} onClick={()=>{setPage(0);setStep(1)}}>Next</Button>:<Button variant="primary" disabled={!canApply} onClick={()=>{
       const selectedNames:Record<string,string>={}
       for(const id of [role,...occupants])if(id&&names[id])selectedNames[id]=names[id]

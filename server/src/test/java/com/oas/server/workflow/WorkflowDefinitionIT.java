@@ -115,6 +115,27 @@ class WorkflowDefinitionIT {
         Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "Nonexistent", Set.of(actor),
         "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
     assertTrue(hidden.items().isEmpty());
+    UUID outsideUnit = UUID.randomUUID();
+    UUID outside = UUID.randomUUID();
+    jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,'Outside office')", outsideUnit);
+    jdbc.update(
+        """
+        INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,
+          account_status,must_change_password)
+        VALUES (?,?,?,'outside-staff','Outside staff','unused','ACTIVE',false)
+        """, outside, role, outsideUnit);
+    var acrossUnits = tx.execute(status -> definitions.staffingChoices(
+        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
+        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, null, Set.of(outside),
+        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
+    assertEquals(List.of(outside), acrossUnits.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
+    assertTrue(acrossUnits.items().getFirst().eligible());
+    assertFalse(acrossUnits.items().getFirst().fullCapabilitiesVisible());
+    jdbc.update("UPDATE users SET account_status='DISABLED' WHERE id=?", outside);
+    assertTrue(tx.execute(status -> definitions.staffingChoices(
+        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
+        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, null, Set.of(outside),
+        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC))).items().isEmpty());
     jdbc.update(
         "INSERT INTO user_permission_overrides SELECT ?,id,'DENY' FROM permissions WHERE permission_key='letter.submit'",
         actor);
@@ -137,6 +158,17 @@ class WorkflowDefinitionIT {
         actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
         Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "all", "name", query))
         .items().isEmpty());
+    jdbc.update("INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key='user.read'", role);
+    jdbc.update("INSERT INTO role_operation_targets VALUES (?,'user.read',?)", role, role);
+    var visibleIneligible = tx.execute(status -> definitions.staffingChoices(
+        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
+        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, null, Set.of(actor),
+        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
+    assertFalse(visibleIneligible.items().getFirst().eligible());
+    assertTrue(visibleIneligible.items().getFirst().fullCapabilitiesVisible());
+    assertTrue(visibleIneligible.items().getFirst().reasons().stream().anyMatch(r -> r.contains("letter.submit")));
+    jdbc.update("DELETE FROM role_operation_targets WHERE role_id=? AND operation_key='user.read' AND target_role_id=?", role, role);
+    jdbc.update("DELETE FROM role_grants WHERE role_id=? AND permission_id=(SELECT id FROM permissions WHERE permission_key='user.read')", role);
     jdbc.update("DELETE FROM user_permission_overrides WHERE user_id=?", actor);
     UUID restrictedRole = UUID.randomUUID();
     UUID restricted = UUID.randomUUID();
