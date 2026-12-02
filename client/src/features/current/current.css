@@ -51,3 +51,8 @@
 /* Letter side panels are separate working regions, not transparent outlines. */
 :root[data-theme] .current-letter-side .ui-panel { background: var(--ui-surface); }
 :root[data-theme] .current-letter-side .ui-panel-header { background: var(--ui-surface); }
+
+/* Staffing wizard table and selected occupants share the body. */
+.staffing-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,25%);gap:16px;align-items:start}
+.staffing-selected{border-left:1px solid var(--ui-border);padding-left:16px;min-width:0}
+@media(max-width:1050px){.staffing-workspace{grid-template-columns:minmax(0,1fr)}.staffing-selected{border-left:0;border-top:1px solid var(--ui-border);padding:12px 0 0}}
