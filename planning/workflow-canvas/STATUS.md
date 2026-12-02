@@ -2,7 +2,7 @@
 
 ## Part 2 handoff ? 2026-12-02
 
-Branch `feature-a`; Part 1 base `5f766f3`, implementation `d7a993b`. Part 2 changes are in the working tree; record the resulting commit when committed. The complete Part 3 matrix has not been run.
+Branch `feature-a`; Part 1 base `5f766f3`, implementation `d7a993b`. Part 2 changes are in the working tree; record the resulting commit when committed. The complete Part 3 matrix has not been run. A later browser pass added Passive delivery and Workflow notification nodes to the same disposable draft and connected Entry to Passive delivery; this did not complete T01.
 
 - Fixed automatic connection-label placement to consider both sides of segments and bounded clearance around nodes. Manual anchors retain their existing offset. On the published fixture no label/node overlaps remained at desktop or 1024?768 dark Fit. Tight layouts can place a label farther from its line; general obstacle avoidance remains out of scope. Focused assertions are in `check-graph-routes.mjs`.
 - Added viewport-sized scroll margins around the stage to preserve cursor anchoring when the graph is smaller than the viewport. Existing world coordinates, node positions and saved layouts are unchanged. Fit, initial viewport and locate account for the margin; resize preserves the stage position. Wide-view wheel zoom preserved the cursor world point within 0.3 units, resize preserved the stage origin, Fit included all six fixture nodes, and drag/undo restored position. `check-canvas-model.mjs` checks the zoom offset calculation. Scroll bounds still apply at the outer edge of the new margins.
@@ -57,7 +57,7 @@ Tested commit: `05c28cf` (`feature-a`). Worktree was clean at test start. No sou
 
 | ID | Status | Evidence / limitation |
 |---|---|---|
-| T01 | BLOCKED | Part 2 exercised click-to-connect Entry?Human and inspector selection; drag, dropdown, delivery, notification and End equivalence were not all run. |
+| T01 | BLOCKED | Browser created an Entry?Passive delivery edge and showed `Submitted ? Delivery`; Part 2 exercised Entry?Human click-to-connect. Drag/drop, dropdown, notification, End equivalence and full parity remain untested. A later notification-connect attempt did not increase the edge count. |
 | T02 | BLOCKED | Multi-signal picker and cancel were not fully exercised in Part 3. |
 | T03 | BLOCKED | Pure model checks cover topology rules; no full browser matrix including >400-edge interaction. |
 | T04 | BLOCKED | Inspector destination reconnect and undo passed on disposable draft; source reconnect and incompatible/duplicate/cycle/primary cancel cases incomplete. |
@@ -68,7 +68,7 @@ Tested commit: `05c28cf` (`feature-a`). Worktree was clean at test start. No sou
 | T09 | BLOCKED | Wheel anchor, Fit, resize, Escape and pan smoke checks passed; touchpad and all pan modes/outer bounds not tested. |
 | T10 | BLOCKED | No complete snapping/Alt/guides/palette-drop sequence. |
 | T11 | BLOCKED | Ctrl+A, group movement and undo passed; marquee/modifiers/align/distribute incomplete. |
-| T12 | BLOCKED | Numbered Entry/Human/End additions observed; all five types, rename, deletion and reopen not fully tested. |
+| T12 | BLOCKED | Browser palette-created Passive delivery and Workflow notification with numbered names; Entry, Human and End also present. All types via all supported creation methods, rename, deletion and reopen not fully tested. |
 | T13 | BLOCKED | No complete confirm/cancel deletion and atomic undo matrix. |
 | T14 | BLOCKED | Escape cancelled drag/connect; text/modal shortcuts, blur and lost capture matrix incomplete. |
 | T15 | BLOCKED | Published layout movement emitted no PUT; structural operation denial was not tested against server. Reviewer got client route guard ?Access unavailable? for draft; that is not server evidence. |
