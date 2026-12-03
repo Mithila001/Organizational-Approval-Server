@@ -1,8 +1,9 @@
+import { EmptyState } from '../../components/EmptyState'
 import { Checkbox } from 'antd'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, State, Textarea } from '../../components/ui'
+import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
 import { Badge, CommandDialog, ErrorLine, humanize, Loading, PagedTable, patch, post, put, RecordLink, useAuthority, useData, useList, useRefresh } from './shared'
 import type { Employee, Paged, Role, Unit } from './contracts'
@@ -28,7 +29,7 @@ export function EmployeesPage() {
   const {can}=useAuthority(),list=useList()
   const [status,setStatus]=useState(''),[incomplete,setIncomplete]=useState(false),[roleId,setRoleId]=useState(''),[unitId,setUnitId]=useState('')
   const data=useData<Paged<Employee>>('/users',{search:list.search||undefined,page:list.page,size:list.size,status:status||undefined,roleId:roleId||undefined,unitId:unitId||undefined,profileIncomplete:incomplete||undefined},can('user.read'))
-  return <><PageHeader title="Employees" actions={can('user.create')&&<ButtonLink variant="primary" to="/users/new">New employee</ButtonLink>}/>{!can('user.read')?<State title="Employee list unavailable"/>:<div className="employee-table"><PagedTable list={list} data={data.data}  rowKey={u=>u.id} pending={data.isPending} error={data.error} retry={()=>void data.refetch()} onResetFilters={()=>{setStatus('');setIncomplete(false);setRoleId('');setUnitId('')}} filters={<><RolePicker operation="READ" allowClear value={roleId} change={value=>{setRoleId(value);list.setPage(0)}}/><UnitPicker operation="READ" allowClear value={unitId} change={value=>{setUnitId(value);list.setPage(0)}}/><ChoiceField label="Status" value={status} onChange={value=>{setStatus(value);list.setPage(0)}} options={[{value:'',label:'All'},...["ACTIVE","DISABLED","SUSPENDED"].map(s=>({value:s,label:humanize(s)}))]}/><Checkbox checked={incomplete} onChange={e=>{setIncomplete(e.target.checked);list.setPage(0)}}>Incomplete profile</Checkbox></>} columns={[{title:"Employee",render:u=><RecordLink url={'/users/'+u.id}>{u.displayName}</RecordLink>},{title:"Role",render:u=><>{u.roleName}</>},{title:"Unit",render:u=><>{u.unitName}</>},{title:"Status",render:u=><><Badge value={u.status}/>{u.mustChangePassword&&<p className="text-xs text-muted">Password change required</p>}</>},{title:"",render:u=><><RecordLink url={'/users/'+u.id}>Details</RecordLink></>}]}/></div>}</>
+  return <><PageHeader title="Employees" actions={can('user.create')&&<ButtonLink variant="primary" to="/users/new">New employee</ButtonLink>}/>{!can('user.read')?<EmptyState size="page" title="Employee list unavailable"/>:<div className="employee-table"><PagedTable list={list} data={data.data}  rowKey={u=>u.id} pending={data.isPending} error={data.error} retry={()=>void data.refetch()} onResetFilters={()=>{setStatus('');setIncomplete(false);setRoleId('');setUnitId('')}} filters={<><RolePicker operation="READ" allowClear value={roleId} change={value=>{setRoleId(value);list.setPage(0)}}/><UnitPicker operation="READ" allowClear value={unitId} change={value=>{setUnitId(value);list.setPage(0)}}/><ChoiceField label="Status" value={status} onChange={value=>{setStatus(value);list.setPage(0)}} options={[{value:'',label:'All'},...["ACTIVE","DISABLED","SUSPENDED"].map(s=>({value:s,label:humanize(s)}))]}/><Checkbox checked={incomplete} onChange={e=>{setIncomplete(e.target.checked);list.setPage(0)}}>Incomplete profile</Checkbox></>} columns={[{title:"Employee",render:u=><RecordLink url={'/users/'+u.id}>{u.displayName}</RecordLink>},{title:"Role",render:u=><>{u.roleName}</>},{title:"Unit",render:u=><>{u.unitName}</>},{title:"Status",render:u=><><Badge value={u.status}/>{u.mustChangePassword&&<p className="text-xs text-muted">Password change required</p>}</>},{title:"",render:u=><><RecordLink url={'/users/'+u.id}>Details</RecordLink></>}]}/></div>}</>
 }
 export function NewEmployeePage() {
   const navigate=useNavigate(),refresh=useRefresh()
@@ -44,7 +45,7 @@ export function EmployeePage() {
   const {userId=''}=useParams()
   const data=useData<Employee>('/users/'+userId)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
-  if(!data.data)return <State title="Employee unavailable"/>
+  if(!data.data)return <EmptyState size="page" title="Employee unavailable"/>
   return <EmployeeDetail key={data.data.id+':'+data.data.version} user={data.data}/>
 }
 function EmployeeDetail({user:u}:{user:Employee}) {

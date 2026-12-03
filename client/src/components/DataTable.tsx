@@ -1,7 +1,11 @@
 import type { Key, ReactNode } from 'react'
-import { State } from './ui'
+import { Empty, Skeleton } from 'antd'
 import { Pagination } from './Pagination'
 import type { ComponentProps } from 'react'
+
+export function TableSkeleton() {
+  return <div className="ui-table-skeleton" role="status" aria-label="Loading records"><Skeleton active title={false} paragraph={{ rows: 5, width: '100%' }} /></div>
+}
 
 export interface Column<T> {
   id: string
@@ -21,7 +25,7 @@ export function DataTable<T>({ columns, rows, rowKey, label, emptyMessage = 'No 
   pagination?: ComponentProps<typeof Pagination>
   busy?: boolean
 }) {
-  return <div className="min-w-0" aria-busy={busy || undefined}><div className="ui-table-wrap" data-updating={busy} role="region" aria-label={label} tabIndex={0}>
+  return <div className="min-w-0" aria-busy={busy || undefined}>{busy ? <TableSkeleton /> : <div className="ui-table-wrap" data-updating={busy} role="region" aria-label={label} tabIndex={0}>
     <table className="ui-table">
       <caption className="sr-only">{label}</caption>
       <thead>
@@ -33,8 +37,8 @@ export function DataTable<T>({ columns, rows, rowKey, label, emptyMessage = 'No 
         {rows.map(row => <tr key={rowKey(row)}>
           {columns.map(column => <td key={column.id} className={column.className || ''}>{column.render(row)}</td>)}
         </tr>)}
-        {!rows.length && <tr><td colSpan={columns.length}><State title={emptyMessage} /></td></tr>}
+        {!rows.length && <tr><td colSpan={columns.length}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyMessage} /></td></tr>}
       </tbody>
     </table>
-  </div>{pagination && <Pagination {...pagination} disabled={busy || pagination.disabled} />}</div>
+  </div>}{pagination && <Pagination {...pagination} disabled={busy || pagination.disabled} />}</div>
 }

@@ -233,3 +233,26 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 :root[data-theme="dark"] .app-header .ui-button[data-variant="secondary"]:not(:disabled):not(.ant-btn-disabled) { border-color: var(--ui-control-border); }
 
 .notifications-dialog-body { max-height: 70dvh; overflow: auto; }
+
+/* Shared table hierarchy and compact record spacing. */
+.ant-table-wrapper .ant-table { font-size: var(--font-body); }
+.ant-table-wrapper .ant-table-thead > tr > th, .staffing-table .ant-table-thead > tr > th, .ui-table th { font-size: var(--font-body); font-weight: 650; color: var(--ui-text); }
+:root[data-theme] .ant-table-wrapper .ant-table .ant-table-thead > tr > th:first-child, :root[data-theme] .ant-table-wrapper .ant-table .ant-table-tbody > tr > td:first-child { padding-inline-start: 16px; }
+:root[data-theme] .ant-table-wrapper .ant-table .ant-table-thead > tr > th:last-child, :root[data-theme] .ant-table-wrapper .ant-table .ant-table-tbody > tr > td:last-child { padding-inline-end: 16px; }
+.ui-table-skeleton { padding: 16px; }
+:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge { color: var(--ui-text); background: var(--ui-muted-surface); border-color: var(--ui-border); font-weight: 600; }
+:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge[data-tone="info"] { color: var(--ui-primary); background: var(--ui-primary-soft); border-color: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-primary-soft)); }
+:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge[data-tone="success"] { color: var(--ui-success); background: var(--ui-success-soft); border-color: color-mix(in srgb, var(--ui-success) 45%, var(--ui-success-soft)); }
+:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge[data-tone="warning"] { color: var(--ui-warning); background: var(--ui-warning-soft); border-color: color-mix(in srgb, var(--ui-warning) 45%, var(--ui-warning-soft)); }
+:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge[data-tone="danger"] { color: var(--ui-danger); background: var(--ui-danger-soft); border-color: color-mix(in srgb, var(--ui-danger) 45%, var(--ui-danger-soft)); }
+@media (prefers-reduced-motion: reduce) { .ui-table-skeleton .ant-skeleton-content .ant-skeleton-paragraph > li { animation: none; } }
+
+/* Empty content uses the same hierarchy in pages, panels and dialogs. */
+.ui-empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 220px; padding: 28px 16px; text-align: center; }
+.ui-empty-state--page { min-height: min(55vh, 440px); }
+.ui-empty-state--compact { min-height: 160px; padding-block: 20px; }
+.ui-empty-state-icon { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-muted-surface); color: var(--ui-muted); }
+.ui-empty-state-copy { display: grid; gap: 6px; max-width: 440px; }
+.ui-empty-state-title { color: var(--ui-text); font-size: var(--font-body); font-weight: 650; }
+.ui-empty-state-description, .ui-empty-state-extra { color: var(--ui-muted); font-size: var(--font-small); overflow-wrap: anywhere; }
+.ui-empty-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }

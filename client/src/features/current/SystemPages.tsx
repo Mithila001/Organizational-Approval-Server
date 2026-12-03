@@ -1,6 +1,7 @@
+import { EmptyState } from '../../components/EmptyState'
 import { Checkbox, ConfigProvider, Radio, Switch } from 'antd'
 import { useState } from 'react'
-import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, State, Textarea } from '../../components/ui'
+import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
 import { useAuth } from '../../auth/AuthContext'
 import { WorkspacePreferencePanel } from './WorkspacePreferencePanel'
 import { toast } from '../../components/toastStore'
@@ -17,7 +18,7 @@ export function SystemOverviewPage(){
   const data=useData<Overview>('/system/overview')
   if(data.isPending||data.error)return <><PageHeader title="System overview"/><Loading error={data.error} retry={()=>void data.refetch()}/></>
   const d=data.data
-  if(!d)return <State title="System overview unavailable"/>
+  if(!d)return <EmptyState size="page" title="System overview unavailable"/>
   const runtime=d.runtime
   return <><PageHeader title="System overview" actions={<Button onClick={()=>void data.refetch()}>Refresh</Button>}/><div className="grid gap-4">
     <Panel><PanelBody className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">{runtime.organizationName||'Organization not configured'}</h2><p className="text-muted">{runtime.environment} · {runtime.demoDesignation?'Demo designation':'Standard organization'}</p></div><Badge value={runtime.setupState}/></PanelBody></Panel>
@@ -34,7 +35,7 @@ function DefinitionRows({rows}:{rows:[string,string][]}){return <dl className="g
 export function SetupPage(){
   const data=useData<Setup>('/system/setup')
   if(data.isPending||data.error)return <><PageHeader title="Organization setup"/><Loading error={data.error} retry={()=>void data.refetch()}/></>
-  return data.data?<SetupEditor key={data.data.version} setup={data.data}/>:<State title="Setup unavailable"/>
+  return data.data?<SetupEditor key={data.data.version} setup={data.data}/>:<EmptyState size="page" title="Setup unavailable"/>
 }
 function SetupEditor({setup}:{setup:Setup}){
   const refresh=useRefresh()

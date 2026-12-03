@@ -1,3 +1,6 @@
+import { EmptyState } from '../../components/EmptyState'
+import { Empty } from 'antd'
+import { TableSkeleton } from '../../components/DataTable'
 import { App, Checkbox, Segmented, Table } from 'antd'
 import { NodeFields } from './WorkflowNodeFields'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -56,7 +59,7 @@ function WorkflowVersions({workflow:w,close}:{workflow:Workflow;close:()=>void})
       {!system&&can('workflow.suspend_resume')&&!w.terminated&&<Button onClick={()=>setCommand({title:w.suspended?'Resume workflow':'Suspend workflow',operation:'workflow.suspend_resume',perform:reason=>post(base+'/suspension',{expectedVersion:w.version,enabled:!w.suspended,reason})})}>{w.suspended?'Resume':'Suspend'}</Button>}
       {system&&!w.terminated&&<Button variant="danger" onClick={()=>setImpactOpen(true)}>Termination impact</Button>}
     </div>
-    {!system&&(versions.isPending||versions.error?<Loading error={versions.error} retry={()=>void versions.refetch()}/>:<><Table<Version> size="small" rowKey="id" pagination={false} dataSource={versions.data||[]} scroll={{x:'max-content'}} locale={{emptyText:'No versions found'}} columns={[
+    {!system&&(versions.error?<Loading error={versions.error} retry={()=>void versions.refetch()}/>:versions.isPending?<TableSkeleton/>:<><Table<Version> size="small" rowKey="id" pagination={false} dataSource={versions.data||[]} scroll={{x:versions.data?.length?'max-content':true}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No versions found"/>}} columns={[
       {title:'Version',key:'number',render:(_,v)=>`v${v.number}${v.id===w.currentVersionId?' · Current':''}`},
       {title:'Lifecycle',key:'lifecycle',render:(_,v)=><Badge value={v.lifecycle}/>},
       {title:'Source admission',key:'admission',render:(_,v)=>v.sourceAdmission?'Open':'Closed'},
@@ -80,7 +83,7 @@ export function WorkflowEditorPage() {
   if(denied)return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(data.isFetching&&!data.isFetchedAfterMount)return <Loading/>
   if(!data.data&&(data.isPending||data.error))return <Loading error={data.error} retry={()=>void data.refetch()}/>
-  if(!data.data)return <State title="Version unavailable"/>
+  if(!data.data)return <EmptyState size="page" title="Version unavailable"/>
   return <Designer key={profile?.id+':'+workflowId+':'+versionId} server={data.data} workflowId={workflowId}/>
 }
 function Designer({server,workflowId}:{server:VersionDefinition;workflowId:string}) {
@@ -471,7 +474,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
           <div className="grid grid-cols-2 gap-2">{([['left','Align left'],['right','Align right'],['top','Align top'],['bottom','Align bottom'],['centerX','Center X'],['centerY','Center Y'],['distributeX','Distribute X'],['distributeY','Distribute Y']] as const).map(([operation,label])=><Button key={operation} size="compact" disabled={!canMoveCanvas||operation.startsWith('distribute')&&selection.length<3} onClick={()=>changeLayout(groupLayout(positions,selection,operation),edgeLayouts)}>{label}</Button>)}</div>
           {canEditCanvas&&<Button variant="danger" onClick={()=>requestDelete()}>Delete selected</Button>}
         </div>}
-        {tab==='configure'&&!node&&!edge&&selection.length<=1&&<State title="Select a checkpoint or connection"/>}
+        {tab==='configure'&&!node&&!edge&&selection.length<=1&&<EmptyState size="compact" title="Select a checkpoint or connection"/>}
         {tab==='records'&&<><h2 className="font-semibold">Version</h2><p className="text-muted text-xs break-all">{server.id}</p><Badge value={server.lifecycle}/><p>Revision counter: {server.version}</p><VersionOperations workflowId={workflowId} server={server} command={setCommand} locked={editLocked||pendingStaffing||uncertain||remoteAdvanced}/></>}
         </div></>}
       </aside>

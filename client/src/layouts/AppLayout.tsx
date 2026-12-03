@@ -1,10 +1,11 @@
+import { EmptyState } from '../components/EmptyState'
 import { Breadcrumb, Dropdown } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, Check, ChevronRight, FileCheck2, Workflow, Power, Moon, PanelLeftClose, PanelLeftOpen, Sun, Type } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isMockMode } from '../api/client'
 import { visibleNavigation } from '../app/navigation'
-import { Button, IconButton, Input, State }  from '../components/ui'
+import { Button, IconButton, Input }  from '../components/ui'
 import { Dialog } from '../components/Dialog'
 import { Badge, Loading, useData } from '../features/current/shared'
 import { NotificationsPage } from '../features/current/RecordsPages'
@@ -116,7 +117,7 @@ function WorkspaceSelector() {
   const label=selected.error ? 'Workflow unavailable' : selected.data?.name || (id ? selected.isPending?'Resolving workflow…':'Workflow unavailable' : 'Select workflow')
   return <><Button title={label} onClick={()=>{setSearch('');setPage(0);setOpen(true)}}><Workflow size={16}/><span className="max-w-44 truncate">{label}</span></Button>
     {open&&<Dialog open title="Select workflow" width={640} onClose={()=>setOpen(false)}><div className="grid gap-3"><Input label="Search workflows" hideLabel placeholder="Search workflows" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
-      {data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data?.items.length?<div className="grid max-h-96 overflow-auto">{data.data.items.map(w=><button type="button" key={w.id} className="flex items-center justify-between gap-3 border-b border-line px-2 py-3 text-left hover:bg-hover" onClick={()=>{choose(w);setOpen(false)}}><span>{w.name}{w.historyOnly&&<span className="ml-2 text-xs text-muted">History only</span>}</span><span className="flex items-center gap-2"><Badge value={w.availability}/>{id===w.id&&<Check size={16} className="shrink-0 text-primary" aria-label="Selected"/>}</span></button>)}</div>:<State title={search?'No matching workflows':'No workflows available'}/>}
+      {data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data?.items.length?<div className="grid max-h-96 overflow-auto">{data.data.items.map(w=><button type="button" key={w.id} className="flex items-center justify-between gap-3 border-b border-line px-2 py-3 text-left hover:bg-hover" onClick={()=>{choose(w);setOpen(false)}}><span>{w.name}{w.historyOnly&&<span className="ml-2 text-xs text-muted">History only</span>}</span><span className="flex items-center gap-2"><Badge value={w.availability}/>{id===w.id&&<Check size={16} className="shrink-0 text-primary" aria-label="Selected"/>}</span></button>)}</div>:<EmptyState size="compact" title={search?'No matching workflows':'No workflows available'}/>}
       <div className="flex items-center justify-end gap-2"><Button disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</Button><span className="text-xs text-muted">{page+1} / {Math.max(1,data.data?.totalPages||0)}</span><Button disabled={!data.data||page+1>=data.data.totalPages} onClick={()=>setPage(p=>p+1)}>Next</Button></div></div></Dialog>}
   </>
 }

@@ -1,17 +1,18 @@
+import { EmptyState } from '../../components/EmptyState'
 import { useWorkspace } from './WorkspaceContext'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, ClipboardCheck, FileText, ListChecks, Workflow as WorkflowIcon } from 'lucide-react'
-import { ChoiceField, Button, ButtonLink, PageHeader, Panel, PanelHeader, PanelBody, State, StatusBadge } from '../../components/ui'
+import { ChoiceField, Button, ButtonLink, PageHeader, Panel, PanelHeader, PanelBody, StatusBadge } from '../../components/ui'
 import { Badge, CommandDialog, dateTime, ErrorLine, humanize, localLetterUrl, Loading, PagedTable, post, RecordLink, useData, useList, useRefresh } from './shared'
 import type { Counts, Draft, Entry, Kind, LetterRow, Paged, Responsibility, Workspace } from './contracts'
 
 function WorkspaceChooser({children}: {children: (workspace: Workspace)=>ReactNode}) {
   const {id,selected}=useWorkspace()
-  if(!id)return <State title="No workflow selected" description="Select a workflow from the navigation bar."/>
+  if(!id)return <EmptyState size="page" icon={<WorkflowIcon size={22}/>} title="No workflow selected" description="Select a workflow from the navigation bar."/>
   if(selected.isPending||selected.error)return <Loading error={selected.error} retry={()=>void selected.refetch()}/>
-  return selected.data?<div key={selected.data.id}>{children(selected.data)}</div>:<State title="Workflow unavailable" description="This workflow is not available to your account."/>
+  return selected.data?<div key={selected.data.id}>{children(selected.data)}</div>:<EmptyState size="page" icon={<WorkflowIcon size={22}/>} title="Workflow unavailable" description="This workflow is not available to your account."/>
 
 }
 function NewLetter({workspace}: {workspace: Workspace}) {
@@ -43,10 +44,10 @@ function DashboardWorkflows({unavailable,error}:{unavailable:boolean;error:unkno
   const {choose,preference}=useWorkspace()
   const data=useData<Paged<Workspace>>('/me/workspaces',{page:0,size:8,sort:'outstanding',direction:'DESC'})
   return <><PageHeader title="Dashboard" actions={<ButtonLink to="/settings">Workspace preferences</ButtonLink>}/>
-    {unavailable&&<div className="mb-3"><State title="Selected workflow is unavailable" description="Choose another workflow below."/><ErrorLine error={error}/></div>}
+    {unavailable&&<div className="mb-3"><EmptyState size="compact" icon={<WorkflowIcon size={22}/>} title="Selected workflow is unavailable" description="Choose another workflow below."/><ErrorLine error={error}/></div>}
     {!unavailable&&!!error&&<ErrorLine error={error}/>}
     <Panel><PanelHeader title="Your workflows" actions={<ButtonLink variant="ghost" to="/my-workflows">View all <ArrowRight size={15}/></ButtonLink>}/><PanelBody className="grid gap-3">
-      {data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data?.items.length?<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.data.items.map(w=><button key={w.id} type="button" className="flex min-w-0 items-center gap-3 rounded-md border border-line p-3 text-left hover:bg-hover" onClick={()=>choose(w)}><WorkflowIcon size={20} className="shrink-0 text-primary"/><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{w.name}</span><span className="block text-xs text-muted">{w.outstandingResponsibilities} outstanding responsibilities{w.id===preference.data?.defaultWorkflowId?' · Default':''}</span></span><Badge value={w.availability}/><ArrowRight size={15} className="shrink-0 text-muted"/></button>)}</div>:<State title="No personal workflows available" description="Your assigned workflows and authorized Letter history will appear here."/>}
+      {data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data?.items.length?<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.data.items.map(w=><button key={w.id} type="button" className="flex min-w-0 items-center gap-3 rounded-md border border-line p-3 text-left hover:bg-hover" onClick={()=>choose(w)}><WorkflowIcon size={20} className="shrink-0 text-primary"/><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{w.name}</span><span className="block text-xs text-muted">{w.outstandingResponsibilities} outstanding responsibilities{w.id===preference.data?.defaultWorkflowId?' · Default':''}</span></span><Badge value={w.availability}/><ArrowRight size={15} className="shrink-0 text-muted"/></button>)}</div>:<EmptyState icon={<WorkflowIcon size={22}/>} title="No personal workflows available" description="Your assigned workflows and authorized Letter history will appear here."/>}
     </PanelBody></Panel>
   </>
 }
@@ -64,11 +65,11 @@ function SelectedDashboard({workspace}:{workspace:Workspace}) {
     {counts.error&&<div className="mb-3"><ErrorLine error={counts.error}/><Button size="compact" onClick={()=>void counts.refetch()}>Retry counts</Button></div>}
     <div className="grid gap-4">
       <Panel><PanelHeader title="Work queue" actions={<ButtonLink variant="ghost" to={'/work-queue'+params}>View queue <ArrowRight size={15}/></ButtonLink>}/>
-        {queue.isPending||queue.error?<Loading error={queue.error} retry={()=>void queue.refetch()}/>:queue.data?.items.length?<div className="overflow-x-auto"><table className="ui-dashboard-table w-full text-left text-sm"><thead className="text-xs text-muted"><tr><th className="px-4 py-2 font-medium">Letter / responsibility</th><th className="px-4 py-2 font-medium">Kind</th><th className="px-4 py-2 font-medium">Availability</th><th className="px-4 py-2 font-medium">Updated</th></tr></thead><tbody>{queue.data.items.map(r=><tr key={r.kind+':'+r.id} className="border-t border-line"><td className="px-4 py-3"><RecordLink url={localLetterUrl(r.detailUrl,workspace.id,r.kind==='HUMAN_TASK'?r.id:undefined)}>{r.title||r.responsibilityLabel||'Personal acknowledgement'}</RecordLink>{r.title&&r.responsibilityLabel&&<div className="text-xs text-muted">{r.responsibilityLabel}</div>}</td><td className="px-4 py-3">{humanize(r.kind)}</td><td className="px-4 py-3"><Badge value={r.availability}/></td><td className="px-4 py-3 whitespace-nowrap text-xs text-muted">{dateTime(r.updatedAt||r.createdAt)}</td></tr>)}</tbody></table></div>:<State title="No outstanding responsibilities" description="You are up to date in this workflow."/>}
+        {queue.isPending||queue.error?<Loading error={queue.error} retry={()=>void queue.refetch()}/>:queue.data?.items.length?<div className="overflow-x-auto"><table className="ui-dashboard-table w-full text-left text-sm"><thead className="text-xs text-muted"><tr><th className="px-4 py-2 font-medium">Letter / responsibility</th><th className="px-4 py-2 font-medium">Kind</th><th className="px-4 py-2 font-medium">Availability</th><th className="px-4 py-2 font-medium">Updated</th></tr></thead><tbody>{queue.data.items.map(r=><tr key={r.kind+':'+r.id} className="border-t border-line"><td className="px-4 py-3"><RecordLink url={localLetterUrl(r.detailUrl,workspace.id,r.kind==='HUMAN_TASK'?r.id:undefined)}>{r.title||r.responsibilityLabel||'Personal acknowledgement'}</RecordLink>{r.title&&r.responsibilityLabel&&<div className="text-xs text-muted">{r.responsibilityLabel}</div>}</td><td className="px-4 py-3">{humanize(r.kind)}</td><td className="px-4 py-3"><Badge value={r.availability}/></td><td className="px-4 py-3 whitespace-nowrap text-xs text-muted">{dateTime(r.updatedAt||r.createdAt)}</td></tr>)}</tbody></table></div>:<EmptyState icon={<ClipboardCheck size={22}/>} title="No outstanding responsibilities" description="You are up to date in this workflow."/>}
       </Panel>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Panel><PanelHeader title="Recent Letters" actions={workspace.hasDocumentAccess&&<ButtonLink variant="ghost" to={'/letters'+params}>View Letters <ArrowRight size={15}/></ButtonLink>}/>
-          {!workspace.hasDocumentAccess?<State title="No Letter history available"/>:letters.isPending||letters.error?<Loading error={letters.error} retry={()=>void letters.refetch()}/>:letters.data?.items.length?<div className="divide-y divide-divider">{letters.data.items.map(l=><div key={l.id} className="flex items-center justify-between gap-3 px-4 py-3"><div className="min-w-0"><RecordLink url={localLetterUrl(l.detailUrl,workspace.id)}>{l.title||'Untitled'}</RecordLink><div className="text-xs text-muted">{dateTime(l.updatedAt)}</div></div><Badge value={l.state}/></div>)}</div>:<State title="No recent Letters"/>}
+          {!workspace.hasDocumentAccess?<EmptyState icon={<FileText size={22}/>} title="No Letter history available"/>:letters.isPending||letters.error?<Loading error={letters.error} retry={()=>void letters.refetch()}/>:letters.data?.items.length?<div className="divide-y divide-divider">{letters.data.items.map(l=><div key={l.id} className="flex items-center justify-between gap-3 px-4 py-3"><div className="min-w-0"><RecordLink url={localLetterUrl(l.detailUrl,workspace.id)}>{l.title||'Untitled'}</RecordLink><div className="text-xs text-muted">{dateTime(l.updatedAt)}</div></div><Badge value={l.state}/></div>)}</div>:<EmptyState icon={<FileText size={22}/>} title="No recent Letters"/>}
         </Panel>
         <Panel><PanelHeader title="Workflow information"/><PanelBody className="grid gap-3"><div className="flex items-center justify-between gap-2"><span className="text-muted text-sm">Availability</span><Badge value={workspace.availability}/></div><div className="flex items-center justify-between gap-2"><span className="text-muted text-sm">Published version</span><span className="font-medium">{workspace.currentVersionId?'Available':'None'}</span></div><div className="flex items-center justify-between gap-2"><span className="text-muted text-sm">Outstanding</span><strong>{counts.data?.total??'—'}</strong></div><ButtonLink variant="ghost" to="/my-workflows">My workflows <ArrowRight size={15}/></ButtonLink></PanelBody></Panel>
       </div>
@@ -100,7 +101,7 @@ function Letters({workspace}: {workspace:Workspace}) {
   const [relationship,setRelationship]=useState('')
   const [state,setState]=useState('')
   const rows=useData<Paged<LetterRow>>('/letters',{workflowId:workspace.id,relationship:relationship||undefined,state:state||undefined,search:list.search||undefined,page:list.page,size:list.size},workspace.hasDocumentAccess)
-  if(!workspace.hasDocumentAccess)return <State title="Document access unavailable"/>
+  if(!workspace.hasDocumentAccess)return <EmptyState size="page" title="Document access unavailable"/>
   return <div className="grid gap-4"><div className="flex items-center justify-between"><h2 className="font-semibold">{workspace.name}</h2><NewLetter workspace={workspace}/></div>
   <PagedTable list={list} data={rows.data}  rowKey={r=>r.id} error={rows.error} pending={rows.isPending} retry={()=>void rows.refetch()} onResetFilters={()=>{setRelationship('');setState('')}} filters={<>
     <ChoiceField label="Relationship" value={relationship} onChange={value=>{setRelationship(value);list.setPage(0)}} options={[{value:'',label:'All'},...["created","reviewed","received"].map(s=>({value:s,label:humanize(s)}))]}/>

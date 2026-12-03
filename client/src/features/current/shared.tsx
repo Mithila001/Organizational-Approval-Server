@@ -2,13 +2,14 @@ import { useId, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Select as AntSelect, Table } from 'antd'
+import { Alert, Empty, Select as AntSelect, Table } from 'antd'
 import { Link } from 'react-router-dom'
 import { api, errorMessage, getApiProblem } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { Button, State, StatusBadge, Panel, Input, Textarea } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
 import { Pagination } from '../../components/Pagination'
+import { TableSkeleton } from '../../components/DataTable'
 import { toast } from '../../components/toastStore'
 import type { Metadata, Paged } from './contracts'
 
@@ -81,10 +82,10 @@ export function PagedTable<T extends object>({list,data,columns,rowKey,error,pen
   rowKey:(row:T)=>string;error?:unknown;pending:boolean;retry:()=>void;filters?:ReactNode;onResetFilters?:()=>void
 }) {
   return <Panel><ListControls list={list} onResetFilters={onResetFilters}>{filters}</ListControls>
-    {error||pending?<Loading error={error} retry={retry}/>:data?.items.length?<Table<T>
-      rowKey={rowKey} dataSource={data.items} pagination={false} size="small" scroll={{x:'max-content'}}
+    {error?<Loading error={error} retry={retry}/>:pending?<TableSkeleton/>:<Table<T>
+      rowKey={rowKey} dataSource={data?.items || []} pagination={false} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No records found">{list.page>0&&<Button onClick={()=>list.setPage(0)}>First page</Button>}</Empty>}} size="small" scroll={{x:data?.items.length?'max-content':true}}
       columns={columns.map((column,index)=>({title:column.title,key:String(index),render:(_value:unknown,row:T)=>column.render(row)}))}
-    />:<State title="No records found" action={list.page>0?<Button onClick={()=>list.setPage(0)}>First page</Button>:undefined}/>}
+    />}
     {data&&<Pagination page={data.page} pageSize={list.size} totalPages={data.totalPages} totalItems={data.totalItems} onChange={list.setPage}/>}
   </Panel>
 }

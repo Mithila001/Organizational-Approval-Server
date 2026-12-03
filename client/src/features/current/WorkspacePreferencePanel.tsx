@@ -1,5 +1,6 @@
+import { EmptyState } from '../../components/EmptyState'
 import { useState } from 'react'
-import { Button, Input, Panel, PanelBody, PanelHeader, State } from '../../components/ui'
+import { Button, Input, Panel, PanelBody, PanelHeader } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
 import { Pagination } from '../../components/Pagination'
 import { toast } from '../../components/toastStore'
@@ -33,7 +34,7 @@ export function WorkspacePreferencePanel() {
     {open&&<Dialog open title="Choose default workflow" width={640} closable={!busy} onClose={()=>{if(!busy)setOpen(false)}}>
       <div className="grid gap-3">
         <Input label="Search workflows" hideLabel placeholder="Search workflows" maxLength={250} value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
-        {options.isPending||options.error?<Loading error={options.error} retry={()=>void options.refetch()}/>:options.data?.items.length?<div className="grid max-h-80 overflow-auto">{options.data.items.map(w=><button type="button" key={w.id} disabled={busy||w.availability==='WORKFLOW_TERMINATED'} className="flex items-center justify-between gap-3 border-b border-line px-2 py-3 text-left hover:bg-hover disabled:opacity-50" onClick={()=>void save(w.id)}><span>{w.name}{w.id===preference.data?.defaultWorkflowId&&<span className="ml-2 text-xs text-muted">Default</span>}</span><Badge value={w.availability}/></button>)}</div>:<State title="No workflows found"/>}
+        {options.isPending||options.error?<Loading error={options.error} retry={()=>void options.refetch()}/>:options.data?.items.length?<div className="grid max-h-80 overflow-auto">{options.data.items.map(w=><button type="button" key={w.id} disabled={busy||w.availability==='WORKFLOW_TERMINATED'} className="flex items-center justify-between gap-3 border-b border-line px-2 py-3 text-left hover:bg-hover disabled:opacity-50" onClick={()=>void save(w.id)}><span>{w.name}{w.id===preference.data?.defaultWorkflowId&&<span className="ml-2 text-xs text-muted">Default</span>}</span><Badge value={w.availability}/></button>)}</div>:<EmptyState size="compact" title="No workflows found"/>}
         {options.data&&<Pagination page={options.data.page} pageSize={options.data.size} totalPages={options.data.totalPages} totalItems={options.data.totalItems} onChange={setPage}/>}
         <ErrorLine error={error}/>
       </div>

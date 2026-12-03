@@ -1,7 +1,8 @@
+import { EmptyState } from '../../components/EmptyState'
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../api/client'
-import { ChoiceField, Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, State, Textarea } from '../../components/ui'
+import { ChoiceField, Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, Textarea } from '../../components/ui'
 import { Pagination } from '../../components/Pagination'
 import { toast } from '../../components/toastStore'
 function LetterBody({body}:{body:string}) { return <div className="letter-prose max-w-[75ch] whitespace-pre-wrap">{body||'—'}</div> }
@@ -22,7 +23,7 @@ export function LetterPage() {
   const [params]=useSearchParams()
   const data=useData<LetterDetail>('/letters/'+letterId,undefined,!!letterId)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
-  if(!data.data)return <State title="Letter unavailable"/>
+  if(!data.data)return <EmptyState size="page" title="Letter unavailable"/>
   return <LetterEditor key={letterId+':'+(data.data.visibleRevisionId||data.data.draftVersion)+':'+(data.data.taskId||'')} detail={data.data} workflowId={data.data.workflowId||''} requestedTask={params.get('taskId')}/>
 }
 function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;workflowId:string;requestedTask:string|null}) {
@@ -102,7 +103,7 @@ function LetterRecords({path,tab,workflowId}:{path:string;tab:'history'|'revisio
   const [revision,setRevision]=useState('')
   const selected=useData<Revision>(path+'/revisions/'+revision,undefined,!!revision)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
-  return <div className="grid gap-3">{!data.data?.items.length&&<State title="No records found"/>}{data.data?.items.map(row=><div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2" key={row.id}>{'event' in row?<><div>{humanize(row.event)} <span className="text-muted text-xs">{dateTime(row.occurredAt)}</span></div>{row.state&&<Badge value={row.state}/>}</>:'revisionNumber' in row?<><div>Revision {row.revisionNumber} <span className="text-muted text-xs">{dateTime(row.createdAt)}</span></div><Button onClick={()=>setRevision(row.id)}>View</Button></>:<><div>{row.responsibilityLabel} <span className="text-muted text-xs">{dateTime(row.deliveredAt)} · {humanize(row.referenceMode)}</span></div><RecordLink url={localLetterUrl(row.detailUrl,workflowId)}>Open receipt</RecordLink></>}</div>)}
+  return <div className="grid gap-3">{!data.data?.items.length&&<EmptyState size="compact" title="No records found"/>}{data.data?.items.map(row=><div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2" key={row.id}>{'event' in row?<><div>{humanize(row.event)} <span className="text-muted text-xs">{dateTime(row.occurredAt)}</span></div>{row.state&&<Badge value={row.state}/>}</>:'revisionNumber' in row?<><div>Revision {row.revisionNumber} <span className="text-muted text-xs">{dateTime(row.createdAt)}</span></div><Button onClick={()=>setRevision(row.id)}>View</Button></>:<><div>{row.responsibilityLabel} <span className="text-muted text-xs">{dateTime(row.deliveredAt)} · {humanize(row.referenceMode)}</span></div><RecordLink url={localLetterUrl(row.detailUrl,workflowId)}>Open receipt</RecordLink></>}</div>)}
   {data.data&&<Pagination page={data.data.page} totalPages={data.data.totalPages} totalItems={data.data.totalItems} onChange={setPage}/>}
   {revision&&(selected.isPending||selected.error?<Loading error={selected.error} retry={()=>void selected.refetch()}/>:selected.data&&<Panel><PanelHeader title={'Revision '+selected.data.revisionNumber} actions={<Button onClick={()=>setRevision('')}>Close</Button>}/><PanelBody className="grid gap-4"><h3 className="font-semibold">{selected.data.title}</h3><LetterBody body={selected.data.body}/><Files files={selected.data.attachments} download={id=>path+'/revisions/'+revision+'/attachments/'+id}/></PanelBody></Panel>)}
   </div>
@@ -112,7 +113,7 @@ export function ReceiptPage() {
   const data=useData<DeliveryDetail>('/letters/'+letterId+'/deliveries/'+deliveryId)
   const [confirm,setConfirm]=useState(false)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
-  if(!data.data)return <State title="Receipt unavailable"/>
+  if(!data.data)return <EmptyState size="page" title="Receipt unavailable"/>
   const {delivery,content}=data.data
   const workflowId=delivery.workflowId
   return <><PageHeader title={content.title||'Received Letter'} actions={<><Badge value={delivery.visibleState}/><ButtonLink to={'/work-queue'+(workflowId?'?workflowId='+workflowId:'')}>Work Queue</ButtonLink></>}/>

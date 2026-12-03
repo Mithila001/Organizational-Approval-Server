@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from '../auth/AuthContext'
 import { LoginPage, PasswordPage } from '../auth/AuthPages'
 import { AppLayout } from '../layouts/AppLayout'
+import { EmptyState } from '../components/EmptyState'
 import { State } from '../components/ui'
 import type { ThemeControls } from '../styles/useTheme'
 import { WorkspaceProvider } from '../features/current/WorkspaceContext'
@@ -29,10 +30,10 @@ function Gate({keys=[],systemOnly=false,ordinaryOnly=false,active=false}:{keys?:
   if(!profile)return <Navigate to="/login" replace/>
   if(profile.setupState==='RESET_FAILED'||profile.setupState==='RESETTING')return <Navigate to="/system/factory-reset" replace/>
   if(active&&profile.setupState!=='ACTIVE')return <Navigate to="/system/setup" replace/>
-  if((systemOnly&&!system)||(ordinaryOnly&&system)||(keys.length&&!keys.some(can)))return <State title="Access unavailable"/>
+  if((systemOnly&&!system)||(ordinaryOnly&&system)||(keys.length&&!keys.some(can)))return <EmptyState size="page" title="Access unavailable"/>
   return <Outlet/>
 }
-function ResetGate(){const {system}=useAuthority();return system?<Outlet/>:<State title="Access unavailable"/>}
+function ResetGate(){const {system}=useAuthority();return system?<Outlet/>:<EmptyState size="page" title="Access unavailable"/>}
 function Home(){const {profile,system}=useAuthority();if(system)return <Navigate to={profile?.setupState==='RESETTING'||profile?.setupState==='RESET_FAILED'?'/system/factory-reset':profile?.setupState==='INITIALIZING'?'/system/setup':'/system/overview'} replace/>;return <WorkspacePage mode="dashboard"/>}
 function LogoutPage(){
   const {signOut}=useAuth(),navigate=useNavigate(),started=useRef(false)
@@ -87,7 +88,7 @@ function AppRoutes({theme}:{theme:ThemeControls}){
       </Route>
       <Route element={<ResetGate/>}><Route path="system/factory-reset" element={<FactoryResetPage/>}/></Route>
       <Route element={<Gate/>}><Route path="account" element={<AccountPage/>}/></Route>
-      <Route path="*" element={<State title="Page not found"/>}/>
+      <Route path="*" element={<EmptyState size="page" title="Page not found"/>}/>
     </Route>
   </Routes>
 }
