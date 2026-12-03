@@ -72,7 +72,7 @@ export function ListControls({list, children, onResetFilters}: {list: ReturnType
     <Button type="submit">Search</Button>{children && (list.draft || list.search) && <Button onClick={list.clear}>Clear</Button>}
     {children && <Button aria-expanded={expanded} aria-controls={filterId} onClick={()=>setExpanded(!expanded)}>Filters</Button>}
     <Button variant="ghost" aria-label={children ? "Reset filters and search" : "Reset search"} onClick={()=>{list.clear();onResetFilters?.();setExpanded(false)}}><RotateCcw size={15}/>Reset</Button>
-    <div className="ml-auto flex items-center gap-2 text-xs text-muted"><span>Per page</span><AntSelect autoComplete="off" aria-label="Per page" value={list.size} onChange={list.setSize} options={[10,20,50,100].map(n=>({value:n,label:String(n)}))}/></div>
+    <div className="ml-auto flex items-center gap-2 text-xs text-muted"><span>Per page</span><AntSelect autoComplete="off" aria-label="Per page" style={{width:72}} value={list.size} onChange={list.setSize} options={[10,20,50,100].map(n=>({value:n,label:String(n)}))}/></div>
     {children && <div id={filterId} className="current-filter-fields" hidden={!expanded}>{children}</div>}
   </form>
 }

@@ -11,7 +11,7 @@ export function SearchInput({ value, onChange, label = 'Search', placeholder = '
 }) {
   const id = useId()
   return <div className="grid min-w-0 gap-1.5">
-    <label htmlFor={id} className="text-[13px] font-medium">{label}</label>
+    <label htmlFor={id} className="text-[length:var(--font-label)] font-medium">{label}</label>
     <div className="ui-search-input">
       <Search size={17} aria-hidden="true" className="shrink-0 text-muted" />
       <input id={id} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} disabled={disabled} autoComplete="off" />

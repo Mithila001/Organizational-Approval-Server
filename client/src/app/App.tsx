@@ -29,7 +29,7 @@ function AppRoot() {
       colorPrimaryBgHover: palette.hover, colorLinkActive: palette.primary,
       controlOutline: palette['primary-soft'],
     } : {}),
-    fontFamily: 'Segoe UI, system-ui, sans-serif', fontSize: 15, controlHeight: 36, borderRadius: 6,
+    fontFamily: 'Segoe UI, system-ui, sans-serif', fontSize: {compact:14,balanced:15,larger:16}[theme.textSize], controlHeight: 36, borderRadius: 6,
   }, components: {
     ...(dark ? { Button: {
       defaultHoverColor: palette.primary, defaultHoverBorderColor: palette.primary,

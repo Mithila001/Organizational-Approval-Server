@@ -9,7 +9,7 @@ export function StatusBadge({children,tone='neutral'}:{children:ReactNode;tone?:
   return <Tag className="ui-status-badge" data-tone={tone}>{children}</Tag>
 }
 
-export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+export function PageHeader({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
   return <header className="ui-page-header">
     <h1 className="min-w-0">{title}</h1>
     {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { PasswordChange } from '../../auth/AuthPages'
 import { api } from '../../api/client'
 import { Button, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
@@ -37,13 +38,13 @@ export function AccountPage() {
   const [passwordOpen,setPasswordOpen]=useState(false)
   return <><PageHeader title="Account" actions={<Button onClick={()=>setPasswordOpen(true)}>Change password</Button>}/><Panel className="mb-4"><PanelBody className="flex items-center gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft font-bold text-primary">{profile?.displayName?.split(/\s+/).slice(0,2).map(n=>n[0]).join('')}</span><div><h2 className="font-semibold text-lg">{profile?.displayName}</h2><p className="text-muted">{profile?.username} · {system?'Super User':[profile?.roleName,profile?.unitName].filter(Boolean).join(' · ')}</p></div></PanelBody></Panel>{!system&&<ProfilePanel path="/me/profile" self/>}{passwordOpen&&<PasswordChange onClose={()=>setPasswordOpen(false)}/>}</>
 }
-export function ProfilePanel({path,self=false}:{path:string;self?:boolean}) {
+export function ProfilePanel({path,self=false,saveTarget}:{path:string;self?:boolean;saveTarget?:HTMLElement|null}) {
   const data=useData<EmployeeProfile>(path)
   if(data.isPending||data.error)return <Panel><Loading error={data.error} retry={()=>void data.refetch()}/></Panel>
   if(!data.data)return null
-  return <ProfileEditor key={data.data.userId+':'+data.data.version} path={path} profile={data.data} self={self}/>
+  return <ProfileEditor key={data.data.userId+':'+data.data.version} path={path} profile={data.data} self={self} saveTarget={saveTarget}/>
 }
-function ProfileEditor({path,profile,self}:{path:string;profile:EmployeeProfile;self:boolean}) {
+function ProfileEditor({path,profile,self,saveTarget}:{path:string;profile:EmployeeProfile;self:boolean;saveTarget?:HTMLElement|null}) {
   const confirm=useConfirm()
   const refresh=useRefresh(),{can}=useAuthority()
   const editable=self||can('user.profile_edit')
@@ -56,7 +57,7 @@ function ProfileEditor({path,profile,self}:{path:string;profile:EmployeeProfile;
     {!!profile.missingRequiredFieldIds.length&&<div className="rounded bg-warning-soft p-3 text-warning">{profile.missingRequiredFieldIds.length} required profile field(s) missing.</div>}
     <div className="grid items-start gap-3 sm:grid-cols-2"><Input label="Display name" maxLength={250} value={name} disabled={!editable||busy} onChange={e=>setName(e.target.value)}/>{profile.fields.map(f=><FieldInput key={f.field.id} field={f.field} value={changes[f.field.id]??String(f.value??'')} disabled={!editable||!f.editable||busy} change={v=>setChanges(old=>({...old,[f.field.id]:v}))}/>)}</div>
     <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">{profile.photoPresent&&<Button onClick={async()=>{try{await downloadPrivate(path+'/photo','profile-photo')}catch(e){setError(e)}}}>Download photo</Button>}{editable&&<><label className="grid gap-1 text-xs text-muted">Replace photo<input type="file" className="ui-field" accept="image/png,image/jpeg" disabled={busy} onChange={e=>{if(e.target.files?.[0])void photo(e.target.files[0]);e.target.value=''}}/></label>{profile.photoPresent&&<Button variant="danger" disabled={busy} onClick={async()=>{if(await confirm('Remove profile photograph?'))void photo(null)}}>Remove photo</Button>}</>}</div>
-    <ErrorLine error={error}/>{editable&&<div className="flex justify-end"><Button variant="primary" loading={busy} disabled={!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button></div>}
+    <ErrorLine error={error}/>{editable&&(saveTarget?createPortal(<Button variant="primary" loading={busy} disabled={!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button>,saveTarget):self&&<div className="flex justify-end"><Button variant="primary" loading={busy} disabled={!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button></div>)}
   </PanelBody></Panel>
 }
 export function FieldState({state}:{state:string}){return <Badge value={humanize(state).toUpperCase()}/>}

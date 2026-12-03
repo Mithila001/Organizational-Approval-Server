@@ -1,6 +1,6 @@
-import { Breadcrumb } from 'antd'
+import { Breadcrumb, Dropdown } from 'antd'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Check, ChevronRight, FileCheck2, Workflow, Power, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import { Bell, Check, ChevronRight, FileCheck2, Workflow, Power, Moon, PanelLeftClose, PanelLeftOpen, Sun, Type } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isMockMode } from '../api/client'
 import { visibleNavigation } from '../app/navigation'
@@ -77,12 +77,13 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
       <div className="flex shrink-0 items-center gap-1">
         {!system && !recovery && profile?.setupState==='ACTIVE' && <WorkspaceSelector/>}
         {isMockMode && <span className="mr-1 rounded bg-warning-soft px-2 py-1 text-[11px] font-semibold text-warning">Mock mode</span>}
+        <Dropdown trigger={['click']} menu={{selectable:true,selectedKeys:[theme.textSize],items:[{key:'compact',label:'Compact'},{key:'balanced',label:'Balanced'},{key:'larger',label:'Larger'}],onClick:({key})=>{if(key==='compact'||key==='balanced'||key==='larger')theme.setTextSize(key)}}}><IconButton label="Text size" aria-haspopup="menu"><Type size={18}/></IconButton></Dropdown>
         <IconButton label={theme.theme === 'light' ? 'Use dark theme' : 'Use light theme'} onClick={theme.toggleTheme}>{theme.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</IconButton>
         {!system && active && <IconButton label="Notifications" aria-haspopup="dialog" onClick={()=>setNotificationsOpen(true)}><Bell size={18} /></IconButton>}
         <div className="mx-1.5 h-7 border-l border-line" />
         <Link to={recovery?"/system/factory-reset":"/account"} aria-label="Account" title="Account" className="flex min-h-9 items-center gap-2 rounded-md px-1.5 hover:bg-hover">
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary">{initials}</span>
-          <span className="hidden min-w-0 lg:grid"><span className="max-w-40 truncate text-[13px] leading-4 font-semibold">{name}</span><span className="max-w-40 truncate text-[11px] leading-4 text-muted">{system ? 'Super User' : profile?.roleName || 'Account'}</span></span>
+          <span className="hidden min-w-0 lg:grid"><span className="max-w-40 truncate text-[length:var(--font-label)] leading-5 font-semibold">{name}</span><span className="max-w-40 truncate text-[length:var(--font-secondary)] leading-4 text-muted">{system ? 'Super User' : profile?.roleName || 'Account'}</span></span>
           <ChevronRight size={14} className="hidden shrink-0 text-muted lg:block" />
         </Link>
       </div>
@@ -96,8 +97,8 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
       </div>
       <nav aria-label="Main navigation" className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto overflow-x-hidden">
         {visibleNavigation(profile).map(group => <section key={group.label} className="nav-group grid gap-1">
-          <h2 className="nav-group-title px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted">{group.label}</h2>
-          {group.items.map(item => <NavLink key={item.to} to={workspaceTo(item.to)} end={item.end} title={item.label} aria-label={item.label} className={({ isActive }) => 'nav-item flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] ' + (isActive ? 'bg-primary-soft font-semibold text-primary' : 'font-medium text-ink hover:bg-hover')}><item.icon size={18} strokeWidth={1.9} className="shrink-0" aria-hidden="true" /><span className="nav-label truncate">{item.label}</span></NavLink>)}
+          <h2 className="nav-group-title px-2 pb-1 text-[length:var(--font-secondary)] font-semibold tracking-wide text-muted">{group.label}</h2>
+          {group.items.map(item => <NavLink key={item.to} to={workspaceTo(item.to)} end={item.end} title={item.label} aria-label={item.label} className={({ isActive }) => 'nav-item flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[length:var(--font-label)] ' + (isActive ? 'bg-primary-soft font-semibold text-primary' : 'font-medium text-ink hover:bg-hover')}><item.icon size={18} strokeWidth={1.9} className="shrink-0" aria-hidden="true" /><span className="nav-label truncate">{item.label}</span></NavLink>)}
         </section>)}
       </nav>
       {onLogout && <div className="mt-2 shrink-0 border-t border-line pt-2">

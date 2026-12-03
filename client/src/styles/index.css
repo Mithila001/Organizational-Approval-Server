@@ -24,12 +24,13 @@
   --color-teal-accent: var(--ui-teal);
   --color-teal-soft: var(--ui-teal-soft);
   --font-sans: "Segoe UI", system-ui, sans-serif;
-  --text-xs: 0.8125rem;
-  --text-sm: 0.875rem;
+  --text-xs: var(--font-secondary);
+  --text-sm: var(--font-small);
 }
 
 :root {
   color-scheme: light;
+  --font-body: 15px; --font-small: 14px; --font-secondary: 13px; --font-label: 14px; --font-panel: 16px; --font-title: 24px;
   --space-page: 20px;
   --space-panel: 16px;
   --space-gap: 16px;
@@ -41,12 +42,15 @@
   --sidebar-collapsed: 56px;
 }
 
+:root[data-text-size="compact"] { --font-body: 14px; --font-small: 13px; --font-secondary: 12px; --font-label: 13px; --font-panel: 15px; --font-title: 22px; }
+:root[data-text-size="larger"] { --font-body: 16px; --font-small: 15px; --font-secondary: 14px; --font-label: 15px; --font-panel: 18px; --font-title: 26px; }
+
 :root[data-theme="dark"] {
   color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; background: var(--ui-page); color: var(--ui-text); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; }
+body { margin: 0; min-width: 320px; background: var(--ui-page); color: var(--ui-text); font-family: var(--font-sans); font-size: var(--font-body); line-height: 1.5; }
 button:not(:disabled), select:not(:disabled) { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }

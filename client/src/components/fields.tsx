@@ -16,7 +16,7 @@ function FieldFrame({ id, label, required, error, helperText, hint, hideLabel, c
   const [hintOpen, setHintOpen] = useState(false)
   return <div className="grid min-w-0 gap-1.5">
     <div className={'flex min-w-0 items-center gap-1.5 ' + (hideLabel ? 'sr-only' : '')}>
-      <label htmlFor={id} onClick={select ? e => e.preventDefault() : undefined} className="text-[13px] font-medium">{label}{required && <span aria-hidden="true" className="ml-0.5 text-danger">*</span>}</label>
+      <label htmlFor={id} onClick={select ? e => e.preventDefault() : undefined} className="text-[length:var(--font-label)] font-medium">{label}{required && <span aria-hidden="true" className="ml-0.5 text-danger">*</span>}</label>
       {hint && !hideLabel && <Tooltip title={hint} open={hintOpen} onOpenChange={setHintOpen} trigger={['hover', 'focus', 'click']}><button type="button" className="ui-field-hint" aria-label={'Help for ' + label} aria-describedby={id + '-hint'} onKeyDown={e => { if (e.key === 'Escape') setHintOpen(false) }}><CircleHelp size={15} /></button></Tooltip>}
     </div>
     {children}
