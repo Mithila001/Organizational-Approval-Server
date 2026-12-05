@@ -1,5 +1,6 @@
 import { EmptyState } from '../../components/EmptyState'
-import { Checkbox, ConfigProvider, Radio, Switch } from 'antd'
+import { Checkbox, ConfigProvider, Radio, Switch, Tooltip } from 'antd'
+import { CircleHelp } from 'lucide-react'
 import { useState } from 'react'
 import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
 import { useAuth } from '../../auth/AuthContext'
@@ -48,17 +49,79 @@ function SetupEditor({setup}:{setup:Setup}){
     <Panel className="md:col-span-2"><PanelHeader title="Readiness" actions={<Button onClick={()=>void readiness.refetch()}>Refresh</Button>}/><PanelBody className="grid gap-3">{readiness.isPending||readiness.error?<Loading error={readiness.error} retry={()=>void readiness.refetch()}/>:readiness.data&&<><Badge value={readiness.data.ready?'READY':'NOT_READY'}/>{readiness.data.issues.map((issue,i)=><div key={i} className="border-b border-line pb-2"><p className="font-medium">{humanize(issue.code)}</p><p className="text-xs text-muted">{issue.field||issue.detail||issue.message||issue.explanation}</p></div>)}{initializing&&<Button variant="primary" disabled={!readiness.data.ready} onClick={()=>setFinalize(true)}>Finalize setup</Button>}</>}</PanelBody></Panel>
   </div>{finalize&&<CommandDialog title="Finalize organization setup" operation="system.setup.finalize" onClose={()=>setFinalize(false)} perform={async reason=>{await post('/system/setup/finalize',{expectedVersion:setup.version,reason});window.location.assign('/')}}><p>Activates the organization and enables ordinary account provisioning and workflow operations.</p></CommandDialog>}</>
 }
+const reasonPolicyHelp: Partial<Record<string, { label: string; description: string }>> = {
+  "workflow.suspend_resume": { label: "Suspend / resume", description: "Pause or resume execution of a workflow or a specific version." },
+  "workflow.admission_manage": { label: "Manage admission", description: "Open or close new Letter submissions or resubmissions into a source version. Existing work can continue." },
+  "workflow.edit_draft": { label: "Edit draft", description: "Save changes to a draft workflow definition before publication." },
+  "workflow.publish": { label: "Publish", description: "Publish a draft as a workflow version. The published definition cannot be structurally edited." },
+  "workflow.staffing_manage": { label: "Manage staffing", description: "Change which employees are assigned to the checkpoints of a workflow version." },
+  "workflow.retire": { label: "Retire version", description: "Retire a workflow version after source resubmission is closed and unfinished work is resolved." },
+  "letter.reject": { label: "Reject", description: "Record a rejection at a checkpoint. Depending on the workflow, this may route the Letter for correction or end its approval process." },
+  "letter.submit": { label: "Submit", description: "Submit a Letter into a workflow or perform an allowed Submit action at a checkpoint." },
+  "letter.approve": { label: "Approve", description: "Record approval at an assigned checkpoint. The configured workflow determines whether this is the final decision." },
+  "letter.verify": { label: "Verify", description: "Confirm that a Letter has been reviewed and record any permitted edits when verifying it." },
+  "letter.acknowledge": { label: "Acknowledge", description: "Confirm receipt of a delivered Letter or outcome. Acknowledgement does not block finalization." },
+  "system.profile_field.update": { label: "Update profile fields", description: "Create, edit, publish, retire or reactivate custom employee profile field definitions." },
+  "system.setup.finalize": { label: "Finalize setup", description: "Activate the organization after setup validation, enabling ordinary accounts and workflow operations." },
+  "system.role.permissions": { label: "Role permissions", description: "Change the default permissions granted to employees through a role." },
+  "system.scope.update": { label: "Administrative scope", description: "Change which organizational units or workflows an employee is allowed to administer." },
+  "system.factory_reset": { label: "Factory reset", description: "Erase organization-owned data and return to initial setup. The protected Super User and deployment configuration remain." },
+  "system.workflow.terminate": { label: "Terminate workflow", description: "Permanently stop unfinished execution in a workflow or version while preserving completed outcomes and history." },
+  "system.role.update": { label: "Update role", description: "Change an existing role's name or active status." },
+  "system.policy.update": { label: "Update reason policies", description: "Change these reason settings. Saving changes follows the currently saved reason policy." },
+  "system.delegation.update": { label: "Update delegation", description: "Change which roles or accounts an administrator may manage and which permissions they may grant or remove." },
+  "user.role_change": { label: "Change role", description: "Move an employee to a different role, changing their inherited permissions and administrative authority." },
+  "user.enable": { label: "Enable account", description: "Restore an eligible disabled or suspended employee account to active status." },
+  "user.permission_override": { label: "Permission override", description: "Allow, deny or restore inheritance of an individual employee's permission." },
+  "user.transfer": { label: "Transfer unit", description: "Move an employee to another organizational unit." },
+  "user.disable": { label: "Disable account", description: "Deactivate an employee account while retaining its records and history." },
+  "user.credentials_reset": { label: "Reset password", description: "Issue a temporary password for another employee and require them to change it at their next sign-in." },
+  "user.emergency_suspend": { label: "Emergency suspension", description: "Immediately block an employee's access, even if their absence interrupts workflow coverage." },
+}
+
+function PolicyHelp({ label, description }: { label: string; description: string }) {
+  return <Tooltip title={description} placement="top" trigger={['hover', 'focus']} mouseEnterDelay={0.2} styles={{ root: { maxWidth: 320 } }}>
+    <button type="button" className="inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-sm text-muted hover:text-primary focus-visible:text-primary" aria-label={`Help: ${label}`}>
+      <CircleHelp size={16} aria-hidden="true" />
+    </button>
+  </Tooltip>
+}
+
+const reasonPoliciesTitle = <span className="inline-flex items-center gap-1">Reason policies<PolicyHelp label="Reason policies" description="Choose whether a written reason is required, optional or not accepted (Off) for each action. These settings apply across the organization and do not change permissions, audit logging or confirmation requirements."/></span>
+
 export function ReasonPoliciesPage(){
   const data=useData<Policies>('/system/reason-policies')
-  if(data.isPending||data.error)return <><PageHeader title="Reason policies"/><Loading error={data.error} retry={()=>void data.refetch()}/></>
+  if(data.isPending||data.error)return <><PageHeader title={reasonPoliciesTitle}/><Loading error={data.error} retry={()=>void data.refetch()}/></>
   return data.data?<PolicyEditor key={data.data.policyRevision} policy={data.data}/>:null
 }
 function PolicyEditor({policy}:{policy:Policies}){
   const [operations,setOperations]=useState(policy.operations),[confirm,setConfirm]=useState(false)
   const groups=Array.from(new Set(Object.keys(operations).map(k=>k.split('.')[0])))
   const dirty=JSON.stringify(operations)!==JSON.stringify(policy.operations)
-  return <><PageHeader title="Reason policies" actions={<Button variant="primary" disabled={!dirty} onClick={()=>setConfirm(true)}>Save policies</Button>}/><div className="ui-panel-grid">{groups.map(g=><Panel key={g}><PanelHeader title={humanize(g)}/><PanelBody className="grid gap-2">{Object.keys(operations).filter(k=>k.startsWith(g+'.')).map(k=><div key={k} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-2"><span id={'policy-'+k}>{humanize(k.slice(g.length+1))}</span><ConfigProvider theme={{components:{Radio:{buttonSolidCheckedBg:operations[k]==='REQUIRED'?'var(--ui-warning)':operations[k]==='OPTIONAL'?'var(--ui-primary-action)':'var(--ui-muted)',buttonSolidCheckedHoverBg:operations[k]==='REQUIRED'?'var(--ui-warning)':operations[k]==='OPTIONAL'?'var(--ui-primary-action)':'var(--ui-muted)',buttonSolidCheckedColor:operations[k]==='OPTIONAL'?'var(--ui-on-primary)':'var(--ui-on-foreground)'}}}}><Radio.Group aria-labelledby={'policy-'+k} optionType="button" buttonStyle="solid" value={operations[k]} onChange={e=>setOperations(old=>({...old,[k]:e.target.value as ReasonMode}))} options={[{label:'Required',value:'REQUIRED'},{label:'Optional',value:'OPTIONAL'},{label:'Off',value:'OFF'}]}/></ConfigProvider></div>)}</PanelBody></Panel>)}</div>
-  {confirm&&<CommandDialog title="Update reason policies" operation="system.policy.update" onClose={()=>setConfirm(false)} perform={reason=>put('/system/reason-policies',{expectedPolicyRevision:policy.policyRevision,operations,reason})}/>}</>
+  return <>
+    <PageHeader title={reasonPoliciesTitle} actions={<Button variant="primary" disabled={!dirty} onClick={()=>setConfirm(true)}>Save policies</Button>}/>
+    <div className="ui-panel-grid">
+      {groups.map(g=><Panel key={g}>
+        <PanelHeader title={humanize(g)}/>
+        <PanelBody className="grid gap-2">
+          {Object.keys(operations).filter(k=>k.startsWith(g+'.')).map(k=>{
+            const help=reasonPolicyHelp[k]
+            const label=help?.label??humanize(k.slice(g.length+1))
+            return <div key={k} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-2">
+              <div className="flex min-w-0 items-center gap-1">
+                <span id={'policy-'+k}>{label}</span>
+                {help&&<PolicyHelp label={label} description={help.description}/>}
+              </div>
+              <ConfigProvider theme={{components:{Radio:{buttonSolidCheckedBg:operations[k]==='REQUIRED'?'var(--ui-warning)':operations[k]==='OPTIONAL'?'var(--ui-primary-action)':'var(--ui-muted)',buttonSolidCheckedHoverBg:operations[k]==='REQUIRED'?'var(--ui-warning)':operations[k]==='OPTIONAL'?'var(--ui-primary-action)':'var(--ui-muted)',buttonSolidCheckedColor:operations[k]==='OPTIONAL'?'var(--ui-on-primary)':'var(--ui-on-foreground)'}}}}>
+                <Radio.Group aria-labelledby={'policy-'+k} optionType="button" buttonStyle="solid" value={operations[k]} onChange={e=>setOperations(old=>({...old,[k]:e.target.value as ReasonMode}))} options={[{label:'Required',value:'REQUIRED'},{label:'Optional',value:'OPTIONAL'},{label:'Off',value:'OFF'}]}/>
+              </ConfigProvider>
+            </div>
+          })}
+        </PanelBody>
+      </Panel>)}
+    </div>
+    {confirm&&<CommandDialog title="Update reason policies" operation="system.policy.update" onClose={()=>setConfirm(false)} perform={reason=>put('/system/reason-policies',{expectedPolicyRevision:policy.policyRevision,operations,reason})}/>}
+  </>
 }
 const fieldTypes:FieldType[]=['SHORT_TEXT','LONG_TEXT','NUMBER','DATE','EMAIL','PHONE','BOOLEAN','SINGLE_SELECT']
 const blankField:FieldDefinition={key:'',label:'',helpText:null,type:'SHORT_TEXT',required:false,allRoles:true,roleIds:[],employeeVisible:true,employeeEditable:true,displayOrder:0,minimum:null,maximum:null,options:[]}
