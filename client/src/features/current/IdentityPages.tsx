@@ -1,5 +1,6 @@
 import { EmptyState } from '../../components/EmptyState'
-import { Checkbox } from 'antd'
+import { Checkbox, Tooltip } from 'antd'
+import { CircleHelp } from 'lucide-react'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -10,11 +11,50 @@ import type { Employee, Paged, Role, Unit } from './contracts'
 import { FieldInput, fieldValue, ProfilePanel } from './ProfilePages'
 import type { ProfileField, Scalar } from './ProfilePages'
 import { toast } from '../../components/toastStore'
+import { normalizeRoleKey } from './roleKey'
 
 type Permission={key:string;ordinarilyDelegable:boolean}
 type AccountOperation='CREATE'|'ROLE_TARGET'|'ROLE_DESTINATION'|'READ'|'PROFILE_EDIT'|'TRANSFER'|'OVERRIDE'|'RESET'|'DISABLE'|'ENABLE'|'SUSPEND'
 const slots:AccountOperation[]=['CREATE','ROLE_TARGET','ROLE_DESTINATION','READ','PROFILE_EDIT','TRANSFER','OVERRIDE','RESET','DISABLE','ENABLE','SUSPEND']
 const effects=['ALLOW','DENY','INHERIT'] as const
+const permissionHelp:Record<string,string>={
+  'audit.read':'View audit events within the permitted context.',
+  'letter.read':'Read Letters the employee is authorized to access.',
+  'letter.create':'Create Letters in an eligible workflow.',
+  'letter.edit':'Edit Letters when the workflow and current assignment permit it.',
+  'letter.delete_draft':'Delete eligible draft Letters.',
+  'letter.submit':'Submit eligible Letters into a workflow.',
+  'letter.resubmit':'Resubmit eligible returned Letters.',
+  'letter.verify':'Verify a Letter at an assigned checkpoint. Verification alone does not approve it.',
+  'letter.approve':'Approve a Letter at an assigned checkpoint. Approval becomes final when the configured route reaches its end.',
+  'letter.reject':'Reject Letters when the assigned checkpoint permits it.',
+  'letter.acknowledge':'Acknowledge eligible Letter deliveries.',
+  'unit.read':'View organizational units within authorized scope.',
+  'unit.manage':'Manage organizational units, subject to server authorization.',
+  'user.read':'View employees within permitted target roles and unit scope.',
+  'user.create':'Create employees in permitted destination roles and units.',
+  'user.profile_edit':'Edit employee profiles within permitted targets and scope.',
+  'user.role_change':'Change employee roles within permitted source and destination restrictions.',
+  'user.transfer':'Transfer employees between permitted units.',
+  'user.permission_override':'Manage permitted individual permission overrides for eligible employees.',
+  'user.credentials_reset':'Reset credentials for eligible employees.',
+  'user.disable':'Disable eligible employee accounts.',
+  'user.enable':'Enable eligible employee accounts.',
+  'user.emergency_suspend':'Immediately suspend eligible employee accounts, even if workflow coverage is affected.',
+  'workflow.create':'Create workflows within authorized scope.',
+  'workflow.read_config':'View workflow configuration within authorized scope.',
+  'workflow.edit_draft':'Edit draft workflow definitions within authorized scope.',
+  'workflow.validate':'Validate workflow definitions within authorized scope.',
+  'workflow.publish':'Publish eligible workflow versions within authorized scope.',
+  'workflow.retire':'Retire eligible workflows within authorized scope.',
+  'workflow.staffing_manage':'Manage workflow staffing within authorized scope.',
+  'workflow.admission_manage':'Manage admissions to workflows within authorized scope.',
+  'workflow.execution_inspect':'Inspect workflow execution metadata within authorized scope.',
+  'workflow.suspend_resume':'Suspend or resume workflows within authorized scope.',
+}
+function SettingHelp({label,description}:{label:string;description:string}) {
+  return <Tooltip title={description} trigger={['hover','focus','click']}><button type="button" className="ui-field-hint" aria-label={'Help for '+label}><CircleHelp size={15} aria-hidden="true"/></button></Tooltip>
+}
 function RolePicker({value,change,operation,label='Role',allowClear=false}:{value:string;change:(id:string)=>void;operation:AccountOperation;label?:string;allowClear?:boolean}) {
   const [search,setSearch]=useState(''),[page,setPage]=useState(0)
   const data=useData<Paged<Role>>('/roles/choices',{operation,search:search||undefined,page,size:20})
@@ -86,24 +126,25 @@ export function RolesPage() {
   const list=useList(),refresh=useRefresh()
   const data=useData<Paged<Role>>('/roles',{search:list.search||undefined,page:list.page,size:list.size})
   const [selected,setSelected]=useState<Role|null>(null),[open,setOpen]=useState(false),[name,setName]=useState(''),[key,setKey]=useState(''),[error,setError]=useState<unknown>(null),[busy,setBusy]=useState(false)
+  const [keyNotice,setKeyNotice]=useState('')
   const role=data.data?.items.find(r=>r.id===selected?.id)||selected
-  return <><PageHeader title="Roles & Permissions" actions={<Button variant="primary" onClick={()=>{setName('');setKey('');setError(null);setOpen(true)}}>New role</Button>}/><PagedTable list={list} data={data.data}  rowKey={r=>r.id} pending={data.isPending} error={data.error} retry={()=>void data.refetch()} columns={[{title:"Role",render:r=><>{r.displayName}</>},{title:"Key",render:r=><>{r.key}</>},{title:"Status",render:r=><><Badge value={r.active?'ACTIVE':'INACTIVE'}/></>},{title:"",render:r=><><Button size="compact" onClick={()=>setSelected(r)}>Configure</Button></>}]}/>
+  return <><PageHeader title="Roles & Permissions" actions={<Button variant="primary" onClick={()=>{setName('');setKey('');setKeyNotice('');setError(null);setOpen(true)}}>New role</Button>}/><PagedTable list={list} data={data.data}  rowKey={r=>r.id} pending={data.isPending} error={data.error} retry={()=>void data.refetch()} columns={[{title:"Role",render:r=><>{r.displayName}</>},{title:"Key",render:r=><>{r.key}</>},{title:"Status",render:r=><><Badge value={r.active?'ACTIVE':'INACTIVE'}/></>},{title:"",render:r=><><Button size="compact" onClick={()=>setSelected(r)}>Configure</Button></>}]}/>
   {role&&<div className="mt-4"><RoleDetail key={role.id+':'+role.version} role={role} close={()=>setSelected(null)}/></div>}
-  {open&&<Dialog open title="New role" onClose={()=>{if(!busy)setOpen(false)}} footer={<><Button onClick={()=>setOpen(false)} disabled={busy}>Cancel</Button><Button loading={busy} variant="primary" disabled={!key.trim()||!name.trim()} onClick={async()=>{setBusy(true);setError(null);try{await post('/roles',{key:key.trim(),displayName:name.trim()});await refresh();setOpen(false);toast.success('Role created')}catch(e){setError(e)}finally{setBusy(false)}}}>Create</Button></>}><div className="grid gap-3"><Input label="Key" value={key} maxLength={100} onChange={e=>setKey(e.target.value)}/><Input label="Display name" value={name} maxLength={250} onChange={e=>setName(e.target.value)}/><ErrorLine error={error}/></div></Dialog>}</>
+  {open&&<Dialog open title="New role" onClose={()=>{if(!busy)setOpen(false)}} footer={<><Button onClick={()=>setOpen(false)} disabled={busy}>Cancel</Button><Button loading={busy} variant="primary" disabled={!key||key==='SUPER_USER'||!name.trim()} onClick={async()=>{setBusy(true);setError(null);try{await post('/roles',{key,displayName:name.trim()});await refresh();setOpen(false);toast.success('Role created')}catch(e){setError(e)}finally{setBusy(false)}}}>Create</Button></>}><div className="grid gap-3"><Input label="Key" hint="Letters become uppercase. Start with a letter; use only letters, numbers, and underscores. Maximum 100 characters. SUPER_USER is reserved." value={key} maxLength={100} error={key==='SUPER_USER'?'SUPER_USER is reserved.':keyNotice} onChange={e=>{const value=e.target.value;const valid=normalizeRoleKey(value);setKey(valid);setKeyNotice(valid!==value.replace(/[a-z]/g,c=>c.toUpperCase())?'Start with a letter; use only letters, numbers, and underscores.':'')}}/><Input label="Display name" value={name} maxLength={250} onChange={e=>setName(e.target.value)}/><ErrorLine error={error}/></div></Dialog>}</>
 }
 function RoleDetail({role,close}:{role:Role;close:()=>void}) {
   const path='/roles/'+role.id
   const data=useData<string[]>(path+'/permissions'),catalogue=useData<Permission[]>('/permissions')
   const [command,setCommand]=useState(''),[name,setName]=useState(role.displayName),[active,setActive]=useState(role.active)
   return <Panel><PanelHeader title={role.displayName} actions={<Button onClick={close}>Close</Button>}/><PanelBody className="grid gap-4"><div className="flex flex-wrap gap-2"><Button onClick={()=>setCommand('role')}>Edit role</Button><Button onClick={()=>setCommand('delegation')}>Replace delegation</Button></div>{data.isPending||catalogue.isPending||data.error||catalogue.error?<Loading error={data.error||catalogue.error} retry={()=>{void data.refetch();void catalogue.refetch()}}/>:data.data&&catalogue.data&&<RolePermissions key={role.version+':'+data.data.join(',')} role={role} current={data.data} catalogue={catalogue.data}/>}</PanelBody>
-  {command==='role'&&<CommandDialog title="Update role" operation="system.role.update" valid={!!name.trim()} onClose={()=>setCommand('')} perform={reason=>patch(path,{expectedVersion:role.version,displayName:name.trim(),active,reason})}><Input label="Display name" value={name} onChange={e=>setName(e.target.value)}/><Checkbox checked={active} onChange={e=>setActive(e.target.checked)}>Active</Checkbox></CommandDialog>}{command==='delegation'&&<DelegationDialog path={path} version={role.version} close={()=>setCommand('')}/>}</Panel>
+  {command==='role'&&<CommandDialog title="Update role" operation="system.role.update" valid={!!name.trim()} onClose={()=>setCommand('')} perform={reason=>patch(path,{expectedVersion:role.version,displayName:name.trim(),active,reason})}><Input label="Display name" hint="The role name shown to users. Changing it does not change the role key." value={name} onChange={e=>setName(e.target.value)}/><div className="flex items-center gap-1"><Checkbox checked={active} onChange={e=>setActive(e.target.checked)}>Active</Checkbox><SettingHelp label="Active role" description="Inactive roles cannot be selected for new assignments. Deactivation is blocked if active accounts use this role or required workflow coverage would be lost."/></div></CommandDialog>}{command==='delegation'&&<DelegationDialog path={path} version={role.version} close={()=>setCommand('')}/>}</Panel>
 }
 function RolePermissions({role,current,catalogue}:{role:Role;current:string[];catalogue:Permission[]}) {
   const [selected,setSelected]=useState(current),[confirm,setConfirm]=useState(false)
   const changed=selected.slice().sort().join()!==current.slice().sort().join()
   const groups:Record<string,string>={letter:'Letters',user:'Employees',workflow:'Workflows',unit:'Units',audit:'Audit',system:'System',role:'Roles'}
   const groupFor=(key:string)=>groups[key.split('.')[0]]||'Other'
-  return <div className="grid gap-3"><div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from(new Set(catalogue.map(p=>groupFor(p.key)))).map(group=><fieldset key={group} className="grid gap-2 border-t border-line pt-2"><legend className="font-semibold">{group}</legend>{catalogue.filter(p=>groupFor(p.key)===group).map(p=><Checkbox key={p.key} checked={selected.includes(p.key)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.key]:old.filter(k=>k!==p.key))}><span title={p.key}>{humanize(p.key.split('.').slice(1).join('.')||p.key)}</span></Checkbox>)}</fieldset>)}</div><Button variant="primary" disabled={!changed} onClick={()=>setConfirm(true)}>Save permissions</Button>{confirm&&<CommandDialog title="Replace role permissions" operation="system.role.permissions" onClose={()=>setConfirm(false)} perform={reason=>put('/roles/'+role.id+'/permissions',{expectedVersion:role.version,permissionKeys:selected,reason})}><p>Individual permission overrides are retained.</p></CommandDialog>}</div>
+  return <div className="grid gap-3"><div className="flex items-center gap-1"><span className="font-semibold">Role permissions</span><SettingHelp label="Role permissions" description="Selected permissions are role defaults. Individual overrides, scope, assignments and other server checks still apply."/></div><div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from(new Set(catalogue.map(p=>groupFor(p.key)))).map(group=><fieldset key={group} className="grid gap-2 border-t border-line pt-2"><legend className="font-semibold">{group}</legend>{catalogue.filter(p=>groupFor(p.key)===group).map(p=><div key={p.key} className="flex items-start gap-1"><Checkbox checked={selected.includes(p.key)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.key]:old.filter(k=>k!==p.key))}>{humanize(p.key.split('.').slice(1).join('.')||p.key)}</Checkbox><SettingHelp label={group+' '+humanize(p.key.split('.').slice(1).join('.')||p.key)} description={permissionHelp[p.key]||'Access remains subject to server authorization.'}/></div>)}</fieldset>)}</div><Button variant="primary" disabled={!changed} onClick={()=>setConfirm(true)}>Save permissions</Button>{confirm&&<CommandDialog title="Replace role permissions" operation="system.role.permissions" onClose={()=>setConfirm(false)} perform={reason=>put('/roles/'+role.id+'/permissions',{expectedVersion:role.version,permissionKeys:selected,reason})}><p>Individual permission overrides are retained.</p></CommandDialog>}</div>
 }
 function ScopeDialog({path,version,close}:{path:string;version:number;close:()=>void}) {
   const [unitMode,setUnitMode]=useState('OWN_UNIT'),[workflowMode,setWorkflowMode]=useState('SELECTED_WORKFLOWS'),[units,setUnits]=useState(''),[workflows,setWorkflows]=useState(''),[confirm,setConfirm]=useState(false)
@@ -118,7 +159,7 @@ function DelegationDialog({path,version,individual=false,close}:{path:string;ver
   const valid=confirm&&targets.every(t=>!!t.roleId.trim())&&permissions.every(p=>!!p.key)
   return <CommandDialog title="Replace delegation" operation="system.delegation.update" onClose={close} valid={valid} perform={reason=>put(path+'/delegation',{expectedVersion:version,targets,permissions,reason})}>
     <p className="text-warning">This replaces all delegation rules. Existing rules cannot be loaded from the current API. Include every rule to retain.</p>
-    <h3 className="font-semibold">Role targets</h3>{targets.map((t,i)=><div key={i} className="grid gap-2 rounded border border-line p-2"><ChoiceField label="Operation" value={t.slot} onChange={value=>setTargets(old=>old.map((v,j)=>i===j?{...v,slot:value as AccountOperation}:v))} options={slots.map(s=>({value:s,label:s}))}/><Input label="Role ID" value={t.roleId} onChange={e=>setTargets(old=>old.map((v,j)=>i===j?{...v,roleId:e.target.value}:v))}/>{individual&&<ChoiceField label="Effect" value={t.effect} onChange={value=>setTargets(old=>old.map((v,j)=>i===j?{...v,effect:value}:v))} options={effects.map(s=>({value:s,label:s}))}/>}<Button onClick={()=>setTargets(old=>old.filter((_,j)=>j!==i))}>Remove</Button></div>)}<Button onClick={()=>setTargets(old=>[...old,{slot:'READ',roleId:'',effect:'ALLOW'}])}>Add target rule</Button>
-    <h3 className="font-semibold">Delegated permissions</h3>{permissions.map((p,i)=><div key={i} className="grid gap-2 rounded border border-line p-2"><ChoiceField label="Permission" value={p.key} onChange={value=>setPermissions(old=>old.map((v,j)=>i===j?{...v,key:value}:v))} options={[{value:'',label:'Choose permission'},...(catalogue.data||[]).filter(p=>p.ordinarilyDelegable).map(p=>({value:p.key,label:p.key}))]}/>{individual&&<ChoiceField label="Effect" value={p.effect} onChange={value=>setPermissions(old=>old.map((v,j)=>i===j?{...v,effect:value}:v))} options={effects.map(s=>({value:s,label:s}))}/>}<Button onClick={()=>setPermissions(old=>old.filter((_,j)=>j!==i))}>Remove</Button></div>)}<Button onClick={()=>setPermissions(old=>[...old,{key:'',effect:'ALLOW'}])}>Add permission rule</Button><Checkbox checked={confirm} onChange={e=>setConfirm(e.target.checked)}>Replace all existing rules</Checkbox>
+    <div className="flex items-center gap-1"><h3 className="font-semibold">Role targets</h3><SettingHelp label="Role targets" description="Choose which roles can be targeted for each employee operation. The corresponding capability and unit scope are also required."/></div>{targets.map((t,i)=><div key={i} className="grid gap-2 rounded border border-line p-2"><ChoiceField label="Operation" hint="The employee action this target restriction applies to. Role change has separate source and destination operations." value={t.slot} onChange={value=>setTargets(old=>old.map((v,j)=>i===j?{...v,slot:value as AccountOperation}:v))} options={slots.map(s=>({value:s,label:s}))}/><Input label="Role ID" hint="The ID of the role permitted as a target or destination for this operation." value={t.roleId} onChange={e=>setTargets(old=>old.map((v,j)=>i===j?{...v,roleId:e.target.value}:v))}/>{individual&&<ChoiceField label="Effect" hint="Allow adds the rule, deny blocks it, and inherit uses the role default." value={t.effect} onChange={value=>setTargets(old=>old.map((v,j)=>i===j?{...v,effect:value}:v))} options={effects.map(s=>({value:s,label:s}))}/>}<Button onClick={()=>setTargets(old=>old.filter((_,j)=>j!==i))}>Remove</Button></div>)}<Button onClick={()=>setTargets(old=>[...old,{slot:'READ',roleId:'',effect:'ALLOW'}])}>Add target rule</Button>
+    <div className="flex items-center gap-1"><h3 className="font-semibold">Delegated permissions</h3><SettingHelp label="Delegated permissions" description="Choose which eligible permissions may be granted or removed as individual overrides. Having a permission alone does not grant authority to delegate it."/></div>{permissions.map((p,i)=><div key={i} className="grid gap-2 rounded border border-line p-2"><ChoiceField label="Permission" hint="Select an eligible permission that can be delegated through individual overrides." value={p.key} onChange={value=>setPermissions(old=>old.map((v,j)=>i===j?{...v,key:value}:v))} options={[{value:'',label:'Choose permission'},...(catalogue.data||[]).filter(p=>p.ordinarilyDelegable).map(p=>({value:p.key,label:p.key}))]}/>{individual&&<ChoiceField label="Effect" hint="Allow adds the rule, deny blocks it, and inherit uses the role default." value={p.effect} onChange={value=>setPermissions(old=>old.map((v,j)=>i===j?{...v,effect:value}:v))} options={effects.map(s=>({value:s,label:s}))}/>}<Button onClick={()=>setPermissions(old=>old.filter((_,j)=>j!==i))}>Remove</Button></div>)}<Button onClick={()=>setPermissions(old=>[...old,{key:'',effect:'ALLOW'}])}>Add permission rule</Button><Checkbox checked={confirm} onChange={e=>setConfirm(e.target.checked)}>Replace all existing rules</Checkbox>
   </CommandDialog>
 }

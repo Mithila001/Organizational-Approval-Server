@@ -10,6 +10,12 @@
 
 Alpha maturity. Backend verification covers representative workflows, authorization and concurrency cases. Frontend integration coverage remains partial across roles and error states. [Acceptance evidence and current boundaries](server/docs/project/ACCEPTANCE.md)
 
+Application-wide work remains to add appropriate client-side validation, clear feedback and contextual tooltips wherever forms need them. Server validation remains authoritative.
+
+Workflow administration needs UI/UX improvement: role permission checkboxes do not explain that an individual workflow scope also limits access. A user can have every workflow permission yet be unable to create or manage workflows when their scope is empty; creation currently requires All workflows scope, while the Super User cannot create ordinary workflows directly. Make these restrictions and the steps to configure access clear, including the broader effects of All workflows scope. Review whether backend authorization and scope rules should change to support the intended administration experience; any change requires an explicit decision on protected authority and security before implementation.
+
+Role keys require uppercase while profile field keys require lowercase, an inconsistent convention that needs review. Any future standardization must account for existing stored keys and references, API clients and configuration compatibility.
+
 The original release's validation-only upload path has been superseded in the current backend: new uploads fail closed when scanning is disabled or unavailable. Production requires real malware scanning. Full Docker deployment, persistence across container restarts and scanner-backed operations remain unverified. Production readiness has yet to be established.
 
 ### GitHub release
