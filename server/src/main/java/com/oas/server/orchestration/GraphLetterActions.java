@@ -164,25 +164,7 @@ public class GraphLetterActions {
     requireActor(actor, "letter.read", "letter.create", "letter.submit");
     UUID workflow = ownedDraftWorkflow(actor.id(), letter);
     lock("SELECT id FROM workflows WHERE id=? FOR UPDATE", workflow);
-    var source =
-        jdbc
-            .query(
-                """
-        SELECT l.source_letter_id,l.source_revision_id,i.version_id,d.resubmission_policy
-        FROM letters l JOIN letter_drafts d ON d.letter_id=l.id
-        JOIN workflow_instances i ON i.letter_id=l.source_letter_id
-        WHERE l.id=? AND l.source_relationship='RESUBMISSION'
-        """,
-                (rs, n) ->
-                    new Source(
-                        rs.getObject(1, UUID.class),
-                        rs.getObject(2, UUID.class),
-                        rs.getObject(3, UUID.class),
-                        rs.getString(4)),
-                letter)
-            .stream()
-            .findFirst()
-            .orElse(null);
+    var source = draftSource(letter);
     var admission = admission(workflow, source);
     if (!admission.available())
       throw conflict(source == null ? "WORKFLOW_UNAVAILABLE" : "RESUBMISSION_UNAVAILABLE");
@@ -208,6 +190,45 @@ public class GraphLetterActions {
         advance(actor, position, task, checkpoint, revision, revision.id(), Action.SUBMIT, reason);
     letters.removeDraft(letter);
     return receipt;
+  }
+
+  @Transactional
+  public List<Entry> draftEntries(Actor actor, UUID letter) {
+    requireActor(actor, "letter.read", "letter.create", "letter.submit");
+    UUID workflow = ownedDraftWorkflow(actor.id(), letter);
+    var source = draftSource(letter);
+    if (source != null) {
+      requireActor(actor, "letter.resubmit");
+      letters.readableGraphRevision(actor, source.letter(), source.revision());
+    }
+    var eligibility = admission(workflow, source);
+    lockDraft(actor.id(), letter, workflow);
+    if (eligibility.version() == null) return List.of();
+    var entries = findEntries(eligibility.version(), actor.id());
+    return eligibility.available()
+        ? entries
+        : entries.stream().map(entry -> new Entry(entry.id(), entry.label(), false)).toList();
+  }
+
+  private Source draftSource(UUID letter) {
+    return jdbc
+        .query(
+            """
+        SELECT l.source_letter_id,l.source_revision_id,i.version_id,d.resubmission_policy
+        FROM letters l JOIN letter_drafts d ON d.letter_id=l.id
+        JOIN workflow_instances i ON i.letter_id=l.source_letter_id
+        WHERE l.id=? AND l.source_relationship='RESUBMISSION'
+        """,
+            (rs, n) ->
+                new Source(
+                    rs.getObject(1, UUID.class),
+                    rs.getObject(2, UUID.class),
+                    rs.getObject(3, UUID.class),
+                    rs.getString(4)),
+            letter)
+        .stream()
+        .findFirst()
+        .orElse(null);
   }
 
   private Admission admission(UUID workflow) {

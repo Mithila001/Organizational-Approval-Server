@@ -76,7 +76,8 @@ public class LetterService {
       UUID rejectedSourceId,
       String revisionsUrl,
       String historyUrl,
-      UUID workflowId) {}
+      UUID workflowId,
+      boolean canEditForDecision) {}
 
   public record Summary(
       UUID id,
@@ -463,7 +464,8 @@ public class LetterService {
           null,
           null,
           null,
-          metadata.workflowId());
+          metadata.workflowId(),
+          false);
     }
     var content = readRevision(letter, " AND id=?", revision).content();
     var responsibility = graphAccess.responsibility(actor, letter);
@@ -484,7 +486,8 @@ public class LetterService {
         null,
         path + "/revisions",
         path + "/history",
-        metadata.workflowId());
+        metadata.workflowId(),
+        responsibility.canEditForDecision());
   }
 
   private List<String> draftActions(Actor actor) {
@@ -1036,7 +1039,8 @@ public class LetterService {
         source,
         draft ? null : path + "/revisions",
         draft ? null : path + "/history",
-        null);
+        null,
+        !draft && row.reviewer() && access.canEditReview());
   }
 
   private static void requireCreate(Access access) {

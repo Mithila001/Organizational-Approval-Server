@@ -60,3 +60,5 @@ Upload exactly one multipart part named `file` to `POST /letters/{letterId}/uplo
 Download committed media through `/letters/{letterId}/attachments/{fileId}` or `/letters/{letterId}/revisions/{revisionId}/attachments/{fileId}` with bearer authentication. Authorization checks the Letter, exact revision and file association. Possessing a storage UUID does not grant access. For receipt navigation, prefer the receipt's exact visible revision path. Profile photographs have separate ownership and cannot reuse Letter media as a shortcut.
 
 Responses use private/no-store caching and nosniff headers. Supported Letter formats, scan policy, byte limits and retention are documented in [Media](../project/MEDIA.md). Scanner-enabled upload failure returns `503 SCANNER_UNAVAILABLE`; invalid files and limits have structured errors.
+
+Draft submission options are available at `GET /letters/{letterId}/submission-options`. The response uses the draft?s applicable workflow version and current eligibility. Letter detail includes `canEditForDecision`, which describes the current authorized task and checkpoint; writes still validate current authority and revision.

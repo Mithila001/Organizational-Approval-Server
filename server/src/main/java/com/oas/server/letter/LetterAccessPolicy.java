@@ -122,30 +122,42 @@ public final class LetterAccessPolicy {
         .orElseThrow(MediaProblem::missing);
   }
 
-  public record Responsibility(UUID taskId, List<String> actions) {}
+  public record Responsibility(UUID taskId, List<String> actions, boolean canEditForDecision) {}
 
   public Responsibility responsibility(LetterService.Actor actor, UUID letter) {
     return jdbc
         .query(
             singleLetterCtes()
                 + """
-        SELECT t.id,ARRAY(SELECT a.action_kind FROM workflow_checkpoint_actions a
+        SELECT t.id,ck.editing_enabled,ARRAY(SELECT a.action_kind FROM workflow_checkpoint_actions a
           WHERE a.checkpoint_id=t.checkpoint_id ORDER BY a.action_kind)
         FROM context c JOIN workflow_tasks t ON t.instance_id=c.instance_id AND t.state='PENDING'
+        JOIN workflow_checkpoints ck ON ck.id=t.checkpoint_id
         JOIN workflows w ON w.id=c.workflow_id
         JOIN workflow_versions v ON v.id=t.version_id
-        WHERE c.reviewer AND w.suspended_at IS NULL AND w.terminated_at IS NULL
+        WHERE c.reviewer AND EXISTS (
+          SELECT 1 FROM principal p JOIN workflow_staffing st
+            ON st.user_id=p.id AND st.checkpoint_id=ck.id AND st.ended_at IS NULL
+          WHERE ck.required_role_id=p.role_id
+            AND (NOT ck.editing_enabled OR EXISTS (SELECT 1 FROM effective_capabilities cap
+              WHERE cap.user_id=p.id AND cap.permission_key='letter.edit'))
+            AND NOT EXISTS (SELECT 1 FROM workflow_checkpoint_actions a WHERE a.checkpoint_id=ck.id
+              AND NOT EXISTS (SELECT 1 FROM effective_capabilities cap WHERE cap.user_id=p.id
+                AND cap.permission_key='letter.'||lower(a.action_kind))))
+          AND w.suspended_at IS NULL AND w.terminated_at IS NULL
           AND v.lifecycle='PUBLISHED' AND v.suspended_at IS NULL
         """,
             (rs, n) ->
                 new Responsibility(
-                    rs.getObject(1, UUID.class), List.of((String[]) rs.getArray(2).getArray())),
+                    rs.getObject(1, UUID.class),
+                    List.of((String[]) rs.getArray(3).getArray()),
+                    rs.getBoolean(2)),
             actor.id(),
             actor.credentialVersion(),
             letter)
         .stream()
         .findFirst()
-        .orElse(new Responsibility(null, List.of()));
+        .orElse(new Responsibility(null, List.of(), false));
   }
 
   public List<LetterService.GraphEvent> history(LetterService.Actor actor, UUID letter) {

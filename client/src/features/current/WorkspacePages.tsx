@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowRight, ClipboardCheck, FileText, ListChecks, Workflow as WorkflowIcon } from 'lucide-react'
 import { ChoiceField, Button, ButtonLink, PageHeader, Panel, PanelHeader, PanelBody, StatusBadge } from '../../components/ui'
-import { Badge, CommandDialog, dateTime, ErrorLine, humanize, localLetterUrl, Loading, PagedTable, post, RecordLink, useData, useList, useRefresh } from './shared'
+import { Badge, CommandDialog, dateTime, ErrorLine, humanize, localLetterUrl, Loading, PagedTable, post, RecordLink, useAuthority, useData, useList, useRefresh } from './shared'
 import type { Counts, Draft, Entry, Kind, LetterRow, Paged, Responsibility, Workspace } from './contracts'
 
 function WorkspaceChooser({children}: {children: (workspace: Workspace)=>ReactNode}) {
@@ -18,12 +18,15 @@ function WorkspaceChooser({children}: {children: (workspace: Workspace)=>ReactNo
 function NewLetter({workspace}: {workspace: Workspace}) {
   const navigate=useNavigate()
   const refresh=useRefresh()
-  const entries=useData<Entry[]>('/me/workspaces/'+workspace.id+'/entries',undefined,!workspace.historyOnly)
+  const {can}=useAuthority()
+  const canCreate=can('letter.create')&&can('letter.submit')
+  const entries=useData<Entry[]>('/me/workspaces/'+workspace.id+'/entries',undefined,!workspace.historyOnly&&canCreate)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState<unknown>(null)
+  if (!workspace.historyOnly && !canCreate) return <span className="text-sm text-muted">You do not have permission to create and submit Letters.</span>
   if (!workspace.historyOnly && entries.isPending) return <span className="text-sm text-muted">Checking Letter availability…</span>
   if (!workspace.historyOnly && entries.error) return <div className="flex items-center gap-2"><span className="text-sm">Could not check Letter availability.</span><Button size="compact" onClick={()=>void entries.refetch()}>Retry</Button></div>
-  if (!entries.data?.some(e=>e.available)) return null
+  if (!entries.data?.some(e=>e.available)) return <span className="text-sm text-muted">{workspace.historyOnly ? 'This workflow is available for history only.' : 'No submission purpose is available. Contact your workflow administrator.'}</span>
   return <div className="flex items-center gap-2"><ErrorLine error={error}/><Button variant="primary" loading={busy} disabled={busy} onClick={async()=>{
     setBusy(true);setError(null)
     try{const d=await post<Draft>('/letters',{workflowId:workspace.id,title:'',body:''});await refresh();navigate('/letters/'+d.id+'?workflowId='+workspace.id)}catch(e){setError(e)}finally{setBusy(false)}
@@ -80,11 +83,13 @@ function SelectedDashboard({workspace}:{workspace:Workspace}) {
 }
 
 function Queue({workspace}: {workspace:Workspace}) {
-  const list=useList()
+  const location=useLocation()
+  const saved=location.state?.list
+  const list=useList(saved)
   const [params]=useSearchParams()
   const requestedKind=params.get('kind')
-  const [kind,setKind]=useState<Kind|''>(()=>requestedKind==='DRAFT'||requestedKind==='HUMAN_TASK'||requestedKind==='ACKNOWLEDGEMENT'?requestedKind:'')
-  const [availability,setAvailability]=useState('')
+  const [kind,setKind]=useState<Kind|''>(()=>saved?.kind || (requestedKind==='DRAFT'||requestedKind==='HUMAN_TASK'||requestedKind==='ACKNOWLEDGEMENT'?requestedKind:''))
+  const [availability,setAvailability]=useState(saved?.availability || '')
   const [ack,setAck]=useState<Responsibility|null>(null)
   const filters={workflowId:workspace.id,kind:kind||undefined,availability:availability||undefined,search:list.search||undefined}
   const rows=useData<Paged<Responsibility>>('/me/work-queue',{...filters,page:list.page,size:list.size})
@@ -92,23 +97,25 @@ function Queue({workspace}: {workspace:Workspace}) {
   return <div className="grid gap-4">
     <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{workspace.name} {counts.data&&<span className="ml-2 text-sm text-muted">{counts.data.total}</span>}</h2><NewLetter workspace={workspace}/></div>
     <PagedTable list={list} data={rows.data}  rowKey={r=>r.kind+':'+r.id} error={rows.error} pending={rows.isPending} retry={()=>void rows.refetch()} onResetFilters={()=>{setKind('');setAvailability('')}} filters={<>
-      <ChoiceField label="Kind" value={kind} onChange={value=>{setKind(value as Kind|'');list.setPage(0)}} options={[{"value":"","label":"All"},{"value":"DRAFT","label":"Draft"},{"value":"HUMAN_TASK","label":"Human task"},{"value":"ACKNOWLEDGEMENT","label":"Acknowledgement"}]}/>
+      <ChoiceField label="Kind" value={kind} onChange={value=>{setKind(value as Kind|'');list.setPage(0)}} options={[{"value":"","label":"All"},{"value":"DRAFT","label":"Draft"},{"value":"HUMAN_TASK","label":"Review task"},{"value":"ACKNOWLEDGEMENT","label":"Acknowledgement"}]}/>
       <ChoiceField label="Availability" value={availability} onChange={value=>{setAvailability(value);list.setPage(0)}} options={[{value:'',label:'All'},...["AVAILABLE","WORKFLOW_SUSPENDED","VERSION_SUSPENDED","ADMISSION_CLOSED","COVERAGE_UNAVAILABLE","CAPABILITY_UNAVAILABLE","SOURCE_UNAVAILABLE","WORKFLOW_TERMINATED"].map(s=>({value:s,label:humanize(s)}))]}/>
-    </>} columns={[{title:"Letter / responsibility",render:r=><><RecordLink url={localLetterUrl(r.detailUrl,workspace.id,r.kind==='HUMAN_TASK'?r.id:undefined)}>{r.title||r.responsibilityLabel||'Personal acknowledgement'}</RecordLink>{r.title&&r.responsibilityLabel&&<div className="text-xs text-muted">{r.responsibilityLabel}</div>}{r.inherited&&<span className="text-xs text-muted">Derived Letter</span>}</>},{title:"Kind",render:r=><><StatusBadge tone={r.kind==='HUMAN_TASK'?'info':r.kind==='ACKNOWLEDGEMENT'?'success':'neutral'}>{humanize(r.kind)}</StatusBadge></>},{title:"Availability",render:r=><><Badge value={r.availability}/>{r.unavailableReason&&<p className="max-w-64 text-xs text-muted">{r.unavailableReason}</p>}</>},{title:"Updated",render:r=><>{dateTime(r.updatedAt||r.createdAt)}</>},{title:"Action",render:r=><>{r.kind==='ACKNOWLEDGEMENT'&&r.availability==='AVAILABLE'?<Button onClick={()=>setAck(r)}>Acknowledge</Button>:(r.detailUrl?<RecordLink url={localLetterUrl(r.detailUrl,workspace.id,r.kind==='HUMAN_TASK'?r.id:undefined)}>Open</RecordLink>:<span className="text-muted">—</span>)}</>}]}/>
+    </>} columns={[{title:"Letter / responsibility",render:r=><><RecordLink state={{returnTo:location.pathname+location.search,list:{search:list.search,page:list.page,size:list.size,kind,availability}}} url={localLetterUrl(r.detailUrl,workspace.id,r.kind==='HUMAN_TASK'?r.id:undefined)}>{r.title||r.responsibilityLabel||'Personal acknowledgement'}</RecordLink>{r.title&&r.responsibilityLabel&&<div className="text-xs text-muted">{r.responsibilityLabel}</div>}{r.inherited&&<span className="text-xs text-muted">Derived Letter</span>}</>},{title:"Kind",render:r=><><StatusBadge tone={r.kind==='HUMAN_TASK'?'info':r.kind==='ACKNOWLEDGEMENT'?'success':'neutral'}>{r.kind==='HUMAN_TASK'?'Review task':humanize(r.kind)}</StatusBadge></>},{title:"Availability",render:r=><><Badge value={r.availability}/>{r.unavailableReason&&<p className="max-w-64 text-xs text-muted">{r.unavailableReason}</p>}</>},{title:"Updated",render:r=><>{dateTime(r.updatedAt||r.createdAt)}</>},{title:"Action",render:r=><>{r.kind==='ACKNOWLEDGEMENT'&&r.availability==='AVAILABLE'?<Button onClick={()=>setAck(r)}>Acknowledge</Button>:(r.detailUrl?<RecordLink state={{returnTo:location.pathname+location.search,list:{search:list.search,page:list.page,size:list.size,kind,availability}}} url={localLetterUrl(r.detailUrl,workspace.id,r.kind==='HUMAN_TASK'?r.id:undefined)}>Open</RecordLink>:<span className="text-muted">—</span>)}</>}]}/>
     {ack&&<CommandDialog title="Acknowledge delivery" operation="letter.acknowledge" onClose={()=>setAck(null)} perform={reason=>post('/delivery-acknowledgements/'+ack.id+'/complete',{reason})}/>}
   </div>
 }
 function Letters({workspace}: {workspace:Workspace}) {
-  const list=useList()
-  const [relationship,setRelationship]=useState('')
-  const [state,setState]=useState('')
+  const location=useLocation()
+  const saved=location.state?.list
+  const list=useList(saved)
+  const [relationship,setRelationship]=useState(saved?.relationship || '')
+  const [state,setState]=useState(saved?.state || '')
   const rows=useData<Paged<LetterRow>>('/letters',{workflowId:workspace.id,relationship:relationship||undefined,state:state||undefined,search:list.search||undefined,page:list.page,size:list.size},workspace.hasDocumentAccess)
   if(!workspace.hasDocumentAccess)return <EmptyState size="page" title="Document access unavailable"/>
   return <div className="grid gap-4"><div className="flex items-center justify-between"><h2 className="font-semibold">{workspace.name}</h2><NewLetter workspace={workspace}/></div>
   <PagedTable list={list} data={rows.data}  rowKey={r=>r.id} error={rows.error} pending={rows.isPending} retry={()=>void rows.refetch()} onResetFilters={()=>{setRelationship('');setState('')}} filters={<>
     <ChoiceField label="Relationship" value={relationship} onChange={value=>{setRelationship(value);list.setPage(0)}} options={[{value:'',label:'All'},...["created","reviewed","received"].map(s=>({value:s,label:humanize(s)}))]}/>
     <ChoiceField label="State" value={state} onChange={value=>{setState(value);list.setPage(0)}} options={[{value:'',label:'All'},...["DRAFT","ACTIVE","APPROVED","REJECTED","NEUTRAL","TERMINATED"].map(s=>({value:s,label:humanize(s)}))]}/>
-  </>} columns={[{title:"Title",render:r=><RecordLink url={localLetterUrl(r.detailUrl,workspace.id)}>{r.title||'Untitled'}</RecordLink>},{title:"Relationship",render:r=><span className="text-muted">{r.relationships.map(humanize).join(', ')}</span>},{title:"State",render:r=><Badge value={r.state}/>},{title:"Updated",render:r=><span className="text-muted">{dateTime(r.updatedAt)}</span>}]}/>
+  </>} columns={[{title:"Title",render:r=><RecordLink state={{returnTo:location.pathname+location.search,list:{search:list.search,page:list.page,size:list.size,relationship,state}}} url={localLetterUrl(r.detailUrl,workspace.id)}>{r.title||'Untitled'}</RecordLink>},{title:"Relationship",render:r=><span className="text-muted">{r.relationships.map(humanize).join(', ')}</span>},{title:"State",render:r=><Badge value={r.state}/>},{title:"Updated",render:r=><span className="text-muted">{dateTime(r.updatedAt)}</span>}]}/>
   </div>
 }
 export function PersonalWorkspaces() {

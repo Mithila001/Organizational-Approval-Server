@@ -115,6 +115,12 @@ class GraphLetterActionController {
     return actions.entries(LetterController.actor(jwt), workflowId);
   }
 
+  @GetMapping("/letters/{letterId}/submission-options")
+  List<GraphLetterActions.Entry> draftEntries(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID letterId) {
+    return actions.draftEntries(LetterController.actor(jwt), letterId);
+  }
+
   @PostMapping("/letters/{letterId}/actions")
   Receipt act(
       @AuthenticationPrincipal Jwt jwt,

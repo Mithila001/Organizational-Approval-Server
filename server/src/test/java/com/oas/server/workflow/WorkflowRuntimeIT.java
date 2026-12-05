@@ -67,7 +67,10 @@ class WorkflowRuntimeIT {
                     f.creator,
                     workflow.workflowId(),
                     new Content("Original", "First revision", List.of())));
+    assertTrue(f.tx.execute(s -> f.actions.draftEntries(f.creator, draft.id())).stream().anyMatch(GraphLetterActions.Entry::available));
+    assertThrows(MediaProblem.class, () -> f.tx.execute(s -> f.actions.draftEntries(f.other, draft.id())));
     var submitted = f.tx.execute(s -> f.actions.submit(f.creator, draft.id(), 0, null, null));
+    assertTrue(f.letters.get(f.reviewer, draft.id()).canEditForDecision());
 
     // A persistence failure must leave all recipient effects retryable.
     f.jdbc.execute(
@@ -159,6 +162,7 @@ class WorkflowRuntimeIT {
             "SELECT id FROM letters WHERE source_letter_id=?", UUID.class, draft.id());
     assertThrows(MediaProblem.class, () -> f.letters.get(f.creator, child));
     assertEquals("Winner revision", f.letters.get(f.childReviewer, child).title());
+    assertFalse(f.letters.get(f.childReviewer, child).canEditForDecision());
 
     assertEquals("Original", f.letters.get(f.snapshot, draft.id()).title());
     assertEquals("ACTIVE", f.letters.get(f.snapshot, draft.id()).state());

@@ -85,6 +85,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/letters/{letterId}/submission-options"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/letters/{letterId}/revisions"
   },
   {

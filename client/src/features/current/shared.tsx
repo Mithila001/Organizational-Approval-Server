@@ -54,14 +54,14 @@ export function localLetterUrl(url: string | null | undefined, workflowId?: stri
   if (taskId) search.set('taskId', taskId)
   return path + (search.size ? '?' + search.toString() : '')
 }
-export function RecordLink({url, children}: {url: string | null; children: ReactNode}) {
-  return url ? <Link className="font-semibold text-primary hover:underline" to={url}>{children}</Link> : <span>{children}</span>
+export function RecordLink({url, children, state}: {url: string | null; children: ReactNode; state?: {list?: unknown; returnTo?: string}}) {
+  return url ? <Link className="font-semibold text-primary hover:underline" to={url} state={state} onClick={()=>{if(state?.list) window.history.replaceState({...window.history.state,usr:{...window.history.state?.usr,list:state.list}},'')}}>{children}</Link> : <span>{children}</span>
 }
-export function useList() {
-  const [draft, setDraftValue] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(0)
-  const [size, setSize] = useState(20)
+export function useList(initial?: {search?: string; page?: number; size?: number}) {
+  const [draft, setDraftValue] = useState(initial?.search || '')
+  const [search, setSearch] = useState(initial?.search || '')
+  const [page, setPage] = useState(initial?.page || 0)
+  const [size, setSize] = useState(initial?.size || 20)
   const setDraft = (value: string) => { setDraftValue(value); if (!value.trim() && (draft.trim() || search)) { setSearch(''); setPage(0) } }
   return {draft, setDraft, search, page, setPage, size, setSize: (n: number) => {setSize(n);setPage(0)}, apply: () => {setSearch(draft.trim());setPage(0)}, clear: () => {setDraftValue('');setSearch('');setPage(0)}}
 }
