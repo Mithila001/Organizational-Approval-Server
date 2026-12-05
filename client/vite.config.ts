@@ -26,7 +26,7 @@ export default defineConfig(({ mode, command }) => {
   const proxyTarget = env.OAS_API_PROXY_TARGET || ('http://127.0.0.1:' + (env.OAS_API_PORT || '8080'))
   const localApi = (env.VITE_API_BASE_URL || '/api/v1') === '/api/v1'
     && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(proxyTarget).hostname)
-  let quickLogin: { organization: string; password: string; groups: { role: string; accounts: { username: string; displayName: string; unit: string }[] }[] } | null = null
+  let quickLogin: { organization: string; password: string; groups: { role: string; accounts: { username: string; displayName: string; unit: string; password?: string }[] }[]; manual?: { password: string; groups: { role: string; accounts: { username: string; displayName: string; unit: string; password?: string }[] }[] } } | null = null
   if (command === 'serve' && profile === 'dev' && localApi && env.OAS_DEV_SEED_PASSWORD) {
     const fixture = JSON.parse(readFileSync(new URL('../server/config/dev-organization.seed.json', import.meta.url), 'utf8')) as {
       organization: { name: string }
@@ -48,6 +48,8 @@ export default defineConfig(({ mode, command }) => {
         })),
       ],
     }
+    const manualPath = fileURLToPath(new URL('../.env.m1.json', import.meta.url))
+    if (existsSync(manualPath)) quickLogin.manual = JSON.parse(readFileSync(manualPath, 'utf8'))
   }
   return {
     envDir: false,

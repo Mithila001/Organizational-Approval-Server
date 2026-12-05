@@ -12,6 +12,12 @@ Status: approved current product requirements. See [Letter lifecycle](letters-an
 
 Draft definitions may be saved with no required role or occupants on a staffed checkpoint, provided there are no occupants without a role. Publication requires an active ordinary required role on every staffed checkpoint and complete operational coverage. Draft recovery and personal canvas layout do not change business authority.
 
+### Entry purposes and design preference
+
+A creator first selects a workflow, then selects one eligible Entry purpose when submitting a Letter. A workflow may contain multiple Entry nodes, each providing a starting point within that workflow; their paths may later converge. Choosing an Entry does not itself submit the Letter to every Entry. Separate actionable branches can be configured as described above.
+
+**Owner's note for future consideration:** Prefer designing each workflow with a single Entry node and a single submission purpose. Consider restricting workflow creation to one Entry if the current multiple-Entry design causes unnecessary issues or the owner chooses to simplify it later. This is a recommendation for workflow design and a possible future change, not a current validation rule; existing multiple-Entry workflows remain supported.
+
 The staffing editor groups role discovery and employee selection into two steps. Human Responsibility actions and content editing determine prospective eligibility; changing them refreshes discovery without silently removing selected occupants. The server remains authoritative at save and publication. Employee details and ineligibility reasons are limited by the caller's existing directory authority.
 
 ## Staffing, coverage and emergencies

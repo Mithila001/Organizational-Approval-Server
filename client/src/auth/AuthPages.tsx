@@ -11,7 +11,8 @@ import { changePassword } from './session'
 type QuickLogin = {
   organization: string
   password: string
-  groups: { role: string; accounts: { username: string; displayName: string; unit: string }[] }[]
+  groups: { role: string; accounts: { username: string; displayName: string; unit: string; password?: string }[] }[]
+  manual?: Omit<QuickLogin, 'organization' | 'manual'>
 }
 
 const quickLogin = import.meta.env.DEV ? import.meta.env.VITE_DEV_LOGIN as QuickLogin | null : null
@@ -23,6 +24,9 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState('')
+  const [accountSet, setAccountSet] = useState<'seeded' | 'manual'>(() => {
+    try { return sessionStorage.getItem('oas-dev-account-set') === 'manual' ? 'manual' : 'seeded' } catch { return 'seeded' }
+  })
   const inFlight = useRef(false)
   if (profile) return <Navigate to={profile.mustChangePassword ? '/change-password' : '/'} replace />
 
@@ -51,11 +55,19 @@ export function LoginPage() {
   </Panel>
 
   if (!quickLogin) return <main className="grid min-h-screen place-items-center p-4">{form}</main>
-  const picker = quickLogin
+  const picker = accountSet === 'manual' && quickLogin.manual ? quickLogin.manual : quickLogin
   return <main className="min-h-screen lg:grid lg:grid-cols-[300px_minmax(0,1fr)]">
     <aside className="border-b border-line bg-sidebar p-4 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
       {form}
-      <p className="mt-3 px-1 text-xs text-muted">Local development · Click an account to sign in. Inactive accounts and changed passwords may require manual handling.</p>
+      <fieldset className="mt-4 grid grid-cols-2 gap-2 text-sm" aria-label="Development account set" disabled={busy}>
+        {([['seeded', 'Seeded'], ['manual', 'M 1']] as const).map(([value, label]) => <label key={value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md border-2 bg-surface px-3 text-ink ${accountSet === value ? 'border-primary font-semibold' : 'border-line'}`}>
+          <input className="size-4 accent-primary" type="radio" name="account-set" value={value} checked={accountSet === value} disabled={value === 'manual' && !quickLogin.manual} onChange={() => {
+            setAccountSet(value)
+            setError('')
+            try { sessionStorage.setItem('oas-dev-account-set', value) } catch { /* Storage is optional. */ }
+          }} /> {label}
+        </label>)}
+      </fieldset>
     </aside>
     <section className="min-w-0 px-4 py-5 md:px-6" aria-label="Development accounts">
       <div className="columns-[220px] gap-4">
@@ -64,7 +76,7 @@ export function LoginPage() {
           <div className="grid gap-2">
             {group.accounts.map(account => <button key={account.username} type="button" disabled={busy}
               aria-label={`Sign in as ${account.username}, ${group.role}, ${account.unit}`}
-              onClick={() => { setUsername(account.username); setPassword(''); void authenticate(account.username, picker.password) }}
+              onClick={() => { setUsername(account.username); setPassword(''); void authenticate(account.username, account.password ?? picker.password) }}
               className="group flex min-h-20 min-w-0 items-start gap-2.5 rounded-lg border border-line bg-surface p-3 text-left transition-colors enabled:hover:border-primary enabled:hover:bg-hover focus-visible:outline-primary disabled:opacity-65 motion-reduce:transition-none">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary"><UserRound size={16} /></span>
               <span className="min-w-0 flex-1">

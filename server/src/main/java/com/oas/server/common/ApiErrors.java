@@ -142,7 +142,15 @@ public class ApiErrors {
 
   @ExceptionHandler(Exception.class)
   ResponseEntity<ProblemDetail> unexpected(Exception exception, HttpServletRequest request) {
-    LOG.error("Unhandled request failure: {}", exception.getClass().getName());
+    // Exception messages can contain SQL parameters or private Letter content.
+    var trace = new StringBuilder();
+    Throwable cause = exception;
+    for (int depth = 0; cause != null && depth < 8; depth++, cause = cause.getCause()) {
+      trace.append('\n').append(cause.getClass().getName());
+      if (cause instanceof java.sql.SQLException sql) trace.append(" SQLSTATE=").append(sql.getSQLState());
+      for (var frame : cause.getStackTrace()) trace.append("\n  at ").append(frame);
+    }
+    LOG.error("Unhandled request failure [requestId={}]{}", request.getAttribute("requestId"), trace);
     return problem(
         HttpStatus.INTERNAL_SERVER_ERROR,
         "INTERNAL_ERROR",

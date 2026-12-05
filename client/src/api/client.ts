@@ -20,6 +20,7 @@ export interface ApiProblem {
   detail?: string
   code?: string
   instance?: string
+  requestId?: string
   errors?: Record<string, string | string[]>
 }
 
@@ -35,5 +36,8 @@ export function getApiProblem(error: unknown): ApiProblem {
 export function errorMessage(error: unknown): string {
   const problem = getApiProblem(error)
   if (problem.status === 409) return (problem.detail || 'The record has changed.') + ' Reload and review before retrying.'
-  return problem.detail || problem.title || 'The request could not be completed.'
+  const message = problem.detail || problem.title || 'The request could not be completed.'
+  return problem.code === 'INTERNAL_ERROR' && problem.requestId
+    ? `${message} Reference ID: ${problem.requestId}`
+    : message
 }
