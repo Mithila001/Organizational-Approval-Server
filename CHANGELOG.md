@@ -18,6 +18,19 @@ Workflow Notification recipient configuration now uses recipient-source checkbox
 
 Role keys require uppercase while profile field keys require lowercase, an inconsistent convention that needs review. Any future standardization must account for existing stored keys and references, API clients and configuration compatibility.
 
+#### Frontend inspection: future work
+
+These are observations and requests from application inspection, not verified defects or approved changes to existing security and workflow rules. Investigate current behavior and resolve any specification conflicts before implementation.
+
+- **Keyboard and forms:** Support appropriate keyboard actions for OK and similar buttons. Review inputs and labels across the frontend to prevent password managers such as Bitwarden from incorrectly offering autofill; allow appropriate autofill on the login page.
+- **Roles and permissions:** Replace the generic “Invalid Request” on role creation with the specific reason. Move role editing to a separate page and consider a step-by-step role creation and permission assignment flow to reduce accidental creation without permissions. List inactive roles after active roles.
+- **Employees and Letters:** Significantly improve the Employee page and Letter page UI/UX. Improve the visibility and presentation of Letter revisions. Investigate whether users can delete draft Letters, what permission is required, and how the frontend should expose it.
+- **Dropdowns and actions:** Review dropdowns that contain pagination and remove that interaction in favor of a usable selection experience. For actions a user's role can potentially use but current configuration or authorization prevents, keep the action visible and disabled with a clear reason where appropriate; for example, New Workflow. Review disclosure and authorization rules before applying this consistently.
+- **Workflow designer:** Consider enabling “Continue original Letter” by default where applicable. Allow workflow arrows to connect to any side of a node. Investigate the legend area remaining expanded after validation errors disappear until refresh. Improve validation success/error presentation and messages. Review whether requiring End nodes in every scenario creates unnecessary canvas clutter and whether the concept should change.
+- **Workflow selection:** When a user has exactly one assigned workflow, open the application in that workflow after login. Remember the selected workflow for the browser session across logout and login, while checking that it remains available to the current user. This request differs from the no-auto-selection direction in the earlier [UI refinement plan](planning/ui-refinement/PLAN.md); resolve the intended behavior before implementation.
+- **Notifications:** Provide a way to open the related Letter or content page from a notification when available and authorized.
+- **Usernames:** Review and enforce a more consistent backend username standard, including compatibility with existing accounts and clients.
+
 The original release's validation-only upload path has been superseded in the current backend: new uploads fail closed when scanning is disabled or unavailable. Production requires real malware scanning. Full Docker deployment, persistence across container restarts and scanner-backed operations remain unverified. Production readiness has yet to be established.
 
 ### GitHub release

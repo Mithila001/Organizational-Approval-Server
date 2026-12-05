@@ -1,7 +1,7 @@
 import { Select as AntSelect } from 'antd'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
-import { ArrowDownToLine, Bell, CircleCheck, CircleStop, Grid2X2, Plus, UserRound, Waypoints, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowDownToLine, Bell, CircleCheck, CircleStop, Grid2X2, Maximize, Minimize, Plus, UserRound, Waypoints, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui'
 import type { CheckpointType, Definition, Edge, GraphNode, Preview } from './contracts'
 import { autoLayout, availableSignals, clamp, connectionError, GRID, labels, movePositions, nearestFraction, nodeHeight, nodeTypes, nodeWidth, placeEdgeLabel, routeEdge, selectKeys, MAX_NODES, MAX_POSITION } from './graphModel'
@@ -73,6 +73,8 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
   const [marquee,setMarquee]=useState<ReturnType<typeof rectBetween>|null>(null)
   const [connection,setConnection]=useState<ConnectMode|null>(null),[cursor,setCursor]=useState<Position|null>(null)
   const [target,setTarget]=useState(''),[notice,setNotice]=useState('')
+  const [fullscreen,setFullscreen]=useState(false)
+  const canvas=useRef<HTMLDivElement>(null)
   const viewport=useRef<HTMLDivElement>(null),stage=useRef<HTMLDivElement>(null)
   const gesture=useRef<Gesture|null>(null),draftRef=useRef<Layout|null>(null)
   const connectionRef=useRef<ConnectMode|null>(null),cameraRef=useRef<CanvasCamera>({x:0,y:0,zoom:1})
@@ -153,6 +155,17 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
     window.addEventListener('blur',blur)
     return()=>window.removeEventListener('blur',blur)
   },[]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{
+    const update=()=>setFullscreen(document.fullscreenElement===canvas.current)
+    document.addEventListener('fullscreenchange',update)
+    return()=>document.removeEventListener('fullscreenchange',update)
+  },[])
+  async function toggleFullscreen(){
+    try {
+      if(document.fullscreenElement===canvas.current)await document.exitFullscreen()
+      else await canvas.current?.requestFullscreen()
+    } catch {setNotice('Fullscreen is unavailable in this browser.')}
+  }
   function zoomAt(next:number,clientX?:number,clientY?:number){
     const el=viewport.current;if(!el||gesture.current)return
     const rect=el.getBoundingClientRect()
@@ -311,7 +324,7 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
   function keyboard(event:ReactKeyboardEvent<HTMLDivElement>){
     if(!viewport.current?.contains(event.target as Node)||isTextControl(event.target)||event.defaultPrevented)return
     const mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase()
-    if(key==='escape'){event.preventDefault();cancel();setNotice('');return}
+    if(key==='escape'){if(!fullscreen)event.preventDefault();cancel();setNotice('');return}
     if(!movable||gesture.current||connectionRef.current)return
     if(mod&&key==='a'){event.preventDefault();onSelect(definition.nodes.map(n=>n.checkpoint.key))}
     if(mod&&key==='z'){event.preventDefault();if(event.shiftKey)onRedo();else onUndo()}
@@ -325,12 +338,13 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
   const reconnectRoute=active?.edgeKey?routes.find(r=>r.edge.key===active.edgeKey)?.route:null
   const fixedPoint=reconnectRoute?(active?.endpoint==='source'?reconnectRoute.points.at(-1):reconnectRoute.points[0]):sourcePoint?{x:sourcePoint.x+nodeWidth,y:sourcePoint.y+nodeHeight/2}:null
   const previewPath=fixedPoint&&cursor?('M '+fixedPoint.x+' '+fixedPoint.y+' L '+cursor.x+' '+cursor.y):''
-  return <div className="current-graph-canvas" onKeyDown={keyboard}>
+  return <div className="current-graph-canvas" ref={canvas} onKeyDown={keyboard}>
     <div className="current-graph-toolbar">
       <IconButton label="Zoom out" onClick={()=>zoomAt(cameraRef.current.zoom-.15)}><ZoomOut size={17}/></IconButton><span className="text-xs tabular-nums text-muted">{Math.round(zoom*100)}%</span><IconButton label="Zoom in" onClick={()=>zoomAt(cameraRef.current.zoom+.15)}><ZoomIn size={17}/></IconButton>
       <Button size="compact" onClick={fit}>Fit</Button><Button size="compact" disabled={!movable} onClick={onLayout}><Waypoints size={15}/> Auto layout</Button>
       <button type="button" className="current-graph-snap" aria-pressed={snap} title="Snap to grid and alignment guides (Alt bypasses)" onClick={()=>setSnap(v=>!v)}><Grid2X2 size={15}/> Snap</button>
-      <AntSelect<string> autoComplete="off" className="ml-auto min-w-32 max-w-48" aria-label="Find checkpoint" value={find} onChange={value=>{setFind(value);focus(value)}} options={[{value:'',label:'Find checkpoint'},...definition.nodes.map(n=>({value:n.checkpoint.key,label:n.label}))]}/>
+      <AntSelect<string> autoComplete="off" className="ml-auto min-w-32 max-w-48" aria-label="Find checkpoint" getPopupContainer={trigger=>trigger.parentElement!} value={find} onChange={value=>{setFind(value);focus(value)}} options={[{value:'',label:'Find checkpoint'},...definition.nodes.map(n=>({value:n.checkpoint.key,label:n.label}))]}/>
+      <IconButton label={fullscreen?'Exit fullscreen':'Enter fullscreen'} onClick={toggleFullscreen}>{fullscreen?<Minimize size={17}/>:<Maximize size={17}/>}</IconButton>
     </div>
     <div className="current-graph-area">
       <div className="current-graph-scroll" ref={viewport} tabIndex={0} aria-label="Workflow canvas" data-panning={panning} data-connecting={!!active}
