@@ -5,7 +5,8 @@ import { App, Checkbox, Input as AntInput, Modal, Select, Steps, Table, Tag, Too
 import { ArrowDown, ArrowUp, CircleHelp, RotateCcw, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, ChoiceField, IconButton, Input, StatusBadge, Textarea } from '../../components/ui'
+import { Button, ChoiceField, IconButton, Input, StatusBadge } from '../../components/ui'
+import { RecipientFields } from './RecipientFields'
 import { Pagination } from '../../components/Pagination'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import { Badge, ErrorLine, get, humanize, useAuthority } from './shared'
@@ -61,7 +62,7 @@ export function NodeFields({node,workflowId,versionId,checkpointId,editable,lock
       <ChoiceField label="Acknowledgement" disabled={!writable} value={node.acknowledgementMode||'INFORMATIONAL'} onChange={value=>change({acknowledgementMode:value as GraphNode['acknowledgementMode']})} options={[{value:'INFORMATIONAL',label:'Informational'},{value:'PERSONAL',label:'Personal'}]}/>
     </>}
     {node.checkpoint.type==='PASSIVE_DELIVERY'&&<Input label="Recipient limit" type="number" min={0} max={100} value={node.checkpoint.recipientLimit} disabled={!writable} onChange={e=>change({checkpoint:{...node.checkpoint,recipientLimit:Number(e.target.value)}})}/>}
-    {node.checkpoint.type==='WORKFLOW_NOTIFICATION'&&<Textarea label="Recipient selector (JSON)" value={node.recipientSelector||''} rows={4} disabled={!writable} onChange={e=>change({recipientSelector:e.target.value})} helperText="Supported: originatingCreator, actualParticipants, accountIds, roleIds"/>}
+    {node.checkpoint.type==='WORKFLOW_NOTIFICATION'&&<RecipientFields value={node.recipientSelector} workflowId={workflowId} versionId={versionId} editable={editable} disabled={!writable} knownNames={knownNames} onChange={value=>change({recipientSelector:value})}/>}
     {open&&(mayConfigure||replace)&&<StaffingDialog node={node} workflowId={workflowId} versionId={versionId} checkpointId={checkpointId} editable={editable} locked={locked} hidden={navigationBlocked} initial={pendingData} assigned={assigned} knownNames={knownNames}
       updatePending={setPendingData} close={()=>setOpen(false)} commit={(selection,names)=>{
         rememberNames(names)

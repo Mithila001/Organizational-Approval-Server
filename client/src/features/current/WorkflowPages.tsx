@@ -3,6 +3,7 @@ import { Empty } from 'antd'
 import { TableSkeleton } from '../../components/DataTable'
 import { App, Checkbox, Segmented, Table } from 'antd'
 import { NodeFields } from './WorkflowNodeFields'
+import { recipientSelectorError } from './recipientSelectorModel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router-dom'
@@ -214,7 +215,8 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   },[blocker.state,canvasDialog])
   function clearRecovery(){try{sessionStorage.removeItem(recoveryKey)}catch{/* Storage may be unavailable. */}}
   const mode=policy.data?.operations['workflow.edit_draft']
-  const shapeError=definition.nodes.some(n=>!n.label.trim()) ? 'Every checkpoint needs a name.' : definition.edges.some(e=>!e.signals.length) ? 'Every connection needs at least one signal.' : ''
+  const invalidRecipient=definition.nodes.find(n=>n.checkpoint.type==='WORKFLOW_NOTIFICATION'&&recipientSelectorError(n.recipientSelector))
+  const shapeError=definition.nodes.some(n=>!n.label.trim()) ? 'Every checkpoint needs a name.' : definition.edges.some(e=>!e.signals.length) ? 'Every connection needs at least one signal.' : invalidRecipient ? invalidRecipient.label+': '+recipientSelectorError(invalidRecipient.recipientSelector) : ''
   async function save(){
     if(!editable||saveInFlight.current||saving||uncertain||remoteAdvanced||pendingStaffing||!!command||!!canvasDialog||evaluating||!dirty||shapeError||!mode||mode==='REQUIRED'&&!reason.trim())return
     saveInFlight.current=true
