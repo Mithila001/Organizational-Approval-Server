@@ -16,7 +16,7 @@ These describe approved intended behavior. If implementation differs, report the
 ## Engineering and delivery
 
 - [System architecture](ARCHITECTURE.md), [coding standards](CODING_STANDARDS.md), [architecture decisions](adr/README.md).
-- [Server engineering and API](../server/docs/README.md), [client architecture](../client/docs/ARCHITECTURE.md), [UI guidelines](../client/docs/UI_GUIDELINES.md).
+- [Server engineering and API](../server/docs/README.md), [client architecture](../client/docs/ARCHITECTURE.md), [UI guidelines](../client/docs/UI_GUIDELINES.md), [visual design system](../DESIGN.md).
 - [Development and setup](GETTING_STARTED.md), [deployment](../server/docs/project/DEPLOYMENT.md), [troubleshooting](TROUBLESHOOTING.md).
 - [User guide](USER_GUIDE.md), [acceptance evidence](../server/docs/project/ACCEPTANCE.md), [known alpha limitations](../CHANGELOG.md#limitations).
 - [Planning and historical sources](../planning/README.md). Temporary proposals are not current specifications.

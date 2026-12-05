@@ -28,6 +28,7 @@ Read only the references relevant to the assigned task. Start with the current c
 
 Use these repository-local skills when applicable (load SKILL.md explicitly if the coding tool does not discover them):
 
+- [impeccable](.agents/skills/impeccable/SKILL.md): design and document frontend visual systems and interfaces.
 - [ui-development](.agents/skills/ui-development/SKILL.md): design, implement, review and refine frontend UI; load only the relevant visual, interaction, component or workspace guidance.
 - [oas-domain-change](.agents/skills/oas-domain-change/SKILL.md): business behavior and cross-module changes.
 - [oas-verify](.agents/skills/oas-verify/SKILL.md): focused verification, API changes and acceptance.

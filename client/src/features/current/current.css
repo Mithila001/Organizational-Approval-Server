@@ -332,7 +332,7 @@
   flex-wrap: wrap;
   padding: 9px 12px;
   border-top: 1px solid var(--ui-border);
-  font-size: 11px;
+  font-size: var(--font-secondary);
   color: var(--ui-muted)
 }
 
@@ -398,7 +398,7 @@
 }
 
 .current-diagnostic span {
-  font-size: 12px;
+  font-size: var(--font-secondary);
   color: var(--ui-muted)
 }
 
@@ -572,7 +572,7 @@
 .staffing-title {
   display: grid;
   gap: 3px;
-  font-size: 18px;
+  font-size: calc(var(--font-panel) + 2px);
   line-height: 1.35;
   font-weight: 600;
   color: var(--ui-text)
