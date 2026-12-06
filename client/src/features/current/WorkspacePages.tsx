@@ -1,4 +1,5 @@
 import { EmptyState } from '../../components/EmptyState'
+import { getApiProblem } from '../../api/client'
 import { useWorkspace } from './WorkspaceContext'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -26,13 +27,14 @@ function NewLetter({workspace}: {workspace: Workspace}) {
   const entries=useData<Entry[]>('/me/workspaces/'+workspace.id+'/entries',undefined,!workspace.historyOnly&&canCreate)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState<unknown>(null)
+  const [uncertain,setUncertain]=useState(false)
   if (!workspace.historyOnly && !canCreate) return <span className="text-sm text-muted">You do not have permission to create and submit Letters.</span>
   if (!workspace.historyOnly && entries.isPending) return <span className="text-sm text-muted">Checking Letter availability…</span>
   if (!workspace.historyOnly && entries.error) return <div className="flex items-center gap-2"><span className="text-sm">Could not check Letter availability.</span><Button size="compact" onClick={()=>void entries.refetch()}>Retry</Button></div>
   if (!entries.data?.some(e=>e.available)) return <span className="text-sm text-muted">{workspace.historyOnly ? 'This workflow is available for history only.' : 'No submission purpose is available. Contact your workflow administrator.'}</span>
-  return <div className="flex items-center gap-2"><ErrorLine error={error}/><Button variant="primary" loading={busy} disabled={busy} onClick={async()=>{
+  return <div className="flex items-center gap-2"><ErrorLine error={error}/>{uncertain&&<span role="alert">Review your Letters before creating another.</span>}<Button variant="primary" loading={busy} disabled={busy||uncertain} onClick={async()=>{
     setBusy(true);setError(null)
-    try{const d=await post<Draft>('/letters',{workflowId:workspace.id,title:'',body:''});await refresh();navigate('/letters/'+d.id+'?workflowId='+workspace.id)}catch(e){setError(e)}finally{setBusy(false)}
+    try{const d=await post<Draft>('/letters',{workflowId:workspace.id,title:'',body:''});await refresh();navigate('/letters/'+d.id+'?workflowId='+workspace.id)}catch(e){setError(e);const status=getApiProblem(e).status;if(!status||status>=500||status===408)setUncertain(true)}finally{setBusy(false)}
   }}>New Letter</Button></div>
 }
 export function WorkspacePage({mode}: {mode:'dashboard'|'queue'|'letters'}) {

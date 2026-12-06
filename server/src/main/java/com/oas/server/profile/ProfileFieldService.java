@@ -162,7 +162,7 @@ public class ProfileFieldService {
   @Transactional
   public Field get(UUID actor, int credentials, UUID id) {
     protect(actor, credentials, false);
-    return load(id);
+    return selectedField(id);
   }
 
   @Transactional
@@ -211,7 +211,7 @@ public class ProfileFieldService {
   public Field update(
       UUID actor, int credentials, UUID id, long expected, Definition raw, String rawReason) {
     protect(actor, credentials, true);
-    Field before = load(id);
+    Field before = selectedField(id);
     checkVersion(before, expected);
     Definition definition = validate(raw);
     if (before.state().equals("RETIRED")) throw problem(PROFILE_FIELD_RETIRED);
@@ -285,7 +285,7 @@ public class ProfileFieldService {
       UUID actor, int credentials, UUID id, long expected, String state, String rawReason) {
     protect(actor, credentials, true);
     if (state == null || !Set.of("ACTIVE", "RETIRED").contains(state)) throw invalid();
-    Field before = load(id);
+    Field before = selectedField(id);
     checkVersion(before, expected);
     if (before.state().equals(state)) return before;
     if (state.equals("ACTIVE")) {
@@ -429,6 +429,14 @@ public class ProfileFieldService {
   private void roles(UUID id, Set<UUID> roles) {
     for (UUID role : roles)
       jdbc.update("INSERT INTO profile_field_roles(field_id,role_id) VALUES (?,?)", id, role);
+  }
+
+  private Field selectedField(UUID id) {
+    try {
+      return load(id);
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new com.oas.server.common.ContractProblem(com.oas.server.common.CommonErrors.RESOURCE_NOT_FOUND);
+    }
   }
 
   private Field load(UUID id) {

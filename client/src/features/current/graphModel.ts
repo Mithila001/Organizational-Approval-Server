@@ -1,4 +1,24 @@
-import type { Action, CheckpointType, Definition, Edge, GraphNode, Signal } from './contracts'
+import type { Action, CheckpointType, Definition, DiagnosticTarget, Edge, GraphNode, Signal } from './contracts'
+
+export function diagnosticTarget(definition: Definition, target: DiagnosticTarget): { kind: 'node' | 'edge'; key: string } | null {
+  let kind: 'node' | 'edge' | undefined
+  let key = target.key || undefined
+  if (target.type === 'CHECKPOINT' || target.type === 'SIGNAL' || target.type === 'STAFFING') kind = 'node'
+  if (target.type === 'EDGE') kind = 'edge'
+  if (target.type === 'CONFIGURATION' && key) {
+    const node = /^nodes\[(\d+)\]/.exec(key)
+    const edge = /^edges\[(\d+)\]/.exec(key)
+    const primary = /^primaryRoutes\[(\d+)\]/.exec(key)
+    if (node) { kind = 'node'; key = definition.nodes[Number(node[1])]?.checkpoint.key }
+    else if (edge) { kind = 'edge'; key = definition.edges[Number(edge[1])]?.key }
+    else if (primary) { kind = 'node'; key = definition.primaryRoutes[Number(primary[1])]?.route.checkpoint }
+  }
+  if (!kind || !key) return null
+  const nodes = definition.nodes.filter(node => node.checkpoint.key === key).length
+  const edges = definition.edges.filter(edge => edge.key === key).length
+  if ((kind === 'node' && nodes === 1 && edges === 0) || (kind === 'edge' && edges === 1 && nodes === 0)) return {kind, key}
+  return null
+}
 
 export const nodeTypes: CheckpointType[] = ['ENTRY','HUMAN','PASSIVE_DELIVERY','WORKFLOW_NOTIFICATION','END']
 export const signals: Record<Action,Signal> = {SUBMIT:'SUBMITTED',VERIFY:'VERIFIED',APPROVE:'APPROVED',REJECT:'REJECTED'}

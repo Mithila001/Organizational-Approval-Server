@@ -4,7 +4,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import { ArrowDownToLine, Bell, CircleCheck, CircleStop, Grid2X2, Maximize, Minimize, Plus, UserRound, Waypoints, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui'
 import type { CheckpointType, Definition, Edge, GraphNode, Preview } from './contracts'
-import { autoLayout, availableSignals, clamp, connectionError, GRID, labels, movePositions, nearestFraction, nodeHeight, nodeTypes, nodeWidth, placeEdgeLabel, routeEdge, selectKeys, MAX_NODES, MAX_POSITION } from './graphModel'
+import { diagnosticTarget, autoLayout, availableSignals, clamp, connectionError, GRID, labels, movePositions, nearestFraction, nodeHeight, nodeTypes, nodeWidth, placeEdgeLabel, routeEdge, selectKeys, MAX_NODES, MAX_POSITION } from './graphModel'
 import type { EdgeLayout, EdgeLayouts, Position, Positions } from './graphModel'
 import { humanize } from './shared'
 import { centerCamera, fitCamera, panCamera, screenToWorld, zoomCamera } from './canvasViewport.ts'
@@ -109,13 +109,13 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
   const allPoints=[...Object.values(coords),...routes.flatMap(r=>r.route.points)]
   const transform='translate('+camera.x+' '+camera.y+') scale('+zoom+')'
   const diagnostics=preview?.diagnostics||[]
-  const severity=(key:string)=>diagnostics.find(d=>d.targets?.some(target=>{
-    if(target.key===key)return true
-    if(target.type!=='CONFIGURATION'||!target.key)return false
-    const node=/^nodes\[(\d+)\]/.exec(target.key),edge=/^edges\[(\d+)\]/.exec(target.key),primary=/^primaryRoutes\[(\d+)\]/.exec(target.key)
-    const route=primary?definition.primaryRoutes[Number(primary[1])]:undefined
-    return (node?definition.nodes[Number(node[1])]?.checkpoint.key:edge?definition.edges[Number(edge[1])]?.key:primary?route?.route?.checkpoint||route?.edgeKey:undefined)===key
-  }))?.severity
+  const severity=(key:string, kind:'node'|'edge')=>{
+    const matches=diagnostics.filter(d=>d.targets?.some(target=>{
+      const resolved=diagnosticTarget(definition,target)
+      return resolved?.kind===kind && resolved.key===key
+    }))
+    return matches.find(d=>d.severity==='ERROR')?.severity || matches.find(d=>d.severity==='WARNING')?.severity
+  }
   function updateCamera(next:CanvasCamera){
     cameraRef.current=next;setCamera(next)
   }
@@ -365,7 +365,7 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
               <defs>{['normal','primary','error','warning'].map(kind=><marker key={kind} id={markerPrefix+'-'+kind} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" className={'current-arrow-'+kind}/></marker>)}</defs>
               <g transform={transform}>
               {rendered.map(({edge,lines,route,label})=>{
-                const primary=edge.signals.every(s=>definition.primaryRoutes.some(p=>p.edgeKey===edge.key&&p.route.signal===s)),level=severity(edge.key)
+                const primary=edge.signals.every(s=>definition.primaryRoutes.some(p=>p.edgeKey===edge.key&&p.route.signal===s)),level=severity(edge.key,'edge')
                 const kind=level==='ERROR'?'error':level==='WARNING'?'warning':primary?'primary':'normal'
                 return <g key={edge.key} data-graph-key={edge.key} data-selected={selectedSet.has(edge.key)} className={'current-edge current-edge-'+kind} role="button" tabIndex={0} aria-label={'Connection: '+lines.join(', ')}
                   onPointerDown={e=>{if(e.button===0){e.stopPropagation();if(connectionRef.current){cancel();return}if(movable){onSelect([edge.key]);e.currentTarget.focus({preventScroll:true})}}}}
@@ -386,7 +386,7 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
             </svg>
             <div ref={stage} className="current-graph-stage" style={{transform:'translate('+camera.x+'px,'+camera.y+'px) scale('+zoom+')'}}>
             {definition.nodes.map(n=>{
-              const key=n.checkpoint.key,pos=coords[key],Icon=icons[n.checkpoint.type],level=severity(key),out=availableSignals(definition,key).length>0
+              const key=n.checkpoint.key,pos=coords[key],Icon=icons[n.checkpoint.type],level=severity(key,'node'),out=availableSignals(definition,key).length>0
               const problem=active?connectionProblems[key]||'':'',compatible=active?(problem?'invalid':'valid'):undefined
               return <div key={key} data-canvas-node={key} data-connect-state={compatible} data-connect-hover={target===key} className="current-node-shell" style={{left:pos.x,top:pos.y,width:nodeWidth,height:nodeHeight}}>
                 <button type="button" data-graph-key={key} className="current-graph-node" data-movable={movable} data-type={n.checkpoint.type} data-selected={selectedSet.has(key)} data-severity={level} style={{width:nodeWidth,height:nodeHeight}} aria-pressed={selectedSet.has(key)} title={n.label}

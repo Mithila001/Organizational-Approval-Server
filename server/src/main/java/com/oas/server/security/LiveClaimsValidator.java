@@ -39,7 +39,8 @@ final class LiveClaimsValidator implements OAuth2TokenValidator<Jwt> {
   static Integer credentialVersion(Object claim) {
     if (!(claim instanceof Number number)) return null;
     try {
-      return new BigDecimal(number.toString()).intValueExact();
+      int version = new BigDecimal(number.toString()).intValueExact();
+      return version < 0 ? null : version;
     } catch (NumberFormatException | ArithmeticException invalid) {
       return null;
     }

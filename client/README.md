@@ -28,6 +28,7 @@ With Node 22+, from the repository root run the isolated regression checks:
 node --experimental-strip-types client/scripts/check-graph-routes.mjs
 node --experimental-strip-types client/scripts/check-workflow-recovery.mjs
 node --experimental-strip-types client/scripts/check-workflow-revision.mjs
+node --experimental-strip-types client/scripts/check-diagnostic-targets.mjs
 ```
 
 The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; older tree/HR features remain unmounted during the transition. Shared UI, theme, authentication and secure token coordination are retained. See [backend integration handover](../server/docs/project/FRONTEND_HANDOVER.md) and [API reference](../server/docs/api/README.md).
@@ -35,10 +36,11 @@ The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapter
 ## Current behavior and boundaries
 
 - Workspaces use stable workflow IDs and the server's unified paged responsibilities. Received Letters open in their exact delivery context. Acknowledgements are independent of notification read state.
-- Draft saves and review decisions use expected versions/task and revision IDs. Review changes are sent only as part of a decision. The current server does not expose the editing-enabled flag in Letter detail, so attempted reviewer editing is still checked by the server. Real Letter bodies remain plain text per the existing API contract.
+- Draft saves and review decisions use expected versions/task and revision IDs. Review changes are sent only as part of a decision. Letter detail exposes current task editability, which the UI checks alongside server authorization. Real Letter bodies remain plain text per the existing API contract.
 - The DAG canvas uses SVG and React/CSS, with local node positions, zoom, auto-layout, node/edge configuration and server validation. Validation returns diagnostics and workload, not an execution trace; no simulated traversal is fabricated. Layout changes are presentation only and are not persisted to the backend.
 - Role/occupant choices depend on the caller's discovery permissions. Some administrative configuration routes expose only replacement writes; the UI requires an explicit replacement confirmation rather than presenting an invented current configuration. Numeric profile edits are bounded to browser-safe precision.
 - All real resource requests remain authorized by the server; mutations are not automatically replayed. Factory reset uses server preparation and exact confirmation. Never use it merely to test a working development organization.
+- Problem Details use the shared API parser and safe field feedback. After stale or uncertain mutations, review refreshed server state before deliberate resubmission. Keep invalid workflow previews and technical validation failures distinct.
 
 Visual review and real authenticated end-to-end acceptance remain necessary before treating the alpha as complete.
 

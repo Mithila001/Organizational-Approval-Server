@@ -1,3 +1,4 @@
+import { LocalError } from '../../api/client'
 import { EmptyState } from '../../components/EmptyState'
 import { Empty } from 'antd'
 import { TableSkeleton } from '../../components/DataTable'
@@ -16,7 +17,7 @@ import { GraphCanvas } from './GraphCanvas'
 import { parseWorkflowRecovery, restoreWorkflowPositions, restoreWorkflowEdgeLayouts } from './workflowRecovery'
 import { definitionsEqual, incomingRevision } from './workflowRevision'
 import type { StaffingRecovery, WorkflowRecovery } from './workflowRecovery'
-import { autoLayout, availableSignals, changeSignals, connectionError, groupLayout, isActionable, isStaffed, labels, makeNode, MAX_NODES, newKey, nodeHeight, nodeWidth, reconcileEdgeLayouts, reconnectEdge, removeEdge, removeNodes, setPrimary, signals } from './graphModel'
+import { diagnosticTarget, autoLayout, availableSignals, changeSignals, connectionError, groupLayout, isActionable, isStaffed, labels, makeNode, MAX_NODES, newKey, nodeHeight, nodeWidth, reconcileEdgeLayouts, reconnectEdge, removeEdge, removeNodes, setPrimary, signals } from './graphModel'
 import type { EdgeLayout, EdgeSide, EdgeLayouts, Position, Positions } from './graphModel'
 import type { CheckpointType, Definition, Edge, GraphNode, Metadata, Paged, Preview, Signal, Version, VersionDefinition, Workflow } from './contracts'
 
@@ -133,6 +134,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const [resultsOpen,setResultsOpen]=useState(false)
   const [focusTarget,setFocusTarget]=useState<{key:string}|null>(null)
   const [preview,setPreview]=useState<Preview|null>(null),[evaluating,setEvaluating]=useState(false),[error,setError]=useState<unknown>(null)
+  const [previewDefinition,setPreviewDefinition]=useState<Definition|null>(null)
   const [command,setCommand]=useState<PendingCommand|null>(null)
   const [newDestination,setNewDestination]=useState('')
   const [newSignal,setNewSignal]=useState<Signal|' ' >(' ')
@@ -169,7 +171,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const invalidatePreview=useCallback(()=>{
     validationEpoch.current+=1
     validationInFlight.current=false
-    setEvaluating(false);setPreview(null);setError(null);setResultsOpen(false)
+    setEvaluating(false);setPreview(null);setPreviewDefinition(null);setError(null);setResultsOpen(false)
   },[])
   const adoptServer=useCallback((next:VersionDefinition)=>{
     invalidatePreview()
@@ -191,7 +193,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
       invalidatePreview()
       setConflict(previous=>previous&&previous.version>=server.version?previous:server)
       setUncertain(true)
-      setSaveError((previous:unknown)=>previous||new Error('A newer server revision is available. Local changes have been retained.'))
+      setSaveError((previous:unknown)=>previous||new LocalError('A newer server revision is available. Local changes have been retained.'))
       return
     }
     adoptServer(server)
@@ -227,7 +229,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
       const revision=await put<number>(versionPath+'/definition',{expectedVersion:baseline.version,definition:snapshot,reason:mode==='OFF'?undefined:reason.trim()||undefined})
       setBaseline({...baseline,version:revision,definition:snapshot});clearRecovery();setSaveOpen(false);setReason('');invalidatePreview()
       let canLeave=true
-      try {const confirmed=await get<VersionDefinition>(versionPath);if(confirmed.version===revision){setBaseline(confirmed);setDefinition(confirmed.definition);queryClient.setQueryData(['current',profile?.id,versionPath,undefined],confirmed)}else if(confirmed.version>revision){canLeave=false;setUncertain(true);setConflict(confirmed);setSaveError(new Error('The draft changed again after this save. Review the latest version.'))}else{setUncertain(true);setSaveError(new Error('Save succeeded, but the refreshed version was older. Refresh before publishing.'))}} catch {setSaveError(new Error('Save succeeded, but refreshing the version failed. Reload before publishing.'));setUncertain(true)}
+      try {const confirmed=await get<VersionDefinition>(versionPath);if(confirmed.version===revision){setBaseline(confirmed);setDefinition(confirmed.definition);queryClient.setQueryData(['current',profile?.id,versionPath,undefined],confirmed)}else if(confirmed.version>revision){canLeave=false;setUncertain(true);setConflict(confirmed);setSaveError(new LocalError('The draft changed again after this save. Review the latest version.'))}else{setUncertain(true);setSaveError(new LocalError('Save succeeded, but the refreshed version was older. Refresh before publishing.'))}} catch {setSaveError(new LocalError('Save succeeded, but refreshing the version failed. Reload before publishing.'));setUncertain(true)}
       void refresh()
       if(leaveAfterSave && blocker.state==='blocked' && canLeave)blocker.proceed()
     } catch(e){
@@ -382,7 +384,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
     validationInFlight.current=true
     const snapshot=definition
     setEvaluating(true);setError(null);setPreview(null);setResultsOpen(true)
-    try{const result=await post<Preview>(base+'/validate',snapshot);if(epoch===validationEpoch.current){setPreview(result);if(result.valid&&!result.diagnostics.length)setResultsOpen(false)}}
+    try{const result=await post<Preview>(base+'/validate',snapshot);if(epoch===validationEpoch.current){setPreview(result);setPreviewDefinition(snapshot);if(result.valid&&!result.diagnostics.length)setResultsOpen(false)}}
     catch(e){if(epoch===validationEpoch.current)setError(e)}
     finally{if(epoch===validationEpoch.current){validationInFlight.current=false;setEvaluating(false)}}
   }
@@ -390,30 +392,27 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const dialogError=canvasDialog?.kind==='signals'?connectionError(definition,canvasDialog.source,canvasDialog.destination,canvasDialog.chosen):''
 
   return <div className="current-designer" data-problems-open={resultsOpen}>
-    <PageHeader title={server.workflowName||'Workflow designer'} actions={<><Badge value={server.lifecycle}/><span className="text-xs font-medium">{saving?'Saving...':recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':dirty||pendingStaffing?'Unsaved changes':'Saved'}</span><ButtonLink to="/workflows">Workflows</ButtonLink>{!system&&can('workflow.validate')&&<><span className="text-xs text-muted" role="status">{evaluating?'Validating':error?'Validation failed':preview?(preview.valid?'Valid':'Problems found'):'Not validated'}</span><Button loading={evaluating} disabled={pendingStaffing||saving||!!command||!!canvasDialog||remoteAdvanced||uncertain} onClick={()=>void evaluate()}>Validate</Button></>}{editable&&<Button variant="primary" disabled={editLocked||uncertain||remoteAdvanced||pendingStaffing||!dirty} onClick={()=>{setSaveError(null);setLeaveAfterSave(false);setSaveOpen(true)}}>Save</Button>}{editable&&can('workflow.publish')&&<Button variant="success" disabled={dirty||pendingStaffing||!Number.isInteger(server.workflowVersion)||editLocked||uncertain||remoteAdvanced} onClick={()=>setCommand({title:'Publish version',operation:'workflow.publish',description:'The server revalidates the saved graph and staffing. Existing instances retain their pinned version.',perform:async reason=>{try{return await post(versionPath+'/publish',{expectedDraftVersion:baseline.version,expectedWorkflowVersion:server.workflowVersion,reason})}catch(e){const problem=getApiProblem(e);if(problem.status===400&&Array.isArray(problem.diagnostics)){setPreview({valid:false,workload:null,diagnostics:problem.diagnostics});setResultsOpen(true)}throw e}}})}>Publish</Button>}</>}/>
+    <PageHeader title={server.workflowName||'Workflow designer'} actions={<><Badge value={server.lifecycle}/><span className="text-xs font-medium">{saving?'Saving...':recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':dirty||pendingStaffing?'Unsaved changes':'Saved'}</span><ButtonLink to="/workflows">Workflows</ButtonLink>{!system&&can('workflow.validate')&&<><span className="text-xs text-muted" role="status">{evaluating?'Validating':error?'Validation failed':preview?(preview.valid?'Valid':'Problems found'):'Not validated'}</span><Button loading={evaluating} disabled={pendingStaffing||saving||!!command||!!canvasDialog||remoteAdvanced||uncertain} onClick={()=>void evaluate()}>Validate</Button></>}{editable&&<Button variant="primary" disabled={editLocked||uncertain||remoteAdvanced||pendingStaffing||!dirty} onClick={()=>{setSaveError(null);setLeaveAfterSave(false);setSaveOpen(true)}}>Save</Button>}{editable&&can('workflow.publish')&&<Button variant="success" disabled={dirty||pendingStaffing||!Number.isInteger(server.workflowVersion)||editLocked||uncertain||remoteAdvanced} onClick={()=>setCommand({title:'Publish version',operation:'workflow.publish',description:'The server revalidates the saved graph and staffing. Existing instances retain their pinned version.',perform:async reason=>{try{return await post(versionPath+'/publish',{expectedDraftVersion:baseline.version,expectedWorkflowVersion:server.workflowVersion,reason})}catch(e){const problem=getApiProblem(e);if(problem.status===400&&Array.isArray(problem.diagnostics)){setPreview({valid:false,workload:null,diagnostics:problem.diagnostics});setPreviewDefinition(baseline.definition);setResultsOpen(true)}throw e}}})}>Publish</Button>}</>}/>
     {localError&&<div role="alert" className="text-xs text-danger mb-2">{localError}</div>}
-    <ErrorLine error={saveError}/>{uncertain&&<div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-warning p-2">The server version must be reviewed before another save. {conflict&&conflict.version===baseline.version&&definitionsEqual(conflict.definition,baseline.definition)&&<Button onClick={()=>{setUncertain(false);setConflict(null);setSaveError(null)}}>Keep edits and allow retry</Button>} {conflict&&<Button onClick={()=>{adoptServer(conflict);setConflict(null);setUncertain(false);setSaveError(null);setPendingStaffingData(null);clearRecovery()}}>{definitionsEqual(conflict.definition,definition)&&!pendingStaffing?'Confirm current server version':'Discard local changes and load server version'}</Button>}<Button onClick={async()=>{try{const latest=await get<VersionDefinition>(versionPath);if(latest.version>=baseline.version)setConflict(latest);else setSaveError(new Error('The refreshed version is older than the confirmed revision.'))}catch(e){setSaveError(e)}}}>Refresh server version</Button></div>}
+    <ErrorLine error={saveError}/>{uncertain&&<div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-warning p-2">The server version must be reviewed before another save. {conflict&&conflict.version===baseline.version&&definitionsEqual(conflict.definition,baseline.definition)&&<Button onClick={()=>{setUncertain(false);setConflict(null);setSaveError(null)}}>Keep edits and allow retry</Button>} {conflict&&<Button onClick={()=>{adoptServer(conflict);setConflict(null);setUncertain(false);setSaveError(null);setPendingStaffingData(null);clearRecovery()}}>{definitionsEqual(conflict.definition,definition)&&!pendingStaffing?'Confirm current server version':'Discard local changes and load server version'}</Button>}<Button onClick={async()=>{try{const latest=await get<VersionDefinition>(versionPath);if(latest.version>=baseline.version)setConflict(latest);else setSaveError(new LocalError('The refreshed version is older than the confirmed revision.'))}catch(e){setSaveError(e)}}}>Refresh server version</Button></div>}
     {(resultsOpen||!!preview||!!error)&&<Panel className="mb-3">
       <PanelHeader title="Problems" actions={<div className="flex items-center gap-2">{preview&&<><span className="text-xs text-danger">{preview.diagnostics.filter(d=>d.severity==='ERROR').length} errors</span><span className="text-xs text-warning">{preview.diagnostics.filter(d=>d.severity==='WARNING').length} warnings</span><Badge value={preview.valid?'VALID':'ERROR'}/></>}<Button variant="ghost" size="compact" onClick={()=>setResultsOpen(v=>!v)} aria-expanded={resultsOpen}>{resultsOpen?'Collapse':'Expand'}</Button></div>}/>
       {resultsOpen&&<PanelBody className="grid max-h-52 gap-2 overflow-auto">
         {evaluating&&<State title="Validating" loading/>}<ErrorLine error={error}/>{!evaluating&&!preview&&!error&&<p className="text-xs text-muted">The definition has changed. Validate again to refresh the problems.</p>}{!!error&&!evaluating&&<Button onClick={()=>void evaluate()}>Retry validation</Button>}
-        {preview?.valid&&<p className="text-success text-sm">Workflow is valid. {preview.workload&&<>Maximum {preview.workload.instances} Letter instances · {preview.workload.recipientRecords} recipient records.</>}</p>}
+        {preview?.valid&&<p className="text-success text-sm">Workflow is valid.</p>}
+        {preview?.workload&&<p className="text-sm">Design estimate: maximum {preview.workload.instances} Letter instances · {preview.workload.recipientRecords} recipient records.</p>}
         {preview?.diagnostics.map((d,i)=>{
-          const keys=[...new Set((d.targets||[]).map(target=>{
-            if(target.type!=='CONFIGURATION'||!target.key)return target.key
-            const node=/^nodes\[(\d+)\]/.exec(target.key),edge=/^edges\[(\d+)\]/.exec(target.key),primary=/^primaryRoutes\[(\d+)\]/.exec(target.key)
-            const route=primary?definition.primaryRoutes[Number(primary[1])]:undefined
-            return node?definition.nodes[Number(node[1])]?.checkpoint.key:edge?definition.edges[Number(edge[1])]?.key:primary?route?.route?.checkpoint||route?.edgeKey:target.key
-          }).filter((v):v is string=>typeof v==='string'&&(definition.nodes.some(n=>n.checkpoint.key===v)||definition.edges.some(e=>e.key===v))))]
+          const evaluated=previewDefinition||definition
+          const keys=[...new Set((d.targets||[]).map(target=>diagnosticTarget(evaluated,target)?.key).filter((key):key is string=>!!key))]
           const occupantId=d.targets?.find(target=>target.occupantId)?.occupantId
           const signal=d.targets?.find(target=>target.signal)?.signal
           const occupant=typeof occupantId==='string'?knownNames[occupantId]||'Selected occupant':null
           return <div key={i} className="current-diagnostic" data-severity={d.severity}>
-            <strong>{humanize(d.severity)} · {d.explanation}</strong>
+            <strong>{humanize(d.severity)} · {d.title}</strong><span>{d.explanation}</span>
             {occupant&&<span>Employee: {occupant}</span>}
             {signal&&<span>Action signal: {humanize(signal)}</span>}
             <details><summary className="text-xs text-muted">Diagnostic details</summary><span className="text-xs text-muted">{d.code}</span></details>
-            {!!keys.length&&<div className="flex flex-wrap gap-2">{keys.map(key=><Button key={key} size="compact" variant="ghost" disabled={editLocked||pendingStaffing} onClick={()=>{setSelected(key);setCollapsed(false);setTab('configure');setFocusTarget({key})}}>Locate {definition.nodes.find(n=>n.checkpoint.key===key)?.label||'connection'}</Button>)}</div>}
+            {!!keys.length&&<div className="flex flex-wrap gap-2">{keys.map(key=><Button key={key} size="compact" variant="ghost" disabled={editLocked||pendingStaffing||!definition.nodes.some(n=>n.checkpoint.key===key)||!evaluated.nodes.some(n=>n.checkpoint.key===key)} onClick={()=>{setSelected(key);setCollapsed(false);setTab('configure');setFocusTarget({key})}}>Locate {evaluated.nodes.find(n=>n.checkpoint.key===key)?.label||'connection'}</Button>)}</div>}
           </div>
         })}
       </PanelBody>}
@@ -451,7 +450,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
                   const confirmed=await get<VersionDefinition>(versionPath)
                   if(confirmed.version===result.version){setDefinition(confirmed.definition);setBaseline(confirmed);queryClient.setQueryData(['current',profile?.id,versionPath,undefined],confirmed)}
                   else{if(confirmed.version>result.version)setConflict(confirmed);setUncertain(true)}
-                }catch{setUncertain(true);setSaveError(new Error('Staffing was saved, but the version could not be refreshed.'))}
+                }catch{setUncertain(true);setSaveError(new LocalError('Staffing was saved, but the version could not be refreshed.'))}
                 return result
               }})
             }:undefined}/>

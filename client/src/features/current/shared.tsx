@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Empty, Select as AntSelect, Table } from 'antd'
 import { Link } from 'react-router-dom'
-import { api, errorMessage, fieldProblem, getApiProblem } from '../../api/client'
+import { api, errorMessage, fieldProblem, getApiProblem, LocalError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { Button, State, StatusBadge, Panel, Input, Textarea } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
@@ -40,7 +40,10 @@ export function Badge({value}: {value: string | null | undefined}) {
   return <StatusBadge tone={tone}>{humanize(value)}</StatusBadge>
 }
 export function ErrorLine({error}: {error: unknown}) {
-  return error ? <Alert type="error" showIcon title={errorMessage(error)}/> : null
+  if (!error) return null
+  const message=errorMessage(error)
+  const details=[...new Set((getApiProblem(error).errors||[]).map(issue=>issue.detail).filter(detail=>detail!==message))]
+  return <Alert className="select-text" type="error" showIcon title={message} description={details.length>0&&<ul>{details.map((detail,index)=><li key={index}>{detail}</li>)}</ul>}/>
 }
 export function Loading({error, retry}: {error?: unknown; retry?: () => void}) {
   return error ? <State title="Unable to load" description={errorMessage(error)} action={retry && <Button onClick={retry}>Retry</Button>}/> : <State title="Loading" loading/>
@@ -89,7 +92,7 @@ export function PagedTable<T extends object>({list,data,columns,rowKey,error,pen
     {data&&<Pagination page={data.page} pageSize={list.size} totalPages={data.totalPages} totalItems={data.totalItems} onChange={list.setPage}/>}
   </Panel>
 }
-export function CommandDialog({title, operation, onClose, perform, children, danger = false, valid = true, blockAmbiguous = false}: {title: string; operation?: string; onClose: () => void; perform: (reason?: string) => Promise<unknown>; children?: ReactNode; danger?: boolean; valid?: boolean; blockAmbiguous?: boolean}) {
+export function CommandDialog({title, operation, onClose, perform, children, danger = false, valid = true, blockAmbiguous = false}: {title: string; operation?: string; onClose: () => void; perform: (reason?: string) => Promise<unknown>; children?: ReactNode | ((error: unknown) => ReactNode); danger?: boolean; valid?: boolean; blockAmbiguous?: boolean}) {
   const {system} = useAuthority()
   const policy = useData<Metadata>(system?'/system/reason-policies':'/me/runtime-metadata',undefined,!!operation)
   const mode = operation ? policy.data?.operations[operation] : 'OFF'
@@ -97,19 +100,36 @@ export function CommandDialog({title, operation, onClose, perform, children, dan
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState<unknown>(null)
   const [blocked,setBlocked] = useState(false)
+  const [refreshFailed,setRefreshFailed] = useState(false)
+  const [completed,setCompleted] = useState(false)
   const inFlight=useRef(false)
   const formId=useId()
-  const refresh = useRefresh()
+  const queryClient = useQueryClient()
+  const refresh = () => queryClient.invalidateQueries({queryKey: ['current']}, {throwOnError: true})
   async function submit(){
     if(inFlight.current||blocked||!valid||!mode||(mode==='REQUIRED'&&!reason.trim()))return
     inFlight.current=true;setBusy(true);setError(null)
-    try {await perform(mode==='OFF'?undefined:reason.trim()||undefined);await refresh();toast.success(title+' completed');onClose()}
-    catch(e){setError(e);const status=getApiProblem(e).status;if(status===409||(blockAmbiguous&&(!status||status>=500))){setBlocked(true);await refresh()}if(operation)await policy.refetch()} finally {inFlight.current=false;setBusy(false)}
+    try {
+      await perform(mode==='OFF'?undefined:reason.trim()||undefined)
+      setCompleted(true)
+      setBlocked(true)
+      try { await refresh(); toast.success(title+' completed'); onClose() }
+      catch { setRefreshFailed(true) }
+    } catch(e) {
+      setError(e)
+      const {status,code}=getApiProblem(e)
+      const correctable = ['DUPLICATE_USERNAME','DUPLICATE_UNIT_NAME','DUPLICATE_ROLE_KEY','DUPLICATE_PROFILE_FIELD_KEY','REASON_POLICY_MISMATCH'].includes(code||'')
+      if ((status===409&&!correctable)||(!(e instanceof LocalError)&&(!status||status>=500))||blockAmbiguous&&status===408) {
+        setBlocked(true)
+        try { await refresh() } catch { setRefreshFailed(true) }
+      }
+      if(operation) await policy.refetch()
+    } finally {inFlight.current=false;setBusy(false)}
   }
   return <Dialog open title={title} closable={!busy} onClose={()=>{if(!inFlight.current)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button type={danger?'button':'submit'} form={formId} onClick={danger?()=>void submit():undefined} loading={busy} variant={danger?'danger':'primary'} disabled={blocked || !valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())}>Confirm</Button></>}>
-    <form id={formId} className="grid gap-3" onSubmit={event=>{event.preventDefault();if(!danger)void submit()}}>{children}{operation&&!mode&&<Loading error={policy.error} retry={()=>void policy.refetch()}/>}
+    <form id={formId} className="grid gap-3" onSubmit={event=>{event.preventDefault();if(!danger)void submit()}}>{typeof children==='function'?children(error):children}{operation&&!mode&&<Loading error={policy.error} retry={()=>void policy.refetch()}/>}
     {mode&&mode!=='OFF'&&<Textarea label={mode==='REQUIRED'?'Reason (required)':'Reason (optional)'} error={fieldProblem(error,'reason')} value={reason} rows={3} maxLength={1000} disabled={busy} onChange={e=>setReason(e.target.value)}/>}
-    <ErrorLine error={error}/></form>
+    <ErrorLine error={error}/>{blocked&&<div role="alert" className="grid gap-2"><span>{completed?'The action completed. Refresh the current state.':'Review the current state before taking this action again.'}</span>{refreshFailed&&<Button disabled={busy} onClick={async()=>{setBusy(true);try{await refresh();setRefreshFailed(false);if(completed)onClose()}catch{/* Keep the action blocked. */}finally{setBusy(false)}}}>Retry refresh</Button>}</div>}</form>
   </Dialog>
 }
 export async function downloadPrivate(path: string, name: string) {

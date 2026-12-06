@@ -27,9 +27,9 @@ export function LetterPage() {
   if(data.error && [401,403,404].includes(getApiProblem(data.error).status || 0)) return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(!data.data && (data.isPending||data.error))return <Loading error={data.error} retry={()=>void data.refetch()}/>
   if(!data.data)return <EmptyState size="page" title="Letter unavailable"/>
-  return <LetterEditor key={letterId} detail={data.data} workflowId={data.data.workflowId||''} requestedTask={params.get('taskId')}/>
+  return <LetterEditor key={letterId} detail={data.data} workflowId={data.data.workflowId||''} requestedTask={params.get('taskId')} refreshDetail={()=>data.refetch()}/>
 }
-function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;workflowId:string;requestedTask:string|null}) {
+function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:LetterDetail;workflowId:string;requestedTask:string|null;refreshDetail:()=>Promise<{error:unknown}>}) {
   const navigate=useNavigate(),refresh=useRefresh()
   const location=useLocation()
   const confirmedNavigation=useRef(false)
@@ -49,10 +49,21 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
   const [tab,setTab]=useState<'current'|'history'|'revisions'|'deliveries'>('current')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState<unknown>(null)
+  const [uncertain,setUncertain]=useState(false)
+  const [reviewError,setReviewError]=useState<unknown>(null)
   const entries=useData<Entry[]>(path+'/submission-options',undefined,draft&&!!workflowId&&actions.includes('SUBMIT'))
   const available=entries.data?.filter(e=>e.available)||[]
   const dirty=title!==baseline.title||body!==baseline.body||files.map(f=>f.id).join(',')!==baseline.attachments.map(f=>f.id).join(',')
   const stale=detail.draftVersion!==baseline.draftVersion || detail.visibleRevisionId!==baseline.visibleRevisionId || detail.taskId!==baseline.taskId
+  const canEdit= !uncertain && !stale && (draft ? actions.includes('SAVE') : !!task && !!detail.canEditForDecision)
+  async function reviewCurrent(){
+    setReviewError(null)
+    try {
+      const result=await refreshDetail()
+      if(result.error)setReviewError(result.error)
+      else {setUncertain(false);setError(null)}
+    } catch(e) { setReviewError(e) }
+  }
   const blocker=useBlocker(() => (dirty || busy) && !confirmedNavigation.current)
   useBeforeUnload(event=>{if(dirty||busy){event.preventDefault();event.returnValue=''}})
   const content={title,body,attachmentIds:files.map(f=>f.id)}
@@ -62,19 +73,22 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
   const back=typeof origin==='string' && /^\/(letters|work-queue)(\?|$)/.test(origin) ? origin : '/work-queue'+(workflowId?'?workflowId='+workflowId:'')
   const backState=location.state?.list ? {list:location.state.list} : undefined
   async function upload(file:File) {
+    if (!canEdit || (draft && !actions.includes('UPLOAD'))) return
     setBusy(true);setError(null)
     try {const form=new FormData();form.append('file',file);const item=(await api.post<Attachment>(path+'/uploads',form,{params:mediaParams,timeout:90000})).data;setFiles(old=>[...old,item]);setStaged(old=>[...old,item.id])}
-    catch(e){setError(e);if(getApiProblem(e).status===409)await refresh()}finally{setBusy(false)}
+    catch(e){setError(e);const status=getApiProblem(e).status;if(!status||status>=500||status===408||status===409){setUncertain(true);await reviewCurrent()}}finally{setBusy(false)}
   }
   async function remove(id:string) {
+    if (!canEdit) return
     setBusy(true);setError(null)
     try{if(staged.includes(id))await api.delete(path+'/uploads/'+id,{params:mediaParams});setFiles(old=>old.filter(f=>f.id!==id));setStaged(old=>old.filter(s=>s!==id))}
-    catch(e){setError(e)}finally{setBusy(false)}
+    catch(e){setError(e);const status=getApiProblem(e).status;if(!status||status>=500||status===408){setUncertain(true);await reviewCurrent()}}finally{setBusy(false)}
   }
   async function save() {
+    if (!canEdit) return
     setBusy(true);setError(null)
     try{await put(path+'/draft',{expectedVersion:baseline.draftVersion,...content});const saved=(await api.get<LetterDetail>(path)).data;setBaseline(saved);setStaged([]);await refresh();toast.success('Draft saved')}
-    catch(e){setError(e);if(getApiProblem(e).status===409)await refresh()}finally{setBusy(false)}
+    catch(e){setError(e);const status=getApiProblem(e).status;if(!status||status>=500||status===408||status===409){setUncertain(true);await reviewCurrent()}}finally{setBusy(false)}
   }
   const reviewerActions=task?actions.filter(a=>['SUBMIT','VERIFY','APPROVE','REJECT'].includes(a)):[]
   const canResubmit=detail.state==='REJECTED'&&!!detail.visibleRevisionId&&can('letter.resubmit')&&can('letter.create')&&can('letter.submit')
@@ -83,26 +97,28 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
     {stale&&<div className="mb-3 rounded border border-line p-3"><p>This Letter changed. Copy any unsaved text before reloading.</p><Button onClick={()=>{setBaseline(detail);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments);setStaged([]);setEditing(detail.state==='DRAFT'&&detail.allowedActions.includes('SAVE'))}}>Reload Letter</Button></div>}
     {requestedTask&&!task&&<div className="mb-3 rounded border border-line bg-warning-soft p-3 text-warning">This responsibility is no longer available. Review the current Letter before taking any action.</div>}
     <ErrorLine error={error}/>
+    {uncertain&&<div role="alert" className="mb-3 grid gap-2 text-warning"><p>The result is uncertain. Review the current Letter before making another change.</p><ErrorLine error={reviewError}/><Button disabled={busy} onClick={()=>void reviewCurrent()}>Refresh current Letter</Button></div>}
     {!draft&&<div className="mb-4"><Tabs activeKey={tab} onChange={value=>setTab(value as typeof tab)} items={(['current','revisions','history','deliveries'] as const).map(t=>({key:t,label:t==='current'?'Current Letter':humanize(t)}))}/></div>}
     {!draft&&tab!=='current'&&<Panel><PanelBody><LetterRecords key={tab} path={path} tab={tab} workflowId={workflowId}/></PanelBody></Panel>}
     <div className="current-split" style={!draft&&tab!=='current'?{display:'none'}:undefined}>
       <Panel><PanelBody className="grid gap-4">
-      {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} readOnly={stale} onChange={e=>setTitle(e.target.value)}/><Textarea label="Body" value={body} rows={18} maxLength={100000} disabled={busy} readOnly={stale} onChange={e=>setBody(e.target.value)}/></>:<LetterBody body={detail.body}/>}
-      {editing&&<div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">{draft&&actions.includes('SAVE')&&<Button variant="primary" loading={busy} disabled={stale||!dirty||title.length>250||content.body.length>100000} onClick={()=>void save()}>Save draft</Button>}{!draft&&<Button disabled={busy||staged.length>0} onClick={()=>{setEditing(false);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments)}}>Discard edits</Button>}</div>}
+      {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} readOnly={!canEdit} onChange={e=>setTitle(e.target.value)}/><Textarea label="Body" value={body} rows={18} maxLength={100000} disabled={busy} readOnly={!canEdit} onChange={e=>setBody(e.target.value)}/></>:<LetterBody body={detail.body}/>}
+      {editing&&!canEdit&&<p role="alert">Editing is no longer available. Review your changes before continuing.</p>}
+      {editing&&<div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">{draft&&actions.includes('SAVE')&&<Button variant="primary" loading={busy} disabled={!canEdit||!dirty||title.length>250||content.body.length>100000} onClick={()=>void save()}>Save draft</Button>}{!draft&&<Button disabled={busy||staged.length>0} onClick={()=>{setEditing(false);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments)}}>Discard edits</Button>}</div>}
       </PanelBody></Panel>
       <div className="current-letter-side grid gap-4">
         <Panel><PanelHeader title="Actions"/><PanelBody className="grid gap-2">
           {draft&&actions.includes('SUBMIT')&&<><Button variant="primary" disabled={stale||dirty||!validContent||busy||!workflowId} onClick={()=>setCommand('submit')}>Submit</Button>{dirty&&<p className="text-xs text-muted">Save changes before submitting.</p>}{!validContent&&<p className="text-xs text-muted">Enter a title and body before submitting.</p>}{!workflowId&&<p className="text-xs text-muted">This draft has no workflow and cannot be submitted. Create a new Letter in the correct workflow.</p>}</>}
           {draft&&actions.includes('DELETE')&&<Button variant="danger" disabled={busy} onClick={()=>setCommand('delete')}>Delete draft</Button>}
-          {reviewerActions.map(a=><Button key={a} variant={a==='REJECT'?'danger':'primary'} disabled={stale||busy||(editing&&!validContent&&a!=='REJECT')} onClick={()=>setCommand(a)}>{humanize(a)}</Button>)}
+          {reviewerActions.map(a=><Button key={a} variant={a==='REJECT'?'danger':'primary'} disabled={stale||busy||(editing&&dirty&&!canEdit&&a!=='REJECT')||(editing&&!validContent&&a!=='REJECT')} onClick={()=>setCommand(a)}>{humanize(a)}</Button>)}
           {canResubmit&&<Button variant="primary" onClick={()=>setCommand('resubmit')}>New resubmission</Button>}
           {!draft&&!reviewerActions.length&&!canResubmit&&<p className="text-muted text-sm">Read only</p>}
           {!draft&&editing&&<p className="text-xs text-muted">Changes are submitted only with a decision.</p>}
         </PanelBody></Panel>
-        <Panel><PanelHeader title="Attachments"/><PanelBody><Files files={files} busy={busy||stale} add={editing&&!stale&&(draft?actions.includes('UPLOAD'):!!task&&!!detail.canEditForDecision&&!stale)?file=>void upload(file):undefined} remove={editing&&!stale?id=>void remove(id):undefined} download={id=>staged.includes(id)?path+'/uploads/'+id+(task?'?taskId='+task+'&expectedRevisionId='+detail.visibleRevisionId:''):detail.visibleRevisionId?path+'/revisions/'+detail.visibleRevisionId+'/attachments/'+id:path+'/attachments/'+id}/></PanelBody></Panel>
+        <Panel><PanelHeader title="Attachments"/><PanelBody><Files files={files} busy={busy||stale} add={editing&&canEdit&&(draft?actions.includes('UPLOAD'):true)?file=>void upload(file):undefined} remove={editing&&canEdit?id=>void remove(id):undefined} download={id=>staged.includes(id)?path+'/uploads/'+id+(task?'?taskId='+task+'&expectedRevisionId='+detail.visibleRevisionId:''):detail.visibleRevisionId?path+'/revisions/'+detail.visibleRevisionId+'/attachments/'+id:path+'/attachments/'+id}/></PanelBody></Panel>
       </div>
     </div>
-    {command&&<CommandDialog title={command==='submit'?'Submit Letter':command==='delete'?'Delete draft':command==='resubmit'?'Create resubmission':humanize(command)+' Letter'} operation={command==='delete'||command==='resubmit'?undefined:'letter.'+command.toLowerCase()} danger={command==='delete'||command==='REJECT'} onClose={()=>setCommand('')} valid={!stale&&(command!=='submit'||(!workflowId||(!entries.isPending&&!entries.error&&available.length>0&&(available.length===1||available.some(e=>e.id===entryId)))))} perform={async reason=>{
+    {command&&<CommandDialog title={command==='submit'?'Submit Letter':command==='delete'?'Delete draft':command==='resubmit'?'Create resubmission':humanize(command)+' Letter'} operation={command==='delete'||command==='resubmit'?undefined:'letter.'+command.toLowerCase()} danger={command==='delete'||command==='REJECT'} onClose={()=>setCommand('')} valid={!uncertain&&!stale&&!(editing&&dirty&&!canEdit&&command!=='REJECT')&&(command!=='submit'||(!workflowId||(!entries.isPending&&!entries.error&&available.length>0&&(available.length===1||available.some(e=>e.id===entryId)))))} perform={async reason=>{
       if(command==='delete'){await api.delete(path,{params:{expectedVersion:detail.draftVersion}});confirmedNavigation.current=true;navigate(back,{state:backState});return}
       if(command==='resubmit'){const d=await post<Draft>(path+'/resubmissions',{sourceRevisionId:detail.visibleRevisionId});navigate('/letters/'+d.id+'?workflowId='+d.workflowId);return}
       if(command==='submit'){await post(path+'/submit',{expectedVersion:detail.draftVersion,entryId:entryId||available[0]?.id,reason});navigate(back,{state:backState});return}

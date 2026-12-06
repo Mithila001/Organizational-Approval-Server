@@ -92,6 +92,14 @@ class IdentityAdministrationIT {
                             actor, target, 0, AccountLifecycleService.Action.SUSPEND, null, null)));
     assertEquals("SETUP_INCOMPLETE", setup.code());
     jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
+    var configuration = new IdentityConfigurationService(jdbc, new AuthorizationGuard(jdbc),
+        new AccountAuthorityReader(jdbc), new ReasonPolicyService(jdbc),
+        new WorkflowIntegrityValidator(jdbc), audit);
+    UUID missing = UUID.randomUUID();
+    assertThrows(IdentityAdminService.MissingIdentity.class,
+        () -> tx.execute(s -> configuration.rolePermissions(actor, missing)));
+    assertThrows(IdentityAdminService.MissingIdentity.class,
+        () -> tx.execute(s -> configuration.updateUnit(actor, missing, 0, "Missing", null)));
 
     tx.executeWithoutResult(
         status ->

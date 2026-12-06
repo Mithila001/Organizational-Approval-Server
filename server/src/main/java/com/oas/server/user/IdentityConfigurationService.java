@@ -157,7 +157,7 @@ public class IdentityConfigurationService {
     if (!actor.system() && !actor.scope().includesUnit(actor.unitId(), unitId))
       throw new IdentityAdminService.MissingIdentity();
     if (name != null && name.isBlank()) throw ContractProblem.invalid("name", "Enter a unit name.");
-    var before = unit(unitId);
+    var before = selectedUnit(unitId);
     version(before.version(), version);
     if (Boolean.FALSE.equals(active)
         && Boolean.TRUE.equals(
@@ -258,7 +258,7 @@ public class IdentityConfigurationService {
     protect(id, true, ProtectedOperation.ROLE_CONFIGURATION);
     if (name != null && name.isBlank())
       throw ContractProblem.invalid("displayName", "Enter a role name.");
-    var before = role(roleId);
+    var before = selectedRole(roleId);
     version(before.version(), version);
     String reason = reasons.check("system.role.update", rawReason);
     if (Boolean.FALSE.equals(active)
@@ -307,7 +307,7 @@ public class IdentityConfigurationService {
   @Transactional
   public List<String> rolePermissions(UUID id, UUID roleId) {
     protect(id, false, ProtectedOperation.ROLE_CONFIGURATION);
-    role(roleId);
+    selectedRole(roleId);
     return roleKeys(roleId);
   }
 
@@ -315,7 +315,7 @@ public class IdentityConfigurationService {
   public void changeRolePermissions(
       UUID id, UUID roleId, long version, Set<String> keys, String rawReason) {
     protect(id, true, ProtectedOperation.ROLE_CONFIGURATION);
-    version(role(roleId).version(), version);
+    version(selectedRole(roleId).version(), version);
     String reason = reasons.check("system.role.permissions", rawReason);
     var before = roleKeys(roleId);
     for (String key : keys) permission(key, false);
@@ -365,7 +365,7 @@ public class IdentityConfigurationService {
       String rawReason) {
     protect(actor, true, ProtectedOperation.DELEGATION_CONFIGURATION);
     if (individual) version(ordinaryVersion(subject, actor), expected);
-    else version(role(subject).version(), expected);
+    else version(selectedRole(subject).version(), expected);
     String reason = reasons.check("system.delegation.update", rawReason);
     var targetKeys = new java.util.HashSet<EffectiveAuthority.Target>();
     var permissionKeys = new java.util.HashSet<String>();
@@ -377,7 +377,7 @@ public class IdentityConfigurationService {
         throw new com.oas.server.common.InvalidInput(
             IdentityErrorDefinitions.INVALID_DELEGATION_TARGET, "targets");
       effect(target.effect(), individual);
-      role(target.roleId());
+      selectedRole(target.roleId());
     }
     for (var permission : permissions) {
       if (permission == null || permission.key() == null || !permissionKeys.add(permission.key()))
@@ -471,7 +471,7 @@ public class IdentityConfigurationService {
         || requested.workflowMode() != AdministrativeScope.WorkflowMode.SELECTED_WORKFLOWS
             && !requested.workflows().isEmpty())
       throw new ContractProblem(IdentityErrorDefinitions.INVALID_SCOPE_MODE);
-    for (UUID unit : requested.units()) unit(unit);
+    for (UUID unit : requested.units()) selectedUnit(unit);
     for (UUID workflow : requested.workflows()) {
       if (!Boolean.TRUE.equals(
           jdbc.queryForObject(
@@ -534,6 +534,22 @@ public class IdentityConfigurationService {
 
   private void validateRole(UUID id, AuthorityChangeSet.Kind kind) {
     integrity.validateProspectiveChange(new AuthorityChangeSet(kind, Map.of(), Set.of(id)));
+  }
+
+  private Role selectedRole(UUID id) {
+    try {
+      return role(id);
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IdentityAdminService.MissingIdentity();
+    }
+  }
+
+  private Unit selectedUnit(UUID id) {
+    try {
+      return unit(id);
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IdentityAdminService.MissingIdentity();
+    }
   }
 
   private Role role(UUID id) {

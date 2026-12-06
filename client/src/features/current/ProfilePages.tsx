@@ -1,7 +1,8 @@
+import { LocalError } from '../../api/client'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { PasswordChange } from '../../auth/AuthPages'
-import { api, fieldProblem } from '../../api/client'
+import { api, fieldProblem, getApiProblem } from '../../api/client'
 import { Button, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
 import { Badge, downloadPrivate, ErrorLine, humanize, Loading, patch, useAuthority, useData, useRefresh } from './shared'
 import { toast } from '../../components/toastStore'
@@ -17,10 +18,10 @@ export function fieldValue(definition:FieldDefinition,value:string):Scalar {
   if(value==='')return null
   if(definition.type==='BOOLEAN')return value==='true'
   if(definition.type==='NUMBER'){
-    if(!/^-?\d+(\.\d+)?$/.test(value))throw new Error('Enter a valid decimal number.')
+    if(!/^-?\d+(\.\d+)?$/.test(value))throw new LocalError('Enter a valid decimal number.')
     const number=Number(value)
     // Do not silently round a user's exact value in the browser.
-    if(!Number.isFinite(number)||value.replace(/[^0-9]/g,'').replace(/^0+/,'').length>15)throw new Error('This editor supports up to 15 significant digits. Use a smaller value or the exact API client.')
+    if(!Number.isFinite(number)||value.replace(/[^0-9]/g,'').replace(/^0+/,'').length>15)throw new LocalError('This editor supports up to 15 significant digits. Use a smaller value or the exact API client.')
     return number
   }
   return value
@@ -40,9 +41,9 @@ export function AccountPage() {
 }
 export function ProfilePanel({path,self=false,saveTarget}:{path:string;self?:boolean;saveTarget?:HTMLElement|null}) {
   const data=useData<EmployeeProfile>(path)
-  if(data.isPending||data.error)return <Panel><Loading error={data.error} retry={()=>void data.refetch()}/></Panel>
+  if(!data.data&&(data.isPending||data.error))return <Panel><Loading error={data.error} retry={()=>void data.refetch()}/></Panel>
   if(!data.data)return null
-  return <ProfileEditor key={data.data.userId+':'+data.data.version} path={path} profile={data.data} self={self} saveTarget={saveTarget}/>
+  return <>{data.error&&<div className="mb-2"><ErrorLine error={data.error}/><Button onClick={()=>void data.refetch()}>Retry refresh</Button></div>}<ProfileEditor key={data.data.userId} path={path} profile={data.data} self={self} saveTarget={saveTarget}/></>
 }
 function ProfileEditor({path,profile,self,saveTarget}:{path:string;profile:EmployeeProfile;self:boolean;saveTarget?:HTMLElement|null}) {
   const confirm=useConfirm()
@@ -50,14 +51,19 @@ function ProfileEditor({path,profile,self,saveTarget}:{path:string;profile:Emplo
   const editable=self||can('user.profile_edit')
   const [name,setName]=useState(profile.displayName)
   const [changes,setChanges]=useState<Record<string,string>>({})
+  const [baseVersion,setBaseVersion]=useState(profile.version)
+  const stale=profile.version>baseVersion
   const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null)
-  async function save(){setBusy(true);setError(null);try{const values:Record<string,Scalar>={};for(const f of profile.fields)if(f.editable&&Object.hasOwn(changes,f.field.id))values[f.field.id]=fieldValue(f.field.definition,changes[f.field.id]);await patch(path,{expectedVersion:profile.version,...(name!==profile.displayName?{displayName:name}:{}),profileValues:values});await refresh();toast.success('Profile saved')}catch(e){setError(e)}finally{setBusy(false)}}
-  async function photo(file:File|null){setBusy(true);setError(null);try{if(file){const form=new FormData();form.append('file',file);await api.post(path+'/photo',form,{params:{expectedVersion:profile.version},timeout:90000})}else await api.delete(path+'/photo',{params:{expectedVersion:profile.version}});await refresh();toast.success(file?'Photo saved':'Photo removed')}catch(e){setError(e)}finally{setBusy(false)}}
+  const [uncertain,setUncertain]=useState(false)
+  async function save(){if(stale||busy||uncertain)return;setBusy(true);setError(null);try{const values:Record<string,Scalar>={};for(const f of profile.fields)if(f.editable&&Object.hasOwn(changes,f.field.id))values[f.field.id]=fieldValue(f.field.definition,changes[f.field.id]);const saved=await patch<EmployeeProfile>(path,{expectedVersion:baseVersion,...(name!==profile.displayName?{displayName:name}:{}),profileValues:values});setBaseVersion(saved.version);setChanges({});setName(saved.displayName);await refresh();toast.success('Profile saved')}catch(e){setError(e);const problem=getApiProblem(e);if(!(e instanceof LocalError)&&(!problem.status||problem.status>=500||problem.status===408))setUncertain(true);if(problem.code==='STALE_VERSION')await refresh()}finally{setBusy(false)}}
+  async function photo(file:File|null){if(busy||uncertain)return;setBusy(true);setError(null);try{if(file){const form=new FormData();form.append('file',file);await api.post(path+'/photo',form,{params:{expectedVersion:profile.version},timeout:90000})}else await api.delete(path+'/photo',{params:{expectedVersion:profile.version}});await refresh();toast.success(file?'Photo saved':'Photo removed')}catch(e){setError(e);const status=getApiProblem(e).status;if(!status||status>=500||status===408)setUncertain(true)}finally{setBusy(false)}}
   return <Panel><PanelHeader title="Employee profile"/><PanelBody className="grid gap-4">
+    {stale&&<div role="alert" className="rounded bg-warning-soft p-3 text-warning">The profile changed. Review your entries against the current profile. <Button onClick={()=>setBaseVersion(profile.version)}>Keep entries and review</Button></div>}
+    {uncertain&&<p role="alert" className="text-warning">The result is uncertain. Review the current profile before saving again.</p>}
     {!!profile.missingRequiredFieldIds.length&&<div className="rounded bg-warning-soft p-3 text-warning">{profile.missingRequiredFieldIds.length} required profile field(s) missing.</div>}
-    <div className="grid items-start gap-3 sm:grid-cols-2"><Input label="Display name" error={fieldProblem(error,'displayName')} maxLength={250} value={name} disabled={!editable||busy} onChange={e=>setName(e.target.value)}/>{profile.fields.map(f=><FieldInput key={f.field.id} field={f.field} error={fieldProblem(error,'profileValues.'+f.field.id)} value={changes[f.field.id]??String(f.value??'')} disabled={!editable||!f.editable||busy} change={v=>setChanges(old=>({...old,[f.field.id]:v}))}/>)}</div>
-    <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">{profile.photoPresent&&<Button onClick={async()=>{try{await downloadPrivate(path+'/photo','profile-photo')}catch(e){setError(e)}}}>Download photo</Button>}{editable&&<><label className="grid gap-1 text-xs text-muted">Replace photo<input type="file" className="ui-field" accept="image/png,image/jpeg" disabled={busy} onChange={e=>{if(e.target.files?.[0])void photo(e.target.files[0]);e.target.value=''}}/></label>{profile.photoPresent&&<Button variant="danger" disabled={busy} onClick={async()=>{if(await confirm('Remove profile photograph?'))void photo(null)}}>Remove photo</Button>}</>}</div>
-    <ErrorLine error={error}/>{editable&&(saveTarget?createPortal(<Button variant="primary" loading={busy} disabled={!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button>,saveTarget):self&&<div className="flex justify-end"><Button variant="primary" loading={busy} disabled={!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button></div>)}
+    <div className="grid items-start gap-3 sm:grid-cols-2"><Input label="Display name" error={fieldProblem(error,'displayName')} maxLength={250} value={name} disabled={!editable||busy} onChange={e=>setName(e.target.value)}/>{profile.fields.map(f=><FieldInput key={f.field.id} field={f.field} error={editable&&f.editable?(fieldProblem(error,'profileValues.'+f.field.id)||(getApiProblem(error).fieldIds?.includes(f.field.id)?'This field requires attention.':undefined)):undefined} value={changes[f.field.id]??String(f.value??'')} disabled={!editable||!f.editable||busy} change={v=>setChanges(old=>({...old,[f.field.id]:v}))}/>)}</div>
+    <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">{profile.photoPresent&&<Button onClick={async()=>{try{await downloadPrivate(path+'/photo','profile-photo')}catch(e){setError(e)}}}>Download photo</Button>}{editable&&<><label className="grid gap-1 text-xs text-muted">Replace photo<input type="file" className="ui-field" accept="image/png,image/jpeg" disabled={busy||uncertain} onChange={e=>{if(e.target.files?.[0])void photo(e.target.files[0]);e.target.value=''}}/></label>{profile.photoPresent&&<Button variant="danger" disabled={busy} onClick={async()=>{if(await confirm('Remove profile photograph?'))void photo(null)}}>Remove photo</Button>}</>}</div>
+    <ErrorLine error={error}/>{editable&&(saveTarget?createPortal(<Button variant="primary" loading={busy} disabled={uncertain||stale||!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button>,saveTarget):self&&<div className="flex justify-end"><Button variant="primary" loading={busy} disabled={uncertain||stale||!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button></div>)}
   </PanelBody></Panel>
 }
 export function FieldState({state}:{state:string}){return <Badge value={humanize(state).toUpperCase()}/>}

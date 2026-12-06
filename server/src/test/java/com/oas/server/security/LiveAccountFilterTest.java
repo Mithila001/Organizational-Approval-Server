@@ -123,4 +123,10 @@ class LiveAccountFilterTest {
     org.junit.jupiter.api.Assertions.assertTrue(
         response.getContentAsString().contains("PASSWORD_CHANGE_REQUIRED"));
   }
+
+  @Test
+  void negativeCredentialVersionIsRejected() {
+    org.junit.jupiter.api.Assertions.assertNull(LiveClaimsValidator.credentialVersion(-1));
+    org.junit.jupiter.api.Assertions.assertEquals(0, LiveClaimsValidator.credentialVersion(0));
+  }
 }
