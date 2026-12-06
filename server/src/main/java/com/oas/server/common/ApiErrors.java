@@ -141,16 +141,16 @@ public class ApiErrors {
       com.oas.server.media.MediaProblem error, HttpServletRequest request) {
     if (error.getCause() != null)
       LOG.warn(
-          "Media operation failed [requestId={}, code={}, cause={}]",
+          "Media operation failed [requestId={}, code={}]{}",
           request.getAttribute("requestId"),
           error.code,
-          error.getCause().getClass().getName());
+          SafeFailureSummary.format(error.getCause()));
     for (var suppressed : error.getSuppressed())
       LOG.warn(
-          "Media reconciliation failed [requestId={}, code={}, cause={}]",
+          "Media reconciliation failed [requestId={}, code={}]{}",
           request.getAttribute("requestId"),
           error.code,
-          suppressed.getClass().getName());
+          SafeFailureSummary.format(suppressed));
     return problem(error.status, error.code, error.getMessage(), request);
   }
 

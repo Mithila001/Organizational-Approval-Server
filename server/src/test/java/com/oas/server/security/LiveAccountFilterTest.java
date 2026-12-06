@@ -90,4 +90,37 @@ class LiveAccountFilterTest {
     assertEquals(401, response.getStatus());
     org.mockito.Mockito.verifyNoInteractions(jdbc);
   }
+
+  @Test
+  void integralLongCredentialVersionRemainsValidForLiveAccountCheck() throws Exception {
+    var jdbc = mock(JdbcTemplate.class);
+    var resultSet = mock(java.sql.ResultSet.class);
+    when(resultSet.getInt(1)).thenReturn(7);
+    when(resultSet.getBoolean(2)).thenReturn(true);
+    when(resultSet.getBoolean(3)).thenReturn(true);
+    when(resultSet.getString(4)).thenReturn("ACTIVE");
+    when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class)))
+        .thenAnswer(
+            invocation -> {
+              RowMapper<?> mapper = invocation.getArgument(1);
+              return java.util.List.of(mapper.mapRow(resultSet, 0));
+            });
+    var jwt =
+        Jwt.withTokenValue("token")
+            .header("alg", "RS256")
+            .subject(UUID.randomUUID().toString())
+            .issuedAt(Instant.now())
+            .claim("credential_version", 7L)
+            .build();
+    SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+    var request = new MockHttpServletRequest("GET", "/api/v1/users");
+    var response = new MockHttpServletResponse();
+
+    new LiveAccountFilter(jdbc, new JsonMapper())
+        .doFilter(request, response, new MockFilterChain());
+
+    assertEquals(403, response.getStatus());
+    org.junit.jupiter.api.Assertions.assertTrue(
+        response.getContentAsString().contains("PASSWORD_CHANGE_REQUIRED"));
+  }
 }

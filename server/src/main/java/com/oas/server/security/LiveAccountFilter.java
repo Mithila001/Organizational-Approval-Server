@@ -43,7 +43,8 @@ public class LiveAccountFilter extends OncePerRequestFilter {
         return;
       }
       Object claim = jwt.getClaims().get("credential_version");
-      if (!(claim instanceof Integer version)) {
+      Integer version = LiveClaimsValidator.credentialVersion(claim);
+      if (version == null) {
         unauthorized(request, response);
         return;
       }

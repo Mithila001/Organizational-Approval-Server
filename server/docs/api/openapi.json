@@ -2188,10 +2188,28 @@
       "Problem": {
         "description": "RFC 9457 error response",
         "properties": {
+          "checkpoint": {
+            "type": "string"
+          },
+          "checkpoints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "code": {
             "type": "string"
           },
           "detail": {
+            "type": "string"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            },
+            "type": "array"
+          },
+          "edge": {
             "type": "string"
           },
           "errors": {
@@ -2200,10 +2218,39 @@
             },
             "type": "array"
           },
+          "field": {
+            "type": "string"
+          },
+          "fieldIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "instance": {
             "type": "string"
           },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationSetupIssue"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "occupantId": {
+            "type": "string"
+          },
+          "policyRevision": {
+            "format": "int64",
+            "type": "integer"
+          },
           "requestId": {
+            "type": "string"
+          },
+          "signal": {
             "type": "string"
           },
           "status": {
@@ -2215,6 +2262,10 @@
           },
           "type": {
             "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
           }
         }
       },

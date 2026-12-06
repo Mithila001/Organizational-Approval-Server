@@ -190,7 +190,9 @@ class Client:
     def expect(self, status, method, path, body=None, token=None, csrf=None, code=None):
         actual, headers, result = self.request(method, path, body, token, csrf)
         if actual != status:
-            raise CheckFailure(f"{method} {path.split('?')[0]}: expected HTTP {status}, received {actual}.")
+            code = result.get("code") if isinstance(result, dict) else None
+            raise CheckFailure(
+                f"{method} {path.split('?')[0]}: expected HTTP {status}, received {actual} (code={code}).")
         if code and (not isinstance(result, dict)
                      or not headers.get("Content-Type", "").startswith("application/problem+json")
                      or result.get("status") != status or result.get("code") != code
