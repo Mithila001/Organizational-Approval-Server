@@ -4,20 +4,20 @@ This is an evidence index, not a live test report. Results apply to the named te
 
 ## Error-management Phase 2
 
-On 2026-12-06, Phase 2 acceptance passed for the working tree based on `59cf416`. The checkout was built and tested in an isolated temporary copy so the existing application process and local database were not touched. Corrections from evaluation preserve the established concealed `RESOURCE_NOT_FOUND` behavior when a linked Letter is no longer visible, and clamp workflow end timestamps to their row start timestamps to satisfy database ordering constraints even if the system clock moves backward.
+On 2026-12-06, Phase 2 backend acceptance passed for the working tree based on `d2c10ba` with the profile compatibility correction recorded in [the implementation handoff](../../../planning/error-management-completion/PLAN.md). The first full run found that a self-service write to a non-writable profile field returned `INVALID_PROFILE_VALUES`; the established HTTP contract expects `INVALID_REQUEST`. The correction restored that code for the concealed/non-writable case while preserving `INVALID_PROFILE_VALUES` for profile-value validation. The existing acceptance assertion was retained.
 
 | Check | Result |
 | --- | --- |
-| `mvnw clean spotless:check verify` | BUILD SUCCESS; 38 unit tests and 30 integration tests, zero failures/errors/skips |
-| Current report checker | Both Surefire and Failsafe reports matched this run |
+| `mvnw spotless:check verify` | BUILD SUCCESS; Surefire 52 tests across 19 classes and Failsafe 30 tests across 15 classes, zero failures/errors/skips |
+| Targeted `BackendAcceptanceIT` after correction | 1 test passed; zero failures/errors/skips |
+| Fresh report checker | Both current Surefire and Failsafe reports matched the full run |
 | Python verification tooling | 7 tests passed |
 | Source routes and runtime OpenAPI | 116 method/path pairs matched; runtime security/contracts validated and committed OpenAPI matched |
-| Targeted `LetterMediaIT` after corrections | 10 tests passed |
-| Client typecheck, lint, build | Passed; lint reported 23 warnings and no errors; Vite reported a large chunk warning |
-| Client graph/recovery/revision scripts | Passed; graph routes 304 checks, revision 10 checks |
 | `git diff --check` | Passed |
 
-These checks cover privacy, correlation, transactions, workflow diagnostics, media, reset and recovery through the documented unit/integration/runtime acceptance scenarios. Browser visual/role walkthroughs, deployment readiness, load/performance and multi-instance behavior remain outside this acceptance.
+These checks cover typed error definitions, database write conflicts, scoped not-found behavior, profile atomicity, actual HTTP/filter behavior, workflow diagnostics, worker logging, transaction/recovery behavior and runtime API alignment through the documented backend acceptance scenarios. No frontend files or checks were in scope. Browser visual/role walkthroughs, deployment readiness, load/performance and multi-instance behavior remain outside this acceptance.
+
+The full gate omitted Maven `clean` because `server/target/diagnostics-tmp/hsperfdata_user` is held by an owner process, and deleting `target` would affect that process-owned directory. `spotless:check verify` and all remaining documented checks ran on the final source tree. Testcontainers and the runtime API helper used disposable PostgreSQL containers; existing owner containers and databases were left untouched. No migrations or dependencies changed.
 
 ## Backend upgrade
 

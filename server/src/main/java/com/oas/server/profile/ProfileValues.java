@@ -25,7 +25,7 @@ public final class ProfileValues {
           "Complete the required profile fields you can edit.");
   private static final ErrorDefinition PROFILE_FIELD_NOT_WRITABLE =
       new ErrorDefinition(
-          "INVALID_PROFILE_VALUES",
+          "INVALID_REQUEST",
           HttpStatus.BAD_REQUEST,
           ErrorDefinition.FailureKind.EXPECTED,
           "Profile field is not writable.");
