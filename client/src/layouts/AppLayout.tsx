@@ -29,7 +29,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
   const designer = /^\/workflows\/[^/]+\/versions\/[^/]+$/.test(location.pathname)
   const effectiveCollapsed = collapsed || designer
   const workspace = useWorkspace()
-  const activeWorkflow = workspace.id
+  const activeWorkflow = workspace.selected.error ? undefined : workspace.selected.data?.id
   const workspaceTo = (path: string) => activeWorkflow && ['/', '/work-queue', '/letters'].includes(path) ? path + '?workflowId=' + encodeURIComponent(activeWorkflow) : path
   const available = visibleNavigation(profile).flatMap(group => group.items)
   const direct = available.find(item => item.to === location.pathname)

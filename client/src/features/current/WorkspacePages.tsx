@@ -9,7 +9,10 @@ import { Badge, CommandDialog, dateTime, ErrorLine, humanize, localLetterUrl, Lo
 import type { Counts, Draft, Entry, Kind, LetterRow, Paged, Responsibility, Workspace } from './contracts'
 
 function WorkspaceChooser({children}: {children: (workspace: Workspace)=>ReactNode}) {
-  const {id,selected}=useWorkspace()
+  const {id,selected,preference}=useWorkspace()
+  if(preference.error&&!id)return <Loading error={preference.error} retry={()=>void preference.refetch()}/>
+  if(selected.error)return <Loading error={selected.error} retry={()=>void selected.refetch()}/>
+  if(selected.isFetching&&!selected.data)return <Loading error={selected.error} retry={()=>void selected.refetch()}/>
   if(!id)return <EmptyState size="page" icon={<WorkflowIcon size={22}/>} title="No workflow selected" description="Select a workflow from the navigation bar."/>
   if(selected.isPending||selected.error)return <Loading error={selected.error} retry={()=>void selected.refetch()}/>
   return selected.data?<div key={selected.data.id}>{children(selected.data)}</div>:<EmptyState size="page" icon={<WorkflowIcon size={22}/>} title="Workflow unavailable" description="This workflow is not available to your account."/>
@@ -39,7 +42,7 @@ export function WorkspacePage({mode}: {mode:'dashboard'|'queue'|'letters'}) {
 }
 function DashboardHome() {
   const {id,selected,preference}=useWorkspace()
-  if(!id&&preference.isPending)return <><PageHeader title="Dashboard"/><Loading/></>
+  if(!id&&(preference.isPending||selected.isFetching))return <><PageHeader title="Dashboard"/><Loading/></>
   if(id&&selected.isPending)return <><PageHeader title="Dashboard"/><Loading/></>
   if(id&&selected.data&&!selected.error)return <SelectedDashboard key={selected.data.id} workspace={selected.data}/>
   return <DashboardWorkflows unavailable={!!id&&!selected.error} error={selected.error||preference.error} retry={selected.error?()=>void selected.refetch():preference.error?()=>void preference.refetch():undefined}/>

@@ -150,7 +150,8 @@ function automaticPoints(source:Position,target:Position):Position[] {
   }
   return normalizePoints(points)
 }
-export type EdgeLayout={source:string;destination:string;segment?:number;axis?:'x'|'y';delta?:number;labelFraction?:number}
+export type EdgeSide='top'|'right'|'bottom'|'left'
+export type EdgeLayout={source:string;destination:string;sourceSide?:EdgeSide;destinationSide?:EdgeSide;segment?:number;axis?:'x'|'y';delta?:number;labelFraction?:number}
 export type EdgeLayouts=Record<string,EdgeLayout>
 export type Segment={index:number;a:Position;b:Position;length:number;axis:'x'|'y'}
 export const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value))
@@ -177,6 +178,25 @@ function validRoute(points:Position[],source:Position,target:Position){
   return points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=MAX_POSITION+512&&Math.abs(p.y)<=MAX_POSITION+512)&&
     segments.every((s,i)=>(s.a.x===s.b.x||s.a.y===s.b.y)&&s.length>0&&!crossesBox(s,source)&&!crossesBox(s,target)&&
       (!i||segments[i-1].axis!==s.axis||(segments[i-1].b[s.axis]-segments[i-1].a[s.axis])*(s.b[s.axis]-s.a[s.axis])>0))
+}
+function sidedPoints(source:Position,target:Position,layout?:EdgeLayout):Position[]{
+  const automatic=automaticPoints(source,target)
+  if(!layout?.sourceSide&&!layout?.destinationSide)return automatic
+  const sideOf=(point:Position,box:Position):EdgeSide=>point.x===box.x?'left':point.x===box.x+nodeWidth?'right':point.y===box.y?'top':'bottom'
+  const endpoint=(box:Position,side:EdgeSide):Position=>side==='left'?{x:box.x,y:box.y+nodeHeight/2}:side==='right'?{x:box.x+nodeWidth,y:box.y+nodeHeight/2}:side==='top'?{x:box.x+nodeWidth/2,y:box.y}:{x:box.x+nodeWidth/2,y:box.y+nodeHeight}
+  const offset=(point:Position,side:EdgeSide):Position=>({x:point.x+(side==='left'?-16:side==='right'?16:0),y:point.y+(side==='top'?-16:side==='bottom'?16:0)})
+  const fromSide=layout.sourceSide||sideOf(automatic[0],source),toSide=layout.destinationSide||sideOf(automatic.at(-1)!,target)
+  const from=endpoint(source,fromSide),to=endpoint(target,toSide),a=offset(from,fromSide),b=offset(to,toSide)
+  const xs=[(a.x+b.x)/2,Math.min(source.x,target.x)-24,Math.max(source.x,target.x)+nodeWidth+24]
+  const ys=[(a.y+b.y)/2,Math.min(source.y,target.y)-24,Math.max(source.y,target.y)+nodeHeight+24]
+  const candidates:Position[][]=[
+    [from,a,{x:a.x,y:b.y},b,to],[from,a,{x:b.x,y:a.y},b,to],
+    ...xs.map(x=>[from,a,{x,y:a.y},{x,y:b.y},b,to]),
+    ...ys.map(y=>[from,a,{x:a.x,y},{x:b.x,y},b,to])
+  ]
+  return candidates.map(normalizePoints).find(points=>validRoute(points,source,target)&&points.length>=2&&
+    (points[1].x-from.x)*(a.x-from.x)+(points[1].y-from.y)*(a.y-from.y)>0&&
+    (points.at(-2)!.x-to.x)*(b.x-to.x)+(points.at(-2)!.y-to.y)*(b.y-to.y)>0)||automatic
 }
 // Segment offsets are relative to the current automatic route, not SVG strings.
 function manualPoints(base:Position[],layout?:EdgeLayout){
@@ -236,7 +256,7 @@ export function nearestFraction(points:Position[],point:Position){
   return clamp(fraction,.03,.97)
 }
 export function routeEdge(source:Position,target:Position,layout?:EdgeLayout,labelWidth=0){
-  const basePoints=automaticPoints(source,target),candidate=manualPoints(basePoints,layout)
+  const basePoints=sidedPoints(source,target,layout),candidate=manualPoints(basePoints,layout)
   const manualApplied=candidate!==basePoints&&validRoute(candidate,source,target)
   const points=manualApplied?candidate:basePoints
   const segments=segmentsOf(points),baseSegments=segmentsOf(basePoints)
@@ -293,11 +313,14 @@ export function parseEdgeLayouts(raw:unknown,definition:Definition):EdgeLayouts{
     const candidate=v as Partial<EdgeLayout>
     if(candidate.source!==e.source||candidate.destination!==e.destination)continue
     const layout:EdgeLayout={source:e.source,destination:e.destination}
+    const sides:EdgeSide[]=['top','right','bottom','left']
+    if(candidate.sourceSide&&sides.includes(candidate.sourceSide))layout.sourceSide=candidate.sourceSide
+    if(candidate.destinationSide&&sides.includes(candidate.destinationSide))layout.destinationSide=candidate.destinationSide
     if(Number.isInteger(candidate.segment)&&candidate.segment!>=0&&candidate.segment!<=8&&(candidate.axis==='x'||candidate.axis==='y')&&typeof candidate.delta==='number'&&Number.isFinite(candidate.delta)&&Math.abs(candidate.delta)<=MAX_POSITION){
       layout.segment=candidate.segment;layout.axis=candidate.axis;layout.delta=candidate.delta
     }
     if(typeof candidate.labelFraction==='number'&&Number.isFinite(candidate.labelFraction)&&candidate.labelFraction>=0&&candidate.labelFraction<=1)layout.labelFraction=candidate.labelFraction
-    if(layout.segment!==undefined||layout.labelFraction!==undefined)result[e.key]=layout
+    if(layout.segment!==undefined||layout.labelFraction!==undefined||layout.sourceSide||layout.destinationSide)result[e.key]=layout
   }
   return result
 }

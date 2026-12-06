@@ -188,7 +188,6 @@
   text-align: left;
   padding: 8px 10px;
   border: 1px solid var(--ui-border);
-  border-left: 3px solid var(--node-accent, var(--ui-primary));
   border-radius: 7px;
   background: var(--ui-surface);
   box-shadow: var(--ui-panel-shadow);
@@ -390,11 +389,11 @@
 }
 
 .current-diagnostic[data-severity=ERROR] {
-  border-left: 3px solid var(--ui-danger)
+  border-color: var(--ui-danger)
 }
 
 .current-diagnostic[data-severity=WARNING] {
-  border-left: 3px solid var(--ui-warning)
+  border-color: var(--ui-warning)
 }
 
 .current-diagnostic span {

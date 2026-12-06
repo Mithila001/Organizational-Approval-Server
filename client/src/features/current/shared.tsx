@@ -98,16 +98,18 @@ export function CommandDialog({title, operation, onClose, perform, children, dan
   const [error,setError] = useState<unknown>(null)
   const [blocked,setBlocked] = useState(false)
   const inFlight=useRef(false)
+  const formId=useId()
   const refresh = useRefresh()
-  return <Dialog open title={title} closable={!busy} onClose={()=>{if(!inFlight.current)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button loading={busy} variant={danger?'danger':'primary'} disabled={blocked || !valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())} onClick={async()=>{
+  async function submit(){
     if(inFlight.current||blocked||!valid||!mode||(mode==='REQUIRED'&&!reason.trim()))return
     inFlight.current=true;setBusy(true);setError(null)
     try {await perform(mode==='OFF'?undefined:reason.trim()||undefined);await refresh();toast.success(title+' completed');onClose()}
     catch(e){setError(e);const status=getApiProblem(e).status;if(status===409||(blockAmbiguous&&(!status||status>=500))){setBlocked(true);await refresh()}if(operation)await policy.refetch()} finally {inFlight.current=false;setBusy(false)}
-  }}>Confirm</Button></>}>
-    <div className="grid gap-3">{children}{operation&&!mode&&<Loading error={policy.error} retry={()=>void policy.refetch()}/>}
+  }
+  return <Dialog open title={title} closable={!busy} onClose={()=>{if(!inFlight.current)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button type={danger?'button':'submit'} form={formId} onClick={danger?()=>void submit():undefined} loading={busy} variant={danger?'danger':'primary'} disabled={blocked || !valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())}>Confirm</Button></>}>
+    <form id={formId} className="grid gap-3" onSubmit={event=>{event.preventDefault();if(!danger)void submit()}}>{children}{operation&&!mode&&<Loading error={policy.error} retry={()=>void policy.refetch()}/>}
     {mode&&mode!=='OFF'&&<Textarea label={mode==='REQUIRED'?'Reason (required)':'Reason (optional)'} value={reason} rows={3} maxLength={1000} disabled={busy} onChange={e=>setReason(e.target.value)}/>}
-    <ErrorLine error={error}/></div>
+    <ErrorLine error={error}/></form>
   </Dialog>
 }
 export async function downloadPrivate(path: string, name: string) {

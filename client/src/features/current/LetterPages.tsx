@@ -46,7 +46,7 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
   const [editing,setEditing]=useState(draft&&actions.includes('SAVE'))
   const [command,setCommand]=useState('')
   const [entryId,setEntryId]=useState('')
-  const [tab,setTab]=useState<'history'|'revisions'|'deliveries'>('history')
+  const [tab,setTab]=useState<'current'|'history'|'revisions'|'deliveries'>('current')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState<unknown>(null)
   const entries=useData<Entry[]>(path+'/submission-options',undefined,draft&&!!workflowId&&actions.includes('SUBMIT'))
@@ -79,11 +79,13 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
   const reviewerActions=task?actions.filter(a=>['SUBMIT','VERIFY','APPROVE','REJECT'].includes(a)):[]
   const canResubmit=detail.state==='REJECTED'&&!!detail.visibleRevisionId&&can('letter.resubmit')&&can('letter.create')&&can('letter.submit')
   return <>
-    <PageHeader title={draft?'Letter draft':detail.title||'Letter'} actions={<><Badge value={detail.state}/><Button onClick={()=>navigate(back,{state:backState})}>{back.startsWith('/letters')?'Letters':'Work Queue'}</Button>{!draft&&task&&detail.canEditForDecision&&!stale&&!editing&&<Button onClick={()=>setEditing(true)}>Edit for decision</Button>}</>}/>
+    <PageHeader title={draft?'Letter draft':detail.title||'Letter'} actions={<><Badge value={detail.state}/><Button onClick={()=>navigate(back,{state:backState})}>{back.startsWith('/letters')?'Letters':'Work Queue'}</Button>{!draft&&tab==='current'&&task&&detail.canEditForDecision&&!stale&&!editing&&<Button onClick={()=>setEditing(true)}>Edit for decision</Button>}</>}/>
     {stale&&<div className="mb-3 rounded border border-line p-3"><p>This Letter changed. Copy any unsaved text before reloading.</p><Button onClick={()=>{setBaseline(detail);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments);setStaged([]);setEditing(detail.state==='DRAFT'&&detail.allowedActions.includes('SAVE'))}}>Reload Letter</Button></div>}
     {requestedTask&&!task&&<div className="mb-3 rounded border border-line bg-warning-soft p-3 text-warning">This responsibility is no longer available. Review the current Letter before taking any action.</div>}
     <ErrorLine error={error}/>
-    <div className="current-split">
+    {!draft&&<div className="mb-4"><Tabs activeKey={tab} onChange={value=>setTab(value as typeof tab)} items={(['current','revisions','history','deliveries'] as const).map(t=>({key:t,label:t==='current'?'Current Letter':humanize(t)}))}/></div>}
+    {!draft&&tab!=='current'&&<Panel><PanelBody><LetterRecords key={tab} path={path} tab={tab} workflowId={workflowId}/></PanelBody></Panel>}
+    <div className="current-split" style={!draft&&tab!=='current'?{display:'none'}:undefined}>
       <Panel><PanelBody className="grid gap-4">
       {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} readOnly={stale} onChange={e=>setTitle(e.target.value)}/><Textarea label="Body" value={body} rows={18} maxLength={100000} disabled={busy} readOnly={stale} onChange={e=>setBody(e.target.value)}/></>:<LetterBody body={detail.body}/>}
       {editing&&<div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">{draft&&actions.includes('SAVE')&&<Button variant="primary" loading={busy} disabled={stale||!dirty||title.length>250||content.body.length>100000} onClick={()=>void save()}>Save draft</Button>}{!draft&&<Button disabled={busy||staged.length>0} onClick={()=>{setEditing(false);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments)}}>Discard edits</Button>}</div>}
@@ -100,7 +102,6 @@ function LetterEditor({detail,workflowId,requestedTask}: {detail:LetterDetail;wo
         <Panel><PanelHeader title="Attachments"/><PanelBody><Files files={files} busy={busy||stale} add={editing&&!stale&&(draft?actions.includes('UPLOAD'):!!task&&!!detail.canEditForDecision&&!stale)?file=>void upload(file):undefined} remove={editing&&!stale?id=>void remove(id):undefined} download={id=>staged.includes(id)?path+'/uploads/'+id+(task?'?taskId='+task+'&expectedRevisionId='+detail.visibleRevisionId:''):detail.visibleRevisionId?path+'/revisions/'+detail.visibleRevisionId+'/attachments/'+id:path+'/attachments/'+id}/></PanelBody></Panel>
       </div>
     </div>
-    {!draft&&<div className="mt-4"><Panel><PanelHeader title="Records"/><PanelBody><Tabs activeKey={tab} onChange={value=>setTab(value as typeof tab)} items={(['history','revisions','deliveries'] as const).map(t=>({key:t,label:humanize(t),children:<LetterRecords path={path} tab={t} workflowId={workflowId}/>}))}/></PanelBody></Panel></div>}
     {command&&<CommandDialog title={command==='submit'?'Submit Letter':command==='delete'?'Delete draft':command==='resubmit'?'Create resubmission':humanize(command)+' Letter'} operation={command==='delete'||command==='resubmit'?undefined:'letter.'+command.toLowerCase()} danger={command==='delete'||command==='REJECT'} onClose={()=>setCommand('')} valid={!stale&&(command!=='submit'||(!workflowId||(!entries.isPending&&!entries.error&&available.length>0&&(available.length===1||available.some(e=>e.id===entryId)))))} perform={async reason=>{
       if(command==='delete'){await api.delete(path,{params:{expectedVersion:detail.draftVersion}});confirmedNavigation.current=true;navigate(back,{state:backState});return}
       if(command==='resubmit'){const d=await post<Draft>(path+'/resubmissions',{sourceRevisionId:detail.visibleRevisionId});navigate('/letters/'+d.id+'?workflowId='+d.workflowId);return}
@@ -116,9 +117,9 @@ function LetterRecords({path,tab,workflowId}:{path:string;tab:'history'|'revisio
   const [revision,setRevision]=useState('')
   const selected=useData<Revision>(path+'/revisions/'+revision,undefined,!!revision)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
-  return <div className="grid gap-3">{!data.data?.items.length&&<EmptyState size="compact" title={'No '+tab+' found'}/>}{data.data?.items.map(row=><div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2" key={row.id}>{'event' in row?<><div>{humanize(row.event)} <span className="text-muted text-xs">{dateTime(row.occurredAt)}</span></div>{row.state&&<Badge value={row.state}/>}</>:'revisionNumber' in row?<><div>Revision {row.revisionNumber} <span className="text-muted text-xs">{dateTime(row.createdAt)}</span></div><Button onClick={()=>setRevision(row.id)}>View</Button></>:<><div>{row.responsibilityLabel} <span className="text-muted text-xs">{dateTime(row.deliveredAt)} · {humanize(row.referenceMode)}</span></div><RecordLink url={localLetterUrl(row.detailUrl,workflowId)}>Open receipt</RecordLink></>}</div>)}
-  {data.data&&<Pagination page={data.data.page} totalPages={data.data.totalPages} totalItems={data.data.totalItems} onChange={setPage}/>}
-  {revision&&(selected.isPending||selected.error?<Loading error={selected.error} retry={()=>void selected.refetch()}/>:selected.data&&<Panel><PanelHeader title={'Revision '+selected.data.revisionNumber} actions={<Button onClick={()=>setRevision('')}>Close</Button>}/><PanelBody className="grid gap-4"><h3 className="font-semibold">{selected.data.title}</h3><LetterBody body={selected.data.body}/><Files files={selected.data.attachments} download={id=>path+'/revisions/'+revision+'/attachments/'+id}/></PanelBody></Panel>)}
+  return <div className="grid gap-3">{!revision&&<>{!data.data?.items.length&&<EmptyState size="compact" title={'No '+tab+' found'}/>}{data.data?.items.map(row=><div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2" key={row.id}>{'event' in row?<><div>{humanize(row.event)} <span className="text-muted text-xs">{dateTime(row.occurredAt)}</span></div>{row.state&&<Badge value={row.state}/>}</>:'revisionNumber' in row?<><div>Revision {row.revisionNumber} <span className="text-muted text-xs">{dateTime(row.createdAt)}</span></div><Button onClick={()=>setRevision(row.id)}>View</Button></>:<><div>{row.responsibilityLabel} <span className="text-muted text-xs">{dateTime(row.deliveredAt)} · {humanize(row.referenceMode)}</span></div><RecordLink url={localLetterUrl(row.detailUrl,workflowId)}>Open receipt</RecordLink></>}</div>)}
+  {data.data&&<Pagination page={data.data.page} totalPages={data.data.totalPages} totalItems={data.data.totalItems} onChange={setPage}/>}</>}
+  {revision&&(selected.isPending||selected.error?<Loading error={selected.error} retry={()=>void selected.refetch()}/>:selected.data&&<Panel><PanelHeader title={'Historical revision '+selected.data.revisionNumber} actions={<Button onClick={()=>setRevision('')}>Back to revisions</Button>}/><PanelBody className="grid gap-4"><p className="text-muted">Read only</p><h3 className="font-semibold">{selected.data.title}</h3><LetterBody body={selected.data.body}/><Files files={selected.data.attachments} download={id=>path+'/revisions/'+revision+'/attachments/'+id}/></PanelBody></Panel>)}
   </div>
 }
 export function ReceiptPage() {

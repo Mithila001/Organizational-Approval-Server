@@ -9,6 +9,16 @@ assert.equal(placeEdgeLabel([labelAnchor],99,17,obstacles,true).y,57,'manual anc
 const shiftedLabel=placeEdgeLabel([{...labelAnchor,x:labelAnchor.x-600,y:labelAnchor.y-300}],99,17,obstacles.map(b=>({...b,x:b.x-600,y:b.y-300})),false)
 assert.deepEqual(shiftedLabel,{...placed,x:placed.x-600,y:placed.y-300},'label placement is translation invariant across the origin')
 
+const sideSource={x:0,y:0},sideTarget={x:500,y:200}
+for(const sourceSide of ['top','right','bottom','left']){
+  for(const destinationSide of ['top','right','bottom','left']){
+    const points=routeEdge(sideSource,sideTarget,{source:'a',destination:'b',sourceSide,destinationSide}).points
+    const expected=(box,side)=>side==='top'?box.y:side==='bottom'?box.y+nodeHeight:side==='left'?box.x:box.x+nodeWidth
+    assert.equal(points[0][sourceSide==='top'||sourceSide==='bottom'?'y':'x'],expected(sideSource,sourceSide))
+    assert.equal(points.at(-1)[destinationSide==='top'||destinationSide==='bottom'?'y':'x'],expected(sideTarget,destinationSide))
+  }
+}
+
 let checked=0
 function onBoundary(p,b){
   return (p.x===b.x||p.x===b.x+nodeWidth)&&p.y>=b.y&&p.y<=b.y+nodeHeight

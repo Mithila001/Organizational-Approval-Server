@@ -17,7 +17,7 @@ import { parseWorkflowRecovery, restoreWorkflowPositions, restoreWorkflowEdgeLay
 import { definitionsEqual, incomingRevision } from './workflowRevision'
 import type { StaffingRecovery, WorkflowRecovery } from './workflowRecovery'
 import { autoLayout, availableSignals, changeSignals, connectionError, groupLayout, isActionable, isStaffed, labels, makeNode, MAX_NODES, newKey, nodeHeight, nodeWidth, reconcileEdgeLayouts, reconnectEdge, removeEdge, removeNodes, setPrimary, signals } from './graphModel'
-import type { EdgeLayouts, Position, Positions } from './graphModel'
+import type { EdgeLayout, EdgeSide, EdgeLayouts, Position, Positions } from './graphModel'
 import type { CheckpointType, Definition, Edge, GraphNode, Metadata, Paged, Preview, Signal, Version, VersionDefinition, Workflow } from './contracts'
 
 type CanvasSnapshot={definition:Definition;positions:Positions;edges:EdgeLayouts}
@@ -30,6 +30,7 @@ type PendingCommand={title:string;operation?:string;perform:(reason?:string)=>Pr
 
 export function WorkflowList() {
   const {profile,system,can}=useAuthority()
+  const inFlight=useRef(false)
   const list=useList(),navigate=useNavigate(),refresh=useRefresh()
   const data=useData<Paged<Workflow>>('/workflows',{search:list.search||undefined,page:list.page,size:list.size})
   const [create,setCreate]=useState(false),[name,setName]=useState(''),[error,setError]=useState<unknown>(null),[busy,setBusy]=useState(false)
@@ -37,10 +38,10 @@ export function WorkflowList() {
   const chosen=data.data?.items.find(w=>w.id===selected?.id)||selected
   const allowCreate=!system&&can('workflow.create')&&profile?.administrativeScope?.workflowMode==='ALL_WORKFLOWS'
   return <>
-    <PageHeader title="Workflows" actions={allowCreate&&<Button variant="primary" onClick={()=>{setName('');setCreate(true)}}><Plus size={16}/> New workflow</Button>}/>
+    <PageHeader title="Workflows" actions={!system&&can('workflow.create')&&(allowCreate?<Button variant="primary" onClick={()=>{setName('');setCreate(true)}}><Plus size={16}/> New workflow</Button>:<span className="grid gap-1"><Button variant="primary" disabled><Plus size={16}/> New workflow</Button><span className="text-xs text-muted">All Workflows administrative scope is required.</span></span>)}/>
     <PagedTable list={list} data={data.data}  columns={[{title:"Name",render:w=><span className="font-semibold">{w.name}</span>},{title:"Admission",render:w=><><Badge value={w.mode}/></>},{title:"Execution",render:w=><><Badge value={w.terminated?'TERMINATED':w.suspended?'SUSPENDED':'ACTIVE'}/></>},{title:"Current version",render:w=><>{w.currentVersionId?'Published':'Not published'}</>},{title:"",render:w=><><Button size="compact" onClick={()=>setSelected(w)}>Manage</Button></>}]} rowKey={w=>w.id} error={data.error} pending={data.isPending} retry={()=>void data.refetch()}/>
     {chosen&&<div className="mt-4"><WorkflowVersions key={chosen.id} workflow={chosen} close={()=>setSelected(null)}/></div>}
-    {create&&<Dialog open title="New workflow" onClose={()=>{if(!busy)setCreate(false)}} footer={<><Button onClick={()=>setCreate(false)} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} disabled={!name.trim()} onClick={async()=>{setBusy(true);setError(null);try{const d=await post<Created>('/workflows',{name:name.trim()});await refresh();navigate('/workflows/'+d.workflowId+'/versions/'+d.versionId);setCreate(false)}catch(e){setError(e)}finally{setBusy(false)}}}>Create</Button></>}><div className="grid gap-3"><Input label="Name" value={name} maxLength={250} onChange={e=>setName(e.target.value)}/><ErrorLine error={error}/></div></Dialog>}
+    {create&&<Dialog open title="New workflow" onClose={()=>{if(!busy)setCreate(false)}} footer={<><Button onClick={()=>setCreate(false)} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} disabled={!name.trim()} type="submit" form="new-workflow-form">Create</Button></>}><form id="new-workflow-form" className="grid gap-3" onSubmit={async event=>{event.preventDefault();if(inFlight.current||!name.trim())return;inFlight.current=true;setBusy(true);setError(null);try{const d=await post<Created>('/workflows',{name:name.trim()});await refresh();navigate('/workflows/'+d.workflowId+'/versions/'+d.versionId);setCreate(false)}catch(e){setError(e)}finally{inFlight.current=false;setBusy(false)}}}><Input label="Name" value={name} maxLength={250} onChange={e=>setName(e.target.value)}/><ErrorLine error={error}/></form></Dialog>}
   </>
 }
 function WorkflowVersions({workflow:w,close}:{workflow:Workflow;close:()=>void}) {
@@ -381,7 +382,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
     validationInFlight.current=true
     const snapshot=definition
     setEvaluating(true);setError(null);setPreview(null);setResultsOpen(true)
-    try{const result=await post<Preview>(base+'/validate',snapshot);if(epoch===validationEpoch.current)setPreview(result)}
+    try{const result=await post<Preview>(base+'/validate',snapshot);if(epoch===validationEpoch.current){setPreview(result);if(result.valid&&!result.diagnostics.length)setResultsOpen(false)}}
     catch(e){if(epoch===validationEpoch.current)setError(e)}
     finally{if(epoch===validationEpoch.current){validationInFlight.current=false;setEvaluating(false)}}
   }
@@ -389,7 +390,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const dialogError=canvasDialog?.kind==='signals'?connectionError(definition,canvasDialog.source,canvasDialog.destination,canvasDialog.chosen):''
 
   return <div className="current-designer" data-problems-open={resultsOpen}>
-    <PageHeader title={server.workflowName||'Workflow designer'} actions={<><Badge value={server.lifecycle}/><span className="text-xs font-medium">{saving?'Saving...':recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':dirty||pendingStaffing?'Unsaved changes':'Saved'}</span><ButtonLink to="/workflows">Workflows</ButtonLink>{!system&&can('workflow.validate')&&<Button loading={evaluating} disabled={pendingStaffing||saving||!!command||!!canvasDialog||remoteAdvanced||uncertain} onClick={()=>void evaluate()}>Validate</Button>}{editable&&<Button variant="primary" disabled={editLocked||uncertain||remoteAdvanced||pendingStaffing||!dirty} onClick={()=>{setSaveError(null);setLeaveAfterSave(false);setSaveOpen(true)}}>Save</Button>}{editable&&can('workflow.publish')&&<Button variant="success" disabled={dirty||pendingStaffing||!Number.isInteger(server.workflowVersion)||editLocked||uncertain||remoteAdvanced} onClick={()=>setCommand({title:'Publish version',operation:'workflow.publish',description:'The server revalidates the saved graph and staffing. Existing instances retain their pinned version.',perform:async reason=>{try{return await post(versionPath+'/publish',{expectedDraftVersion:baseline.version,expectedWorkflowVersion:server.workflowVersion,reason})}catch(e){const problem=getApiProblem(e);if(problem.status===400&&problem.code){const refs=Object.fromEntries(Object.entries(problem).filter(([key])=>['checkpoint','checkpoints','edge','occupantId','signal'].includes(key)));setPreview({valid:false,workload:null,diagnostics:[{code:problem.code,severity:'ERROR',explanation:problem.detail||'Publishing validation failed.',references:refs}]});setResultsOpen(true)}throw e}}})}>Publish</Button>}</>}/>
+    <PageHeader title={server.workflowName||'Workflow designer'} actions={<><Badge value={server.lifecycle}/><span className="text-xs font-medium">{saving?'Saving...':recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':dirty||pendingStaffing?'Unsaved changes':'Saved'}</span><ButtonLink to="/workflows">Workflows</ButtonLink>{!system&&can('workflow.validate')&&<><span className="text-xs text-muted" role="status">{evaluating?'Validating':error?'Validation failed':preview?(preview.valid?'Valid':'Problems found'):'Not validated'}</span><Button loading={evaluating} disabled={pendingStaffing||saving||!!command||!!canvasDialog||remoteAdvanced||uncertain} onClick={()=>void evaluate()}>Validate</Button></>}{editable&&<Button variant="primary" disabled={editLocked||uncertain||remoteAdvanced||pendingStaffing||!dirty} onClick={()=>{setSaveError(null);setLeaveAfterSave(false);setSaveOpen(true)}}>Save</Button>}{editable&&can('workflow.publish')&&<Button variant="success" disabled={dirty||pendingStaffing||!Number.isInteger(server.workflowVersion)||editLocked||uncertain||remoteAdvanced} onClick={()=>setCommand({title:'Publish version',operation:'workflow.publish',description:'The server revalidates the saved graph and staffing. Existing instances retain their pinned version.',perform:async reason=>{try{return await post(versionPath+'/publish',{expectedDraftVersion:baseline.version,expectedWorkflowVersion:server.workflowVersion,reason})}catch(e){const problem=getApiProblem(e);if(problem.status===400&&problem.code){const refs=Object.fromEntries(Object.entries(problem).filter(([key])=>['checkpoint','checkpoints','edge','occupantId','signal'].includes(key)));setPreview({valid:false,workload:null,diagnostics:[{code:problem.code,severity:'ERROR',explanation:problem.detail||'Publishing validation failed.',references:refs}]});setResultsOpen(true)}throw e}}})}>Publish</Button>}</>}/>
     {localError&&<div role="alert" className="text-xs text-danger mb-2">{localError}</div>}
     <ErrorLine error={saveError}/>{uncertain&&<div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-warning p-2">The server version must be reviewed before another save. {conflict&&conflict.version===baseline.version&&definitionsEqual(conflict.definition,baseline.definition)&&<Button onClick={()=>{setUncertain(false);setConflict(null);setSaveError(null)}}>Keep edits and allow retry</Button>} {conflict&&<Button onClick={()=>{adoptServer(conflict);setConflict(null);setUncertain(false);setSaveError(null);setPendingStaffingData(null);clearRecovery()}}>{definitionsEqual(conflict.definition,definition)&&!pendingStaffing?'Confirm current server version':'Discard local changes and load server version'}</Button>}<Button onClick={async()=>{try{const latest=await get<VersionDefinition>(versionPath);if(latest.version>=baseline.version)setConflict(latest);else setSaveError(new Error('The refreshed version is older than the confirmed revision.'))}catch(e){setSaveError(e)}}}>Refresh server version</Button></div>}
     {(resultsOpen||!!preview||!!error)&&<Panel className="mb-3">
@@ -403,10 +404,10 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
           const occupantId=d.references?.occupantId
           const occupant=typeof occupantId==='string'?knownNames[occupantId]||'Selected occupant':null
           return <div key={i} className="current-diagnostic" data-severity={d.severity}>
-            <strong>{humanize(d.severity)} · {humanize(d.code)}</strong>
+            <strong>{humanize(d.severity)} · {d.explanation}</strong>
             {occupant&&<span>Employee: {occupant}</span>}
             {typeof d.references?.signal==='string'&&<span>Action signal: {humanize(d.references.signal)}</span>}
-            <span>{d.explanation}</span>
+            <details><summary className="text-xs text-muted">Diagnostic details</summary><span className="text-xs text-muted">{d.code}</span></details>
             {!!keys.length&&<div className="flex flex-wrap gap-2">{keys.map(key=><Button key={key} size="compact" variant="ghost" disabled={editLocked||pendingStaffing} onClick={()=>{setSelected(key);setTab('configure');setFocusTarget({key})}}>Locate {definition.nodes.find(n=>n.checkpoint.key===key)?.label||'connection'}</Button>)}</div>}
           </div>
         })}
@@ -470,7 +471,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
         </>}
         {tab==='configure'&&edge&&<EdgeFields edge={edge} definition={definition} editable={canEditCanvas} change={requestChange} onError={setLocalError}
           onDelete={()=>requestDelete([edge.key])} onReconnect={(source,destination)=>requestReconnect(edge.key,source,destination)}
-          movable={canMoveCanvas} hasLayout={!!edgeLayouts[edge.key]} resetLayout={()=>{const next={...edgeLayouts};delete next[edge.key];changeLayout(positions,next)}}/>}
+          movable={canMoveCanvas} layout={edgeLayouts[edge.key]} setSide={(endpoint,side)=>{const layout={...edgeLayouts[edge.key],source:edge.source,destination:edge.destination,[endpoint]:side||undefined};delete layout.segment;delete layout.axis;delete layout.delta;changeLayout(positions,{...edgeLayouts,[edge.key]:layout})}} resetLayout={()=>{const next={...edgeLayouts};delete next[edge.key];changeLayout(positions,next)}}/>}
         {tab==='configure'&&selection.length>1&&<div className="grid gap-3">
           <h2 className="font-semibold">{selection.length} checkpoints selected</h2>
           <div className="grid grid-cols-2 gap-2">{([['left','Align left'],['right','Align right'],['top','Align top'],['bottom','Align bottom'],['centerX','Center X'],['centerY','Center Y'],['distributeX','Distribute X'],['distributeY','Distribute Y']] as const).map(([operation,label])=><Button key={operation} size="compact" disabled={!canMoveCanvas||operation.startsWith('distribute')&&selection.length<3} onClick={()=>changeLayout(groupLayout(positions,selection,operation),edgeLayouts)}>{label}</Button>)}</div>
@@ -494,12 +495,14 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
     {command&&<CommandDialog title={command.title} operation={command.operation} danger={command.danger} valid={!uncertain&&!remoteAdvanced} blockAmbiguous onClose={()=>{setCommand(null);if(blocker.state==='blocked')blocker.reset()}} perform={command.perform}>{command.description&&<p>{command.description}</p>}</CommandDialog>}
   </div>
 }
-function EdgeFields({edge,definition,editable,change,onError,onDelete,onReconnect,movable,hasLayout,resetLayout}:{edge:Edge;definition:Definition;editable:boolean;change:(d:Definition,title?:string,description?:string)=>void;onError:(message:string)=>void;onDelete:()=>void;onReconnect:(source:string,destination:string)=>void;movable:boolean;hasLayout:boolean;resetLayout:()=>void}) {
+function EdgeFields({edge,definition,editable,change,onError,onDelete,onReconnect,movable,layout,setSide,resetLayout}:{edge:Edge;definition:Definition;editable:boolean;change:(d:Definition,title?:string,description?:string)=>void;onError:(message:string)=>void;onDelete:()=>void;onReconnect:(source:string,destination:string)=>void;movable:boolean;layout?:EdgeLayout;setSide:(endpoint:'sourceSide'|'destinationSide',side:EdgeSide|'')=>void;resetLayout:()=>void}) {
   const source=definition.nodes.find(n=>n.checkpoint.key===edge.source),target=definition.nodes.find(n=>n.checkpoint.key===edge.destination)
   const sourceOptions=definition.nodes.filter(n=>n.checkpoint.key===edge.source||!connectionError(definition,n.checkpoint.key,edge.destination,edge.signals,edge.key)).map(n=>({value:n.checkpoint.key,label:n.label}))
   const targetOptions=definition.nodes.filter(n=>n.checkpoint.key===edge.destination||!connectionError(definition,edge.source,n.checkpoint.key,edge.signals,edge.key)).map(n=>({value:n.checkpoint.key,label:n.label}))
   return <div className="grid gap-3">
     <h2 className="font-semibold">Connection</h2>
+    <ChoiceField label="Exit side" disabled={!movable} value={layout?.sourceSide||''} onChange={value=>setSide('sourceSide',value as EdgeSide|'')} options={['','top','right','bottom','left'].map(value=>({value,label:value?humanize(value):'Auto'}))}/>
+    <ChoiceField label="Entry side" disabled={!movable} value={layout?.destinationSide||''} onChange={value=>setSide('destinationSide',value as EdgeSide|'')} options={['','top','right','bottom','left'].map(value=>({value,label:value?humanize(value):'Auto'}))}/>
     {editable?<><ChoiceField label="Source" value={edge.source} options={sourceOptions} popupMatchSelectWidth={false} onChange={value=>onReconnect(value,edge.destination)}/><ChoiceField label="Destination" value={edge.destination} options={targetOptions} popupMatchSelectWidth={false} onChange={value=>onReconnect(edge.source,value)}/></>:<p>{source?.label} → {target?.label}</p>}
     {source?.checkpoint.actions.map(a=>{
       const signal=signals[a],checked=edge.signals.includes(signal),primary=definition.primaryRoutes.some(p=>p.edgeKey===edge.key&&p.route.signal===signal)
@@ -518,7 +521,7 @@ function EdgeFields({edge,definition,editable,change,onError,onDelete,onReconnec
       {checked&&!primary&&target?.checkpoint.type==='END'&&<p className="pl-5 text-xs text-warning">End requires a continuing route</p>}
       </div>
     })}
-    <Button size="compact" disabled={!movable||!hasLayout} onClick={resetLayout}>Reset routing and label</Button>
+    <Button size="compact" disabled={!movable||!layout} onClick={resetLayout}>Reset routing and label</Button>
     {editable&&<Button variant="danger" onClick={onDelete}>Delete connection</Button>}
   </div>
 }

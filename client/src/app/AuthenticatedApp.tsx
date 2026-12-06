@@ -10,7 +10,7 @@ import { WorkspaceProvider } from '../features/current/WorkspaceContext'
 import { WorkspacePage, PersonalWorkspaces } from '../features/current/WorkspacePages'
 import { LetterPage, ReceiptPage } from '../features/current/LetterPages'
 import { WorkflowList, WorkflowEditorPage } from '../features/current/WorkflowPages'
-import { EmployeesPage, NewEmployeePage, EmployeePage, UnitsPage, RolesPage } from '../features/current/IdentityPages'
+import { EmployeesPage, NewEmployeePage, EmployeePage, UnitsPage, RolesPage, RolePage } from '../features/current/IdentityPages'
 import { AccountPage } from '../features/current/ProfilePages'
 import { SystemOverviewPage, SetupPage, ProfileFieldsPage, ReasonPoliciesPage, FactoryResetPage, SettingsPage } from '../features/current/SystemPages'
 import { AuditPage } from '../features/current/RecordsPages'
@@ -72,6 +72,7 @@ function AppRoutes({theme}:{theme:ThemeControls}){
       </Route>
       <Route element={<Gate systemOnly/>}>
         <Route path="roles" element={<RolesPage/>}/>
+        <Route path="roles/:roleKey" element={<RolePage/>}/>
         <Route path="system/setup" element={<SetupPage/>}/>
         <Route path="system/overview" element={<SystemOverviewPage/>}/>
         <Route path="system/profile-fields" element={<ProfileFieldsPage/>}/>
