@@ -158,6 +158,21 @@ class ProfileSetupPolicyIT {
     assertEquals(
         List.of(self.id()),
         tx.execute(s -> profiles.get(user.id(), 0, user.id(), false)).missingRequiredFieldIds());
+    var invalidValues =
+        assertThrows(
+            ContractProblem.class,
+            () ->
+                tx.execute(
+                    s ->
+                        profiles.patch(
+                            user.id(),
+                            0,
+                            user.id(),
+                            0,
+                            null,
+                            Map.of(self.id(), "x".repeat(251), contact.id(), "y".repeat(251)))));
+    assertEquals("INVALID_PROFILE_VALUES", invalidValues.code());
+    assertEquals(2, ((List<?>) invalidValues.properties().get("errors")).size());
     assertEquals(
         "PROFILE_REQUIRED",
         assertThrows(

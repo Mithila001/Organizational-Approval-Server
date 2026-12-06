@@ -30,6 +30,11 @@ final class LiveClaimsValidator implements OAuth2TokenValidator<Jwt> {
         || version.longValue() > Integer.MAX_VALUE
         || version.doubleValue() != version.longValue())
       return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+    try {
+      java.util.UUID.fromString(jwt.getSubject());
+    } catch (IllegalArgumentException invalid) {
+      return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+    }
     return OAuth2TokenValidatorResult.success();
   }
 }

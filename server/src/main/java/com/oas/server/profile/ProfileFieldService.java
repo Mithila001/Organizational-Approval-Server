@@ -278,10 +278,12 @@ public class ProfileFieldService {
         || actor.mustChangePassword()
         || !actor.system()
         || actor.credentialVersion() != credentials)
-      throw new SecurityException("Protected profile configuration");
+      throw new com.oas.server.common.ForbiddenOperation("Protected profile configuration");
     String state =
-        jdbc.queryForObject(
-            "SELECT setup_state FROM organization_settings WHERE id=1", String.class);
+        java.util.Objects.requireNonNull(
+            jdbc.queryForObject(
+                "SELECT (SELECT setup_state FROM organization_settings WHERE id=1)", String.class),
+            "Organization settings are unavailable");
     if (!Set.of("INITIALIZING", "ACTIVE").contains(state))
       throw problem("MAINTENANCE_ACTIVE", "Maintenance is in progress.");
   }
@@ -420,6 +422,6 @@ public class ProfileFieldService {
   }
 
   private static IllegalArgumentException invalid() {
-    return new IllegalArgumentException("Invalid profile field definition");
+    return new com.oas.server.common.InvalidInput("Invalid profile field definition");
   }
 }

@@ -16,6 +16,16 @@ public class ContractProblem extends RuntimeException {
     this.properties = Map.copyOf(properties);
   }
 
+  public static ContractProblem invalid(String field, String detail) {
+    return new ContractProblem(
+        HttpStatus.BAD_REQUEST,
+        "INVALID_REQUEST",
+        detail,
+        Map.of(
+            "errors",
+            java.util.List.of(Map.of("field", field, "code", "INVALID_VALUE", "detail", detail))));
+  }
+
   public HttpStatus status() {
     return status;
   }

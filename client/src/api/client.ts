@@ -13,6 +13,19 @@ const config: CreateAxiosDefaults = {
 export const api = axios.create(config)
 export const authTransport = axios.create(config)
 
+for (const transport of [api, authTransport]) {
+  transport.interceptors.response.use(response => response, async error => {
+    const data = error?.response?.data
+    const contentType = error?.response?.headers?.['content-type'] || ''
+    if (data instanceof Blob && data.size <= 65536 && contentType.includes('application/problem+json')) {
+      try { error.response.data = JSON.parse(await data.text()) } catch { /* Keep the generic fallback. */ }
+    }
+    return Promise.reject(error)
+  })
+}
+
+export interface ApiIssue { field?: string; code: string; detail: string }
+
 export interface ApiProblem {
   type?: string
   title?: string
@@ -21,7 +34,8 @@ export interface ApiProblem {
   code?: string
   instance?: string
   requestId?: string
-  errors?: Record<string, string | string[]>
+  errors?: ApiIssue[]
+  diagnostics?: unknown
 }
 
 export function getApiProblem(error: unknown): ApiProblem {
@@ -35,9 +49,17 @@ export function getApiProblem(error: unknown): ApiProblem {
 
 export function errorMessage(error: unknown): string {
   const problem = getApiProblem(error)
-  if (problem.status === 409) return (problem.detail || 'The record has changed.') + ' Reload and review before retrying.'
   const message = problem.detail || problem.title || 'The request could not be completed.'
-  return problem.code === 'INTERNAL_ERROR' && problem.requestId
+  if (problem.code && ['STALE_VERSION', 'STALE_WORKFLOW', 'STALE_REVISION', 'TASK_ALREADY_COMPLETED'].includes(problem.code))
+    return `${message} Reload and review before retrying.`
+  return (problem.status || 0) >= 500 && problem.requestId
     ? `${message} Reference ID: ${problem.requestId}`
     : message
+}
+
+export function fieldProblem(error: unknown, field: string): string | undefined {
+  const issues = getApiProblem(error).errors
+  if (!Array.isArray(issues)) return undefined
+  const messages = issues.filter(issue => issue && issue.field === field && typeof issue.detail === 'string').map(issue => issue.detail)
+  return messages.length ? messages.join(' ') : undefined
 }

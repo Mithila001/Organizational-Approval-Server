@@ -44,11 +44,15 @@ public class ProfileAccess {
     var actor = accounts.read(actorId);
     if (!actor.available()
         || actor.mustChangePassword()
-        || actor.credentialVersion() != credentials) throw new SecurityException("Inactive actor");
+        || actor.credentialVersion() != credentials)
+      throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
     if (!"ACTIVE"
         .equals(
-            jdbc.queryForObject(
-                "SELECT setup_state FROM organization_settings WHERE id=1", String.class)))
+            java.util.Objects.requireNonNull(
+                jdbc.queryForObject(
+                    "SELECT (SELECT setup_state FROM organization_settings WHERE id=1)",
+                    String.class),
+                "Organization settings are unavailable")))
       throw ProfileFieldService.problem("SETUP_INCOMPLETE", "Organization setup is incomplete.");
     boolean self = actorId.equals(targetId) && !actor.system();
     String operation = write ? "user.profile_edit" : "user.read";
@@ -97,11 +101,15 @@ public class ProfileAccess {
     var actor = accounts.read(actorId);
     if (!actor.available()
         || actor.mustChangePassword()
-        || actor.credentialVersion() != credentials) throw new SecurityException("Inactive actor");
+        || actor.credentialVersion() != credentials)
+      throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
     if (!"ACTIVE"
         .equals(
-            jdbc.queryForObject(
-                "SELECT setup_state FROM organization_settings WHERE id=1", String.class)))
+            java.util.Objects.requireNonNull(
+                jdbc.queryForObject(
+                    "SELECT (SELECT setup_state FROM organization_settings WHERE id=1)",
+                    String.class),
+                "Organization settings are unavailable")))
       throw ProfileFieldService.problem("SETUP_INCOMPLETE", "Organization setup is incomplete.");
     if (!actor.system()) AuthorizationPolicy.requireCapability(actor, "user.create");
     if (!AuthorizationPolicy.permitsTarget(actor, "user.create.destination", role, unit)

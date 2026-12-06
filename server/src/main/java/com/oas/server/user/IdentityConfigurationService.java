@@ -129,7 +129,7 @@ public class IdentityConfigurationService {
   public Unit createUnit(UUID id, String name) {
     var actor = unitActor(id, true, "unit.manage");
     if (!actor.system() && actor.scope().unitMode() != AdministrativeScope.UnitMode.ALL_UNITS)
-      throw new SecurityException("All-unit scope required");
+      throw new com.oas.server.common.ForbiddenOperation("All-unit scope required");
     UUID unit = UUID.randomUUID();
     jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,?)", unit, name.strip());
     var result = unit(unit);
@@ -142,7 +142,7 @@ public class IdentityConfigurationService {
     var actor = unitActor(id, true, "unit.manage");
     if (!actor.system() && !actor.scope().includesUnit(actor.unitId(), unitId))
       throw new IdentityAdminService.MissingIdentity();
-    if (name != null && name.isBlank()) throw new IllegalArgumentException("Blank unit name");
+    if (name != null && name.isBlank()) throw ContractProblem.invalid("name", "Enter a unit name.");
     var before = unit(unitId);
     version(before.version(), version);
     if (Boolean.FALSE.equals(active)
@@ -211,7 +211,9 @@ public class IdentityConfigurationService {
   public Role createRole(UUID id, String key, String displayName) {
     protect(id, true, ProtectedOperation.ROLE_CONFIGURATION);
     if (!key.matches("[A-Z][A-Z0-9_]{0,99}") || key.equals("SUPER_USER"))
-      throw new IllegalArgumentException("Invalid role key");
+      throw ContractProblem.invalid(
+          "key",
+          "Use a non-reserved uppercase role key beginning with a letter, followed by letters, digits or underscores, up to 100 characters.");
     UUID role = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO roles(id,role_key,display_name) VALUES (?,?,?)",
@@ -227,7 +229,8 @@ public class IdentityConfigurationService {
   public Role updateRole(
       UUID id, UUID roleId, long version, String name, Boolean active, String rawReason) {
     protect(id, true, ProtectedOperation.ROLE_CONFIGURATION);
-    if (name != null && name.isBlank()) throw new IllegalArgumentException("Blank role name");
+    if (name != null && name.isBlank())
+      throw ContractProblem.invalid("displayName", "Enter a role name.");
     var before = role(roleId);
     version(before.version(), version);
     String reason = reasons.check("system.role.update", rawReason);
@@ -344,13 +347,13 @@ public class IdentityConfigurationService {
           || target.slot() == null
           || target.roleId() == null
           || !targetKeys.add(new EffectiveAuthority.Target(target.slot().key, target.roleId())))
-        throw new IllegalArgumentException("Invalid delegation target");
+        throw new com.oas.server.common.InvalidInput("Invalid delegation target");
       effect(target.effect(), individual);
       role(target.roleId());
     }
     for (var permission : permissions) {
       if (permission == null || permission.key() == null || !permissionKeys.add(permission.key()))
-        throw new IllegalArgumentException("Invalid delegation capability");
+        throw new com.oas.server.common.InvalidInput("Invalid delegation capability");
       effect(permission.effect(), individual);
       permission(permission.key(), true);
     }
@@ -423,7 +426,7 @@ public class IdentityConfigurationService {
   private static void effect(AccountLifecycleService.Effect effect, boolean individual) {
     if (individual && (effect == null || effect == AccountLifecycleService.Effect.INHERIT)
         || !individual && effect != null && effect != AccountLifecycleService.Effect.ALLOW)
-      throw new IllegalArgumentException("Invalid delegation effect");
+      throw new com.oas.server.common.InvalidInput("Invalid delegation effect");
   }
 
   @Transactional

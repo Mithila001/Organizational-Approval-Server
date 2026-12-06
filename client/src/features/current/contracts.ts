@@ -32,7 +32,9 @@ export interface StaffingChoice { id: string; username: string; displayName: str
 export interface AssignedOccupant { id: string; displayName: string | null; eligible: boolean }
 export interface StaffingLabels { roleId: string | null; roleName: string | null; occupants: AssignedOccupant[]; coverageRequired?: boolean }
 export interface VersionDefinition { id: string; lifecycle: string; version: number; checkpointIds: Record<string,string>; definition: Definition; workflowName: string; workflowVersion: number; staffingLabels: Record<string,StaffingLabels> }
-export interface Preview { valid: boolean; diagnostics: { code: string; explanation: string; severity: string; references: Record<string, unknown> }[]; workload: { instances: number; recipientRecords: number } | null }
+export interface DiagnosticTarget { type: string; key?: string | null; signal?: string | null; occupantId?: string | null }
+export interface Diagnostic { code: string; title: string; explanation: string; severity: string; targets: DiagnosticTarget[] }
+export interface Preview { valid: boolean; diagnostics: Diagnostic[]; workload: { instances: number; recipientRecords: number } | null }
 export interface Role { id: string; key: string; displayName: string; active: boolean; version: number }
 export interface Unit { id: string; name: string; active: boolean; version: number }
 export interface Employee { id: string; username: string; displayName: string; roleId: string; roleName: string; unitId: string; unitName: string; status: string; version: number; mustChangePassword: boolean }

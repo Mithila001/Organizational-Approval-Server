@@ -16,6 +16,21 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class WorkflowGraphTest {
+  @Test
+  void reportsIndependentMissingRoutesInStableOrder() {
+    var checkpoints =
+        List.of(
+            new Checkpoint("first", Type.ENTRY, Set.of(Action.SUBMIT), 0),
+            new Checkpoint("second", Type.ENTRY, Set.of(Action.SUBMIT), 0));
+    var failure =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            WorkflowGraph.GraphProblem.class,
+            () -> new WorkflowGraph(checkpoints, List.of(), Map.of()));
+    assertThat(failure.problems())
+        .extracting(problem -> problem.references().get("checkpoint"))
+        .containsExactly("first", "second");
+  }
+
   private final RouteKey entry = new RouteKey("entry", Signal.SUBMITTED);
   private final RouteKey review = new RouteKey("review", Signal.APPROVED);
   private final List<Checkpoint> nodes =
@@ -48,6 +63,13 @@ class WorkflowGraphTest {
             () -> new WorkflowGraph(nodes, edges, Map.of(entry, "derive", review, "approve")))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("SECONDARY_END");
+    var failure =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            WorkflowGraph.GraphProblem.class,
+            () -> new WorkflowGraph(nodes, edges, Map.of(entry, "derive")));
+    assertThat(failure.problems())
+        .extracting(Throwable::getMessage)
+        .containsExactly("SECONDARY_END", "SECONDARY_END", "MISSING_PRIMARY");
   }
 
   @Test

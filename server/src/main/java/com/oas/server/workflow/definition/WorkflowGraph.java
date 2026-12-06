@@ -76,22 +76,31 @@ public final class WorkflowGraph {
     require(primaryRoutes.size() <= MAX_CHECKPOINTS * Action.values().length, "PRIMARY_COUNT");
 
     Map<String, Checkpoint> byKey = new HashMap<>();
+    List<GraphProblem> nodeProblems = new ArrayList<>();
     for (Checkpoint node : checkpoints) {
       require(node.type() != null && validKey(node.key()), "INVALID_CHECKPOINT");
       require(byKey.putIfAbsent(node.key(), node) == null, "DUPLICATE_CHECKPOINT");
       switch (node.type()) {
-        case ENTRY -> require(node.actions().equals(Set.of(Action.SUBMIT)), "ENTRY_ACTIONS");
+        case ENTRY -> {
+          if (!node.actions().equals(Set.of(Action.SUBMIT)))
+            nodeProblems.add(new GraphProblem("ENTRY_ACTIONS", Map.of("checkpoint", node.key())));
+        }
         case HUMAN -> {
           if (node.actions().isEmpty())
-            throw new GraphProblem("HUMAN_ACTIONS", Map.of("checkpoint", node.key()));
+            nodeProblems.add(new GraphProblem("HUMAN_ACTIONS", Map.of("checkpoint", node.key())));
         }
-        default -> require(node.actions().isEmpty(), "AUTOMATIC_ACTIONS");
+        default -> {
+          if (!node.actions().isEmpty())
+            nodeProblems.add(
+                new GraphProblem("AUTOMATIC_ACTIONS", Map.of("checkpoint", node.key())));
+        }
       }
       require(
           node.recipientLimit() >= 0
               && node.recipientLimit() <= (delivery(node.type()) ? MAX_SELECTOR_ACCOUNTS : 0),
           "RECIPIENT_LIMIT");
     }
+    if (!nodeProblems.isEmpty()) throw new GraphProblem(nodeProblems);
 
     Set<String> edgeKeys = new HashSet<>();
     Map<RouteKey, List<Edge>> outgoing = new HashMap<>();
@@ -120,8 +129,9 @@ public final class WorkflowGraph {
     }
 
     Map<RouteKey, Transition> planned = new HashMap<>();
+    List<GraphProblem> routeProblems = new ArrayList<>();
     for (Checkpoint node : checkpoints) {
-      for (Action action : node.actions()) {
+      for (Action action : node.actions().stream().sorted().toList()) {
         RouteKey route = new RouteKey(node.key(), action.signal);
         Edge continuing = null;
         List<Edge> derivations = new ArrayList<>();
@@ -134,21 +144,38 @@ public final class WorkflowGraph {
           } else if (type == Type.HUMAN) {
             derivations.add(edge);
           } else {
-            if (!delivery(type))
-              throw new GraphProblem(
-                  "SECONDARY_END",
-                  Map.of("checkpoint", node.key(), "edge", edge.key(), "signal", action.signal.name()));
+            if (!delivery(type)) {
+              routeProblems.add(
+                  new GraphProblem(
+                      "SECONDARY_END",
+                      Map.of(
+                          "checkpoint",
+                          node.key(),
+                          "edge",
+                          edge.key(),
+                          "signal",
+                          action.signal.name())));
+              continue;
+            }
             deliveries.add(edge);
           }
         }
-        if (continuing == null)
-          throw new GraphProblem("MISSING_PRIMARY", Map.of("checkpoint", node.key(), "signal", action.signal.name()));
+        if (continuing == null) {
+          routeProblems.add(
+              new GraphProblem(
+                  "MISSING_PRIMARY",
+                  Map.of("checkpoint", node.key(), "signal", action.signal.name())));
+          continue;
+        }
         if (derivations.size() >= MAX_ACTIONABLE_DESTINATIONS)
-          throw new GraphProblem(
-              "FAN_OUT_LIMIT", Map.of("checkpoint", node.key(), "signal", action.signal.name()));
+          routeProblems.add(
+              new GraphProblem(
+                  "FAN_OUT_LIMIT",
+                  Map.of("checkpoint", node.key(), "signal", action.signal.name())));
         planned.put(route, new Transition(continuing, derivations, deliveries));
       }
     }
+    if (!routeProblems.isEmpty()) throw new GraphProblem(routeProblems);
     require(planned.keySet().equals(primaryRoutes.keySet()), "INVALID_PRIMARY");
     transitions = Map.copyOf(planned);
 
@@ -168,8 +195,12 @@ public final class WorkflowGraph {
     if (completed.size() != checkpoints.size())
       throw new GraphProblem(
           "UNREACHABLE_CHECKPOINT",
-          Map.of("checkpoints", checkpoints.stream().map(Checkpoint::key)
-              .filter(key -> !completed.containsKey(key)).toList()));
+          Map.of(
+              "checkpoints",
+              checkpoints.stream()
+                  .map(Checkpoint::key)
+                  .filter(key -> !completed.containsKey(key))
+                  .toList()));
     require(maximum.instances() <= MAX_INSTANCES, "INSTANCE_LIMIT");
     require(maximum.recipientRecords() <= MAX_RECIPIENT_RECORDS, "DELIVERY_LIMIT");
     workload = maximum;
@@ -177,7 +208,7 @@ public final class WorkflowGraph {
 
   public Transition transition(String checkpoint, Signal signal) {
     Transition result = transitions.get(new RouteKey(checkpoint, signal));
-    require(result != null, "UNSUPPORTED_SIGNAL");
+    if (result == null) throw new IllegalStateException("Workflow transition is unavailable");
     return result;
   }
 
@@ -235,10 +266,22 @@ public final class WorkflowGraph {
 
   public static final class GraphProblem extends IllegalArgumentException {
     private final Map<String, Object> references;
+    private final List<GraphProblem> problems;
 
     GraphProblem(String code, Map<String, Object> references) {
       super(code);
       this.references = Map.copyOf(references);
+      this.problems = List.of();
+    }
+
+    GraphProblem(List<GraphProblem> problems) {
+      super(problems.getFirst().getMessage());
+      this.references = problems.getFirst().references();
+      this.problems = List.copyOf(problems);
+    }
+
+    public List<GraphProblem> problems() {
+      return problems;
     }
 
     public Map<String, Object> references() {
@@ -247,6 +290,6 @@ public final class WorkflowGraph {
   }
 
   private static void require(boolean condition, String code) {
-    if (!condition) throw new IllegalArgumentException(code);
+    if (!condition) throw new GraphProblem(code, Map.of());
   }
 }

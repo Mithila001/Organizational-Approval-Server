@@ -1,11 +1,13 @@
 package com.oas.server.security;
 
+import com.oas.server.common.ProblemResponses;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -32,9 +34,15 @@ public class LiveAccountFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     var auth = SecurityContextHolder.getContext().getAuthentication();
     if (auth instanceof JwtAuthenticationToken jwtAuth) {
+      var jwt = jwtAuth.getToken();
+      UUID userId;
       try {
-        var jwt = jwtAuth.getToken();
-        UUID userId = UUID.fromString(jwt.getSubject());
+        userId = UUID.fromString(jwt.getSubject());
+      } catch (IllegalArgumentException ex) {
+        unauthorized(request, response);
+        return;
+      }
+      try {
         var rows =
             jdbc.query(
                 """
@@ -46,6 +54,22 @@ public class LiveAccountFilter extends OncePerRequestFilter {
                     new Account(rs.getInt(1), rs.getBoolean(2), rs.getBoolean(3), rs.getString(4)),
                 userId);
         Object claim = jwt.getClaims().get("credential_version");
+        if (rows.isEmpty()
+            && !Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT EXISTS(SELECT 1 FROM organization_settings WHERE id=1)",
+                    Boolean.class))) {
+          SecurityContextHolder.clearContext();
+          logger.error("Organization settings are unavailable, requestId=" + requestId(request));
+          ProblemResponses.write(
+              json,
+              request,
+              response,
+              HttpStatus.INTERNAL_SERVER_ERROR,
+              "INTERNAL_ERROR",
+              "Authentication is temporarily unavailable.");
+          return;
+        }
         if (!(claim instanceof Number version)
             || rows.isEmpty()
             || rows.getFirst().version() != version.intValue()) {
@@ -56,49 +80,44 @@ public class LiveAccountFilter extends OncePerRequestFilter {
         if (rows.getFirst().mustChange()
             && !path.equals("/api/v1/auth/change-password")
             && !path.equals("/api/v1/auth/me")) {
-          response.setStatus(403);
-          response.setContentType("application/problem+json");
-          json.writeValue(
-              response.getOutputStream(),
-              java.util.Map.of(
-                  "type",
-                  "about:blank",
-                  "title",
-                  "Forbidden",
-                  "status",
-                  403,
-                  "code",
-                  "PASSWORD_CHANGE_REQUIRED",
-                  "detail",
-                  "Change the temporary password before continuing.",
-                  "requestId",
-                  requestId(request)));
+          ProblemResponses.write(
+              json,
+              request,
+              response,
+              HttpStatus.FORBIDDEN,
+              "PASSWORD_CHANGE_REQUIRED",
+              "Change the temporary password before continuing.");
           return;
         }
         if (java.util.Set.of("RESETTING", "RESET_FAILED").contains(rows.getFirst().state())
             && (!rows.getFirst().protectedPrincipal()
                 || !recoveryRoute(path, request.getMethod()))) {
-          response.setStatus(503);
-          response.setContentType("application/problem+json");
-          json.writeValue(
-              response.getOutputStream(),
-              java.util.Map.of(
-                  "type",
-                  "about:blank",
-                  "title",
-                  "Service Unavailable",
-                  "status",
-                  503,
-                  "code",
-                  "MAINTENANCE_MODE",
-                  "detail",
-                  "Organization reset is in progress; only protected recovery operations are available.",
-                  "requestId",
-                  requestId(request)));
+          ProblemResponses.write(
+              json,
+              request,
+              response,
+              HttpStatus.SERVICE_UNAVAILABLE,
+              "MAINTENANCE_MODE",
+              "Organization reset is in progress; only protected recovery operations are available.");
           return;
         }
-      } catch (RuntimeException ex) {
-        unauthorized(request, response);
+      } catch (org.springframework.dao.DataAccessException ex) {
+        SecurityContextHolder.clearContext();
+        logger.error(
+            "Live account check failed, requestId="
+                + requestId(request)
+                + ", cause="
+                + ex.getClass().getName());
+        if (!response.isCommitted()) {
+          boolean unavailable = ProblemResponses.connectionUnavailable(ex);
+          ProblemResponses.write(
+              json,
+              request,
+              response,
+              unavailable ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.INTERNAL_SERVER_ERROR,
+              unavailable ? "SERVICE_UNAVAILABLE" : "INTERNAL_ERROR",
+              "Authentication is temporarily unavailable.");
+        }
         return;
       }
     }
@@ -130,23 +149,14 @@ public class LiveAccountFilter extends OncePerRequestFilter {
   private void unauthorized(HttpServletRequest request, HttpServletResponse response)
       throws IOException {
     SecurityContextHolder.clearContext();
-    response.setStatus(401);
-    response.setContentType("application/problem+json");
-    json.writeValue(
-        response.getOutputStream(),
-        java.util.Map.of(
-            "type",
-            "about:blank",
-            "title",
-            "Unauthorized",
-            "status",
-            401,
-            "code",
-            "AUTH_REQUIRED",
-            "detail",
-            "Authentication is required.",
-            "requestId",
-            requestId(request)));
+    response.setHeader("WWW-Authenticate", "Bearer");
+    ProblemResponses.write(
+        json,
+        request,
+        response,
+        HttpStatus.UNAUTHORIZED,
+        "AUTH_REQUIRED",
+        "Authentication is required.");
   }
 
   private static String requestId(HttpServletRequest request) {

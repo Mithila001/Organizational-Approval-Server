@@ -72,7 +72,7 @@ public class SetupStatusService {
     authorize(actor, credentialVersion, true);
     initializing(expected);
     if (name == null || name.strip().isEmpty() || name.strip().length() > 250)
-      throw new IllegalArgumentException("Invalid organization name");
+      throw ContractProblem.invalid("name", "Enter an organization name of up to 250 characters.");
     jdbc.update(
         "UPDATE organization_settings SET organization_name=?,demo_designation=?,version=version+1 WHERE id=1",
         name.strip(),
@@ -104,24 +104,28 @@ public class SetupStatusService {
     var actor = accounts.read(id);
     AuthorizationPolicy.requireProtected(actor, ProtectedOperation.SETUP);
     if (actor.mustChangePassword() || actor.credentialVersion() != credentialVersion)
-      throw new SecurityException("Invalid session");
+      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
   }
 
   private Status current() {
-    return jdbc.queryForObject(
-        """
+    try {
+      return jdbc.queryForObject(
+          """
         SELECT setup_state,organization_name,demo_designation,version,policy_revision,finalized_at
         FROM organization_settings WHERE id=1
         """,
-        (rs, n) ->
-            new Status(
-                rs.getString(1),
-                rs.getString(2),
-                rs.getBoolean(3),
-                rs.getLong(4),
-                rs.getLong(5),
-                rs.getObject(6, OffsetDateTime.class),
-                true));
+          (rs, n) ->
+              new Status(
+                  rs.getString(1),
+                  rs.getString(2),
+                  rs.getBoolean(3),
+                  rs.getLong(4),
+                  rs.getLong(5),
+                  rs.getObject(6, OffsetDateTime.class),
+                  true));
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Organization settings are unavailable", missing);
+    }
   }
 
   private Status initializing(long expected) {

@@ -61,7 +61,7 @@ public class NotificationService {
                     return resolve.get();
                   } catch (RuntimeException failure) {
                     connection.rollback(savepoint);
-                    logFailure(event);
+                    logFailure(event, "resolve", failure);
                     return List.of();
                   } finally {
                     connection.releaseSavepoint(savepoint);
@@ -75,7 +75,7 @@ public class NotificationService {
             try {
               executor.execute(() -> deliver(event, recipients));
             } catch (RuntimeException failure) {
-              logFailure(event);
+              logFailure(event, "schedule", failure);
             }
           }
         });
@@ -103,13 +103,28 @@ public class NotificationService {
                     .toList());
           });
     } catch (RuntimeException failure) {
-      logFailure(event);
+      logFailure(event, "deliver", failure);
     }
   }
 
-  private void logFailure(String event) {
+  private void logFailure(String event, String phase, RuntimeException failure) {
+    Throwable cause = failure;
+    String sqlState = null;
+    for (int depth = 0; cause != null && depth < 8; depth++, cause = cause.getCause()) {
+      if (cause instanceof java.sql.SQLException sql && sql.getSQLState() != null) {
+        sqlState = sql.getSQLState();
+        break;
+      }
+    }
     LoggerFactory.getLogger(NotificationService.class)
-        .warn("In-app notification delivery failed for {}", event);
+        .warn(
+            "In-app notification failed [requestId={}, event={}, phase={}, failure={}, cause={}, SQLSTATE={}]",
+            org.slf4j.MDC.get("requestId"),
+            event,
+            phase,
+            failure.getClass().getName(),
+            failure.getCause() == null ? "none" : failure.getCause().getClass().getName(),
+            sqlState);
   }
 
   private void authorize(UUID user, int credentials) {
@@ -123,7 +138,7 @@ public class NotificationService {
         """,
             Boolean.class,
             user,
-            credentials))) throw new SecurityException("Forbidden");
+            credentials))) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
   }
 
   @Transactional
@@ -220,6 +235,11 @@ public class NotificationService {
         """,
             id,
             user)
-        == 0) throw new org.springframework.dao.EmptyResultDataAccessException(1);
+        == 0)
+      throw new com.oas.server.common.ContractProblem(
+          org.springframework.http.HttpStatus.NOT_FOUND,
+          "RESOURCE_NOT_FOUND",
+          "Resource not found.",
+          java.util.Map.of());
   }
 }

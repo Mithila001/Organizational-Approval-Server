@@ -191,8 +191,12 @@ class Client:
         if code and (not isinstance(result, dict)
                      or not headers.get("Content-Type", "").startswith("application/problem+json")
                      or result.get("status") != status or result.get("code") != code
-                     or not result.get("requestId")):
+                     or not result.get("requestId")
+                     or result.get("requestId") != headers.get("X-Request-Id")
+                     or result.get("instance") != "urn:uuid:" + result.get("requestId", "")):
             raise CheckFailure(f"Invalid Problem Details for {method} {path.split('?')[0]}.")
+        if status == 401 and not headers.get("WWW-Authenticate", "").startswith("Bearer"):
+            raise CheckFailure(f"Missing bearer challenge for {method} {path.split('?')[0]}.")
         return result
 
     def login(self, password):
@@ -262,7 +266,9 @@ def runtime_contract(client, bootstrap, changed):
                   {"currentPassword": bootstrap, "newPassword": changed}, token=token)
     client.expect(401, "GET", "/api/v1/auth/me", token=token, code="AUTH_REQUIRED")
     token = client.login(changed)
-    client.expect(400, "GET", "/api/v1/users?search=" + "x" * 251, token=token, code="INVALID_REQUEST")
+    invalid = client.expect(400, "GET", "/api/v1/users?search=" + "x" * 251, token=token, code="INVALID_REQUEST")
+    if not any(issue.get("field") == "search" for issue in invalid.get("errors", [])):
+        raise CheckFailure("The list validation response did not identify the search field.")
     client.expect(409, "GET", "/api/v1/users/00000000-0000-0000-0000-000000000001",
                   token=token, code="SETUP_INCOMPLETE")
     client.expect(200, "GET", "/api/v1/system/setup/readiness", token=token)

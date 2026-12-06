@@ -34,10 +34,7 @@ class WorkspaceController {
       @RequestParam(defaultValue = "ASC") ListQuery.Direction direction,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
-    return reader.workspaces(
-        actor(jwt),
-        new ListQuery(page, size, search, direction),
-        sort);
+    return reader.workspaces(actor(jwt), new ListQuery(page, size, search, direction), sort);
   }
 
   @io.swagger.v3.oas.annotations.media.Schema(name = "DefaultWorkflowChoice")

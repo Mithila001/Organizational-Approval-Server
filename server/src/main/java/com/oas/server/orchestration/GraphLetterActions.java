@@ -342,7 +342,7 @@ public class GraphLetterActions {
         || account.mustChangePassword()
         || account.credentialVersion() != actor.credentialVersion()
         || !account.capabilities().containsAll(List.of(capabilities)))
-      throw new SecurityException("Letter operation is forbidden");
+      throw new com.oas.server.common.ForbiddenOperation("Letter operation is forbidden");
     return account;
   }
 
@@ -355,8 +355,10 @@ public class GraphLetterActions {
       Action action,
       Content content,
       String rawReason) {
-    if (taskId == null || expectedRevision == null || action == null)
-      throw new IllegalArgumentException("Task, revision and action are required");
+    if (taskId == null) throw ContractProblem.invalid("taskId", "Choose a task.");
+    if (expectedRevision == null)
+      throw ContractProblem.invalid("expectedRevisionId", "A revision is required.");
+    if (action == null) throw ContractProblem.invalid("action", "Choose an action.");
     var account = requireActor(actor, "letter.read");
 
     var locked = lockTask(actor, account, letter, taskId);
@@ -364,7 +366,8 @@ public class GraphLetterActions {
     var task = locked.task();
     if (!expectedRevision.equals(task.revision())) throw conflict("STALE_REVISION");
     if (!task.actions().contains(action) || (content != null && !task.editable()))
-      throw new SecurityException("Action or edit is unavailable at this checkpoint");
+      throw new com.oas.server.common.ForbiddenOperation(
+          "Action or edit is unavailable at this checkpoint");
 
     String operation = "letter." + action.name().toLowerCase(Locale.ROOT);
     String reason = reasons.check(operation, rawReason);
@@ -553,7 +556,18 @@ public class GraphLetterActions {
   }
 
   private static ContractProblem conflict(String code) {
-    return new ContractProblem(
-        HttpStatus.CONFLICT, code, "Letter action could not advance.", Map.of());
+    String detail =
+        switch (code) {
+          case "WORKFLOW_UNAVAILABLE" -> "The workflow is currently unavailable.";
+          case "RESUBMISSION_UNAVAILABLE" ->
+              "The configured resubmission destination is unavailable.";
+          case "NO_AVAILABLE_ENTRY" -> "No entry is currently available for this workflow.";
+          case "ENTRY_REQUIRED" -> "Choose an available entry before submitting.";
+          case "ENTRY_UNAVAILABLE" -> "The selected entry is unavailable.";
+          case "STALE_REVISION" -> "The Letter revision has changed. Review the current version.";
+          case "TASK_ALREADY_COMPLETED" -> "This task has already been completed.";
+          default -> "Letter action could not advance.";
+        };
+    return new ContractProblem(HttpStatus.CONFLICT, code, detail, Map.of());
   }
 }

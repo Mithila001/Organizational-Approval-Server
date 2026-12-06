@@ -58,7 +58,7 @@ public class WorkflowCatalogue {
     if (!Boolean.TRUE.equals(
         jdbc.queryForObject(
             ACTOR + "SELECT EXISTS(SELECT 1 FROM actor)", Boolean.class, actor, credentialVersion)))
-      throw new SecurityException("Workflow configuration read required");
+      throw new com.oas.server.common.ForbiddenOperation("Workflow configuration read required");
     var args = new ArrayList<Object>(List.of(actor, credentialVersion, query.literalSubstring()));
     long total =
         jdbc.queryForObject(ACTOR + "SELECT count(*) " + SCOPE, Long.class, args.toArray());

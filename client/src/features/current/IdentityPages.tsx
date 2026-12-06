@@ -5,7 +5,7 @@ import { SearchableSelect } from '../../components/SearchableSelect'
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../auth/AuthContext'
-import { getApiProblem } from '../../api/client'
+import { fieldProblem } from '../../api/client'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
@@ -80,11 +80,10 @@ export function NewEmployeePage() {
   const fields=useData<ProfileField[]>('/users/profile-fields',{roleId,unitId},!!roleId&&!!unitId)
   const [values,setValues]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null)
   const inFlight=useRef(false)
-  const errors=getApiProblem(error).errors
-  const message=(field:string)=>{const value=errors?.[field];return Array.isArray(value)?value.join(' '):value}
+  const message=(field:string)=>fieldProblem(error,field)
   return <><PageHeader title="New employee" actions={<ButtonLink to="/users">Employees</ButtonLink>}/><Panel className="max-w-4xl"><PanelBody><form className="grid gap-4" onSubmit={async e=>{e.preventDefault();if(inFlight.current||!roleId||!unitId||!fields.data)return;inFlight.current=true;setBusy(true);setError(null);try{const profileValues:Record<string,Scalar>={};for(const field of fields.data||[])if(Object.hasOwn(values,field.id))profileValues[field.id]=fieldValue(field.definition,values[field.id]);const user=await post<Employee>('/users',{username:username.trim(),displayName:displayName.trim(),temporaryPassword:password,roleId,unitId,profileValues});setPassword('');await refresh();toast.success('Employee created');navigate('/users/'+user.id)}catch(e){setError(e)}finally{inFlight.current=false;setBusy(false)}}}>
     <div className="grid gap-3"><h2 className="font-semibold">Account</h2><div className="grid gap-3 sm:grid-cols-2"><Input label="Username" error={message('username')} required maxLength={128} autoComplete="off" data-bwignore="true" value={username} onChange={e=>{setUsername(e.target.value);setError(null)}}/><Input label="Display name" error={message('displayName')} required maxLength={250} value={displayName} onChange={e=>{setDisplayName(e.target.value);setError(null)}}/><Input label="Temporary password" error={message('temporaryPassword')} hint="Use at least 12 characters." data-bwignore="true" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e=>{setPassword(e.target.value);setError(null)}}/></div></div><div className="grid gap-3 border-t border-line pt-3"><h2 className="font-semibold">Role and unit</h2><div className="grid gap-3 sm:grid-cols-2"><RolePicker value={roleId} operation="CREATE" change={id=>{setRoleId(id);setValues({})}}/><UnitPicker value={unitId} operation="CREATE" change={id=>{setUnitId(id);setValues({})}}/></div>{(!roleId||!unitId)&&<p className="text-xs text-muted">Choose a role and unit to load profile fields.</p>}</div>
-    {roleId&&unitId&&(fields.isPending||fields.error?<Loading error={fields.error} retry={()=>void fields.refetch()}/>:!!fields.data?.length&&<div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">{fields.data.map(f=><FieldInput key={f.id} field={f} value={values[f.id]||''} change={value=>setValues(old=>({...old,[f.id]:value}))}/>)}</div>)}<ErrorLine error={error}/><div className="flex justify-end"><Button type="submit" variant="primary" loading={busy} disabled={!roleId||!unitId||!fields.data}>Create employee</Button></div>
+    {roleId&&unitId&&(fields.isPending||fields.error?<Loading error={fields.error} retry={()=>void fields.refetch()}/>:!!fields.data?.length&&<div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">{fields.data.map(f=><FieldInput key={f.id} field={f} error={message('profileValues.'+f.id)} value={values[f.id]||''} change={value=>setValues(old=>({...old,[f.id]:value}))}/>)}</div>)}<ErrorLine error={error}/><div className="flex justify-end"><Button type="submit" variant="primary" loading={busy} disabled={!roleId||!unitId||!fields.data}>Create employee</Button></div>
   </form></PanelBody></Panel></>
 }
 export function EmployeePage() {

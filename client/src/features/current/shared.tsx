@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Empty, Select as AntSelect, Table } from 'antd'
 import { Link } from 'react-router-dom'
-import { api, errorMessage, getApiProblem } from '../../api/client'
+import { api, errorMessage, fieldProblem, getApiProblem } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { Button, State, StatusBadge, Panel, Input, Textarea } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
@@ -108,7 +108,7 @@ export function CommandDialog({title, operation, onClose, perform, children, dan
   }
   return <Dialog open title={title} closable={!busy} onClose={()=>{if(!inFlight.current)onClose()}} footer={<><Button disabled={busy} onClick={onClose}>Cancel</Button><Button type={danger?'button':'submit'} form={formId} onClick={danger?()=>void submit():undefined} loading={busy} variant={danger?'danger':'primary'} disabled={blocked || !valid || !mode || busy || (mode==='REQUIRED'&&!reason.trim())}>Confirm</Button></>}>
     <form id={formId} className="grid gap-3" onSubmit={event=>{event.preventDefault();if(!danger)void submit()}}>{children}{operation&&!mode&&<Loading error={policy.error} retry={()=>void policy.refetch()}/>}
-    {mode&&mode!=='OFF'&&<Textarea label={mode==='REQUIRED'?'Reason (required)':'Reason (optional)'} value={reason} rows={3} maxLength={1000} disabled={busy} onChange={e=>setReason(e.target.value)}/>}
+    {mode&&mode!=='OFF'&&<Textarea label={mode==='REQUIRED'?'Reason (required)':'Reason (optional)'} error={fieldProblem(error,'reason')} value={reason} rows={3} maxLength={1000} disabled={busy} onChange={e=>setReason(e.target.value)}/>}
     <ErrorLine error={error}/></form>
   </Dialog>
 }

@@ -44,9 +44,9 @@ public class WorkflowConfigurationService {
   public Created create(UUID actor, String name, List<WorkflowTree.Node> nodes) {
     WorkflowTree.validate(nodes);
     if (nodes.stream().anyMatch(n -> n.nodeId() != null))
-      throw new IllegalArgumentException("Creation requires new nodes");
+      throw new com.oas.server.common.InvalidInput("Creation requires new nodes");
     if (name == null || name.isBlank() || name.length() > 250)
-      throw new IllegalArgumentException("Invalid workflow name");
+      throw new com.oas.server.common.InvalidInput("Invalid workflow name");
     return transactions.execute(
         status -> {
           guard.acquire(false);
@@ -54,7 +54,7 @@ public class WorkflowConfigurationService {
                   "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
                   Integer.class,
                   actor)
-              == 0) throw new SecurityException("Forbidden");
+              == 0) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
           UUID workflow = UUID.randomUUID(), version = UUID.randomUUID();
           jdbc.update(
               "INSERT INTO workflows(id,name,mode) VALUES (?,?,'CLOSED')", workflow, name.trim());
@@ -109,7 +109,8 @@ public class WorkflowConfigurationService {
               (rs, n) -> new AuditWriter.Unit(rs.getObject(1, UUID.class), rs.getString(2)),
               node.occupantUserId(),
               node.requiredRoleId());
-      if (unit.isEmpty()) throw new IllegalArgumentException("Ineligible workflow occupant");
+      if (unit.isEmpty())
+        throw new com.oas.server.common.InvalidInput("Ineligible workflow occupant");
       affected.put(unit.getFirst().id(), unit.getFirst());
       UUID stableId = node.nodeId();
       if (stableId == null) {
@@ -186,7 +187,7 @@ public class WorkflowConfigurationService {
       if (node.nodeId() != null
           && (!previous.containsKey(node.nodeId())
               || continuing.putIfAbsent(node.nodeId(), node.occupantUserId()) != null))
-        throw new IllegalArgumentException("Invalid continuing node");
+        throw new com.oas.server.common.InvalidInput("Invalid continuing node");
     }
     var affected = new HashMap<UUID, AuditWriter.Unit>();
     affectedUnits(workflow).forEach(u -> affected.put(u.id(), u));
@@ -195,15 +196,18 @@ public class WorkflowConfigurationService {
       UUID node = entry.getKey();
       if (!java.util.Objects.equals(entry.getValue(), continuing.get(node)))
         jdbc.update(
-            "UPDATE node_occupancies SET ended_at=clock_timestamp() WHERE node_id=? AND ended_at IS NULL",
+            "UPDATE node_occupancies SET ended_at=GREATEST(clock_timestamp(),started_at) WHERE node_id=? AND ended_at IS NULL",
             node);
       if (!continuing.containsKey(node)) {
-        jdbc.update("UPDATE workflow_nodes SET retired_at=clock_timestamp() WHERE id=?", node);
+        jdbc.update(
+            "UPDATE workflow_nodes SET retired_at=GREATEST(clock_timestamp(),created_at) WHERE id=?",
+            node);
         execution.cancelAcknowledgements(node, actor, snapshot, reason);
       }
     }
     jdbc.update(
-        "UPDATE workflow_versions SET ended_at=clock_timestamp() WHERE id=?", previousVersion);
+        "UPDATE workflow_versions SET ended_at=GREATEST(clock_timestamp(),activated_at) WHERE id=?",
+        previousVersion);
     UUID next = UUID.randomUUID();
     jdbc.update(
         """
@@ -249,7 +253,7 @@ public class WorkflowConfigurationService {
   @org.springframework.transaction.annotation.Transactional
   public Termination terminate(
       UUID actor, UUID workflow, long expected, String reason, boolean confirm) {
-    if (!confirm) throw new IllegalArgumentException("Explicit confirmation required");
+    if (!confirm) throw new com.oas.server.common.InvalidInput("Explicit confirmation required");
     var old = administrativeWorkflow(actor, workflow);
     checkChange(old, expected, reason);
     long count = reader.unfinishedInstances(workflow);
@@ -290,7 +294,7 @@ public class WorkflowConfigurationService {
           AND r.active AND o.active AND r.role_key='SUPER_USER')
         """,
             Boolean.class,
-            actor))) throw new SecurityException("Forbidden");
+            actor))) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
     return jdbc.queryForObject(
         "SELECT id,name,mode,version FROM workflows WHERE id=? FOR UPDATE",
         (rs, n) ->
@@ -301,7 +305,7 @@ public class WorkflowConfigurationService {
 
   private void checkChange(Workflow current, long expected, String reason) {
     if (expected < 0 || reason == null || reason.isBlank() || reason.length() > 1000)
-      throw new IllegalArgumentException("Invalid workflow transition");
+      throw new com.oas.server.common.InvalidInput("Invalid workflow transition");
     if (current.version() != expected) throw new StaleWorkflow();
   }
 
@@ -362,7 +366,8 @@ public class WorkflowConfigurationService {
         || reason == null
         || reason.isBlank()
         || reason.length() > 1000
-        || expectedVersion < 0) throw new IllegalArgumentException("Invalid workflow update");
+        || expectedVersion < 0)
+      throw new com.oas.server.common.InvalidInput("Invalid workflow update");
     return transactions.execute(
         status -> {
           guard.acquire(false);
@@ -370,7 +375,7 @@ public class WorkflowConfigurationService {
                   "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
                   Integer.class,
                   actor)
-              == 0) throw new SecurityException("Forbidden");
+              == 0) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
           Workflow old =
               jdbc.queryForObject(
                   "SELECT id,name,mode,version FROM workflows WHERE id=? FOR UPDATE",
@@ -422,7 +427,7 @@ public class WorkflowConfigurationService {
   public Workflow setDraining(
       UUID actor, UUID workflowId, long expectedVersion, String reason, boolean draining) {
     if (reason == null || reason.isBlank() || reason.length() > 1000 || expectedVersion < 0)
-      throw new IllegalArgumentException("Invalid workflow transition");
+      throw new com.oas.server.common.InvalidInput("Invalid workflow transition");
     return transactions.execute(
         status -> {
           guard.acquire(false);
@@ -430,7 +435,7 @@ public class WorkflowConfigurationService {
                   "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
                   Integer.class,
                   actor)
-              == 0) throw new SecurityException("Forbidden");
+              == 0) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
           Workflow old =
               jdbc.queryForObject(
                   "SELECT id,name,mode,version FROM workflows WHERE id=? FOR UPDATE",
@@ -486,7 +491,7 @@ public class WorkflowConfigurationService {
 
   public Workflow reactivate(UUID actor, UUID workflowId, long expectedVersion, String reason) {
     if (reason == null || reason.isBlank() || reason.length() > 1000 || expectedVersion < 0)
-      throw new IllegalArgumentException("Invalid workflow transition");
+      throw new com.oas.server.common.InvalidInput("Invalid workflow transition");
     return transactions.execute(
         status -> {
           guard.acquire(false);
@@ -494,7 +499,7 @@ public class WorkflowConfigurationService {
                   "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
                   Integer.class,
                   actor)
-              == 0) throw new SecurityException("Forbidden");
+              == 0) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
           Workflow old =
               jdbc.queryForObject(
                   "SELECT id,name,mode,version FROM workflows WHERE id=? FOR UPDATE",
@@ -533,7 +538,7 @@ public class WorkflowConfigurationService {
                   Integer.class,
                   workflowId);
           if (total == 0 || total != reachable || total != eligible)
-            throw new IllegalArgumentException("Workflow has unavailable occupants");
+            throw new com.oas.server.common.InvalidInput("Workflow has unavailable occupants");
           jdbc.update("UPDATE workflows SET mode='OPEN',version=version+1 WHERE id=?", workflowId);
           String snapshot = audit.actorSnapshot(actor);
           String context = "{\"beforeMode\":\"CLOSED\",\"afterMode\":\"OPEN\"}";

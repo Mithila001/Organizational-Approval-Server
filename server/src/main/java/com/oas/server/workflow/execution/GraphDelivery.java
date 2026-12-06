@@ -71,11 +71,25 @@ public class GraphDelivery {
       } catch (RuntimeException failure) {
         String diagnostic =
             failure instanceof ContractProblem problem ? problem.code() : "DELIVERY_RETRY";
+        var logger = LoggerFactory.getLogger(GraphDelivery.class);
+        if (failure instanceof ContractProblem) {
+          logger.debug("Workflow dispatch rejected [dispatchId={}, code={}]", id, diagnostic);
+        } else {
+          var cause = failure.getCause();
+          logger.warn(
+              "Workflow dispatch will retry [dispatchId={}, failure={}, cause={}]",
+              id,
+              failure.getClass().getName(),
+              cause == null ? "none" : cause.getClass().getName());
+        }
         try {
           transactions.executeWithoutResult(status -> retry(id, diagnostic));
         } catch (RuntimeException retryFailure) {
-          LoggerFactory.getLogger(GraphDelivery.class)
-              .warn("Unable to reschedule workflow dispatch {}", id);
+          logger.error(
+              "Unable to reschedule workflow dispatch [dispatchId={}, deliveryFailure={}, rescheduleFailure={}]",
+              id,
+              failure.getClass().getName(),
+              retryFailure.getClass().getName());
         }
       }
     }
@@ -286,7 +300,8 @@ public class GraphDelivery {
   @Transactional(readOnly = true)
   public List<Acknowledgement> acknowledgements(
       UUID actor, int credentialVersion, boolean completed, int page, int size) {
-    if (page < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Invalid page");
+    if (page < 0 || size < 1 || size > 100)
+      throw new com.oas.server.common.InvalidInput("Invalid page");
     guard.acquire(false);
     var account = authority.read(actor);
     if (!account.available()
@@ -294,7 +309,7 @@ public class GraphDelivery {
         || account.mustChangePassword()
         || account.credentialVersion() != credentialVersion
         || !account.capabilities().contains("letter.acknowledge"))
-      throw new SecurityException("Forbidden");
+      throw new com.oas.server.common.ForbiddenOperation("Forbidden");
     return jdbc.query(
         """
         SELECT a.id,CASE WHEN d.reference_mode IS NOT NULL THEN s.letter_id END,

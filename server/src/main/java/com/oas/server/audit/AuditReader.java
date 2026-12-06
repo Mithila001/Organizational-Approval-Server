@@ -169,7 +169,7 @@ public class AuditReader {
         """,
             Boolean.class,
             actor,
-            credentials))) throw new SecurityException("Forbidden");
+            credentials))) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
   }
 
   public Page list(UUID actor, int credentials, Filter filter, int page, int size) {
@@ -183,10 +183,14 @@ public class AuditReader {
 
   public Page list(UUID actor, int credentials, Filter filter, ListQuery query, String sort) {
     authorize(actor, credentials);
-    if ((filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to()))
-        || (filter.targetKind() != null && filter.targetKind().length() > 100)
-        || (filter.action() != null && filter.action().length() > 150))
-      throw new IllegalArgumentException("Invalid audit filter");
+    if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to()))
+      throw com.oas.server.common.ContractProblem.invalid(
+          "from", "The start date must not be after the end date.");
+    if (filter.targetKind() != null && filter.targetKind().length() > 100)
+      throw com.oas.server.common.ContractProblem.invalid(
+          "targetKind", "Use at most 100 characters.");
+    if (filter.action() != null && filter.action().length() > 150)
+      throw com.oas.server.common.ContractProblem.invalid("action", "Use at most 150 characters.");
     var args = new ArrayList<Object>(List.of(actor, credentials));
     var sql =
         new StringBuilder(

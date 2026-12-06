@@ -49,11 +49,15 @@ public final class WorkflowCoverage {
   }
 
   Set<String> requiredCheckpointKeys(UUID versionId) {
-    return Set.copyOf(jdbc.queryForList(
-        OPERATIONAL_CHECKPOINTS + """
+    return Set.copyOf(
+        jdbc.queryForList(
+            OPERATIONAL_CHECKPOINTS
+                + """
         SELECT c.client_key FROM workflow_checkpoints c JOIN operational o ON o.id=c.id
         WHERE c.version_id=? AND c.checkpoint_type IN ('ENTRY','HUMAN')
-        """, String.class, versionId));
+        """,
+            String.class,
+            versionId));
   }
 
   public boolean hasOperationalAssignments(UUID userId) {

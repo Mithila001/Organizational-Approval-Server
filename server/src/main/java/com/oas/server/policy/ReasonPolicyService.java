@@ -69,26 +69,44 @@ public class ReasonPolicyService {
     if (REQUIRED.contains(operation)) defaultMode = Mode.REQUIRED;
     else if (OPTIONAL.contains(operation)) defaultMode = Mode.OPTIONAL;
     else if (OFF.contains(operation)) defaultMode = Mode.OFF;
-    else throw new IllegalArgumentException("Unknown reason operation");
+    else throw new IllegalStateException("Unknown reason operation");
 
-    var policy =
-        jdbc.queryForObject(
-            """
+    Policy policy;
+    try {
+      policy =
+          jdbc.queryForObject(
+              """
         SELECT COALESCE(p.mode,?),s.policy_revision FROM organization_settings s
         LEFT JOIN reason_policy_overrides p ON p.operation_key=? WHERE s.id=1
         """,
-            (rs, n) -> new Policy(Mode.valueOf(rs.getString(1)), rs.getLong(2)),
-            defaultMode.name(),
-            operation);
+              (rs, n) -> new Policy(Mode.valueOf(rs.getString(1)), rs.getLong(2)),
+              defaultMode.name(),
+              operation);
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Organization settings are unavailable", missing);
+    }
     String reason = rawReason == null ? "" : rawReason.strip();
     if (reason.length() > 1000
         || (reason.isEmpty() && policy.mode() == Mode.REQUIRED)
         || (!reason.isEmpty() && policy.mode() == Mode.OFF)) {
+      String detail =
+          reason.length() > 1000
+              ? "The reason must be at most 1000 characters."
+              : policy.mode() == Mode.REQUIRED
+                  ? "Enter a reason for this operation."
+                  : "Remove the reason for this operation.";
       throw new ContractProblem(
           HttpStatus.BAD_REQUEST,
           "REASON_POLICY_MISMATCH",
-          "The reason does not meet the current policy.",
-          Map.of("mode", policy.mode(), "policyRevision", policy.revision()));
+          detail,
+          Map.of(
+              "mode",
+              policy.mode(),
+              "policyRevision",
+              policy.revision(),
+              "errors",
+              java.util.List.of(
+                  Map.of("field", "reason", "code", "REASON_POLICY_MISMATCH", "detail", detail))));
     }
     return reason.isEmpty() ? null : reason;
   }

@@ -28,16 +28,23 @@ public class AuthorizationGuard {
 
   private void acquire(boolean exclusive, boolean allowForcedChange) {
     lock(exclusive);
-    if (!allowForcedChange
-        && Boolean.TRUE.equals(
+    if (!allowForcedChange) {
+      Boolean resetting;
+      try {
+        resetting =
             jdbc.queryForObject(
                 "SELECT setup_state IN ('RESETTING','RESET_FAILED') FROM organization_settings WHERE id=1",
-                Boolean.class)))
-      throw new ContractProblem(
-          org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
-          "MAINTENANCE_MODE",
-          "Organization reset is in progress; only protected recovery operations are available.",
-          java.util.Map.of());
+                Boolean.class);
+      } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+        throw new IllegalStateException("Organization settings are unavailable", missing);
+      }
+      if (Boolean.TRUE.equals(resetting))
+        throw new ContractProblem(
+            org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+            "MAINTENANCE_MODE",
+            "Organization reset is in progress; only protected recovery operations are available.",
+            java.util.Map.of());
+    }
     var authentication =
         org.springframework.security.core.context.SecurityContextHolder.getContext()
             .getAuthentication();
@@ -58,7 +65,8 @@ public class AuthorizationGuard {
                   Boolean.class,
                   java.util.UUID.fromString(jwt.getSubject()),
                   version.intValue(),
-                  allowForcedChange))) throw new SecurityException("Inactive actor");
+                  allowForcedChange)))
+        throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
     }
   }
 

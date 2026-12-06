@@ -38,7 +38,7 @@ public class ProfileService {
   public Profile get(UUID actor, int credentials, UUID user, boolean includeRetained) {
     var target = access.authorize(actor, credentials, user, false);
     if (includeRetained && target.self())
-      throw new SecurityException("Administrative history access required");
+      throw new com.oas.server.common.ForbiddenOperation("Administrative history access required");
     return view(target, includeRetained);
   }
 
@@ -61,7 +61,8 @@ public class ProfileService {
     access.version(target, expected);
     if (displayName != null
         && (displayName.isBlank() || displayName.length() > 250 || displayName.indexOf(0) >= 0))
-      throw new IllegalArgumentException("Invalid display name");
+      throw com.oas.server.common.ContractProblem.invalid(
+          "displayName", "Enter a display name of up to 250 characters.");
     values.patch(
         user,
         actor,

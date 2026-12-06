@@ -12,6 +12,12 @@ public class MediaProblem extends RuntimeException {
     this.code = code;
   }
 
+  public MediaProblem(HttpStatus status, String code, String message, Throwable cause) {
+    super(message, cause);
+    this.status = status;
+    this.code = code;
+  }
+
   public static MediaProblem missing() {
     return new MediaProblem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found.");
   }
@@ -21,9 +27,22 @@ public class MediaProblem extends RuntimeException {
         HttpStatus.SERVICE_UNAVAILABLE, "SCANNER_UNAVAILABLE", "Scanning is unavailable.");
   }
 
+  static MediaProblem unavailable(Throwable cause) {
+    return new MediaProblem(
+        HttpStatus.SERVICE_UNAVAILABLE, "SCANNER_UNAVAILABLE", "Scanning is unavailable.", cause);
+  }
+
   static MediaProblem storageUnavailable() {
     return new MediaProblem(
         HttpStatus.SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "Media storage is unavailable.");
+  }
+
+  static MediaProblem storageUnavailable(Throwable cause) {
+    return new MediaProblem(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "STORAGE_UNAVAILABLE",
+        "Media storage is unavailable.",
+        cause);
   }
 
   static MediaProblem invalid() {

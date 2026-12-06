@@ -38,6 +38,8 @@ Reset records its durable step and failure state, invalidates sessions and crede
 
 ## Audit and operational diagnostics
 
+Use Spring Problem Details for application-controlled HTTP failures. Select deliberate codes and safe details at the owning boundary, retain protocol headers, and include the server-generated request ID for correlation. Validation issues identify fields without rejected values. Concealed resources keep their existing responses. Technical logs must omit exception messages, SQL parameters, credentials, private content and paths. Required audit remains transactional and separate from technical logging. Never infer that a failed or timed-out mutation rolled back, and do not replay it automatically. Report database contention as temporary only for recognized lock, deadlock, or serialization failures; unknown concurrency failures remain internal errors.
+
 `AuditWriter` appends in the domain transaction with explicit actor/system attribution and event-time unit/actor snapshots. Rollback removes its event. Do not store document/profile values, passwords, JWTs, refresh cookies or file bytes in audit context. Scoped reads require the audit capability and applicable role/unit/workflow scope; output uses typed allowlisted metadata. Audit access does not grant Letter reading.
 
 Technical logs remain separate from business audit. Public health is a minimal no-store UP/DOWN response. Protected System Overview exposes bounded aggregate counts and availability diagnostics, caches expensive measurements for thirty seconds, and rechecks authority on every request. Missing backup telemetry is reported as unavailable. It never exposes credentials, filesystem paths, database URLs or Letter text.

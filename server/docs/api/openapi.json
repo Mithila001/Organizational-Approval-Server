@@ -683,11 +683,33 @@
           "explanation": {
             "type": "string"
           },
-          "references": {
-            "additionalProperties": {},
-            "type": "object"
-          },
           "severity": {
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticTarget"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DiagnosticTarget": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "occupantId": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "type": {
             "type": "string"
           }
         },
@@ -2171,6 +2193,12 @@
           },
           "detail": {
             "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array"
           },
           "instance": {
             "type": "string"

@@ -304,7 +304,7 @@ public class WorkflowQueries {
 
   private Page page(String query, String order, int page, int size, Object... args) {
     if (page < 0 || size < 1 || size > 100)
-      throw new IllegalArgumentException("Invalid pagination");
+      throw new com.oas.server.common.InvalidInput("Invalid pagination");
     long total =
         jdbc.queryForObject("SELECT count(*) FROM (" + query + ") result", Long.class, args);
     var items =

@@ -8,12 +8,12 @@ public final class AuthorizationPolicy {
 
   public static void requireProtected(EffectiveAuthority actor, ProtectedOperation operation) {
     if (!actor.available() || !actor.system())
-      throw new SecurityException("Protected operation " + operation);
+      throw new com.oas.server.common.ForbiddenOperation("Protected operation " + operation);
   }
 
   public static void requireCapability(EffectiveAuthority actor, String capability) {
     if (!actor.available() || actor.system() || !actor.capabilities().contains(capability))
-      throw new SecurityException("Capability required");
+      throw new com.oas.server.common.ForbiddenOperation("Capability required");
   }
 
   public static boolean permitsTarget(EffectiveAuthority actor, String slot, UUID role, UUID unit) {
@@ -54,6 +54,6 @@ public final class AuthorizationPolicy {
 
   public static void requireOverride(EffectiveAuthority actor, String key) {
     if (!actor.system() && (!key.startsWith("letter.") || !actor.delegable().contains(key)))
-      throw new SecurityException("Permission delegation required");
+      throw new com.oas.server.common.ForbiddenOperation("Permission delegation required");
   }
 }

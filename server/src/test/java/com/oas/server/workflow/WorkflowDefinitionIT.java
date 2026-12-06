@@ -96,46 +96,138 @@ class WorkflowDefinitionIT {
     assertEquals(
         List.of(actor),
         candidates.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
-    var prospectiveRoles = tx.execute(status -> definitions.staffingRoles(
-        actor, workflow, first, WorkflowGraph.Type.ENTRY,
-        Set.of(WorkflowGraph.Action.SUBMIT), false, query));
+    var prospectiveRoles =
+        tx.execute(
+            status ->
+                definitions.staffingRoles(
+                    actor,
+                    workflow,
+                    first,
+                    WorkflowGraph.Type.ENTRY,
+                    Set.of(WorkflowGraph.Action.SUBMIT),
+                    false,
+                    query));
     assertEquals(1, prospectiveRoles.items().getFirst().eligibleCount());
-    var prospectiveChoices = tx.execute(status -> definitions.staffingChoices(
-        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
-        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "all", "name", query));
+    var prospectiveChoices =
+        tx.execute(
+            status ->
+                definitions.staffingChoices(
+                    actor,
+                    workflow,
+                    first,
+                    null,
+                    role,
+                    WorkflowGraph.Type.ENTRY,
+                    Set.of(WorkflowGraph.Action.SUBMIT),
+                    false,
+                    true,
+                    null,
+                    "all",
+                    "name",
+                    query));
     assertTrue(prospectiveChoices.items().getFirst().eligible());
     assertFalse(prospectiveChoices.items().getFirst().fullCapabilitiesVisible());
-    var selected = tx.execute(status -> definitions.staffingChoices(
-        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
-        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "Office", Set.of(actor),
-        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
-    assertEquals(List.of(actor), selected.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
-    var hidden = tx.execute(status -> definitions.staffingChoices(
-        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
-        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "Nonexistent", Set.of(actor),
-        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
+    var selected =
+        tx.execute(
+            status ->
+                definitions.staffingChoices(
+                    actor,
+                    workflow,
+                    first,
+                    null,
+                    role,
+                    WorkflowGraph.Type.ENTRY,
+                    Set.of(WorkflowGraph.Action.SUBMIT),
+                    false,
+                    true,
+                    null,
+                    "Office",
+                    Set.of(actor),
+                    "all",
+                    "name",
+                    new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
+    assertEquals(
+        List.of(actor),
+        selected.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
+    var hidden =
+        tx.execute(
+            status ->
+                definitions.staffingChoices(
+                    actor,
+                    workflow,
+                    first,
+                    null,
+                    role,
+                    WorkflowGraph.Type.ENTRY,
+                    Set.of(WorkflowGraph.Action.SUBMIT),
+                    false,
+                    true,
+                    null,
+                    "Nonexistent",
+                    Set.of(actor),
+                    "all",
+                    "name",
+                    new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
     assertTrue(hidden.items().isEmpty());
     UUID outsideUnit = UUID.randomUUID();
     UUID outside = UUID.randomUUID();
-    jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,'Outside office')", outsideUnit);
+    jdbc.update(
+        "INSERT INTO organizational_units(id,name) VALUES (?,'Outside office')", outsideUnit);
     jdbc.update(
         """
         INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,
           account_status,must_change_password)
         VALUES (?,?,?,'outside-staff','Outside staff','unused','ACTIVE',false)
-        """, outside, role, outsideUnit);
-    var acrossUnits = tx.execute(status -> definitions.staffingChoices(
-        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
-        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, null, Set.of(outside),
-        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
-    assertEquals(List.of(outside), acrossUnits.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
+        """,
+        outside,
+        role,
+        outsideUnit);
+    var acrossUnits =
+        tx.execute(
+            status ->
+                definitions.staffingChoices(
+                    actor,
+                    workflow,
+                    first,
+                    null,
+                    role,
+                    WorkflowGraph.Type.ENTRY,
+                    Set.of(WorkflowGraph.Action.SUBMIT),
+                    false,
+                    true,
+                    null,
+                    null,
+                    Set.of(outside),
+                    "all",
+                    "name",
+                    new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
+    assertEquals(
+        List.of(outside),
+        acrossUnits.items().stream().map(WorkflowDefinitions.StaffingChoice::id).toList());
     assertTrue(acrossUnits.items().getFirst().eligible());
     assertFalse(acrossUnits.items().getFirst().fullCapabilitiesVisible());
     jdbc.update("UPDATE users SET account_status='DISABLED' WHERE id=?", outside);
-    assertTrue(tx.execute(status -> definitions.staffingChoices(
-        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
-        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, null, Set.of(outside),
-        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC))).items().isEmpty());
+    assertTrue(
+        tx.execute(
+                status ->
+                    definitions.staffingChoices(
+                        actor,
+                        workflow,
+                        first,
+                        null,
+                        role,
+                        WorkflowGraph.Type.ENTRY,
+                        Set.of(WorkflowGraph.Action.SUBMIT),
+                        false,
+                        true,
+                        null,
+                        null,
+                        Set.of(outside),
+                        "all",
+                        "name",
+                        new ListQuery(0, 100, null, ListQuery.Direction.ASC)))
+            .items()
+            .isEmpty());
     jdbc.update(
         "INSERT INTO user_permission_overrides SELECT ?,id,'DENY' FROM permissions WHERE permission_key='letter.submit'",
         actor);
@@ -154,21 +246,60 @@ class WorkflowDefinitionIT {
                         query))
             .items()
             .isEmpty());
-    assertTrue(tx.execute(status -> definitions.staffingChoices(
-        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
-        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, "all", "name", query))
-        .items().isEmpty());
-    jdbc.update("INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key='user.read'", role);
+    assertTrue(
+        tx.execute(
+                status ->
+                    definitions.staffingChoices(
+                        actor,
+                        workflow,
+                        first,
+                        null,
+                        role,
+                        WorkflowGraph.Type.ENTRY,
+                        Set.of(WorkflowGraph.Action.SUBMIT),
+                        false,
+                        true,
+                        null,
+                        "all",
+                        "name",
+                        query))
+            .items()
+            .isEmpty());
+    jdbc.update(
+        "INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key='user.read'",
+        role);
     jdbc.update("INSERT INTO role_operation_targets VALUES (?,'user.read',?)", role, role);
-    var visibleIneligible = tx.execute(status -> definitions.staffingChoices(
-        actor, workflow, first, null, role, WorkflowGraph.Type.ENTRY,
-        Set.of(WorkflowGraph.Action.SUBMIT), false, true, null, null, Set.of(actor),
-        "all", "name", new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
+    var visibleIneligible =
+        tx.execute(
+            status ->
+                definitions.staffingChoices(
+                    actor,
+                    workflow,
+                    first,
+                    null,
+                    role,
+                    WorkflowGraph.Type.ENTRY,
+                    Set.of(WorkflowGraph.Action.SUBMIT),
+                    false,
+                    true,
+                    null,
+                    null,
+                    Set.of(actor),
+                    "all",
+                    "name",
+                    new ListQuery(0, 100, null, ListQuery.Direction.ASC)));
     assertFalse(visibleIneligible.items().getFirst().eligible());
     assertTrue(visibleIneligible.items().getFirst().fullCapabilitiesVisible());
-    assertTrue(visibleIneligible.items().getFirst().reasons().stream().anyMatch(r -> r.contains("letter.submit")));
-    jdbc.update("DELETE FROM role_operation_targets WHERE role_id=? AND operation_key='user.read' AND target_role_id=?", role, role);
-    jdbc.update("DELETE FROM role_grants WHERE role_id=? AND permission_id=(SELECT id FROM permissions WHERE permission_key='user.read')", role);
+    assertTrue(
+        visibleIneligible.items().getFirst().reasons().stream()
+            .anyMatch(r -> r.contains("letter.submit")));
+    jdbc.update(
+        "DELETE FROM role_operation_targets WHERE role_id=? AND operation_key='user.read' AND target_role_id=?",
+        role,
+        role);
+    jdbc.update(
+        "DELETE FROM role_grants WHERE role_id=? AND permission_id=(SELECT id FROM permissions WHERE permission_key='user.read')",
+        role);
     jdbc.update("DELETE FROM user_permission_overrides WHERE user_id=?", actor);
     UUID restrictedRole = UUID.randomUUID();
     UUID restricted = UUID.randomUUID();
@@ -207,32 +338,92 @@ class WorkflowDefinitionIT {
     var staffingProblem = invalidStaffing.diagnostics().getFirst();
     assertEquals("INELIGIBLE_OCCUPANT", staffingProblem.code());
     assertEquals("entry", staffingProblem.references().get("checkpoint"));
+    assertEquals("STAFFING", staffingProblem.targets().getFirst().type());
+    assertEquals("entry", staffingProblem.targets().getFirst().key());
+    assertFalse(
+        new tools.jackson.databind.json.JsonMapper()
+            .writeValueAsString(staffingProblem)
+            .contains("\"references\""));
     assertEquals(restricted.toString(), staffingProblem.references().get("occupantId"));
-    assertEquals("The selected account is unavailable for this assignment.", staffingProblem.explanation());
-    jdbc.update("INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key='user.read'", role);
-    jdbc.update("INSERT INTO role_operation_targets VALUES (?,'user.read',?)", role, restrictedRole);
-    var visibleProblem = tx.execute(status -> definitions.preview(actor, workflow, definition(role, restricted)))
-        .diagnostics().getFirst();
+    assertEquals(
+        "The selected account is unavailable for this assignment.", staffingProblem.explanation());
+    jdbc.update(
+        "INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key='user.read'",
+        role);
+    jdbc.update(
+        "INSERT INTO role_operation_targets VALUES (?,'user.read',?)", role, restrictedRole);
+    var visibleProblem =
+        tx.execute(status -> definitions.preview(actor, workflow, definition(role, restricted)))
+            .diagnostics()
+            .getFirst();
     assertTrue(visibleProblem.explanation().contains("required role does not match"));
     var validDefinition = definition(role, actor);
+    var badNodes =
+        new WorkflowDefinitions.Definition(
+            java.util.Arrays.asList(null, null),
+            List.of(),
+            List.of(),
+            validDefinition.historyPolicy(),
+            validDefinition.resubmissionPolicy());
+    var badPreview = tx.execute(status -> definitions.preview(actor, workflow, badNodes));
+    assertEquals(2, badPreview.diagnostics().size());
+    assertEquals("nodes[0]", badPreview.diagnostics().getFirst().targets().getFirst().key());
+    assertEquals("nodes[1]", badPreview.diagnostics().getLast().targets().getFirst().key());
     var incompleteWorkflow = tx.execute(status -> definitions.create(actor, "Incomplete draft"));
     UUID incomplete = incompleteWorkflow.versionId();
-    var incompleteNodes = validDefinition.nodes().stream().map(n ->
-        n.checkpoint().type() == WorkflowGraph.Type.ENTRY
-            ? new WorkflowDefinitions.Node(n.checkpoint(), n.label(), null, n.editingEnabled(),
-                n.referenceMode(), n.acknowledgementMode(), n.recipientSelector(), Set.of())
-            : n).toList();
-    var incompleteDefinition = new WorkflowDefinitions.Definition(incompleteNodes,
-        validDefinition.edges(), validDefinition.primaryRoutes(), validDefinition.historyPolicy(),
-        validDefinition.resubmissionPolicy());
-    assertEquals(Long.valueOf(1L), tx.execute(status -> definitions.replaceDraft(
-        actor, incompleteWorkflow.workflowId(), incomplete, 0, incompleteDefinition, null)));
-    var reopened = tx.execute(status ->
-        definitions.definition(actor, incompleteWorkflow.workflowId(), incomplete)).definition();
+    var incompleteNodes =
+        validDefinition.nodes().stream()
+            .map(
+                n ->
+                    n.checkpoint().type() == WorkflowGraph.Type.ENTRY
+                        ? new WorkflowDefinitions.Node(
+                            n.checkpoint(),
+                            n.label(),
+                            null,
+                            n.editingEnabled(),
+                            n.referenceMode(),
+                            n.acknowledgementMode(),
+                            n.recipientSelector(),
+                            Set.of())
+                        : n)
+            .toList();
+    var incompleteDefinition =
+        new WorkflowDefinitions.Definition(
+            incompleteNodes,
+            validDefinition.edges(),
+            validDefinition.primaryRoutes(),
+            validDefinition.historyPolicy(),
+            validDefinition.resubmissionPolicy());
+    assertEquals(
+        Long.valueOf(1L),
+        tx.execute(
+            status ->
+                definitions.replaceDraft(
+                    actor,
+                    incompleteWorkflow.workflowId(),
+                    incomplete,
+                    0,
+                    incompleteDefinition,
+                    null)));
+    var reopened =
+        tx.execute(
+                status ->
+                    definitions.definition(actor, incompleteWorkflow.workflowId(), incomplete))
+            .definition();
     assertEquals(incompleteNodes.size(), reopened.nodes().size());
-    assertNull(reopened.nodes().stream().filter(n -> n.checkpoint().key().equals("entry")).findFirst().orElseThrow().requiredRoleId());
-    assertThrows(ContractProblem.class, () -> tx.execute(status ->
-        definitions.publish(actor, incompleteWorkflow.workflowId(), incomplete, 0, 1, null)));
+    assertNull(
+        reopened.nodes().stream()
+            .filter(n -> n.checkpoint().key().equals("entry"))
+            .findFirst()
+            .orElseThrow()
+            .requiredRoleId());
+    assertThrows(
+        ContractProblem.class,
+        () ->
+            tx.execute(
+                status ->
+                    definitions.publish(
+                        actor, incompleteWorkflow.workflowId(), incomplete, 0, 1, null)));
     var noPrimary =
         new WorkflowDefinitions.Definition(
             validDefinition.nodes(),
@@ -244,6 +435,7 @@ class WorkflowDefinitionIT {
     assertFalse(invalidRoute.valid());
     assertEquals("MISSING_PRIMARY", invalidRoute.diagnostics().getFirst().code());
     assertEquals("entry", invalidRoute.diagnostics().getFirst().references().get("checkpoint"));
+    assertEquals("SIGNAL", invalidRoute.diagnostics().getFirst().targets().getFirst().type());
     assertEquals("SUBMITTED", invalidRoute.diagnostics().getFirst().references().get("signal"));
     tx.execute(
         status ->

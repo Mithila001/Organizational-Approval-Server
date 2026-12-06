@@ -270,7 +270,12 @@ class WorkflowController {
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
     return definitions.staffingRoles(
-        actor(jwt), workflowId, versionId, type, actions == null ? Set.of() : actions, editing,
+        actor(jwt),
+        workflowId,
+        versionId,
+        type,
+        actions == null ? Set.of() : actions,
+        editing,
         new ListQuery(page, size, search, ListQuery.Direction.ASC));
   }
 
@@ -302,7 +307,13 @@ class WorkflowController {
         roleId,
         type,
         actions == null ? Set.of() : actions,
-        editing, includeIneligible, unitId, unitSearch, selectedIds, eligibility, sort,
+        editing,
+        includeIneligible,
+        unitId,
+        unitSearch,
+        selectedIds,
+        eligibility,
+        sort,
         new ListQuery(page, size, search, direction));
   }
 

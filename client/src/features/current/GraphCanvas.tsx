@@ -109,7 +109,13 @@ export function GraphCanvas({definition,positions,edgeLayouts,selection,onSelect
   const allPoints=[...Object.values(coords),...routes.flatMap(r=>r.route.points)]
   const transform='translate('+camera.x+' '+camera.y+') scale('+zoom+')'
   const diagnostics=preview?.diagnostics||[]
-  const severity=(key:string)=>diagnostics.find(d=>Object.values(d.references||{}).some(value=>value===key||Array.isArray(value)&&value.includes(key)))?.severity
+  const severity=(key:string)=>diagnostics.find(d=>d.targets?.some(target=>{
+    if(target.key===key)return true
+    if(target.type!=='CONFIGURATION'||!target.key)return false
+    const node=/^nodes\[(\d+)\]/.exec(target.key),edge=/^edges\[(\d+)\]/.exec(target.key),primary=/^primaryRoutes\[(\d+)\]/.exec(target.key)
+    const route=primary?definition.primaryRoutes[Number(primary[1])]:undefined
+    return (node?definition.nodes[Number(node[1])]?.checkpoint.key:edge?definition.edges[Number(edge[1])]?.key:primary?route?.route?.checkpoint||route?.edgeKey:undefined)===key
+  }))?.severity
   function updateCamera(next:CanvasCamera){
     cameraRef.current=next;setCamera(next)
   }

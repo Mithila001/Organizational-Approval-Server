@@ -194,7 +194,7 @@ public class GraphExecution {
   public void completeGroup(UUID group) {
     jdbc.update(
         """
-        UPDATE workflow_instances i SET state='COMPLETED',ended_at=clock_timestamp()
+        UPDATE workflow_instances i SET state='COMPLETED',ended_at=GREATEST(clock_timestamp(),i.started_at)
         WHERE i.group_id=? AND i.state='FINISHING' AND NOT EXISTS(
           SELECT 1 FROM review_actions a JOIN workflow_dispatches d ON d.action_id=a.id
           WHERE a.instance_id=i.id AND d.state='PENDING')
@@ -202,7 +202,7 @@ public class GraphExecution {
         group);
     jdbc.update(
         """
-        UPDATE execution_groups g SET completed_at=clock_timestamp()
+        UPDATE execution_groups g SET completed_at=GREATEST(clock_timestamp(),g.started_at)
         WHERE g.id=? AND g.completed_at IS NULL AND g.terminated_at IS NULL
           AND NOT EXISTS(SELECT 1 FROM workflow_instances i WHERE i.group_id=g.id AND i.state IN ('ACTIVE','FINISHING'))
           AND NOT EXISTS(
@@ -213,7 +213,13 @@ public class GraphExecution {
   }
 
   private static ContractProblem conflict(String code) {
-    return new ContractProblem(
-        HttpStatus.CONFLICT, code, "Workflow action could not advance.", Map.of());
+    String detail =
+        switch (code) {
+          case "TASK_ALREADY_COMPLETED" -> "This task has already been completed.";
+          case "INSTANCE_LIMIT" -> "This workflow has reached its Letter instance limit.";
+          case "ROUTE_UNAVAILABLE" -> "The workflow route is currently unavailable.";
+          default -> "Workflow action could not advance.";
+        };
+    return new ContractProblem(HttpStatus.CONFLICT, code, detail, Map.of());
   }
 }

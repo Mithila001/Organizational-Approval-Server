@@ -52,18 +52,32 @@ public final class ProfileValues {
       boolean self,
       Map<UUID, Object> supplied) {
     if (supplied == null || supplied.size() > 100)
-      throw new IllegalArgumentException("Invalid profile values");
+      throw new com.oas.server.common.InvalidInput("Invalid profile values");
     var writable = new LinkedHashMap<UUID, ProfileFieldService.Field>();
     for (var field : applicable) {
       if (!self || field.definition().employeeEditable()) writable.put(field.id(), field);
     }
+    if (supplied.keySet().stream().anyMatch(id -> !writable.containsKey(id)))
+      throw new com.oas.server.common.InvalidInput("Profile field is not writable");
     var changes = new LinkedHashMap<UUID, Object>();
+    var issues = new java.util.ArrayList<Map<String, String>>();
+    var invalidFields = new java.util.HashSet<UUID>();
     for (var entry : supplied.entrySet()) {
       var field = writable.get(entry.getKey());
-      // One uniform error avoids revealing whether a private/inapplicable field exists.
-      if (field == null) throw new IllegalArgumentException("Profile field is not writable");
-      changes.put(
-          field.id(), ProfileValueValidation.normalize(field.definition(), entry.getValue()));
+      try {
+        changes.put(
+            field.id(), ProfileValueValidation.normalize(field.definition(), entry.getValue()));
+      } catch (ProfileValueValidation.InvalidValue invalid) {
+        invalidFields.add(field.id());
+        issues.add(
+            Map.of(
+                "field",
+                "profileValues." + field.id(),
+                "code",
+                "INVALID_VALUE",
+                "detail",
+                invalid.getMessage()));
+      }
     }
     var merged = current(user);
     changes.forEach(
@@ -73,9 +87,20 @@ public final class ProfileValues {
         });
     var missing =
         writable.values().stream()
-            .filter(field -> field.definition().required() && !merged.containsKey(field.id()))
+            .filter(
+                field ->
+                    field.definition().required()
+                        && !merged.containsKey(field.id())
+                        && !invalidFields.contains(field.id()))
             .map(ProfileFieldService.Field::id)
             .toList();
+    if (!issues.isEmpty()) {
+      throw new ContractProblem(
+          HttpStatus.BAD_REQUEST,
+          "INVALID_PROFILE_VALUES",
+          "Review the profile values.",
+          Map.of("errors", issues, "fieldIds", missing));
+    }
     if (!missing.isEmpty()) {
       throw new ContractProblem(
           HttpStatus.BAD_REQUEST,

@@ -284,10 +284,12 @@ class LetterController {
           || files == null
           || files.size() != 1
           || request.getParts().size() != 1)
-        throw new IllegalArgumentException("Exactly one multipart file is required");
+        throw new com.oas.server.common.InvalidInput("Exactly one multipart file is required");
       return files.getFirst();
-    } catch (IOException | ServletException e) {
-      throw new IllegalArgumentException("Invalid multipart request", e);
+    } catch (IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    } catch (ServletException e) {
+      throw new com.oas.server.common.InvalidInput("Invalid multipart request", e);
     }
   }
 

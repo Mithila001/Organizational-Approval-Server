@@ -115,18 +115,23 @@ public class SystemOverviewService {
     var authority = accounts.read(actor);
     AuthorizationPolicy.requireProtected(authority, ProtectedOperation.SETUP);
     if (authority.mustChangePassword() || authority.credentialVersion() != credentialVersion)
-      throw new SecurityException("Invalid session");
-    Runtime runtime =
-        jdbc.queryForObject(
-            "SELECT setup_state,organization_name,demo_designation FROM organization_settings WHERE id=1",
-            (rs, n) ->
-                new Runtime(
-                    runtimeEnvironment(),
-                    applicationVersion(),
-                    Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()),
-                    rs.getString(1),
-                    rs.getString(2),
-                    rs.getBoolean(3)));
+      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
+    Runtime runtime;
+    try {
+      runtime =
+          jdbc.queryForObject(
+              "SELECT setup_state,organization_name,demo_designation FROM organization_settings WHERE id=1",
+              (rs, n) ->
+                  new Runtime(
+                      runtimeEnvironment(),
+                      applicationVersion(),
+                      Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()),
+                      rs.getString(1),
+                      rs.getString(2),
+                      rs.getBoolean(3)));
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Organization settings are unavailable", missing);
+    }
     Snapshot snapshot = snapshot(runtime.setupState());
     var limits = properties.limits();
     var jwt = properties.jwt();
@@ -190,7 +195,8 @@ public class SystemOverviewService {
         }
       }
     } catch (Exception unavailable) {
-      // Only stable diagnostic codes leave this service; connection strings and paths never do.
+      org.slf4j.LoggerFactory.getLogger(SystemOverviewService.class)
+          .debug("Database overview unavailable, cause={}", unavailable.getClass().getName());
     }
     String media = "UNAVAILABLE";
     Metric<Long> usableBytes = Metric.unavailable("MEDIA_STORAGE_UNAVAILABLE");
@@ -215,7 +221,8 @@ public class SystemOverviewService {
         media = writable && usable >= properties.storage().minimumFreeBytes() ? "UP" : "DOWN";
       }
     } catch (Exception unavailable) {
-      // No recursive walk and no filesystem details in the result.
+      org.slf4j.LoggerFactory.getLogger(SystemOverviewService.class)
+          .debug("Media overview unavailable, cause={}", unavailable.getClass().getName());
     }
     String scannerState = scanner.enabled() ? scanner.ready() ? "UP" : "DOWN" : "DISABLED";
     cached =

@@ -2,6 +2,23 @@
 
 This is an evidence index, not a live test report. Results apply to the named tested commits and do not establish that later source changes passed.
 
+## Error-management Phase 2
+
+On 2026-12-06, Phase 2 acceptance passed for the working tree based on `59cf416`. The checkout was built and tested in an isolated temporary copy so the existing application process and local database were not touched. Corrections from evaluation preserve the established concealed `RESOURCE_NOT_FOUND` behavior when a linked Letter is no longer visible, and clamp workflow end timestamps to their row start timestamps to satisfy database ordering constraints even if the system clock moves backward.
+
+| Check | Result |
+| --- | --- |
+| `mvnw clean spotless:check verify` | BUILD SUCCESS; 38 unit tests and 30 integration tests, zero failures/errors/skips |
+| Current report checker | Both Surefire and Failsafe reports matched this run |
+| Python verification tooling | 7 tests passed |
+| Source routes and runtime OpenAPI | 116 method/path pairs matched; runtime security/contracts validated and committed OpenAPI matched |
+| Targeted `LetterMediaIT` after corrections | 10 tests passed |
+| Client typecheck, lint, build | Passed; lint reported 23 warnings and no errors; Vite reported a large chunk warning |
+| Client graph/recovery/revision scripts | Passed; graph routes 304 checks, revision 10 checks |
+| `git diff --check` | Passed |
+
+These checks cover privacy, correlation, transactions, workflow diagnostics, media, reset and recovery through the documented unit/integration/runtime acceptance scenarios. Browser visual/role walkthroughs, deployment readiness, load/performance and multi-instance behavior remain outside this acceptance.
+
 ## Backend upgrade
 
 The [recorded upgrade handoff](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/planning/backend-upgrade/STATUS.md) identifies tested commit [90cb6e7](https://github.com/Mithila001/Organizational-Approval-Server/commit/90cb6e73d395a43811b648fa3127a42ba141e89a) and [GitHub Actions run 46485396472](https://github.com/Mithila001/Organizational-Approval-Server/actions/runs/46485396472), job 142083469303, as successful. According to that record, the run used Java 25 and disposable PostgreSQL 18.4 Testcontainers.

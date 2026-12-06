@@ -93,7 +93,8 @@ public class AccountLifecycleService {
       if (temporaryPassword == null
           || temporaryPassword.length() < 12
           || temporaryPassword.length() > 128)
-        throw new IllegalArgumentException("Invalid temporary credential");
+        throw ContractProblem.invalid(
+            "temporaryPassword", "The temporary password must be 12 to 128 characters.");
       jdbc.update(
           """
           UPDATE users SET password_hash=?,must_change_password=true,temporary_credential_used_at=NULL,
@@ -128,7 +129,7 @@ public class AccountLifecycleService {
       events.publishEvent(new WorkflowIntegrityValidator.SuspensionImpact(targetId, version + 1));
     }
     String context =
-        jdbc.queryForObject(
+        auditValue(
             """
         SELECT jsonb_build_object('beforeStatus',?::text,'afterStatus',account_status,
           'beforeVersion',?::bigint,'afterVersion',version)::text FROM users WHERE id=?
@@ -138,7 +139,7 @@ public class AccountLifecycleService {
             version,
             targetId);
     var unit =
-        jdbc.queryForObject(
+        auditValue(
             "SELECT name FROM organizational_units WHERE id=?", String.class, target.unitId());
     audit.append(
         UUID.randomUUID(),
@@ -176,12 +177,15 @@ public class AccountLifecycleService {
       UUID actorId, String capability) {
     var actor = authorities.read(actorId);
     if (!actor.available() || actor.mustChangePassword())
-      throw new SecurityException("Inactive actor");
+      throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
     if (!actor.system()) AuthorizationPolicy.requireCapability(actor, capability);
     if (!"ACTIVE"
         .equals(
-            jdbc.queryForObject(
-                "SELECT setup_state FROM organization_settings WHERE id=1", String.class))) {
+            java.util.Objects.requireNonNull(
+                jdbc.queryForObject(
+                    "SELECT (SELECT setup_state FROM organization_settings WHERE id=1)",
+                    String.class),
+                "Organization settings are unavailable"))) {
       throw error(HttpStatus.CONFLICT, "SETUP_INCOMPLETE", "Organization setup is incomplete.");
     }
     return actor;
@@ -251,7 +255,7 @@ public class AccountLifecycleService {
         unit,
         targetId);
     String context =
-        jdbc.queryForObject(
+        auditValue(
             """
         SELECT jsonb_build_object('beforeRole',?::uuid,'beforeUnit',?::uuid,
           'afterRole',role_id,'afterUnit',unit_id,'afterVersion',version)::text
@@ -346,7 +350,7 @@ public class AccountLifecycleService {
     guard.acquire(false);
     var actor = ordinaryAdmin(actorId, "user.read");
     if (status != null && !Set.of("ACTIVE", "DISABLED", "SUSPENDED").contains(status))
-      throw new IllegalArgumentException("Invalid account status");
+      throw ContractProblem.invalid("status", "Choose a supported account status.");
     String predicate =
         USERS
             + """
@@ -449,14 +453,12 @@ public class AccountLifecycleService {
     if (temporaryPassword == null
         || temporaryPassword.length() < 12
         || temporaryPassword.length() > 128)
-      throw new IllegalArgumentException("Invalid temporary credential");
-    if (username == null
-        || username.isBlank()
-        || username.length() > 128
-        || displayName == null
-        || displayName.isBlank()
-        || displayName.length() > 250)
-      throw new IllegalArgumentException("Invalid account identity");
+      throw ContractProblem.invalid(
+          "temporaryPassword", "The temporary password must be 12 to 128 characters.");
+    if (username == null || username.isBlank() || username.length() > 128)
+      throw ContractProblem.invalid("username", "Enter a username of up to 128 characters.");
+    if (displayName == null || displayName.isBlank() || displayName.length() > 250)
+      throw ContractProblem.invalid("displayName", "Enter a display name of up to 250 characters.");
     UUID id = UUID.randomUUID();
     jdbc.update(
         """
@@ -470,9 +472,9 @@ public class AccountLifecycleService {
         displayName.strip(),
         passwords.encode(temporaryPassword));
     new com.oas.server.profile.ProfileValues(jdbc).initialize(id, role, actorId, profileValues);
-    var user = loadUser(id);
+    var user = loadInsertedUser(id);
     String context =
-        jdbc.queryForObject(
+        auditValue(
             """
         SELECT jsonb_build_object('roleId',role_id,'unitId',unit_id,'version',version)::text
         FROM users WHERE id=?
@@ -495,6 +497,22 @@ public class AccountLifecycleService {
 
   private User loadUser(UUID id) {
     return jdbc.queryForObject(USER_COLUMNS + USERS + " AND u.id=?", USER_MAPPER, id);
+  }
+
+  private <T> T auditValue(String sql, Class<T> type, Object... arguments) {
+    try {
+      return jdbc.queryForObject(sql, type, arguments);
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Account audit state is unavailable", missing);
+    }
+  }
+
+  private User loadInsertedUser(UUID id) {
+    try {
+      return loadUser(id);
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Inserted account is unavailable", missing);
+    }
   }
 
   private static String pgArray(java.util.Collection<UUID> ids) {
@@ -570,10 +588,10 @@ public class AccountLifecycleService {
             AuthorityChangeSet.Kind.OVERRIDE, Map.of(targetId, proposed), Set.of()));
     jdbc.update("UPDATE users SET version=version+1,updated_at=now() WHERE id=?", targetId);
     var unit =
-        jdbc.queryForObject(
+        auditValue(
             "SELECT name FROM organizational_units WHERE id=?", String.class, target.unitId());
     String context =
-        jdbc.queryForObject(
+        auditValue(
             """
         SELECT jsonb_build_object('before',?::jsonb,'after',?::jsonb)::text
         """,

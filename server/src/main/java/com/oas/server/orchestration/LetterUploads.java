@@ -114,14 +114,14 @@ public class LetterUploads {
         var file = files.lockStaged(actor.id(), letterId, fileId);
         graph.requireUploadBinding(fileId, editor);
         return file;
-      } catch (SecurityException e) {
+      } catch (com.oas.server.common.ForbiddenOperation e) {
         throw MediaProblem.missing();
       }
     }
     if (task != null || revision != null) throw MediaProblem.missing();
     try {
       lifecycle.lockEditor(actor, letterId);
-    } catch (SecurityException e) {
+    } catch (com.oas.server.common.ForbiddenOperation e) {
       throw MediaProblem.missing();
     }
     return files.lockStaged(actor.id(), letterId, fileId);

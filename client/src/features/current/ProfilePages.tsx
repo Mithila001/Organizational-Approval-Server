@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { PasswordChange } from '../../auth/AuthPages'
-import { api } from '../../api/client'
+import { api, fieldProblem } from '../../api/client'
 import { Button, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, Textarea } from '../../components/ui'
 import { Badge, downloadPrivate, ErrorLine, humanize, Loading, patch, useAuthority, useData, useRefresh } from './shared'
 import { toast } from '../../components/toastStore'
@@ -25,9 +25,9 @@ export function fieldValue(definition:FieldDefinition,value:string):Scalar {
   }
   return value
 }
-export function FieldInput({field,value,change,disabled=false}:{field:ProfileField;value:string;change:(v:string)=>void;disabled?:boolean}) {
+export function FieldInput({field,value,change,disabled=false,error}:{field:ProfileField;value:string;change:(v:string)=>void;disabled?:boolean;error?:string}) {
   const d=field.definition
-  const common={label:d.label,required:d.required,value,disabled,hint:d.helpText||undefined}
+  const common={label:d.label,required:d.required,value,disabled,error,hint:d.helpText||undefined}
   if(d.type==='BOOLEAN')return <ChoiceField {...common} onChange={change} options={[{"value":"","label":"Not set"},{"value":"true","label":"Yes"},{"value":"false","label":"No"}]}/>
   if(d.type==='SINGLE_SELECT')return <ChoiceField {...common} onChange={change} options={[{value:'',label:'Not set'},...d.options.filter(o=>o.active||o.key===value).map(o=>({value:o.key,label:o.label+(o.active?'':' (retired)'),disabled:!o.active}))]}/>
   if(d.type==='LONG_TEXT')return <Textarea {...common} rows={4} maxLength={4000} onChange={e=>change(e.target.value)}/>
@@ -55,7 +55,7 @@ function ProfileEditor({path,profile,self,saveTarget}:{path:string;profile:Emplo
   async function photo(file:File|null){setBusy(true);setError(null);try{if(file){const form=new FormData();form.append('file',file);await api.post(path+'/photo',form,{params:{expectedVersion:profile.version},timeout:90000})}else await api.delete(path+'/photo',{params:{expectedVersion:profile.version}});await refresh();toast.success(file?'Photo saved':'Photo removed')}catch(e){setError(e)}finally{setBusy(false)}}
   return <Panel><PanelHeader title="Employee profile"/><PanelBody className="grid gap-4">
     {!!profile.missingRequiredFieldIds.length&&<div className="rounded bg-warning-soft p-3 text-warning">{profile.missingRequiredFieldIds.length} required profile field(s) missing.</div>}
-    <div className="grid items-start gap-3 sm:grid-cols-2"><Input label="Display name" maxLength={250} value={name} disabled={!editable||busy} onChange={e=>setName(e.target.value)}/>{profile.fields.map(f=><FieldInput key={f.field.id} field={f.field} value={changes[f.field.id]??String(f.value??'')} disabled={!editable||!f.editable||busy} change={v=>setChanges(old=>({...old,[f.field.id]:v}))}/>)}</div>
+    <div className="grid items-start gap-3 sm:grid-cols-2"><Input label="Display name" error={fieldProblem(error,'displayName')} maxLength={250} value={name} disabled={!editable||busy} onChange={e=>setName(e.target.value)}/>{profile.fields.map(f=><FieldInput key={f.field.id} field={f.field} error={fieldProblem(error,'profileValues.'+f.field.id)} value={changes[f.field.id]??String(f.value??'')} disabled={!editable||!f.editable||busy} change={v=>setChanges(old=>({...old,[f.field.id]:v}))}/>)}</div>
     <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">{profile.photoPresent&&<Button onClick={async()=>{try{await downloadPrivate(path+'/photo','profile-photo')}catch(e){setError(e)}}}>Download photo</Button>}{editable&&<><label className="grid gap-1 text-xs text-muted">Replace photo<input type="file" className="ui-field" accept="image/png,image/jpeg" disabled={busy} onChange={e=>{if(e.target.files?.[0])void photo(e.target.files[0]);e.target.value=''}}/></label>{profile.photoPresent&&<Button variant="danger" disabled={busy} onClick={async()=>{if(await confirm('Remove profile photograph?'))void photo(null)}}>Remove photo</Button>}</>}</div>
     <ErrorLine error={error}/>{editable&&(saveTarget?createPortal(<Button variant="primary" loading={busy} disabled={!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button>,saveTarget):self&&<div className="flex justify-end"><Button variant="primary" loading={busy} disabled={!name.trim()||(!Object.keys(changes).length&&name===profile.displayName)} onClick={()=>void save()}>Save profile</Button></div>)}
   </PanelBody></Panel>

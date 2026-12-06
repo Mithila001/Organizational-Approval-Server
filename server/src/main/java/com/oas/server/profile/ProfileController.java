@@ -205,7 +205,7 @@ public class ProfileController {
   static int credentials(Jwt jwt) {
     Object value = jwt.getClaims().get("credential_version");
     if (!(value instanceof Number version))
-      throw new SecurityException("Invalid credential version");
+      throw new com.oas.server.common.ForbiddenOperation("Invalid credential version");
     return version.intValue();
   }
 
@@ -217,10 +217,12 @@ public class ProfileController {
           || files == null
           || files.size() != 1
           || request.getParts().size() != 1)
-        throw new IllegalArgumentException("Exactly one multipart file is required");
+        throw new com.oas.server.common.InvalidInput("Exactly one multipart file is required");
       return files.getFirst();
-    } catch (IOException | ServletException error) {
-      throw new IllegalArgumentException("Invalid multipart request", error);
+    } catch (IOException error) {
+      throw new java.io.UncheckedIOException(error);
+    } catch (ServletException error) {
+      throw new com.oas.server.common.InvalidInput("Invalid multipart request", error);
     }
   }
 

@@ -79,8 +79,7 @@ class LetterMediaIT {
     var bytes = png();
     var file = fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes));
     assertThrows(
-        EmptyResultDataAccessException.class,
-        () -> fixture.uploads.preview(fixture.other, draft.id(), file.id()));
+        MediaProblem.class, () -> fixture.uploads.preview(fixture.other, draft.id(), file.id()));
     assertThrows(
         MediaProblem.class, () -> fixture.uploads.cancel(fixture.other, other.id(), file.id()));
     var content = new Content("Subject", draft.body(), List.of(file.id()));
@@ -198,14 +197,16 @@ class LetterMediaIT {
                 MediaProblem.class, () -> dev.upload(fixture.author, draft.id(), () -> part(bytes)))
             .code);
 
-    when(fixture.scanner.scan(any())).thenReturn(ScannerConnection.Verdict.UNAVAILABLE);
+    when(fixture.scanner.scan(any()))
+        .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.UNAVAILABLE, null));
     assertEquals(
         "SCANNER_UNAVAILABLE",
         assertThrows(
                 MediaProblem.class,
                 () -> fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes)))
             .code);
-    when(fixture.scanner.scan(any())).thenReturn(ScannerConnection.Verdict.INFECTED);
+    when(fixture.scanner.scan(any()))
+        .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.INFECTED, null));
     assertEquals(
         "MALWARE_DETECTED",
         assertThrows(
@@ -213,18 +214,25 @@ class LetterMediaIT {
                 () -> fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes)))
             .code);
 
-    when(fixture.scanner.scan(any())).thenReturn(ScannerConnection.Verdict.CLEAN);
+    when(fixture.scanner.scan(any()))
+        .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null));
     fixture.jdbc.execute(
         "ALTER TABLE media_files ADD CONSTRAINT force_ready_rollback CHECK (state<>'READY') NOT VALID");
     try {
-      var existing = fixture.jdbc.queryForList(
-          "SELECT id FROM media_files WHERE upload_letter_id=?", UUID.class, draft.id());
+      var existing =
+          fixture.jdbc.queryForList(
+              "SELECT id FROM media_files WHERE upload_letter_id=?", UUID.class, draft.id());
       assertThrows(
           DataIntegrityViolationException.class,
           () -> fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes)));
-      var added = fixture.jdbc.queryForList(
-          "SELECT id FROM media_files WHERE upload_letter_id=?", UUID.class, draft.id()).stream()
-          .filter(id -> !existing.contains(id)).toList();
+      var added =
+          fixture
+              .jdbc
+              .queryForList(
+                  "SELECT id FROM media_files WHERE upload_letter_id=?", UUID.class, draft.id())
+              .stream()
+              .filter(id -> !existing.contains(id))
+              .toList();
       assertEquals(1, added.size());
       UUID orphan = added.getFirst();
       assertTrue(Files.isRegularFile(root.resolve("ready/images").resolve(orphan.toString())));
@@ -261,7 +269,7 @@ class LetterMediaIT {
                                 new Content("Changed", "", List.of())))
                     .get(5, TimeUnit.SECONDS);
               }
-              return ScannerConnection.Verdict.CLEAN;
+              return new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null);
             });
     assertEquals(
         "STALE_VERSION",
@@ -269,7 +277,9 @@ class LetterMediaIT {
                 MediaProblem.class,
                 () -> fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes)))
             .code);
-    doReturn(ScannerConnection.Verdict.CLEAN).when(fixture.scanner).scan(any());
+    doReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null))
+        .when(fixture.scanner)
+        .scan(any());
     var cancelled = fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes));
     fixture.uploads.cancel(fixture.author, draft.id(), cancelled.id());
     assertThrows(
@@ -325,7 +335,7 @@ class LetterMediaIT {
                       null,
                       f.version(workflow),
                       "Pause during scan"));
-              return ScannerConnection.Verdict.CLEAN;
+              return new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null);
             })
         .when(f.scanner)
         .scan(any());
@@ -335,7 +345,9 @@ class LetterMediaIT {
                 MediaProblem.class,
                 () -> f.uploads.upload(reviewer, letter, () -> part(originalBytes)))
             .code);
-    doReturn(ScannerConnection.Verdict.CLEAN).when(f.scanner).scan(any());
+    doReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null))
+        .when(f.scanner)
+        .scan(any());
     f.staffing.pause(
         f.superUser().id(), workflow, uploadPause.get(), f.version(workflow), "Resume");
     f.identity.setEnabled(f.superUser().id(), initialApprover.id(), 0, false, "Unavailable");
@@ -482,7 +494,7 @@ class LetterMediaIT {
           return node;
         },
         () -> f.review(reviewer, review, Decision.VERIFY, null),
-        EmptyResultDataAccessException.class);
+        MediaProblem.class);
     var inherited = f.letters.get(successor, letter);
     f.race(
         () -> {
@@ -571,7 +583,7 @@ class LetterMediaIT {
         f.race(
             () -> f.workflows.terminate(admin, workflow, preview.version(), "Emergency", true),
             () -> f.review(f.other, review, Decision.APPROVE, null),
-            EmptyResultDataAccessException.class);
+            MediaProblem.class);
     assertEquals(1, result.affectedInstances());
     f.workflows.reactivate(admin, workflow, result.version(), "Resume future intake");
     var history = f.tx(() -> f.lifecycle.history(f.author, draft.id()));
@@ -842,7 +854,8 @@ class LetterMediaIT {
       env.setActiveProfiles("dev");
       new FoundationHealth(dataSource, env, properties, scanner);
       when(scanner.enabled()).thenReturn(true);
-      when(scanner.scan(any())).thenReturn(ScannerConnection.Verdict.CLEAN);
+      when(scanner.scan(any()))
+          .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null));
       files = new MediaFiles(jdbc, manager, properties, 86400, 3600);
       letters = new LetterService(jdbc, new AuthorizationGuard(jdbc), files, properties, manager);
       var guard = new AuthorizationGuard(jdbc);

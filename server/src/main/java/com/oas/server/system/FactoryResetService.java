@@ -119,7 +119,8 @@ public class FactoryResetService {
                   jdbc.queryForObject(
                       "SELECT password_hash FROM users WHERE id=?", String.class, actor))) {
             throttle.failed(throttleKey);
-            throw new SecurityException("Fresh Super User authentication required");
+            throw new com.oas.server.common.ForbiddenOperation(
+                "Fresh Super User authentication required");
           }
           throttle.succeeded(throttleKey);
           String sessionHash = sessionHash(session);
@@ -326,27 +327,48 @@ public class FactoryResetService {
     } catch (Exception failure) {
       // Never emit raw database, path, or configuration errors into a client response or log.
       String code =
-          failure instanceof UploadsInProgress
-              ? "UPLOADS_IN_PROGRESS"
-              : failure instanceof IOException ? "MEDIA_CLEANUP_FAILED" : "DATABASE_RESET_FAILED";
-      tx.executeWithoutResult(
-          ignored -> {
-            guard.lock(true);
-            int changed =
-                jdbc.update(
-                    """
+          failure instanceof ContractProblem problem && problem.code().equals("RESET_LEASE_CHANGED")
+              ? "RESET_LEASE_CHANGED"
+              : failure instanceof UploadsInProgress
+                  ? "UPLOADS_IN_PROGRESS"
+                  : failure instanceof IOException
+                      ? "MEDIA_CLEANUP_FAILED"
+                      : "DATABASE_RESET_FAILED";
+      org.slf4j.LoggerFactory.getLogger(FactoryResetService.class)
+          .warn(
+              "Factory reset {} failed, code={}, cause={}",
+              started.operation(),
+              code,
+              failure.getClass().getName());
+      try {
+        tx.executeWithoutResult(
+            ignored -> {
+              guard.lock(true);
+              int changed =
+                  jdbc.update(
+                      """
                     UPDATE system_reset_operations SET state='RESET_FAILED',failure_code=?,lease_id=NULL,
                       lease_expires_at=NULL,updated_at=clock_timestamp()
                     WHERE id=? AND lease_id=? AND state='RESETTING'
                     """,
-                    code,
-                    started.operation(),
-                    started.lease());
-            if (changed == 1) {
-              jdbc.update("UPDATE organization_settings SET setup_state='RESET_FAILED' WHERE id=1");
-              event(started.operation(), code, null);
-            }
-          });
+                      code,
+                      started.operation(),
+                      started.lease());
+              if (changed == 1) {
+                jdbc.update(
+                    "UPDATE organization_settings SET setup_state='RESET_FAILED' WHERE id=1");
+                event(started.operation(), code, null);
+              }
+            });
+      } catch (RuntimeException persistenceFailure) {
+        org.slf4j.LoggerFactory.getLogger(FactoryResetService.class)
+            .error(
+                "Unable to record factory reset failure, operation={}, originalCause={}, persistenceCause={}",
+                started.operation(),
+                failure.getClass().getName(),
+                persistenceFailure.getClass().getName());
+        throw persistenceFailure;
+      }
     }
   }
 
@@ -377,13 +399,17 @@ public class FactoryResetService {
     var authority = accounts.read(actor);
     AuthorizationPolicy.requireProtected(authority, ProtectedOperation.SETUP);
     if (authority.mustChangePassword() || authority.credentialVersion() != credential)
-      throw new SecurityException("Invalid session");
+      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
   }
 
   private Organization organization() {
-    return jdbc.queryForObject(
-        "SELECT setup_state,organization_name,version FROM organization_settings WHERE id=1",
-        (rs, n) -> new Organization(rs.getString(1), rs.getString(2), rs.getLong(3)));
+    try {
+      return jdbc.queryForObject(
+          "SELECT setup_state,organization_name,version FROM organization_settings WHERE id=1",
+          (rs, n) -> new Organization(rs.getString(1), rs.getString(2), rs.getLong(3)));
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Organization settings are unavailable", missing);
+    }
   }
 
   private Operation operation(UUID id) {
@@ -463,7 +489,7 @@ public class FactoryResetService {
 
   private static String sessionHash(String session) {
     if (session == null || session.isBlank() || session.length() > 256)
-      throw new SecurityException("Invalid session");
+      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
     return ManagedMediaReset.digest(session);
   }
 
@@ -472,7 +498,9 @@ public class FactoryResetService {
   }
 
   private static ContractProblem problem(String code, String detail) {
-    return new ContractProblem(HttpStatus.CONFLICT, code, detail, Map.of());
+    var status =
+        code.equals("RESET_MEDIA_UNSAFE") ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.CONFLICT;
+    return new ContractProblem(status, code, detail, Map.of());
   }
 
   // Each table has an explicit owner and deletion order. Unknown schema additions fail closed.

@@ -142,8 +142,13 @@ public class MediaStaging {
       }
       var dimensions = MediaValidation.validate(temp, kind);
       {
-        switch (scanner.scan(temp)) {
-          case UNAVAILABLE -> throw MediaProblem.unavailable();
+        var scan = scanner.scan(temp);
+        switch (scan.verdict()) {
+          case UNAVAILABLE ->
+              throw scan.failure() == null
+                  ? MediaProblem.unavailable()
+                  : MediaProblem.unavailable(scan.failure());
+          case STORAGE_UNAVAILABLE -> throw MediaProblem.storageUnavailable(scan.failure());
           case INFECTED ->
               throw new MediaProblem(
                   HttpStatus.UNPROCESSABLE_CONTENT,
@@ -165,7 +170,7 @@ public class MediaStaging {
             return uploaded;
           });
     } catch (IOException e) {
-      MediaProblem error = MediaProblem.storageUnavailable();
+      MediaProblem error = MediaProblem.storageUnavailable(e);
       if (reserved) failed(id, error);
       throw error;
     } catch (RuntimeException error) {
@@ -179,11 +184,11 @@ public class MediaStaging {
 
   private void failed(UUID id, RuntimeException original) {
     try {
-      files.fail(
-          id,
+      String code =
           original instanceof MediaProblem problem
               ? problem.code
-              : original.getClass().getSimpleName());
+              : original.getClass().getSimpleName();
+      files.fail(id, code, original);
     } catch (RuntimeException failure) {
       original.addSuppressed(failure); // The STAGING reservation still gives cleanup a deadline.
     }

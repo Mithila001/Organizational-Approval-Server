@@ -39,7 +39,7 @@ public class LetterService {
           || attachmentIds == null
           || attachmentIds.stream().anyMatch(java.util.Objects::isNull)
           || new HashSet<>(attachmentIds).size() != attachmentIds.size())
-        throw new IllegalArgumentException("Invalid Letter content");
+        throw new com.oas.server.common.InvalidInput("Invalid Letter content");
       title = title.strip();
       attachmentIds = List.copyOf(attachmentIds);
     }
@@ -259,7 +259,7 @@ public class LetterService {
   public WorkPage work(Actor actor, WorkKind kind, int page, int size) {
     guard.acquire(false);
     if (kind == null || page < 0 || size < 1 || size > 100)
-      throw new IllegalArgumentException("Invalid work queue filter");
+      throw new com.oas.server.common.InvalidInput("Invalid work queue filter");
     var access = access(actor);
     var args = new Object[] {actor.id(), false, access.canCreate(), kind.name()};
     long count =
@@ -360,7 +360,7 @@ public class LetterService {
 
   public Page list(Actor actor, View view, State state, String search, int page, int size) {
     if (page < 0 || size < 1 || size > 100 || (search != null && search.length() > 250))
-      throw new IllegalArgumentException("Invalid pagination or search");
+      throw new com.oas.server.common.InvalidInput("Invalid pagination or search");
     return transactions.execute(
         status -> {
           guard.acquire(false);
@@ -545,7 +545,7 @@ public class LetterService {
           var source = visible(actor, access, id);
           requireCreate(access);
           if (correct && !source.correction())
-            throw new SecurityException(
+            throw new com.oas.server.common.ForbiddenOperation(
                 "Correction requires responsibility for the rejected Letter");
           var files = source.revision() == null ? draftIds(id) : revisionIds(source.revision());
           checkFiles(actor, id, files, files);
@@ -594,7 +594,8 @@ public class LetterService {
     var access = access(actor);
     lockOwnedLetter(actor, id, true);
     Draft draft = draft(actor, id);
-    if (!access.canCreate()) throw new SecurityException("Draft editing requires capability");
+    if (!access.canCreate())
+      throw new com.oas.server.common.ForbiddenOperation("Draft editing requires capability");
     return draft;
   }
 
@@ -643,7 +644,7 @@ public class LetterService {
 
   public RevisionPage revisions(Actor actor, UUID id, int page, int size) {
     if (page < 0 || size < 1 || size > 100)
-      throw new IllegalArgumentException("Invalid pagination");
+      throw new com.oas.server.common.InvalidInput("Invalid pagination");
     return transactions.execute(
         status -> {
           if (isGraphLetter(id)) {
@@ -708,19 +709,27 @@ public class LetterService {
   }
 
   public void lockLetter(UUID id, boolean write) {
-    jdbc.queryForObject(
-        "SELECT id FROM letters WHERE id=? " + (write ? "FOR UPDATE" : "FOR SHARE"),
-        UUID.class,
-        id);
+    try {
+      jdbc.queryForObject(
+          "SELECT id FROM letters WHERE id=? " + (write ? "FOR UPDATE" : "FOR SHARE"),
+          UUID.class,
+          id);
+    } catch (EmptyResultDataAccessException missing) {
+      throw MediaProblem.missing();
+    }
   }
 
   public void requireReadable(Actor actor, UUID id) {
-    jdbc.queryForObject(
-        VISIBLE + "SELECT id FROM visible WHERE id=?",
-        UUID.class,
-        actor.id(),
-        access(actor).history(),
-        id);
+    try {
+      jdbc.queryForObject(
+          VISIBLE + "SELECT id FROM visible WHERE id=?",
+          UUID.class,
+          actor.id(),
+          access(actor).history(),
+          id);
+    } catch (EmptyResultDataAccessException missing) {
+      throw MediaProblem.missing();
+    }
   }
 
   public void removeDraft(UUID id) {
@@ -940,12 +949,16 @@ public class LetterService {
   }
 
   private void lockOwnedLetter(Actor actor, UUID id, boolean write) {
-    jdbc.queryForObject(
-        "SELECT id FROM letters WHERE id=? AND author_user_id=? "
-            + (write ? "FOR UPDATE" : "FOR SHARE"),
-        UUID.class,
-        id,
-        actor.id());
+    try {
+      jdbc.queryForObject(
+          "SELECT id FROM letters WHERE id=? AND author_user_id=? "
+              + (write ? "FOR UPDATE" : "FOR SHARE"),
+          UUID.class,
+          id,
+          actor.id());
+    } catch (EmptyResultDataAccessException missing) {
+      throw MediaProblem.missing();
+    }
   }
 
   private static Draft mapDraft(ResultSet rs, int index) throws SQLException {
@@ -960,28 +973,32 @@ public class LetterService {
   }
 
   private Visible visible(Actor actor, Access access, UUID id) {
-    return jdbc.queryForObject(
-        VISIBLE + "SELECT * FROM visible WHERE id=?",
-        (rs, n) ->
-            new Visible(
-                rs.getObject("id", UUID.class),
-                rs.getObject("author_user_id", UUID.class),
-                rs.getObject("rejected_source_id", UUID.class),
-                rs.getTimestamp("created_at").toInstant(),
-                rs.getObject("version", Long.class),
-                rs.getString("title"),
-                rs.getString("body"),
-                rs.getString("state"),
-                rs.getObject("instance_id", UUID.class),
-                rs.getObject("revision_id", UUID.class),
-                rs.getObject("step_id", UUID.class),
-                rs.getBoolean("root"),
-                rs.getBoolean("reviewer"),
-                rs.getBoolean("actionable"),
-                rs.getBoolean("correction")),
-        actor.id(),
-        access.history(),
-        id);
+    try {
+      return jdbc.queryForObject(
+          VISIBLE + "SELECT * FROM visible WHERE id=?",
+          (rs, n) ->
+              new Visible(
+                  rs.getObject("id", UUID.class),
+                  rs.getObject("author_user_id", UUID.class),
+                  rs.getObject("rejected_source_id", UUID.class),
+                  rs.getTimestamp("created_at").toInstant(),
+                  rs.getObject("version", Long.class),
+                  rs.getString("title"),
+                  rs.getString("body"),
+                  rs.getString("state"),
+                  rs.getObject("instance_id", UUID.class),
+                  rs.getObject("revision_id", UUID.class),
+                  rs.getObject("step_id", UUID.class),
+                  rs.getBoolean("root"),
+                  rs.getBoolean("reviewer"),
+                  rs.getBoolean("actionable"),
+                  rs.getBoolean("correction")),
+          actor.id(),
+          access.history(),
+          id);
+    } catch (EmptyResultDataAccessException missing) {
+      throw MediaProblem.missing();
+    }
   }
 
   private List<MediaFiles.Attachment> attachments(UUID id, boolean revision) {
@@ -1018,7 +1035,8 @@ public class LetterService {
     if (source != null) {
       try {
         visible(actor, access, source);
-      } catch (EmptyResultDataAccessException e) {
+      } catch (MediaProblem missing) {
+        if (!"RESOURCE_NOT_FOUND".equals(missing.code)) throw missing;
         source = null;
       }
     }
@@ -1044,7 +1062,8 @@ public class LetterService {
   }
 
   private static void requireCreate(Access access) {
-    if (!access.canCreate()) throw new SecurityException("Letter creation requires capability");
+    if (!access.canCreate())
+      throw new com.oas.server.common.ForbiddenOperation("Letter creation requires capability");
   }
 
   public Access access(Actor actor) {
@@ -1072,7 +1091,7 @@ public class LetterService {
             actor.credentialVersion())
         .stream()
         .findFirst()
-        .orElseThrow(() -> new SecurityException("Inactive actor"));
+        .orElseThrow(() -> new com.oas.server.common.ForbiddenOperation("Inactive actor"));
   }
 
   private List<UUID> draftIds(UUID id) {
@@ -1155,31 +1174,36 @@ public class LetterService {
   private Revision insertRevision(
       Actor actor, UUID letter, int number, Content content, Instant time) {
     UUID id = UUID.randomUUID();
-    var revision =
-        jdbc.queryForObject(
-            """
+    Revision revision;
+    try {
+      revision =
+          jdbc.queryForObject(
+              """
         INSERT INTO letter_revisions(id,letter_id,revision_number,title,body,created_by,created_at,actor_snapshot)
         SELECT ?,?,?,?,?,u.id,?,jsonb_build_object('username',u.username,'displayName',u.display_name,
           'roleKey',r.role_key,'roleName',r.display_name,'unitId',o.id,'unitName',o.name)
         FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id
         WHERE u.id=? RETURNING created_at,actor_snapshot::text
         """,
-            (rs, n) ->
-                new Revision(
-                    id,
-                    letter,
-                    number,
-                    content,
-                    actor.id(),
-                    rs.getTimestamp(1).toInstant(),
-                    rs.getString(2)),
-            id,
-            letter,
-            number,
-            content.title(),
-            content.body(),
-            Timestamp.from(time),
-            actor.id());
+              (rs, n) ->
+                  new Revision(
+                      id,
+                      letter,
+                      number,
+                      content,
+                      actor.id(),
+                      rs.getTimestamp(1).toInstant(),
+                      rs.getString(2)),
+              id,
+              letter,
+              number,
+              content.title(),
+              content.body(),
+              Timestamp.from(time),
+              actor.id());
+    } catch (EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Revision actor is unavailable", missing);
+    }
     for (int position = 0; position < content.attachmentIds().size(); position++) {
       UUID file = content.attachmentIds().get(position);
       jdbc.update(

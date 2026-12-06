@@ -49,7 +49,8 @@ class ProfilePhotoIT {
     var tx = new TransactionTemplate(manager);
     var scanner = mock(ScannerConnection.class);
     when(scanner.enabled()).thenReturn(true);
-    when(scanner.scan(any())).thenReturn(ScannerConnection.Verdict.CLEAN);
+    when(scanner.scan(any()))
+        .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null));
     var properties =
         new FoundationProperties(
             new FoundationProperties.Scanner(
@@ -128,7 +129,8 @@ class ProfilePhotoIT {
                                 "%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII))))
             .code);
     assertEquals(first, current(jdbc, user));
-    when(scanner.scan(any())).thenReturn(ScannerConnection.Verdict.INFECTED);
+    when(scanner.scan(any()))
+        .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.INFECTED, null));
     assertEquals(
         "MALWARE_DETECTED",
         assertThrows(MediaProblem.class, () -> photos.replace(user, 0, user, 1, () -> part(bytes)))
@@ -146,13 +148,15 @@ class ProfilePhotoIT {
             invocation -> {
               jdbc.update(
                   "UPDATE users SET credential_version=credential_version+1 WHERE id=?", user);
-              return ScannerConnection.Verdict.CLEAN;
+              return new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null);
             });
     assertThrows(
         SecurityException.class, () -> photos.replace(user, 0, user, 1, () -> part(bytes)));
     assertEquals(first, current(jdbc, user));
     jdbc.update("UPDATE users SET credential_version=0 WHERE id=?", user);
-    doReturn(ScannerConnection.Verdict.CLEAN).when(scanner).scan(any());
+    doReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null))
+        .when(scanner)
+        .scan(any());
     // Force a failure after the new image has been moved; old association and version survive.
     jdbc.execute(
         "ALTER TABLE user_profile_photos ADD CONSTRAINT reject_replacement CHECK(file_id='"

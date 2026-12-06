@@ -280,7 +280,8 @@ class BackendAcceptanceIT {
                           "attachmentIds",
                           List.of()))),
               200);
-      assertNotEquals(submitted.get("revisionId").asString(), verified.get("revisionId").asString());
+      assertNotEquals(
+          submitted.get("revisionId").asString(), verified.get("revisionId").asString());
       problem(
           review.request(
               "POST",

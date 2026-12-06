@@ -260,8 +260,10 @@ public class AuthenticationService {
         (UUID) row[5],
         (String) row[6],
         (boolean) row[2],
-        jdbc.queryForObject(
-            "SELECT setup_state FROM organization_settings WHERE id=1", String.class),
+        java.util.Objects.requireNonNull(
+            jdbc.queryForObject(
+                "SELECT (SELECT setup_state FROM organization_settings WHERE id=1)", String.class),
+            "Organization settings are unavailable"),
         authority.system() ? null : authority.scope(),
         authority.capabilities().stream().sorted().toList(),
         java.util.List.of());
@@ -269,7 +271,8 @@ public class AuthenticationService {
 
   public void changePassword(UUID userId, String current, String next) {
     if (next.length() < 12 || next.length() > 128)
-      throw new IllegalArgumentException("Password length must be 12 to 128 characters");
+      throw com.oas.server.common.ContractProblem.invalid(
+          "newPassword", "The password must be 12 to 128 characters.");
     transactions.executeWithoutResult(
         status -> {
           guard.acquireForPasswordChange();

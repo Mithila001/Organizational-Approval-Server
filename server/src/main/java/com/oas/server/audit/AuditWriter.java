@@ -16,15 +16,19 @@ public class AuditWriter {
   }
 
   public String actorSnapshot(UUID actor) {
-    return jdbc.queryForObject(
-        """
+    try {
+      return jdbc.queryForObject(
+          """
         SELECT jsonb_build_object('username',u.username,'displayName',u.display_name,
           'principalKind',u.principal_kind,'roleKey',r.role_key,'roleName',r.display_name,'unitId',o.id,'unitName',o.name)::text
         FROM users u LEFT JOIN roles r ON r.id=u.role_id LEFT JOIN organizational_units o ON o.id=u.unit_id
         WHERE u.id=?
         """,
-        String.class,
-        actor);
+          String.class,
+          actor);
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Audit actor is unavailable", missing);
+    }
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -75,7 +79,7 @@ public class AuditWriter {
       String contextJson,
       List<Unit> units) {
     if ((actor == null) != systemAction)
-      throw new IllegalArgumentException("Explicit system attribution required");
+      throw new IllegalStateException("Explicit system attribution required");
     jdbc.update(
         "INSERT INTO audit_events(id,actor_user_id,action_key,target_kind,target_id,reason,actor_snapshot,context,occurred_at) VALUES (?,?,?,?,?,?,?::jsonb,?::jsonb,clock_timestamp())",
         id,

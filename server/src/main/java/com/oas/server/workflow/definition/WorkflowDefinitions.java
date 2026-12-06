@@ -67,8 +67,56 @@ public class WorkflowDefinitions {
       HistoryPolicy historyPolicy,
       ResubmissionPolicy resubmissionPolicy) {}
 
+  public record DiagnosticTarget(String type, String key, String signal, String occupantId) {}
+
   public record Diagnostic(
-      String code, String severity, String explanation, Map<String, Object> references) {}
+      String code,
+      String severity,
+      String title,
+      String explanation,
+      @com.fasterxml.jackson.annotation.JsonIgnore Map<String, Object> references,
+      List<DiagnosticTarget> targets) {
+    public Diagnostic(
+        String code, String severity, String explanation, Map<String, Object> references) {
+      this(
+          code,
+          severity,
+          "Workflow needs attention",
+          explanation,
+          references,
+          diagnosticTargets(references));
+    }
+  }
+
+  private static List<DiagnosticTarget> diagnosticTargets(Map<String, Object> references) {
+    List<DiagnosticTarget> targets = new ArrayList<>();
+    String checkpoint = (String) references.get("checkpoint");
+    String signal = (String) references.get("signal");
+    String occupant = (String) references.get("occupantId");
+    if (checkpoint != null)
+      targets.add(
+          new DiagnosticTarget(
+              occupant != null ? "STAFFING" : signal != null ? "SIGNAL" : "CHECKPOINT",
+              checkpoint,
+              signal,
+              occupant));
+    if (references.get("edge") instanceof String edge)
+      targets.add(new DiagnosticTarget("EDGE", edge, null, null));
+    if (references.get("field") instanceof String field)
+      targets.add(new DiagnosticTarget("CONFIGURATION", field, null, null));
+    if (references.get("checkpoints") instanceof List<?> checkpoints)
+      for (Object key : checkpoints)
+        if (key instanceof String value)
+          targets.add(new DiagnosticTarget("CHECKPOINT", value, null, null));
+    if (targets.isEmpty()) targets.add(new DiagnosticTarget("WORKFLOW", null, null, null));
+    return List.copyOf(targets);
+  }
+
+  private static final class DesignProblem extends ContractProblem {
+    DesignProblem(String code, String detail, Map<String, Object> references) {
+      super(HttpStatus.BAD_REQUEST, code, detail, references);
+    }
+  }
 
   public record Preview(
       boolean valid, WorkflowGraph.Workload workload, List<Diagnostic> diagnostics) {}
@@ -345,7 +393,9 @@ public class WorkflowDefinitions {
       result.put(
           checkpoint.key(),
           new StaffingLabels(
-              node.requiredRoleId(), roles.get(node.requiredRoleId()), occupants,
+              node.requiredRoleId(),
+              roles.get(node.requiredRoleId()),
+              occupants,
               coverageRequired.contains(checkpoint.key())));
     }
     return Map.copyOf(result);
@@ -359,17 +409,29 @@ public class WorkflowDefinitions {
             "SELECT EXISTS(SELECT 1 FROM workflows WHERE id=?)", Boolean.class, workflowId))) {
       throw missing();
     }
+    return evaluateDefinition(actor, definition);
+  }
+
+  private Preview evaluateDefinition(EffectiveAuthority actor, Definition definition) {
+    boolean shapeValid = false;
     try {
+      checkShape(definition);
+      shapeValid = true;
       var workload = validateGraph(actor, definition);
       var diagnostics = staffingDiagnostics(definition, true, actor);
-      return new Preview(diagnostics.isEmpty(), diagnostics.isEmpty() ? workload : null, diagnostics);
-    } catch (ContractProblem problem) {
-      if (problem.status() != HttpStatus.BAD_REQUEST) throw problem;
-      return new Preview(
-          false,
-          null,
-          List.of(
-              new Diagnostic(problem.code(), "ERROR", problem.getMessage(), problem.properties())));
+      return new Preview(diagnostics.isEmpty(), workload, diagnostics);
+    } catch (DesignProblem problem) {
+      var diagnostics = new ArrayList<Diagnostic>();
+      if (problem.properties().get("diagnostics") instanceof List<?> items) {
+        for (Object item : items)
+          if (item instanceof Diagnostic diagnostic) diagnostics.add(diagnostic);
+      }
+      if (diagnostics.isEmpty()) {
+        diagnostics.add(
+            new Diagnostic(problem.code(), "ERROR", problem.getMessage(), problem.properties()));
+      }
+      if (shapeValid) diagnostics.addAll(staffingDiagnostics(definition, true, actor));
+      return new Preview(false, null, List.copyOf(diagnostics));
     }
   }
 
@@ -514,7 +576,7 @@ public class WorkflowDefinitions {
       if (target.userIds().contains(assignment.userId())) retained.add(assignment.userId());
       else
         jdbc.update(
-            "UPDATE workflow_staffing SET ended_at=clock_timestamp(),ended_by=? WHERE id=?",
+            "UPDATE workflow_staffing SET ended_at=GREATEST(clock_timestamp(),started_at),ended_by=? WHERE id=?",
             actorId,
             assignment.id());
     }
@@ -541,8 +603,14 @@ public class WorkflowDefinitions {
       UUID id, String displayName, boolean active, long eligibleCount, List<StaffingUnit> units) {}
 
   public record StaffingChoice(
-      UUID id, String username, String displayName, String unitName, boolean eligible,
-      String accountStatus, Set<String> capabilities, boolean fullCapabilitiesVisible,
+      UUID id,
+      String username,
+      String displayName,
+      String unitName,
+      boolean eligible,
+      String accountStatus,
+      Set<String> capabilities,
+      boolean fullCapabilitiesVisible,
       List<String> reasons) {}
 
   private static String capabilityArray(Set<String> keys) {
@@ -552,14 +620,17 @@ public class WorkflowDefinitions {
 
   private static void requireProspectiveStaffing(
       UUID role, WorkflowGraph.Type type, Set<WorkflowGraph.Action> actions, boolean editing) {
-    if (role == null || type == null || actions == null
+    if (role == null
+        || type == null
+        || actions == null
         || !(type == WorkflowGraph.Type.ENTRY && actions.equals(Set.of(WorkflowGraph.Action.SUBMIT))
             || type == WorkflowGraph.Type.HUMAN && !actions.isEmpty()
             || type == WorkflowGraph.Type.PASSIVE_DELIVERY && actions.isEmpty())
         || (editing && type != WorkflowGraph.Type.HUMAN)) throw invalid("INVALID_STAFFING_TARGET");
   }
 
-  private static final String ELIGIBLE_UNITS = """
+  private static final String ELIGIBLE_UNITS =
+      """
       WITH eligible_units AS (
         SELECT u.role_id, unit.id AS unit_id, unit.name AS unit_name, count(*) AS count
         FROM users u JOIN live_accounts live ON live.id=u.id
@@ -575,11 +646,17 @@ public class WorkflowDefinitions {
 
   @Transactional
   public PageResult<StaffingRole> staffingRoles(
-      UUID actorId, UUID workflow, UUID version, WorkflowGraph.Type type,
-      Set<WorkflowGraph.Action> actions, boolean editing, ListQuery query) {
+      UUID actorId,
+      UUID workflow,
+      UUID version,
+      WorkflowGraph.Type type,
+      Set<WorkflowGraph.Action> actions,
+      boolean editing,
+      ListQuery query) {
     if (type == null) return staffingRoles(actorId, workflow, version, query);
     var actor = authorize(actorId, workflow, "workflow.edit_draft");
-    if (!"DRAFT".equals(lockVersion(workflow, version).lifecycle())) throw conflict("VERSION_IMMUTABLE");
+    if (!"DRAFT".equals(lockVersion(workflow, version).lifecycle()))
+      throw conflict("VERSION_IMMUTABLE");
     // A draft Human checkpoint can have no actions yet. Role counts in that
     // state are provisional (Read/Edit); occupant selection still needs an action.
     if (!(type == WorkflowGraph.Type.HUMAN && actions != null && actions.isEmpty()))
@@ -587,31 +664,60 @@ public class WorkflowDefinitions {
     boolean mayStaff = actor.capabilities().contains("workflow.staffing_manage");
     var required = WorkflowEligibility.requiredCapabilities(type, actions, editing);
     var counts = mayStaff ? required : Set.of("not-a-capability");
-    String where = " FROM roles r WHERE r.role_key<>'SUPER_USER' AND r.display_name ILIKE ? ESCAPE '!'";
-    long total = jdbc.queryForObject("SELECT count(*)" + where, Long.class, query.literalSubstring());
-    var items = jdbc.query(
-        ELIGIBLE_UNITS + """
+    String where =
+        " FROM roles r WHERE r.role_key<>'SUPER_USER' AND r.display_name ILIKE ? ESCAPE '!'";
+    long total =
+        jdbc.queryForObject("SELECT count(*)" + where, Long.class, query.literalSubstring());
+    var items =
+        jdbc.query(
+            ELIGIBLE_UNITS
+                + """
         SELECT r.id,r.display_name,r.active,COALESCE(t.total,0) AS eligible_count
         FROM roles r LEFT JOIN totals t ON t.role_id=r.id
         WHERE r.role_key<>'SUPER_USER' AND r.display_name ILIKE ? ESCAPE '!'
         ORDER BY (COALESCE(t.total,0)>0) DESC,r.active DESC,r.display_name,r.id
         LIMIT ? OFFSET ?
         """,
-        (rs, n) -> new StaffingRole(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3),
-            rs.getLong(4), List.of()),
-        capabilityArray(counts), counts.size(), query.literalSubstring(), query.size(), query.offset());
+            (rs, n) ->
+                new StaffingRole(
+                    rs.getObject(1, UUID.class),
+                    rs.getString(2),
+                    rs.getBoolean(3),
+                    rs.getLong(4),
+                    List.of()),
+            capabilityArray(counts),
+            counts.size(),
+            query.literalSubstring(),
+            query.size(),
+            query.offset());
     if (items.isEmpty() || !mayStaff) return PageResult.of(items, query, total);
-    var units = jdbc.query(
-        ELIGIBLE_UNITS + "SELECT role_id,unit_id,unit_name,count FROM eligible_units WHERE role_id=ANY(?::uuid[]) ORDER BY unit_name,unit_id",
-        (rs, n) -> Map.entry(rs.getObject(1, UUID.class),
-            new StaffingUnit(rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4))),
-        capabilityArray(required), required.size(),
-        items.stream().map(r -> r.id().toString()).collect(Collectors.joining(",", "{", "}")));
+    var units =
+        jdbc.query(
+            ELIGIBLE_UNITS
+                + "SELECT role_id,unit_id,unit_name,count FROM eligible_units WHERE role_id=ANY(?::uuid[]) ORDER BY unit_name,unit_id",
+            (rs, n) ->
+                Map.entry(
+                    rs.getObject(1, UUID.class),
+                    new StaffingUnit(rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4))),
+            capabilityArray(required),
+            required.size(),
+            items.stream().map(r -> r.id().toString()).collect(Collectors.joining(",", "{", "}")));
     var byRole = new HashMap<UUID, List<StaffingUnit>>();
-    for (var unit : units) byRole.computeIfAbsent(unit.getKey(), k -> new ArrayList<>()).add(unit.getValue());
-    return PageResult.of(items.stream().map(r -> new StaffingRole(
-        r.id(), r.displayName(), r.active(), r.eligibleCount(),
-        List.copyOf(byRole.getOrDefault(r.id(), List.of())))).toList(), query, total);
+    for (var unit : units)
+      byRole.computeIfAbsent(unit.getKey(), k -> new ArrayList<>()).add(unit.getValue());
+    return PageResult.of(
+        items.stream()
+            .map(
+                r ->
+                    new StaffingRole(
+                        r.id(),
+                        r.displayName(),
+                        r.active(),
+                        r.eligibleCount(),
+                        List.copyOf(byRole.getOrDefault(r.id(), List.of()))))
+            .toList(),
+        query,
+        total);
   }
 
   @Transactional
@@ -627,7 +733,8 @@ public class WorkflowDefinitions {
     var items =
         jdbc.query(
             "SELECT r.id,r.display_name" + where + " ORDER BY r.display_name,r.id LIMIT ? OFFSET ?",
-            (rs, n) -> new StaffingRole(rs.getObject(1, UUID.class), rs.getString(2), true, 0, List.of()),
+            (rs, n) ->
+                new StaffingRole(rs.getObject(1, UUID.class), rs.getString(2), true, 0, List.of()),
             query.literalSubstring(),
             query.size(),
             query.offset());
@@ -645,31 +752,78 @@ public class WorkflowDefinitions {
       Set<WorkflowGraph.Action> actions,
       boolean editing,
       ListQuery query) {
-    return staffingChoices(actor, workflow, version, checkpointId, roleId, type, actions, editing,
-        false, null, "all", "name", query);
+    return staffingChoices(
+        actor,
+        workflow,
+        version,
+        checkpointId,
+        roleId,
+        type,
+        actions,
+        editing,
+        false,
+        null,
+        "all",
+        "name",
+        query);
   }
 
   @Transactional
   public PageResult<StaffingChoice> staffingChoices(
-      UUID actor, UUID workflow, UUID version, UUID checkpointId, UUID roleId,
-      WorkflowGraph.Type type, Set<WorkflowGraph.Action> actions, boolean editing,
-      boolean includeIneligible, UUID unitId, String eligibility, String sort, ListQuery query) {
-    return staffingChoices(actor, workflow, version, checkpointId, roleId, type, actions, editing,
-        includeIneligible, unitId, null, null, eligibility, sort, query);
+      UUID actor,
+      UUID workflow,
+      UUID version,
+      UUID checkpointId,
+      UUID roleId,
+      WorkflowGraph.Type type,
+      Set<WorkflowGraph.Action> actions,
+      boolean editing,
+      boolean includeIneligible,
+      UUID unitId,
+      String eligibility,
+      String sort,
+      ListQuery query) {
+    return staffingChoices(
+        actor,
+        workflow,
+        version,
+        checkpointId,
+        roleId,
+        type,
+        actions,
+        editing,
+        includeIneligible,
+        unitId,
+        null,
+        null,
+        eligibility,
+        sort,
+        query);
   }
 
   @Transactional
   public PageResult<StaffingChoice> staffingChoices(
-      UUID actor, UUID workflow, UUID version, UUID checkpointId, UUID roleId,
-      WorkflowGraph.Type type, Set<WorkflowGraph.Action> actions, boolean editing,
-      boolean includeIneligible, UUID unitId, String unitSearch, Set<UUID> selectedIds,
-      String eligibility, String sort, ListQuery query) {
+      UUID actor,
+      UUID workflow,
+      UUID version,
+      UUID checkpointId,
+      UUID roleId,
+      WorkflowGraph.Type type,
+      Set<WorkflowGraph.Action> actions,
+      boolean editing,
+      boolean includeIneligible,
+      UUID unitId,
+      String unitSearch,
+      Set<UUID> selectedIds,
+      String eligibility,
+      String sort,
+      ListQuery query) {
     var viewer = authorize(actor, workflow, "workflow.staffing_manage");
-    if (selectedIds != null && (selectedIds.size() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS
-        || selectedIds.stream().anyMatch(java.util.Objects::isNull)))
+    if (selectedIds != null
+        && (selectedIds.size() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS
+            || selectedIds.stream().anyMatch(java.util.Objects::isNull)))
       throw invalid("INVALID_STAFFING_FILTER");
-    if (unitSearch != null && unitSearch.length() > 250)
-      throw invalid("INVALID_STAFFING_FILTER");
+    if (unitSearch != null && unitSearch.length() > 250) throw invalid("INVALID_STAFFING_FILTER");
     var current = lockVersion(workflow, version);
     if ("PUBLISHED".equals(current.lifecycle())) {
       if (checkpointId == null) throw invalid("INVALID_STAFFING_TARGET");
@@ -705,19 +859,28 @@ public class WorkflowDefinitions {
     var required = WorkflowEligibility.requiredCapabilities(type, actions, editing);
     // Staffing access is independent of directory management access. Eligible accounts
     // are a minimal workflow projection; ineligible accounts require existing user.read authority.
-    boolean directory = includeIneligible && viewer.capabilities().contains("user.read")
-        && viewer.targets().contains(new EffectiveAuthority.Target("user.read", roleId));
-    String unitScope = switch (viewer.scope().unitMode()) {
-      case ALL_UNITS -> "true";
-      case OWN_UNIT -> "u.unit_id=CAST(? AS uuid)";
-      case OWN_AND_SELECTED -> "(u.unit_id=CAST(? AS uuid) OR u.unit_id=ANY(?::uuid[]))";
-    };
+    boolean directory =
+        includeIneligible
+            && viewer.capabilities().contains("user.read")
+            && viewer.targets().contains(new EffectiveAuthority.Target("user.read", roleId));
+    String unitScope =
+        switch (viewer.scope().unitMode()) {
+          case ALL_UNITS -> "true";
+          case OWN_UNIT -> "u.unit_id=CAST(? AS uuid)";
+          case OWN_AND_SELECTED -> "(u.unit_id=CAST(? AS uuid) OR u.unit_id=ANY(?::uuid[]))";
+        };
     List<Object> args = new ArrayList<>();
     String visibleDetails = directory ? unitScope : "false";
-    if (directory && viewer.scope().unitMode() != com.oas.server.security.AdministrativeScope.UnitMode.ALL_UNITS) {
+    if (directory
+        && viewer.scope().unitMode()
+            != com.oas.server.security.AdministrativeScope.UnitMode.ALL_UNITS) {
       args.add(viewer.unitId());
-      if (viewer.scope().unitMode() == com.oas.server.security.AdministrativeScope.UnitMode.OWN_AND_SELECTED)
-        args.add(viewer.scope().units().stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}")));
+      if (viewer.scope().unitMode()
+          == com.oas.server.security.AdministrativeScope.UnitMode.OWN_AND_SELECTED)
+        args.add(
+            viewer.scope().units().stream()
+                .map(UUID::toString)
+                .collect(Collectors.joining(",", "{", "}")));
     }
     args.add(capabilityArray(required));
     args.add(required.size());
@@ -725,7 +888,8 @@ public class WorkflowDefinitions {
     args.add(query.literalSubstring());
     args.add(query.literalSubstring());
     args.add(query.literalSubstring());
-    String cte = """
+    String cte =
+        """
         WITH candidates AS (
           SELECT u.id,u.username,u.display_name,unit.id AS unit_id,unit.name AS unit_name,
             u.account_status,r.active AS role_active,unit.active AS unit_active,u.must_change_password,
@@ -741,7 +905,8 @@ public class WorkflowDefinitions {
           WHERE u.principal_kind='ORDINARY' AND u.role_id=?
             AND (u.display_name ILIKE ? ESCAPE '!' OR u.username ILIKE ? ESCAPE '!' OR unit.name ILIKE ? ESCAPE '!')
         )
-        """.formatted(visibleDetails);
+        """
+            .formatted(visibleDetails);
     String where = " FROM candidates WHERE (eligible OR details_visible)";
     if (unitId != null) {
       where += " AND unit_id=?";
@@ -755,36 +920,55 @@ public class WorkflowDefinitions {
       where += " AND id=ANY(?::uuid[])";
       args.add(selectedIds.stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}")));
     }
-    where += switch (eligibility) {
-      case "all" -> "";
-      case "eligible" -> " AND eligible";
-      case "ineligible" -> " AND NOT eligible";
-      default -> throw invalid("INVALID_STAFFING_FILTER");
-    };
-    String order = query.orderBy(sort, Map.of("name","display_name","unit","unit_name","username","username"), "id");
+    where +=
+        switch (eligibility) {
+          case "all" -> "";
+          case "eligible" -> " AND eligible";
+          case "ineligible" -> " AND NOT eligible";
+          default -> throw invalid("INVALID_STAFFING_FILTER");
+        };
+    String order =
+        query.orderBy(
+            sort,
+            Map.of("name", "display_name", "unit", "unit_name", "username", "username"),
+            "id");
     long total = jdbc.queryForObject(cte + "SELECT count(*)" + where, Long.class, args.toArray());
     args.add(query.size());
     args.add(query.offset());
-    var items = jdbc.query(cte + "SELECT *" + where + " ORDER BY eligible DESC," + order + " LIMIT ? OFFSET ?",
-        (rs, n) -> {
-          boolean eligible = rs.getBoolean("eligible"), details = rs.getBoolean("details_visible");
-          Set<String> capabilities = Set.of((String[]) rs.getArray("capabilities").getArray());
-          var why = new ArrayList<String>();
-          if (details && !eligible) {
-            if (!"ACTIVE".equals(rs.getString("account_status"))) why.add("Account " + rs.getString("account_status").toLowerCase(java.util.Locale.ROOT));
-            if (!rs.getBoolean("role_active")) why.add("Role inactive");
-            if (!rs.getBoolean("unit_active")) why.add("Organizational unit inactive");
-            if (rs.getBoolean("must_change_password")) why.add("Password change required");
-            var missing = new java.util.TreeSet<>(required);
-            missing.removeAll(capabilities);
-            if (!missing.isEmpty()) why.add("Missing permissions: " + String.join(", ", missing));
-            if (why.isEmpty()) why.add("Account unavailable");
-          }
-          return new StaffingChoice(rs.getObject("id", UUID.class), rs.getString("username"),
-              rs.getString("display_name"), rs.getString("unit_name"), eligible,
-              details ? rs.getString("account_status") : null,
-              details ? capabilities : required, details, List.copyOf(why));
-        }, args.toArray());
+    var items =
+        jdbc.query(
+            cte + "SELECT *" + where + " ORDER BY eligible DESC," + order + " LIMIT ? OFFSET ?",
+            (rs, n) -> {
+              boolean eligible = rs.getBoolean("eligible"),
+                  details = rs.getBoolean("details_visible");
+              Set<String> capabilities = Set.of((String[]) rs.getArray("capabilities").getArray());
+              var why = new ArrayList<String>();
+              if (details && !eligible) {
+                if (!"ACTIVE".equals(rs.getString("account_status")))
+                  why.add(
+                      "Account "
+                          + rs.getString("account_status").toLowerCase(java.util.Locale.ROOT));
+                if (!rs.getBoolean("role_active")) why.add("Role inactive");
+                if (!rs.getBoolean("unit_active")) why.add("Organizational unit inactive");
+                if (rs.getBoolean("must_change_password")) why.add("Password change required");
+                var missing = new java.util.TreeSet<>(required);
+                missing.removeAll(capabilities);
+                if (!missing.isEmpty())
+                  why.add("Missing permissions: " + String.join(", ", missing));
+                if (why.isEmpty()) why.add("Account unavailable");
+              }
+              return new StaffingChoice(
+                  rs.getObject("id", UUID.class),
+                  rs.getString("username"),
+                  rs.getString("display_name"),
+                  rs.getString("unit_name"),
+                  eligible,
+                  details ? rs.getString("account_status") : null,
+                  details ? capabilities : required,
+                  details,
+                  List.copyOf(why));
+            },
+            args.toArray());
     return PageResult.of(items, query, total);
   }
 
@@ -917,7 +1101,7 @@ public class WorkflowDefinitions {
         workflow,
         version);
     jdbc.update(
-        "UPDATE workflow_versions SET lifecycle='RETIRED',ended_at=clock_timestamp(),version=version+1 WHERE id=?",
+        "UPDATE workflow_versions SET lifecycle='RETIRED',ended_at=GREATEST(clock_timestamp(),activated_at),version=version+1 WHERE id=?",
         version);
     recordChange(actorId, workflow, version, "workflow.retire", reason);
     return expected + 1;
@@ -964,7 +1148,7 @@ public class WorkflowDefinitions {
         version);
     jdbc.update(
         """
-        UPDATE workflow_instances SET state='TERMINATED',ended_at=clock_timestamp(),termination_change_id=?
+        UPDATE workflow_instances SET state='TERMINATED',ended_at=GREATEST(clock_timestamp(),started_at),termination_change_id=?
         WHERE workflow_id=? AND (?::uuid IS NULL OR version_id=?) AND state IN ('ACTIVE','FINISHING')
         """,
         change,
@@ -973,7 +1157,7 @@ public class WorkflowDefinitions {
         version);
     jdbc.update(
         """
-        UPDATE execution_groups SET terminated_at=clock_timestamp()
+        UPDATE execution_groups SET terminated_at=GREATEST(clock_timestamp(),started_at)
         WHERE workflow_id=? AND (?::uuid IS NULL OR version_id=?)
           AND completed_at IS NULL AND terminated_at IS NULL
         """,
@@ -982,7 +1166,7 @@ public class WorkflowDefinitions {
         version);
     jdbc.update(
         """
-        UPDATE workflow_versions SET lifecycle='TERMINATED',ended_at=clock_timestamp(),
+        UPDATE workflow_versions SET lifecycle='TERMINATED',ended_at=GREATEST(clock_timestamp(),activated_at),
           source_admission=false,version=version+1
         WHERE workflow_id=? AND (?::uuid IS NULL OR id=?) AND lifecycle IN ('DRAFT','PUBLISHED')
         """,
@@ -1093,14 +1277,17 @@ public class WorkflowDefinitions {
           HttpStatus.FORBIDDEN, "FORBIDDEN", "Workflow operation is forbidden.", Map.of());
   }
 
-  private WorkflowGraph.Workload validate(EffectiveAuthority actor, Definition definition) {
-    var workload = validateGraph(actor, definition);
-    validateStaffing(definition, true, actor);
-    return workload;
+  private void validate(EffectiveAuthority actor, Definition definition) {
+    var result = evaluateDefinition(actor, definition);
+    if (result.valid()) return;
+    var first = result.diagnostics().getFirst();
+    var properties = new HashMap<String, Object>(first.references());
+    properties.put("diagnostics", result.diagnostics());
+    throw new ContractProblem(
+        HttpStatus.BAD_REQUEST, first.code(), first.explanation(), properties);
   }
 
   private WorkflowGraph.Workload validateGraph(EffectiveAuthority actor, Definition definition) {
-    checkShape(definition);
     checkSelectorScope(actor, definition);
     Map<WorkflowGraph.RouteKey, String> routes = new HashMap<>();
     definition.primaryRoutes().forEach(primary -> routes.put(primary.route(), primary.edgeKey()));
@@ -1112,9 +1299,13 @@ public class WorkflowDefinitions {
               definition.edges(),
               routes);
     } catch (WorkflowGraph.GraphProblem ex) {
+      if (!ex.problems().isEmpty()) {
+        List<Diagnostic> diagnostics = new ArrayList<>();
+        for (var problem : ex.problems())
+          addShapeIssue(diagnostics, problem.getMessage(), problem.references());
+        throw shapeProblem(diagnostics);
+      }
       throw invalid(ex.getMessage(), ex.references());
-    } catch (IllegalArgumentException ex) {
-      throw invalid(ex.getMessage());
     }
     return graph.workload();
   }
@@ -1147,53 +1338,82 @@ public class WorkflowDefinitions {
               checkpoint.type(), checkpoint.actions(), node.editingEnabled());
       boolean staffed = human || checkpoint.type() == WorkflowGraph.Type.PASSIVE_DELIVERY;
       if (requireCoverage && staffed && node.requiredRoleId() == null) {
-        diagnostics.add(new Diagnostic(
-            "MISSING_REQUIRED_ROLE", "ERROR", "Choose a required role for this checkpoint.",
-            Map.of("checkpoint", checkpoint.key())));
-      } else if (requireCoverage && staffed && !Boolean.TRUE.equals(jdbc.queryForObject(
-          "SELECT EXISTS(SELECT 1 FROM roles WHERE id=? AND active AND role_key<>'SUPER_USER')",
-          Boolean.class, node.requiredRoleId()))) {
-        diagnostics.add(new Diagnostic(
-            "INACTIVE_REQUIRED_ROLE", "ERROR", "Choose an active ordinary role for this checkpoint.",
-            Map.of("checkpoint", checkpoint.key())));
+        diagnostics.add(
+            new Diagnostic(
+                "MISSING_REQUIRED_ROLE",
+                "ERROR",
+                "Choose a required role for this checkpoint.",
+                Map.of("checkpoint", checkpoint.key())));
+        continue;
+      } else if (requireCoverage
+          && staffed
+          && !Boolean.TRUE.equals(
+              jdbc.queryForObject(
+                  "SELECT EXISTS(SELECT 1 FROM roles WHERE id=? AND active AND role_key<>'SUPER_USER')",
+                  Boolean.class,
+                  node.requiredRoleId()))) {
+        diagnostics.add(
+            new Diagnostic(
+                "INACTIVE_REQUIRED_ROLE",
+                "ERROR",
+                "Choose an active ordinary role for this checkpoint.",
+                Map.of("checkpoint", checkpoint.key())));
       }
       if (requireCoverage && human && node.occupants().isEmpty()) {
-        diagnostics.add(new Diagnostic(
-            "MISSING_COVERAGE", "ERROR",
-            "Assign at least one eligible occupant to this checkpoint.",
-            Map.of("checkpoint", checkpoint.key())));
+        diagnostics.add(
+            new Diagnostic(
+                "MISSING_COVERAGE",
+                "ERROR",
+                "Assign at least one eligible occupant to this checkpoint.",
+                Map.of("checkpoint", checkpoint.key())));
       }
-      for (UUID occupant : node.occupants()) {
+      for (UUID occupant : node.occupants().stream().sorted().toList()) {
         String reason = "The selected account is unavailable for this assignment.";
         try {
           var account = accounts.computeIfAbsent(occupant, authority::read);
-          var actor = new Actor(
-              occupant, !account.system(), account.available() && !account.mustChangePassword(),
-              account.roleId(), account.unitId(), account.capabilities());
+          var actor =
+              new Actor(
+                  occupant,
+                  !account.system(),
+                  account.available() && !account.mustChangePassword(),
+                  account.roleId(),
+                  account.unitId(),
+                  account.capabilities());
           if (WorkflowEligibility.eligible(node.requiredRoleId(), required, actor)) continue;
           // Only disclose live account details to a viewer with the corresponding unit scope.
-          if (viewer != null && !account.system()
-              && (viewer.system() || (viewer.capabilities().contains("user.read")
-                  && viewer.targets().contains(new EffectiveAuthority.Target("user.read", account.roleId()))
-                  && viewer.scope().includesUnit(viewer.unitId(), account.unitId())))) {
+          if (viewer != null
+              && !account.system()
+              && (viewer.system()
+                  || (viewer.capabilities().contains("user.read")
+                      && viewer
+                          .targets()
+                          .contains(new EffectiveAuthority.Target("user.read", account.roleId()))
+                      && viewer.scope().includesUnit(viewer.unitId(), account.unitId())))) {
             var missing = new java.util.TreeSet<>(required);
             missing.removeAll(account.capabilities());
             List<String> reasons = new java.util.ArrayList<>();
-            if (!"ACTIVE".equals(account.status())) reasons.add("account status is " + account.status().toLowerCase(java.util.Locale.ROOT));
+            if (!"ACTIVE".equals(account.status()))
+              reasons.add(
+                  "account status is " + account.status().toLowerCase(java.util.Locale.ROOT));
             if (!account.roleActive()) reasons.add("the assigned role is inactive");
             if (!account.unitActive()) reasons.add("the organizational unit is inactive");
             if (account.mustChangePassword()) reasons.add("a password change is required");
-            if (!java.util.Objects.equals(node.requiredRoleId(), account.roleId())) reasons.add("the required role does not match");
-            if (!missing.isEmpty()) reasons.add("missing permissions: " + String.join(", ", missing));
+            if (!java.util.Objects.equals(node.requiredRoleId(), account.roleId()))
+              reasons.add("the required role does not match");
+            if (!missing.isEmpty())
+              reasons.add("missing permissions: " + String.join(", ", missing));
             if (reasons.isEmpty()) reasons.add("the account is not currently eligible");
             reason = "The selected account cannot be assigned: " + String.join("; ", reasons) + ".";
           }
         } catch (EmptyResultDataAccessException ex) {
           // Do not disclose whether an arbitrary, unscoped account ID exists.
         }
-        diagnostics.add(new Diagnostic(
-            "INELIGIBLE_OCCUPANT", "ERROR", reason,
-            Map.of("checkpoint", checkpoint.key(), "occupantId", occupant.toString())));
+        diagnostics.add(
+            new Diagnostic(
+                "INELIGIBLE_OCCUPANT",
+                "ERROR",
+                reason,
+                Map.of("checkpoint", checkpoint.key(), "occupantId", occupant.toString())));
       }
     }
     return List.copyOf(diagnostics);
@@ -1228,7 +1448,9 @@ public class WorkflowDefinitions {
       throw invalid("INVALID_DEFINITION");
 
     Map<String, Node> nodes = new HashMap<>();
-    for (Node node : definition.nodes()) {
+    List<Diagnostic> issues = new ArrayList<>();
+    for (int index = 0; index < definition.nodes().size(); index++) {
+      Node node = definition.nodes().get(index);
       if (node == null
           || node.checkpoint() == null
           || node.checkpoint().type() == null
@@ -1240,8 +1462,10 @@ public class WorkflowDefinitions {
           || node.label().length() > 250
           || node.occupants() == null
           || node.occupants().stream().anyMatch(java.util.Objects::isNull)
-          || nodes.putIfAbsent(node.checkpoint().key(), node) != null)
-        throw invalid("INVALID_CHECKPOINT");
+          || nodes.putIfAbsent(node.checkpoint().key(), node) != null) {
+        addShapeIssue(issues, "INVALID_CHECKPOINT", Map.of("field", "nodes[" + index + "]"));
+        continue;
+      }
       var checkpoint = node.checkpoint();
       boolean passive = checkpoint.type() == WorkflowGraph.Type.PASSIVE_DELIVERY;
       boolean notification = checkpoint.type() == WorkflowGraph.Type.WORKFLOW_NOTIFICATION;
@@ -1257,9 +1481,6 @@ public class WorkflowDefinitions {
               && (node.referenceMode() != null || node.acknowledgementMode() != null))
           || (node.acknowledgementMode() != null) != (passive || notification)
           || (node.recipientSelector() != null) != notification
-          || (notification
-              && (node.recipientSelector().length() > 16_000
-                  || !validSelector(node.recipientSelector())))
           || (!manned && !node.occupants().isEmpty())
           || node.occupants().size() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS
           || (passive && node.occupants().size() > checkpoint.recipientLimit())
@@ -1268,19 +1489,31 @@ public class WorkflowDefinitions {
           || (passive
               && (checkpoint.recipientLimit() < 0
                   || checkpoint.recipientLimit() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS)))
-        throw invalid("INVALID_CHECKPOINT_SETTINGS", Map.of("checkpoint", checkpoint.key()));
+        addShapeIssue(
+            issues, "INVALID_CHECKPOINT_SETTINGS", Map.of("checkpoint", checkpoint.key()));
+      if (notification
+          && node.recipientSelector() != null
+          && (node.recipientSelector().length() > 16_000
+              || !validSelector(node.recipientSelector())))
+        addShapeIssue(
+            issues,
+            "INVALID_SELECTOR",
+            Map.of(
+                "checkpoint", checkpoint.key(), "field", "nodes[" + index + "].recipientSelector"));
       if (checkpoint.type() != WorkflowGraph.Type.HUMAN
           && checkpoint.actions().stream()
               .anyMatch(
                   action ->
                       checkpoint.type() != WorkflowGraph.Type.ENTRY
                           || action != WorkflowGraph.Action.SUBMIT))
-        throw invalid("INVALID_CHECKPOINT_ACTION", Map.of("checkpoint", checkpoint.key()));
+        addShapeIssue(issues, "INVALID_CHECKPOINT_ACTION", Map.of("checkpoint", checkpoint.key()));
     }
+    if (!issues.isEmpty()) throw shapeProblem(issues);
 
     Map<String, WorkflowGraph.Edge> edges = new HashMap<>();
     Set<List<String>> endpoints = new HashSet<>();
-    for (var edge : definition.edges()) {
+    for (int index = 0; index < definition.edges().size(); index++) {
+      var edge = definition.edges().get(index);
       if (edge == null
           || edge.key() == null
           || edge.key().isBlank()
@@ -1291,27 +1524,53 @@ public class WorkflowDefinitions {
           || edge.signals().isEmpty()
           || nodes.get(edge.destination()).checkpoint().type() == WorkflowGraph.Type.ENTRY
           || edges.putIfAbsent(edge.key(), edge) != null
-          || !endpoints.add(List.of(edge.source(), edge.destination()))
-          || edge.signals().stream()
-              .anyMatch(
-                  signal ->
-                      nodes.get(edge.source()).checkpoint().actions().stream()
-                          .noneMatch(action -> action.signal == signal)))
-        throw invalid("INVALID_EDGE", edge != null && edge.key() != null
-            ? Map.of("edge", edge.key()) : Map.of());
+          || !endpoints.add(List.of(edge.source(), edge.destination()))) {
+        addShapeIssue(
+            issues,
+            "INVALID_EDGE",
+            edge != null && edge.key() != null && !edge.key().isBlank()
+                ? Map.of("edge", edge.key())
+                : Map.of("field", "edges[" + index + "]"));
+        continue;
+      }
+      for (var signal : edge.signals()) {
+        if (nodes.get(edge.source()).checkpoint().actions().stream()
+            .noneMatch(action -> action.signal == signal))
+          addShapeIssue(
+              issues,
+              "UNSUPPORTED_SIGNAL",
+              Map.of("edge", edge.key(), "checkpoint", edge.source(), "signal", signal.name()));
+      }
     }
+    if (!issues.isEmpty()) throw shapeProblem(issues);
     Set<WorkflowGraph.RouteKey> routes = new HashSet<>();
-    for (var primary : definition.primaryRoutes()) {
-      if (primary == null || primary.route() == null || !routes.add(primary.route()))
-        throw invalid("INVALID_PRIMARY");
-      var edge = edges.get(primary.edgeKey());
-      if (edge == null
+    for (int index = 0; index < definition.primaryRoutes().size(); index++) {
+      var primary = definition.primaryRoutes().get(index);
+      var edge = primary == null ? null : edges.get(primary.edgeKey());
+      if (primary == null
+          || primary.route() == null
+          || !routes.add(primary.route())
+          || edge == null
           || !edge.source().equals(primary.route().checkpoint())
-          || !edge.signals().contains(primary.route().signal())) throw invalid("INVALID_PRIMARY");
-      var type = nodes.get(edge.destination()).checkpoint().type();
-      if (type != WorkflowGraph.Type.HUMAN && type != WorkflowGraph.Type.END)
-        throw invalid("INVALID_PRIMARY");
+          || !edge.signals().contains(primary.route().signal())
+          || (nodes.get(edge.destination()).checkpoint().type() != WorkflowGraph.Type.HUMAN
+              && nodes.get(edge.destination()).checkpoint().type() != WorkflowGraph.Type.END))
+        addShapeIssue(issues, "INVALID_PRIMARY", Map.of("field", "primaryRoutes[" + index + "]"));
     }
+    if (!issues.isEmpty()) throw shapeProblem(issues);
+  }
+
+  private static void addShapeIssue(
+      List<Diagnostic> issues, String code, Map<String, Object> references) {
+    var problem = invalid(code, references);
+    issues.add(new Diagnostic(code, "ERROR", problem.getMessage(), references));
+  }
+
+  private static DesignProblem shapeProblem(List<Diagnostic> issues) {
+    var first = issues.getFirst();
+    var properties = new HashMap<String, Object>(first.references());
+    properties.put("diagnostics", List.copyOf(issues));
+    return new DesignProblem(first.code(), first.explanation(), properties);
   }
 
   private void checkSelectorScope(EffectiveAuthority actor, Definition definition) {
@@ -1324,10 +1583,15 @@ public class WorkflowDefinitions {
       for (var id : targets) {
         UUID accountId = UUID.fromString(id.stringValue());
         if (!checked.add(accountId)) continue;
-        Actor recipient = staffingActor(accountId);
+        Actor recipient;
+        try {
+          recipient = staffingActor(accountId);
+        } catch (DesignProblem unavailable) {
+          throw invalid("INELIGIBLE_OCCUPANT", Map.of("checkpoint", node.checkpoint().key()));
+        }
         if (!recipient.ordinary()
             || !actor.scope().includesUnit(actor.unitId(), recipient.unitId()))
-          throw invalid("RECIPIENT_OUT_OF_SCOPE");
+          throw invalid("RECIPIENT_OUT_OF_SCOPE", Map.of("checkpoint", node.checkpoint().key()));
       }
     }
   }
@@ -1357,7 +1621,7 @@ public class WorkflowDefinitions {
         }
       }
       return true;
-    } catch (RuntimeException ex) {
+    } catch (tools.jackson.core.JacksonException | IllegalArgumentException ex) {
       return false;
     }
   }
@@ -1625,39 +1889,66 @@ public class WorkflowDefinitions {
   }
 
   private static ContractProblem invalid(String code, Map<String, Object> references) {
-    String explanation = switch (code) {
-      case "MISSING_PRIMARY" -> "Choose one continuing Human or End route for this action.";
-      case "INVALID_PRIMARY" -> "The continuing route must match its source action and lead to a Human or End checkpoint.";
-      case "MISSING_ENTRY" -> "Add at least one Entry checkpoint.";
-      case "UNREACHABLE_CHECKPOINT" -> "Connect each listed checkpoint to a path starting at an Entry.";
-      case "CYCLE" -> "Remove the circular connection; a workflow must not return to an earlier checkpoint.";
-      case "HUMAN_ACTIONS" -> "Enable at least one action on this Human checkpoint.";
-      case "ENTRY_ACTIONS" -> "An Entry checkpoint must have the Submit action.";
-      case "AUTOMATIC_ACTIONS" -> "Automatic checkpoints cannot have employee actions.";
-      case "INVALID_EDGE", "INVALID_EDGE_KEY", "DUPLICATE_DESTINATION" -> "Check that the connection has distinct valid endpoints and a supported signal.";
-      case "UNSUPPORTED_SIGNAL" -> "Choose a signal produced by an enabled action on the source checkpoint.";
-      case "SECONDARY_END" -> "Only the continuing route may lead to an End checkpoint.";
-      case "FAN_OUT_LIMIT" -> "Reduce the number of actionable destinations for this action.";
-      case "INSTANCE_LIMIT" -> "Reduce the branching paths; this workflow can create too many Letter instances.";
-      case "DELIVERY_LIMIT" -> "Reduce delivery recipients or branching to stay within the delivery limit.";
-      case "RECIPIENT_LIMIT" -> "Reduce the recipients or correct the recipient limit.";
-      case "INVALID_CHECKPOINT_SETTINGS" -> "Check the required role, editing permission, delivery settings and recipient configuration for this checkpoint.";
-      case "INVALID_CHECKPOINT_ACTION" -> "This checkpoint type does not support the configured action.";
-      case "INVALID_CHECKPOINT", "DUPLICATE_CHECKPOINT" -> "Check checkpoint names, types and unique identities.";
-      case "CHECKPOINT_COUNT" -> "Add a checkpoint or reduce the graph to the supported checkpoint limit.";
-      case "EDGE_COUNT" -> "Reduce the number of connections.";
-      case "PRIMARY_COUNT" -> "Reduce the number of continuing routes.";
-      case "RECIPIENT_OUT_OF_SCOPE" -> "Choose recipients within the permitted administrative scope.";
-      case "INELIGIBLE_OCCUPANT" -> "The selected account is unavailable for this assignment.";
-      case "INVALID_STAFFING_FILTER" -> "Review the staffing filters or selected employee IDs.";
-      default -> "Invalid workflow definition. Review the configuration (" + code + ").";
-    };
-    return new ContractProblem(HttpStatus.BAD_REQUEST, code, explanation, references);
+    String explanation =
+        switch (code) {
+          case "MISSING_PRIMARY" -> "Choose one continuing Human or End route for this action.";
+          case "INVALID_PRIMARY" ->
+              "The continuing route must match its source action and lead to a Human or End checkpoint.";
+          case "MISSING_ENTRY" -> "Add at least one Entry checkpoint.";
+          case "UNREACHABLE_CHECKPOINT" ->
+              "Connect each listed checkpoint to a path starting at an Entry.";
+          case "CYCLE" ->
+              "Remove the circular connection; a workflow must not return to an earlier checkpoint.";
+          case "HUMAN_ACTIONS" -> "Enable at least one action on this Human checkpoint.";
+          case "ENTRY_ACTIONS" -> "An Entry checkpoint must have the Submit action.";
+          case "AUTOMATIC_ACTIONS" -> "Automatic checkpoints cannot have employee actions.";
+          case "INVALID_EDGE", "INVALID_EDGE_KEY", "DUPLICATE_DESTINATION" ->
+              "Check that the connection has distinct valid endpoints and a supported signal.";
+          case "UNSUPPORTED_SIGNAL" ->
+              "Choose a signal produced by an enabled action on the source checkpoint.";
+          case "SECONDARY_END" -> "Only the continuing route may lead to an End checkpoint.";
+          case "FAN_OUT_LIMIT" -> "Reduce the number of actionable destinations for this action.";
+          case "INSTANCE_LIMIT" ->
+              "Reduce the branching paths; this workflow can create too many Letter instances.";
+          case "DELIVERY_LIMIT" ->
+              "Reduce delivery recipients or branching to stay within the delivery limit.";
+          case "RECIPIENT_LIMIT" -> "Reduce the recipients or correct the recipient limit.";
+          case "INVALID_CHECKPOINT_SETTINGS" ->
+              "Check the required role, editing permission, delivery settings and recipient configuration for this checkpoint.";
+          case "INVALID_CHECKPOINT_ACTION" ->
+              "This checkpoint type does not support the configured action.";
+          case "INVALID_CHECKPOINT", "DUPLICATE_CHECKPOINT" ->
+              "Check checkpoint names, types and unique identities.";
+          case "CHECKPOINT_COUNT" ->
+              "Add a checkpoint or reduce the graph to the supported checkpoint limit.";
+          case "EDGE_COUNT" -> "Reduce the number of connections.";
+          case "PRIMARY_COUNT" -> "Reduce the number of continuing routes.";
+          case "RECIPIENT_OUT_OF_SCOPE" ->
+              "Choose recipients within the permitted administrative scope.";
+          case "INVALID_SELECTOR" -> "Review the recipient selection for this checkpoint.";
+          case "INELIGIBLE_OCCUPANT" -> "The selected account is unavailable for this assignment.";
+          case "INVALID_STAFFING_FILTER" -> "Review the staffing filters or selected employee IDs.";
+          default -> "Invalid workflow definition. Review the configuration.";
+        };
+    return new DesignProblem(code, explanation, references);
   }
 
   private static ContractProblem conflict(String code) {
-    return new ContractProblem(
-        HttpStatus.CONFLICT, code, "Workflow state changed or is unavailable.", Map.of());
+    String detail =
+        switch (code) {
+          case "STALE_WORKFLOW", "STALE_VERSION" ->
+              "The workflow has changed. Review the current version.";
+          case "VERSION_IMMUTABLE" -> "This workflow version can no longer be edited.";
+          case "MISSING_COVERAGE" -> "The workflow does not have the required eligible staffing.";
+          case "VERSION_UNAVAILABLE" -> "This workflow version is unavailable for the operation.";
+          case "WORKFLOW_UNAVAILABLE" -> "This workflow is currently unavailable.";
+          case "RESUBMISSION_UNAVAILABLE" ->
+              "The configured resubmission destination is unavailable.";
+          case "WORKFLOW_UNFINISHED" -> "Resolve unfinished workflow work before continuing.";
+          case "WORKFLOW_TERMINATED" -> "This workflow has been terminated.";
+          default -> "Workflow state changed or is unavailable.";
+        };
+    return new ContractProblem(HttpStatus.CONFLICT, code, detail, Map.of());
   }
 
   private static ContractProblem missing() {

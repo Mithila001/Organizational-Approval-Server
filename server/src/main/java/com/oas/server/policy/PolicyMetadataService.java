@@ -51,7 +51,7 @@ public class PolicyMetadataService {
     if (!actor.available()
         || actor.mustChangePassword()
         || actor.credentialVersion() != credentialVersion)
-      throw new SecurityException("Inactive actor");
+      throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
     Policies all = current();
     var applicable = new TreeMap<String, ReasonPolicyService.Mode>();
     all.operations()
@@ -91,7 +91,8 @@ public class PolicyMetadataService {
     if (operations == null
         || !operations.keySet().equals(ReasonPolicyService.defaults().keySet())
         || operations.containsValue(null))
-      throw new IllegalArgumentException("Invalid policy catalogue");
+      throw ContractProblem.invalid(
+          "operations", "Supply the complete supported policy catalogue.");
     String reason = reasons.check("system.policy.update", rawReason);
     String previous = overrides();
     jdbc.update("DELETE FROM reason_policy_overrides");
@@ -105,12 +106,17 @@ public class PolicyMetadataService {
                 mode.name());
         });
     jdbc.update("UPDATE organization_settings SET policy_revision=policy_revision+1 WHERE id=1");
-    String context =
-        jdbc.queryForObject(
-            "SELECT jsonb_build_object('policyRevision',policy_revision,'before',?::jsonb,'after',?::jsonb)::text FROM organization_settings WHERE id=1",
-            String.class,
-            previous,
-            overrides());
+    String context;
+    try {
+      context =
+          jdbc.queryForObject(
+              "SELECT jsonb_build_object('policyRevision',policy_revision,'before',?::jsonb,'after',?::jsonb)::text FROM organization_settings WHERE id=1",
+              String.class,
+              previous,
+              overrides());
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Organization settings are unavailable", missing);
+    }
     audit.append(
         UUID.randomUUID(),
         id,
@@ -130,19 +136,16 @@ public class PolicyMetadataService {
     var actor = accounts.read(id);
     AuthorizationPolicy.requireProtected(actor, ProtectedOperation.SETUP);
     if (actor.mustChangePassword() || actor.credentialVersion() != credentialVersion)
-      throw new SecurityException("Invalid session");
-    if (Boolean.TRUE.equals(
-        jdbc.queryForObject(
-            "SELECT setup_state IN ('RESETTING','RESET_FAILED') FROM organization_settings WHERE id=1",
-            Boolean.class)))
-      throw new ContractProblem(
-          HttpStatus.CONFLICT, "MAINTENANCE", "Organization is in maintenance.", Map.of());
+      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
   }
 
   private Policies current() {
     long revision =
-        jdbc.queryForObject(
-            "SELECT policy_revision FROM organization_settings WHERE id=1", Long.class);
+        java.util.Objects.requireNonNull(
+            jdbc.queryForObject(
+                "SELECT (SELECT policy_revision FROM organization_settings WHERE id=1)",
+                Long.class),
+            "Organization settings are unavailable");
     var effective = new TreeMap<>(ReasonPolicyService.defaults());
     jdbc.query(
         "SELECT operation_key,mode FROM reason_policy_overrides",

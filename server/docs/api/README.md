@@ -19,6 +19,8 @@ A workspace uses the workflow's stable identity. The query parameter is **`workf
 
 ## Authentication and errors
 
+Application-controlled failures use RFC 9457 Problem Details. `code` identifies the failure, `requestId` matches `X-Request-Id`, and `instance` identifies the occurrence without including the request path or query. Some invalid requests include an `errors` array with a safe `code`, `detail`, and optional `field`. Reason-policy failures also include the current `mode` and `policyRevision`. Clients should use codes to choose recovery and must not automatically replay mutations. Health and already-committed streams retain their own response behavior.
+
 `GET /health` is public and returns general `UP`/`DOWN` status without private dependency information. `GET /auth/csrf` establishes the CSRF cookie/token. Login, refresh and logout use the CSRF cookie/header flow; protected resource routes use `Authorization: Bearer …`. Refresh cookies do not authorize resource reads or commands.
 
 Errors use RFC 9457 `application/problem+json` with a stable `code` and request ID. Typical codes are `AUTH_REQUIRED`, `FORBIDDEN`, `PASSWORD_CHANGE_REQUIRED`, `RATE_LIMITED`, `INVALID_REQUEST`, `STALE_VERSION`, and `RESOURCE_NOT_FOUND`. Resource-specific problems may use `STALE_REVISION`, `TASK_ALREADY_COMPLETED`, `WORKFLOW_UNAVAILABLE`, or policy-specific codes. A scoped-out resource can return 404. Do not retry a stale action automatically: refresh current authority, resource state and reason metadata, then obtain the user's renewed intent.
@@ -47,6 +49,10 @@ These are management operations. Each ordinary manager needs the corresponding c
 | `POST /workflows/{workflowId}/versions/{versionId}/publish` | `{expectedWorkflowVersion,expectedDraftVersion,reason?}`; atomically switches the current version. |
 | `PUT /workflows/{workflowId}/versions/{versionId}/checkpoints/{checkpointId}/staffing` | `{expectedVersion,userIds,reason?}`; complete desired occupant set. |
 | `POST /workflow-staffing/replacements` | `{targets,reason?}`; each target contains workflow/version/checkpoint IDs, `expectedVersion` and `userIds`; applies atomically. |
+
+Workflow validation diagnostics identify the issue by code and severity, with a title, explanation and typed targets. Targets can identify a checkpoint, edge, signal, staffing selection or configuration field. Validation returns a successful response for an evaluated invalid definition. Publication checks the saved definition again and includes diagnostics when it rejects a design. A workload is a bounded design estimate when the graph is measurable, including when staffing requires attention.
+
+When graph validation fails after the definition's shape is usable, both preview and publication include independently detected staffing issues. Configuration targets may identify an indexed submitted primary route; clients should resolve the index against the definition that was evaluated. Duplicate-key conflicts are classified only for the corresponding account, unit, role or profile-field operation and known database constraint; unexpected database integrity failures remain technical errors.
 
 Graphs contain typed Entry, Human, Passive Delivery, Workflow Notification and End checkpoints; permitted actions; signal-labelled edges; explicit continuing routes; and pinned history/resubmission policies. Publication validates graph limits and live role/capability coverage. Existing instances continue on their pinned versions after publication of a new current version. A shared task can have several eligible occupants; the first valid commit resolves it for all of them.
 

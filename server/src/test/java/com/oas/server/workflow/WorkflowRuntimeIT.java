@@ -67,8 +67,11 @@ class WorkflowRuntimeIT {
                     f.creator,
                     workflow.workflowId(),
                     new Content("Original", "First revision", List.of())));
-    assertTrue(f.tx.execute(s -> f.actions.draftEntries(f.creator, draft.id())).stream().anyMatch(GraphLetterActions.Entry::available));
-    assertThrows(MediaProblem.class, () -> f.tx.execute(s -> f.actions.draftEntries(f.other, draft.id())));
+    assertTrue(
+        f.tx.execute(s -> f.actions.draftEntries(f.creator, draft.id())).stream()
+            .anyMatch(GraphLetterActions.Entry::available));
+    assertThrows(
+        MediaProblem.class, () -> f.tx.execute(s -> f.actions.draftEntries(f.other, draft.id())));
     var submitted = f.tx.execute(s -> f.actions.submit(f.creator, draft.id(), 0, null, null));
     assertTrue(f.letters.get(f.reviewer, draft.id()).canEditForDecision());
 

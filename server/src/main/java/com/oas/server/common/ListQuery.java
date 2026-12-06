@@ -10,11 +10,12 @@ public record ListQuery(int page, int size, String search, Direction direction) 
 
   public ListQuery {
     if (search != null && search.length() > 250)
-      throw new IllegalArgumentException("Search exceeds 250 characters");
+      throw ContractProblem.invalid("search", "Search must be at most 250 characters.");
     search = search == null ? "" : search.strip();
     direction = direction == null ? Direction.ASC : direction;
-    if (page < 0 || size < 1 || size > 100)
-      throw new IllegalArgumentException("Invalid list query");
+    if (page < 0) throw ContractProblem.invalid("page", "Page must be zero or greater.");
+    if (size < 1 || size > 100)
+      throw ContractProblem.invalid("size", "Size must be between 1 and 100.");
   }
 
   public long offset() {
@@ -27,7 +28,7 @@ public record ListQuery(int page, int size, String search, Direction direction) 
 
   public String orderBy(String key, Map<String, String> allowed, String idColumn) {
     String column = allowed.get(key);
-    if (column == null) throw new IllegalArgumentException("Invalid sort key");
+    if (column == null) throw ContractProblem.invalid("sort", "Choose a supported sort field.");
     return column + " " + direction.name() + ", " + idColumn;
   }
 }

@@ -179,34 +179,44 @@ public class MediaFiles {
         throw new IOException("Ready path occupied");
       Files.move(temp(id), target, StandardCopyOption.ATOMIC_MOVE);
     } catch (IOException e) {
-      throw MediaProblem.storageUnavailable();
+      throw MediaProblem.storageUnavailable(e);
     }
-    return jdbc.queryForObject(
-        """
+    try {
+      return jdbc.queryForObject(
+          """
         UPDATE media_files SET size_bytes=?,sha256=?,width=?,height=?,state='READY',
           ready_at=clock_timestamp(),expires_at=clock_timestamp()+? * interval '1 second',cleanup_after=NULL
         WHERE id=? RETURNING expires_at
         """,
-        (rs, n) ->
-            new Upload(
-                id,
-                row.attachment().originalName(),
-                row.attachment().mediaType(),
-                bytes.size(),
-                "READY",
-                rs.getTimestamp(1).toInstant()),
-        bytes.size(),
-        bytes.sha256(),
-        bytes.dimensions().width(),
-        bytes.dimensions().height(),
-        stagingSeconds,
-        id);
+          (rs, n) ->
+              new Upload(
+                  id,
+                  row.attachment().originalName(),
+                  row.attachment().mediaType(),
+                  bytes.size(),
+                  "READY",
+                  rs.getTimestamp(1).toInstant()),
+          bytes.size(),
+          bytes.sha256(),
+          bytes.dimensions().width(),
+          bytes.dimensions().height(),
+          stagingSeconds,
+          id);
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Media reservation is unavailable", missing);
+    }
   }
 
   record Stored(long size, String sha256, MediaValidation.Dimensions dimensions) {}
 
-  void fail(UUID id, String code) {
-    LOG.warn("Upload {} failed ({})", id, code);
+  void fail(UUID id, String code, RuntimeException original) {
+    if (original instanceof MediaProblem problem) {
+      if (problem.status.is4xxClientError()) {
+        LOG.debug("Upload rejected [mediaId={}, code={}]", id, code);
+      } else if (problem.getCause() == null) {
+        LOG.warn("Upload failed [mediaId={}, code={}]", id, code);
+      }
+    }
     transactions.executeWithoutResult(
         status -> {
           if (!activeOrganization()) return;
@@ -347,12 +357,16 @@ public class MediaFiles {
                     "DELETE FROM media_files m WHERE id=? AND state='DELETING' AND " + UNREFERENCED,
                     id);
               } catch (IOException error) {
-                LOG.warn(
-                    "Media cleanup for {} will retry ({})", id, error.getClass().getSimpleName());
+                LOG.warn("Media cleanup for {} will retry ({})", id, error.getClass().getName());
               }
             });
       } catch (RuntimeException e) {
-        LOG.warn("Media cleanup for {} will retry ({})", id, e.getClass().getSimpleName());
+        var cause = e.getCause();
+        LOG.warn(
+            "Media cleanup for {} will retry [failure={}, cause={}]",
+            id,
+            e.getClass().getName(),
+            cause == null ? "none" : cause.getClass().getName());
       }
     }
   }

@@ -52,7 +52,7 @@ public class LetterLifecycle {
     guard.acquire(false);
     var access = letters.access(actor);
     if (!access.canCreate() || !access.canSubmit())
-      throw new SecurityException("Submission requires capability");
+      throw new com.oas.server.common.ForbiddenOperation("Submission requires capability");
     var workflow = workflows.lockForExecution(workflowId);
     var membership =
         memberships.activeMemberships(actor.id()).stream()
@@ -130,12 +130,12 @@ public class LetterLifecycle {
     var revision = letters.latest(letter);
     if (!revision.id().equals(expectedRevision))
       throw conflict("STALE_REVISION", "The Letter revision has changed.");
-    Instant time = execution.now();
+    Instant time = execution.outcomeTime(instance);
     if (decision == Decision.REJECT) {
       reason = requireReason(reason);
     } else if (changes != null) {
       if (!access.canEditReview())
-        throw new SecurityException("Review editing requires capability");
+        throw new com.oas.server.common.ForbiddenOperation("Review editing requires capability");
       revision = letters.snapshotNext(actor, letter, expectedRevision, changes, time);
     }
     record(
@@ -211,7 +211,8 @@ public class LetterLifecycle {
     if (step == null) throw conflict("STALE_STEP", "The current review step has changed.");
     requireReviewer(actor, step);
     requireActionable(workflow, instance);
-    if (!access.canEditReview()) throw new SecurityException("Review editing requires capability");
+    if (!access.canEditReview())
+      throw new com.oas.server.common.ForbiddenOperation("Review editing requires capability");
     return new Editor(null, step.id(), letters.latest(letter).id());
   }
 
@@ -317,12 +318,13 @@ public class LetterLifecycle {
   }
 
   private void requireSuperUser(Actor actor) {
-    if (!letters.access(actor).superUser()) throw new SecurityException("Super User required");
+    if (!letters.access(actor).superUser())
+      throw new com.oas.server.common.ForbiddenOperation("Super User required");
   }
 
   private static String requireReason(String reason) {
     if (reason == null || reason.isBlank() || reason.length() > 1000 || reason.indexOf(0) >= 0)
-      throw new IllegalArgumentException("A reason of up to 1000 characters is required");
+      throw new com.oas.server.common.InvalidInput("A reason of up to 1000 characters is required");
     return reason.strip();
   }
 
@@ -339,7 +341,7 @@ public class LetterLifecycle {
 
   private void requireReviewer(Actor actor, WorkflowExecution.Step step) {
     if (!Objects.equals(actor.id(), workflows.eligibleOccupant(step.versionNodeId())))
-      throw new SecurityException("Current review assignment required");
+      throw new com.oas.server.common.ForbiddenOperation("Current review assignment required");
   }
 
   private void requireActionable(WorkflowQueries.LockedWorkflow workflow, UUID instance) {

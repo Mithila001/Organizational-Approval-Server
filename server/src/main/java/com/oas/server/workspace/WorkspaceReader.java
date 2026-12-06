@@ -444,7 +444,8 @@ public class WorkspaceReader {
 
   private static String queueScope(
       UUID workflow, Kind kind, Availability availability, ListQuery query, List<Object> args) {
-    if (workflow == null) throw new IllegalArgumentException("workflowId is required");
+    if (workflow == null)
+      throw com.oas.server.common.ContractProblem.invalid("workflowId", "Choose a workflow.");
     String scope =
         " FROM work q WHERE q.workflow_id=? AND (coalesce(q.title,'') ILIKE ? ESCAPE '!'"
             + " OR q.label ILIKE ? ESCAPE '!' OR q.workflow_name ILIKE ? ESCAPE '!')";
@@ -473,9 +474,11 @@ public class WorkspaceReader {
       ListQuery query,
       String sort) {
     authorize(actor);
-    if (workflow == null) throw new IllegalArgumentException("workflowId is required");
+    if (workflow == null)
+      throw com.oas.server.common.ContractProblem.invalid("workflowId", "Choose a workflow.");
     if (from != null && to != null && from.isAfter(to))
-      throw new IllegalArgumentException("Invalid date range");
+      throw com.oas.server.common.ContractProblem.invalid(
+          "from", "The start date must not be after the end date.");
     String scope =
         " FROM visible_letters l JOIN workflows w ON w.id=l.workflow_id"
             + " WHERE l.workflow_id=? AND l.title ILIKE ? ESCAPE '!'";
@@ -723,7 +726,8 @@ public class WorkspaceReader {
         """,
             Boolean.class,
             actor.id(),
-            actor.credentialVersion()))) throw new SecurityException("Forbidden");
+            actor.credentialVersion())))
+      throw new com.oas.server.common.ForbiddenOperation("Forbidden");
   }
 
   private long count(String ctes, String scope, List<Object> args) {
