@@ -168,7 +168,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const invalidatePreview=useCallback(()=>{
     validationEpoch.current+=1
     validationInFlight.current=false
-    setEvaluating(false);setPreview(null);setError(null)
+    setEvaluating(false);setPreview(null);setError(null);setResultsOpen(false)
   },[])
   const adoptServer=useCallback((next:VersionDefinition)=>{
     invalidatePreview()

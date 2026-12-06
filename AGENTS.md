@@ -22,6 +22,7 @@ Read only the references relevant to the assigned task. Start with the current c
 - API shapes come from validated OpenAPI, actual controllers and the independent route manifest; ADRs explain accepted design choices. Historical plans are evidence, not active instructions.
 - Preserve protected authority, contextual Letter/media access, transaction integrity, and applied Flyway migrations. Never weaken controls to satisfy tests.
 - Never reset/reseed a working database, delete operational records, expose secrets, or change deployment/security settings outside the authorized task. Local environment files and optional ignored helper.txt are private; do not require them for ordinary source review.
+- Before starting a development service, check whether the configured port already has a listener and identify it before reuse. Track services you start, stop them when no longer needed, and report any left running; never stop an unrelated or user-owned process without authorization.
 - Keep changes focused. Do not add dependencies, abstractions or agent automation without a concrete benefit.
 
 ## Project capabilities

@@ -189,7 +189,24 @@ function Assert-OasSeedConfig([hashtable]$Config,[string]$Mode) {
     }
 }
 
+function Assert-OasApiPortAvailable([int]$Port) {
+    $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+    if ($listeners | Where-Object { $_.Port -eq $Port -and $_.Address.ToString() -in @('127.0.0.1','0.0.0.0','::') }) {
+        $processInfo = ''
+        try {
+            $connections = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop | Where-Object { $_.LocalAddress -in @('127.0.0.1','0.0.0.0','::') })
+            $processInfo = ($connections | ForEach-Object {
+                $process = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
+                if ($process) { "PID $($_.OwningProcess) ($($process.ProcessName))" } else { "PID $($_.OwningProcess)" }
+            } | Select-Object -Unique) -join ', '
+        } catch { }
+        if ($processInfo) { $processInfo = " Listener: $processInfo." }
+        throw "Backend port $Port is already in use.$processInfo Check whether OAS is already running; stop only the confirmed process, or choose another OAS_API_PORT in .env.dev and restart the frontend."
+    }
+}
+
 function Start-OasBackend([hashtable]$Config,[hashtable]$Keys,[string]$Mode = 'Normal') {
+    Assert-OasApiPortAvailable $Config.OAS_API_PORT
     $settings = @{
         SPRING_PROFILES_ACTIVE = $Config.OAS_PROFILE
         SPRING_DATASOURCE_URL = "jdbc:postgresql://127.0.0.1:$($Config.OAS_DB_PORT)/$($Config.OAS_DB_NAME)"

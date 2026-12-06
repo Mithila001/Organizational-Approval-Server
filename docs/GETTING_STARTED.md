@@ -50,6 +50,8 @@ The first explicit reseed also removes the obsolete oas_dev_seed database if it 
 
 Open http://127.0.0.1:5173, or the frontend port configured in root .env.dev. Normal startup applies pending Flyway migrations, never seeds, and preserves all existing data and passwords. Stop the native servers with Ctrl+C. The Docker volume persists when PostgreSQL stops.
 
+If the backend reports that its port is in use, check the reported PID and confirm whether OAS is already running before stopping anything. To use a different port, change `OAS_API_PORT` in root .env.dev and restart both servers; update `OAS_API_PROXY_TARGET` too if explicitly configured. The port check is advisory: another process can claim the port during startup, in which case Spring Boot reports the conflict.
+
 ```powershell
 .\scripts\check.ps1 -Frontend
 # Optional: verify the full-seed Super User and ACTIVE organization
