@@ -2,6 +2,7 @@ package com.oas.server.workspace;
 
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.common.ListQuery;
 import com.oas.server.common.PageResult;
 import com.oas.server.letter.LetterAccessPolicy;
@@ -27,6 +28,13 @@ import org.springframework.transaction.annotation.Transactional;
 // READ_COMMITTED rechecks authority after a potentially blocking advisory-lock statement.
 @Transactional
 public class WorkspaceReader {
+  private static final ErrorDefinition DEFAULT_WORKFLOW_UNAVAILABLE =
+      new ErrorDefinition(
+          "DEFAULT_WORKFLOW_UNAVAILABLE",
+          HttpStatus.BAD_REQUEST,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Choose a workflow available to your account.");
+
   public enum Kind {
     DRAFT,
     HUMAN_TASK,
@@ -362,12 +370,7 @@ public class WorkspaceReader {
         workflowId == null
             ? new DefaultWorkflowPreference(null, null)
             : eligibleDefault(actor, workflowId);
-    if (preference == null)
-      throw new ContractProblem(
-          HttpStatus.BAD_REQUEST,
-          "DEFAULT_WORKFLOW_UNAVAILABLE",
-          "Choose a workflow available to your account.",
-          Map.of());
+    if (preference == null) throw new ContractProblem(DEFAULT_WORKFLOW_UNAVAILABLE);
     jdbc.update("UPDATE users SET default_workflow_id=? WHERE id=?", workflowId, actor.id());
     return preference;
   }
@@ -726,8 +729,7 @@ public class WorkspaceReader {
         """,
             Boolean.class,
             actor.id(),
-            actor.credentialVersion())))
-      throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+            actor.credentialVersion()))) throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private long count(String ctes, String scope, List<Object> args) {

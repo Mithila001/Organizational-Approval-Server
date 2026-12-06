@@ -113,15 +113,15 @@ public class IdentityAdminService {
           if (Boolean.FALSE.equals(active)
               && jdbc.queryForObject(
                   "SELECT is_hr FROM organizational_units WHERE id=?", Boolean.class, id))
-            throw new com.oas.server.common.InvalidInput("The HR unit cannot be retired");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.HR_UNIT_PROTECTED);
           if (Boolean.FALSE.equals(active)
               && jdbc.queryForObject(
                       "SELECT count(*) FROM users WHERE unit_id=? AND account_status='ACTIVE'",
                       Integer.class,
                       id)
                   > 0)
-            throw new com.oas.server.common.InvalidInput(
-                "Unit assigned to active users cannot be retired");
+            throw new com.oas.server.common.InvalidInput(IdentityAdminErrorDefinitions.UNIT_IN_USE);
           jdbc.update(
               "UPDATE organizational_units SET name=COALESCE(?,name),active=COALESCE(?,active) WHERE id=?",
               name == null ? null : name.trim(),
@@ -178,7 +178,8 @@ public class IdentityAdminService {
           requireNonBlank(label);
           String canonical = key.trim().toUpperCase(Locale.ROOT);
           if (!canonical.matches("[A-Z][A-Z0-9_]{0,99}") || canonical.equals("SUPER_USER"))
-            throw new com.oas.server.common.InvalidInput("Protected role key");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.PROTECTED_ROLE_KEY);
           UUID id = UUID.randomUUID();
           jdbc.update(
               "INSERT INTO roles(id,role_key,display_name) VALUES (?,?,?)",
@@ -209,7 +210,8 @@ public class IdentityAdminService {
                           rs.getBoolean(4)),
                   id);
           if ("SUPER_USER".equals(key) && Boolean.FALSE.equals(active))
-            throw new com.oas.server.common.InvalidInput("Protected role cannot be retired");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.PROTECTED_ROLE);
           memberships.lockCurrentWorkflowsForRole(id);
           if (Boolean.FALSE.equals(active)
               && jdbc.queryForObject(
@@ -217,8 +219,7 @@ public class IdentityAdminService {
                       Integer.class,
                       id)
                   > 0)
-            throw new com.oas.server.common.InvalidInput(
-                "Role assigned to active users cannot be retired");
+            throw new com.oas.server.common.InvalidInput(IdentityAdminErrorDefinitions.ROLE_IN_USE);
           jdbc.update(
               "UPDATE roles SET display_name=COALESCE(?,display_name),active=COALESCE(?,active) WHERE id=?",
               label == null ? null : label.trim(),
@@ -270,7 +271,9 @@ public class IdentityAdminService {
                   "SELECT count(*) FROM roles WHERE id=? AND role_key<>'SUPER_USER' AND active=true",
                   Integer.class,
                   role)
-              == 0) throw new com.oas.server.common.InvalidInput("Role unavailable");
+              == 0)
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.ROLE_UNAVAILABLE);
           memberships.lockCurrentWorkflowsForRole(role);
           UUID permission = permissionId("letter.read_history");
           boolean before =
@@ -348,8 +351,7 @@ public class IdentityAdminService {
             "SELECT count(*) FROM users u JOIN organizational_units o ON o.id=u.unit_id LEFT JOIN role_grants rg ON rg.role_id=u.role_id JOIN permissions p ON p.permission_key='access.historical_read_manage' LEFT JOIN individual_grants ig ON ig.user_id=u.id AND ig.permission_id=p.id WHERE u.id=? AND u.account_status='ACTIVE' AND o.is_hr=true AND (rg.permission_id=p.id OR ig.permission_id=p.id)",
             Integer.class,
             actor);
-    if (delegated == null || delegated == 0)
-      throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+    if (delegated == null || delegated == 0) throw new com.oas.server.common.ForbiddenOperation();
     String kind =
         jdbc
             .query(
@@ -360,14 +362,13 @@ public class IdentityAdminService {
             .findFirst()
             .orElse("");
     if (roleLevel) {
-      if (!kind.equals("ALL_UNITS"))
-        throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+      if (!kind.equals("ALL_UNITS")) throw new com.oas.server.common.ForbiddenOperation();
     } else {
       if (jdbc.queryForObject(
               "SELECT count(*) FROM users u JOIN organizational_units o ON o.id=u.unit_id JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND o.is_hr=false AND r.role_key<>'SUPER_USER'",
               Integer.class,
               target)
-          == 0) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+          == 0) throw new com.oas.server.common.ForbiddenOperation();
       UUID unit = jdbc.queryForObject("SELECT unit_id FROM users WHERE id=?", UUID.class, target);
       if (!kind.equals("ALL_UNITS")
           && (kind.isEmpty()
@@ -376,7 +377,7 @@ public class IdentityAdminService {
                       Integer.class,
                       actor,
                       unit)
-                  == 0)) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+                  == 0)) throw new com.oas.server.common.ForbiddenOperation();
     }
   }
 
@@ -388,9 +389,11 @@ public class IdentityAdminService {
           String key =
               jdbc.queryForObject("SELECT role_key FROM roles WHERE id=?", String.class, role);
           if ("SUPER_USER".equals(key))
-            throw new com.oas.server.common.InvalidInput("Protected grants are fixed");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.PROTECTED_GRANTS);
           if (permissions.stream().distinct().count() != permissions.size())
-            throw new com.oas.server.common.InvalidInput("Duplicate permission");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.DUPLICATE_PERMISSION);
           int count =
               permissions.isEmpty()
                   ? 0
@@ -401,7 +404,8 @@ public class IdentityAdminService {
                       Integer.class,
                       permissions.toArray());
           if (count != permissions.size())
-            throw new com.oas.server.common.InvalidInput("Permission unavailable");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.PERMISSION_UNAVAILABLE);
           memberships.lockCurrentWorkflowsForRole(role);
           List<UUID> before =
               jdbc.query(
@@ -416,7 +420,7 @@ public class IdentityAdminService {
                       role)
                   > 0)
             throw new com.oas.server.common.InvalidInput(
-                "Grant change removes required review capability");
+                IdentityAdminErrorDefinitions.REVIEW_CAPABILITY_REQUIRED);
           UUID acknowledge = permissionId("letter.acknowledge");
           if (!permissions.contains(acknowledge)
               && jdbc.queryForObject(
@@ -425,7 +429,7 @@ public class IdentityAdminService {
                       role)
                   > 0)
             throw new com.oas.server.common.InvalidInput(
-                "Grant change removes required acknowledgement capability");
+                IdentityAdminErrorDefinitions.ACKNOWLEDGEMENT_CAPABILITY_REQUIRED);
           jdbc.update("DELETE FROM role_grants WHERE role_id=?", role);
           for (UUID permission : permissions)
             jdbc.update(
@@ -463,7 +467,8 @@ public class IdentityAdminService {
                   Boolean.class,
                   user);
           if (permissions.stream().distinct().count() != permissions.size())
-            throw new com.oas.server.common.InvalidInput("Duplicate permission");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.DUPLICATE_PERMISSION);
           int count =
               permissions.isEmpty()
                   ? 0
@@ -474,7 +479,8 @@ public class IdentityAdminService {
                       Integer.class,
                       withLast(permissions.toArray(), targetHr));
           if (count != permissions.size())
-            throw new com.oas.server.common.InvalidInput("Permission not individually grantable");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.PERMISSION_NOT_GRANTABLE);
           List<UUID> before = auditIndividualGrants(user);
           jdbc.update(
               "DELETE FROM individual_grants WHERE user_id=? AND permission_id IN (SELECT id FROM permissions WHERE individual_grantable OR (? AND permission_key IN ('user.manage','user.transfer','access.grant_individual','access.historical_read_manage','workflow.occupant_manage','workflow.leaf_manage','workflow.pause','audit.read')))",
@@ -533,15 +539,21 @@ public class IdentityAdminService {
                   "SELECT count(*) FROM users u JOIN organizational_units o ON o.id=u.unit_id WHERE u.id=? AND o.is_hr=true",
                   Integer.class,
                   user)
-              == 0) throw new com.oas.server.common.InvalidInput("Target is not HR");
+              == 0)
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.TARGET_NOT_HR);
           if (!kind.equals("ALL_UNITS") && !kind.equals("SELECTED_UNITS"))
-            throw new com.oas.server.common.InvalidInput("Invalid scope");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.INVALID_SCOPE);
           if (kind.equals("SELECTED_UNITS") && units.isEmpty())
-            throw new com.oas.server.common.InvalidInput("Selected scope must include units");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.SELECTED_SCOPE_REQUIRES_UNITS);
           if (kind.equals("ALL_UNITS") && !units.isEmpty())
-            throw new com.oas.server.common.InvalidInput("All-units scope has no unit list");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.ALL_UNITS_SCOPE_HAS_NO_UNITS);
           if (units.stream().distinct().count() != units.size())
-            throw new com.oas.server.common.InvalidInput("Duplicate unit");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.DUPLICATE_SCOPE_UNIT);
           if (!units.isEmpty()
               && jdbc.queryForObject(
                       "SELECT count(*) FROM organizational_units WHERE id IN ("
@@ -550,7 +562,8 @@ public class IdentityAdminService {
                       Integer.class,
                       units.toArray())
                   != units.size())
-            throw new com.oas.server.common.InvalidInput("Scope contains an unavailable unit");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.SCOPE_UNIT_UNAVAILABLE);
           var previousUnits =
               jdbc.query(
                   "SELECT unit_id FROM hr_scope_units WHERE hr_user_id=?",
@@ -690,7 +703,7 @@ public class IdentityAdminService {
           requireManageUnit(actor, unit, "user.manage", role);
           if (tempPassword.length() < 12 || tempPassword.length() > 128)
             throw new com.oas.server.common.InvalidInput(
-                "Password length must be 12 to 128 characters");
+                IdentityAdminErrorDefinitions.PASSWORD_LENGTH);
           UUID id = UUID.randomUUID();
           jdbc.update(
               "INSERT INTO users(id,username,display_name,unit_id,role_id,password_hash,account_status,must_change_password) VALUES (?,?,?,?,?,?,'ACTIVE',true)",
@@ -749,7 +762,9 @@ public class IdentityAdminService {
                   "SELECT count(*) FROM roles WHERE id=? AND active=true AND role_key<>'SUPER_USER'",
                   Integer.class,
                   roleId)
-              == 0) throw new com.oas.server.common.InvalidInput("Role unavailable");
+              == 0)
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.ROLE_UNAVAILABLE);
           if (jdbc.queryForObject(
                   "SELECT count(*) FROM node_occupancies no JOIN workflow_version_nodes vn ON vn.node_id=no.node_id AND vn.workflow_id=no.workflow_id JOIN workflow_versions v ON v.id=vn.version_id WHERE no.user_id=? AND no.ended_at IS NULL AND vn.required_role_id<>? AND (v.ended_at IS NULL OR EXISTS(SELECT 1 FROM instance_steps st JOIN workflow_instances wi ON wi.id=st.instance_id WHERE st.version_node_id=vn.id AND wi.state='ACTIVE'))",
                   Integer.class,
@@ -757,7 +772,7 @@ public class IdentityAdminService {
                   roleId)
               > 0)
             throw new com.oas.server.common.InvalidInput(
-                "Role change would invalidate an active workflow membership");
+                IdentityAdminErrorDefinitions.ROLE_MEMBERSHIP_CONFLICT);
           if (jdbc.queryForObject(
                       "SELECT count(*) FROM node_occupancies no WHERE no.user_id=? AND no.ended_at IS NULL",
                       Integer.class,
@@ -770,7 +785,7 @@ public class IdentityAdminService {
                       id)
                   > 0)
             throw new com.oas.server.common.InvalidInput(
-                "Role change removes required review capability");
+                IdentityAdminErrorDefinitions.REVIEW_CAPABILITY_REQUIRED);
           if (jdbc.queryForObject(
                       "SELECT count(*) FROM node_occupancies no WHERE no.ended_at IS NULL AND no.user_id=?",
                       Integer.class,
@@ -782,7 +797,7 @@ public class IdentityAdminService {
                       roleId)
                   == 0)
             throw new com.oas.server.common.InvalidInput(
-                "Role change removes required acknowledgement capability");
+                IdentityAdminErrorDefinitions.ACKNOWLEDGEMENT_CAPABILITY_REQUIRED);
           if (jdbc.update(
                   "UPDATE users SET role_id=?,version=version+1,updated_at=now() WHERE id=? AND version=? AND role_id<>(SELECT id FROM roles WHERE role_key='SUPER_USER')",
                   roleId,
@@ -810,7 +825,9 @@ public class IdentityAdminService {
                   "SELECT count(*) FROM organizational_units WHERE id=? AND active=true AND is_hr=false",
                   Integer.class,
                   unitId)
-              == 0) throw new com.oas.server.common.InvalidInput("Unit unavailable");
+              == 0)
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.UNIT_UNAVAILABLE);
           UUID sourceUnit = userUnit(id);
           if (jdbc.update(
                   "UPDATE users SET unit_id=?,version=version+1,updated_at=now() WHERE id=? AND version=?",
@@ -849,14 +866,16 @@ public class IdentityAdminService {
                       "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.account_status='ACTIVE' AND r.role_key='SUPER_USER'",
                       Integer.class)
                   <= 1)
-            throw new com.oas.server.common.InvalidInput("Cannot disable the last Super User");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.LAST_SUPER_USER);
           if (enabled
               && jdbc.queryForObject(
                       "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id WHERE u.id=? AND r.active=true AND o.active=true",
                       Integer.class,
                       id)
                   == 0)
-            throw new com.oas.server.common.InvalidInput("Account role or unit is inactive");
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.ACCOUNT_ASSIGNMENT_UNAVAILABLE);
           if (jdbc.update(
                   "UPDATE users SET account_status=?,credential_version=credential_version+1,version=version+1,updated_at=now() WHERE id=? AND version=?",
                   enabled ? "ACTIVE" : "DISABLED",
@@ -888,12 +907,14 @@ public class IdentityAdminService {
               jdbc.queryForObject("SELECT version FROM users WHERE id=?", Long.class, id);
           if (password.length() < 12 || password.length() > 128)
             throw new com.oas.server.common.InvalidInput(
-                "Password length must be 12 to 128 characters");
+                IdentityAdminErrorDefinitions.PASSWORD_LENGTH);
           if (jdbc.update(
                   "UPDATE users SET password_hash=?,must_change_password=true,credential_version=credential_version+1,version=version+1,updated_at=now() WHERE id=? AND role_id<>(SELECT id FROM roles WHERE role_key='SUPER_USER')",
                   passwords.encode(password),
                   id)
-              != 1) throw new com.oas.server.common.InvalidInput("Account cannot be reset");
+              != 1)
+            throw new com.oas.server.common.InvalidInput(
+                IdentityAdminErrorDefinitions.ACCOUNT_CANNOT_RESET);
           jdbc.update(
               "UPDATE refresh_sessions SET revoked_at=now(),revocation_reason='PASSWORD_RESET' WHERE user_id=? AND revoked_at IS NULL",
               id);
@@ -919,8 +940,7 @@ public class IdentityAdminService {
             actor,
             capability,
             capability);
-    if (allowed == null || allowed == 0)
-      throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+    if (allowed == null || allowed == 0) throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private void validateAssignableTarget(UUID unit, UUID role) {
@@ -928,17 +948,19 @@ public class IdentityAdminService {
             "SELECT count(*) FROM organizational_units WHERE id=? AND active=true",
             Integer.class,
             unit)
-        == 0) throw new com.oas.server.common.InvalidInput("Unit unavailable");
+        == 0)
+      throw new com.oas.server.common.InvalidInput(IdentityAdminErrorDefinitions.UNIT_UNAVAILABLE);
     if (jdbc.queryForObject(
             "SELECT count(*) FROM roles WHERE id=? AND active=true AND role_key<>'SUPER_USER'",
             Integer.class,
             role)
-        == 0) throw new com.oas.server.common.InvalidInput("Role unavailable");
+        == 0)
+      throw new com.oas.server.common.InvalidInput(IdentityAdminErrorDefinitions.ROLE_UNAVAILABLE);
   }
 
   private static void requireNonBlank(String value) {
     if (value != null && value.isBlank())
-      throw new com.oas.server.common.InvalidInput("Value cannot be blank");
+      throw new com.oas.server.common.InvalidInput(IdentityAdminErrorDefinitions.VALUE_REQUIRED);
   }
 
   private static String json(Map<String, ?> value) {
@@ -968,7 +990,7 @@ public class IdentityAdminService {
           jdbc.queryForObject(
               "SELECT EXISTS(SELECT 1 FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND r.role_key='SUPER_USER')",
               Boolean.class,
-              target))) throw new com.oas.server.common.ForbiddenOperation("Protected account");
+              target))) throw new com.oas.server.common.ForbiddenOperation();
       return;
     }
     Integer allowed =
@@ -977,8 +999,7 @@ public class IdentityAdminService {
             Integer.class,
             target,
             actor);
-    if (allowed == null || allowed == 0)
-      throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+    if (allowed == null || allowed == 0) throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private void requireManageUser(UUID actor, UUID target, String capability, UUID destination) {
@@ -991,15 +1012,14 @@ public class IdentityAdminService {
             actor,
             capability,
             capability);
-    if (allowed == null || allowed == 0)
-      throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+    if (allowed == null || allowed == 0) throw new com.oas.server.common.ForbiddenOperation();
     if (destination != null
         && jdbc.queryForObject(
                 "SELECT count(*) FROM hr_scopes hs JOIN organizational_units d ON d.id=? AND d.active=true AND d.is_hr=false WHERE hs.hr_user_id=? AND ((hs.scope_kind='ALL_UNITS') OR (hs.scope_kind='SELECTED_UNITS' AND EXISTS(SELECT 1 FROM hr_scope_units hu WHERE hu.hr_user_id=hs.hr_user_id AND hu.unit_id=d.id)))",
                 Integer.class,
                 destination,
                 actor)
-            == 0) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+            == 0) throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private boolean isSuperUser(UUID actor) {
@@ -1016,7 +1036,7 @@ public class IdentityAdminService {
             "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND r.role_key='SUPER_USER'",
             Integer.class,
             actor);
-    if (n == null || n == 0) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+    if (n == null || n == 0) throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private void audit(UUID actor, String action, String target, UUID id, String context) {

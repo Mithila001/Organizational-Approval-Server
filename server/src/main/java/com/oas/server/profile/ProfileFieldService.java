@@ -3,6 +3,7 @@ package com.oas.server.profile;
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.common.ListQuery;
 import com.oas.server.common.PageResult;
 import com.oas.server.policy.ReasonPolicyService;
@@ -30,6 +31,42 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class ProfileFieldService {
+  private static final ErrorDefinition PROFILE_FIELD_LIMIT_DRAFT =
+      conflict("PROFILE_FIELD_LIMIT", "At most 100 draft or active profile fields are supported.");
+  private static final ErrorDefinition PROFILE_FIELD_LIMIT_ACTIVE =
+      conflict("PROFILE_FIELD_LIMIT", "At most 100 active fields are supported.");
+  private static final ErrorDefinition PROFILE_FIELD_RETIRED =
+      conflict("PROFILE_FIELD_RETIRED", "Reactivate the field before editing it.");
+  private static final ErrorDefinition PROFILE_FIELD_IMMUTABLE =
+      conflict("PROFILE_FIELD_IMMUTABLE", "Published field key and type are immutable.");
+  private static final ErrorDefinition PROFILE_OPTION_RETAINED =
+      conflict(
+          "PROFILE_OPTION_RETAINED",
+          "Retire published options rather than removing their identity.");
+  private static final ErrorDefinition PROFILE_VALUE_INCOMPATIBLE =
+      conflict(
+          "PROFILE_VALUE_INCOMPATIBLE", "The proposed bounds exclude retained profile values.");
+  private static final ErrorDefinition MAINTENANCE_ACTIVE =
+      conflict("MAINTENANCE_ACTIVE", "Maintenance is in progress.");
+  private static final ErrorDefinition STALE_VERSION =
+      conflict("STALE_VERSION", "Profile field changed.");
+  private static final ErrorDefinition SETUP_INCOMPLETE =
+      conflict("SETUP_INCOMPLETE", "Organization setup is incomplete.");
+  private static final ErrorDefinition STALE_PROFILE_VERSION =
+      conflict("STALE_VERSION", "The account profile has changed.");
+  private static final ErrorDefinition INVALID_PROFILE_DEFINITION =
+      new ErrorDefinition(
+          "INVALID_PROFILE_DEFINITION",
+          HttpStatus.BAD_REQUEST,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Review the profile field definition.");
+  private static final ErrorDefinition INVALID_PROFILE_FIELD_STATE =
+      new ErrorDefinition(
+          "INVALID_PROFILE_FIELD_STATE",
+          HttpStatus.BAD_REQUEST,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Invalid profile field state.");
+
   @Schema(name = "EmployeeProfileFieldType")
   public enum Type {
     SHORT_TEXT,
@@ -136,29 +173,35 @@ public class ProfileFieldService {
     // Published definitions are bounded separately; bound drafts as well to keep setup practical.
     if (jdbc.queryForObject(
             "SELECT count(*) FROM profile_field_definitions WHERE lifecycle<>'RETIRED'", Long.class)
-        >= 100)
-      throw problem(
-          "PROFILE_FIELD_LIMIT", "At most 100 draft or active profile fields are supported.");
+        >= 100) throw problem(PROFILE_FIELD_LIMIT_DRAFT);
     UUID id = UUID.randomUUID();
-    jdbc.update(
-        """
+    try {
+      jdbc.update(
+          """
         INSERT INTO profile_field_definitions(id,field_key,label,help_text,value_type,required,
         all_roles,employee_visible,employee_editable,display_order,min_value,max_value,options)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb)
         """,
-        id,
-        definition.key(),
-        definition.label(),
-        definition.helpText(),
-        definition.type().name(),
-        definition.required(),
-        definition.allRoles(),
-        definition.employeeVisible(),
-        definition.employeeEditable(),
-        definition.displayOrder(),
-        definition.minimum(),
-        definition.maximum(),
-        JSON.writeValueAsString(definition.options()));
+          id,
+          definition.key(),
+          definition.label(),
+          definition.helpText(),
+          definition.type().name(),
+          definition.required(),
+          definition.allRoles(),
+          definition.employeeVisible(),
+          definition.employeeEditable(),
+          definition.displayOrder(),
+          definition.minimum(),
+          definition.maximum(),
+          JSON.writeValueAsString(definition.options()));
+    } catch (org.springframework.dao.DataAccessException failure) {
+      var conflict =
+          com.oas.server.common.UniqueConstraintErrors.translate(
+              failure, "profile_field_definitions_field_key_key");
+      if (conflict != null) throw conflict;
+      throw failure;
+    }
     roles(id, definition.roleIds());
     changed(actor, id, reason, "CREATE");
     return load(id);
@@ -171,8 +214,7 @@ public class ProfileFieldService {
     Field before = load(id);
     checkVersion(before, expected);
     Definition definition = validate(raw);
-    if (before.state().equals("RETIRED"))
-      throw problem("PROFILE_FIELD_RETIRED", "Reactivate the field before editing it.");
+    if (before.state().equals("RETIRED")) throw problem(PROFILE_FIELD_RETIRED);
     boolean published =
         Boolean.TRUE.equals(
             jdbc.queryForObject(
@@ -182,15 +224,13 @@ public class ProfileFieldService {
     if (published) {
       if (!definition.key().equals(before.definition().key())
           || definition.type() != before.definition().type())
-        throw problem("PROFILE_FIELD_IMMUTABLE", "Published field key and type are immutable.");
+        throw problem(PROFILE_FIELD_IMMUTABLE);
       Set<String> keys =
           definition.options().stream()
               .map(Option::key)
               .collect(java.util.stream.Collectors.toSet());
       if (before.definition().options().stream().anyMatch(o -> !keys.contains(o.key())))
-        throw problem(
-            "PROFILE_OPTION_RETAINED",
-            "Retire published options rather than removing their identity.");
+        throw problem(PROFILE_OPTION_RETAINED);
       if (definition.type() == Type.NUMBER
           && Boolean.TRUE.equals(
               jdbc.queryForObject(
@@ -204,30 +244,36 @@ public class ProfileFieldService {
                   definition.minimum(),
                   definition.minimum(),
                   definition.maximum(),
-                  definition.maximum())))
-        throw problem(
-            "PROFILE_VALUE_INCOMPATIBLE", "The proposed bounds exclude retained profile values.");
+                  definition.maximum()))) throw problem(PROFILE_VALUE_INCOMPATIBLE);
     }
     String reason = reasons.check("system.profile_field.update", rawReason);
-    jdbc.update(
-        """
+    try {
+      jdbc.update(
+          """
         UPDATE profile_field_definitions SET field_key=?,label=?,help_text=?,value_type=?,required=?,
         all_roles=?,employee_visible=?,employee_editable=?,display_order=?,min_value=?,max_value=?,
         options=?::jsonb,version=version+1,updated_at=now() WHERE id=?
         """,
-        definition.key(),
-        definition.label(),
-        definition.helpText(),
-        definition.type().name(),
-        definition.required(),
-        definition.allRoles(),
-        definition.employeeVisible(),
-        definition.employeeEditable(),
-        definition.displayOrder(),
-        definition.minimum(),
-        definition.maximum(),
-        JSON.writeValueAsString(definition.options()),
-        id);
+          definition.key(),
+          definition.label(),
+          definition.helpText(),
+          definition.type().name(),
+          definition.required(),
+          definition.allRoles(),
+          definition.employeeVisible(),
+          definition.employeeEditable(),
+          definition.displayOrder(),
+          definition.minimum(),
+          definition.maximum(),
+          JSON.writeValueAsString(definition.options()),
+          id);
+    } catch (org.springframework.dao.DataAccessException failure) {
+      var conflict =
+          com.oas.server.common.UniqueConstraintErrors.translate(
+              failure, "profile_field_definitions_field_key_key");
+      if (conflict != null) throw conflict;
+      throw failure;
+    }
     jdbc.update("DELETE FROM profile_field_roles WHERE field_id=?", id);
     roles(id, definition.roleIds());
     changed(actor, id, reason, "UPDATE");
@@ -246,7 +292,7 @@ public class ProfileFieldService {
       validate(before.definition());
       if (jdbc.queryForObject(
               "SELECT count(*) FROM profile_field_definitions WHERE lifecycle='ACTIVE'", Long.class)
-          >= 100) throw problem("PROFILE_FIELD_LIMIT", "At most 100 active fields are supported.");
+          >= 100) throw problem(PROFILE_FIELD_LIMIT_ACTIVE);
     }
     String reason = reasons.check("system.profile_field.update", rawReason);
     jdbc.update(
@@ -278,49 +324,60 @@ public class ProfileFieldService {
         || actor.mustChangePassword()
         || !actor.system()
         || actor.credentialVersion() != credentials)
-      throw new com.oas.server.common.ForbiddenOperation("Protected profile configuration");
+      throw new com.oas.server.common.ForbiddenOperation();
     String state =
         java.util.Objects.requireNonNull(
             jdbc.queryForObject(
                 "SELECT (SELECT setup_state FROM organization_settings WHERE id=1)", String.class),
             "Organization settings are unavailable");
-    if (!Set.of("INITIALIZING", "ACTIVE").contains(state))
-      throw problem("MAINTENANCE_ACTIVE", "Maintenance is in progress.");
+    if (!Set.of("INITIALIZING", "ACTIVE").contains(state)) throw problem(MAINTENANCE_ACTIVE);
   }
 
-  private Definition validate(Definition value) {
-    if (value == null
-        || value.key() == null
-        || !value.key().matches("[a-z][a-z0-9_]{0,63}")
-        || value.label() == null
-        || value.label().isBlank()
-        || value.label().length() > 250
-        || value.type() == null
-        || value.displayOrder() < 0
-        || value.displayOrder() > 10000
-        || (value.employeeEditable() && !value.employeeVisible())) throw invalid();
+  Definition validate(Definition value) {
+    var issues = new ArrayList<Map<String, String>>();
+    if (value == null) {
+      issues.add(definitionIssue("definition", "Provide a profile field definition."));
+      throw invalidDefinition(issues);
+    }
+    if (value.key() == null || !value.key().matches("[a-z][a-z0-9_]{0,63}"))
+      issues.add(definitionIssue("definition.key", "Use a lowercase key beginning with a letter."));
+    if (value.label() == null || value.label().isBlank() || value.label().length() > 250)
+      issues.add(definitionIssue("definition.label", "Enter a label of at most 250 characters."));
+    if (value.type() == null)
+      issues.add(definitionIssue("definition.type", "Choose a field type."));
+    if (value.displayOrder() < 0 || value.displayOrder() > 10000)
+      issues.add(definitionIssue("definition.displayOrder", "Use an order from 0 to 10000."));
+    if (value.employeeEditable() && !value.employeeVisible())
+      issues.add(
+          definitionIssue("definition.employeeEditable", "Editable fields must be visible."));
     String help = value.helpText() == null ? "" : value.helpText().strip();
-    if (help.length() > 1000 || help.indexOf(0) >= 0 || value.label().indexOf(0) >= 0)
-      throw invalid();
+    if (help.length() > 1000 || help.indexOf(0) >= 0)
+      issues.add(definitionIssue("definition.helpText", "Use at most 1000 characters."));
+    if (value.label() != null && value.label().indexOf(0) >= 0)
+      issues.add(
+          definitionIssue("definition.label", "The label contains an unsupported character."));
     Set<UUID> roles = value.roleIds() == null ? Set.of() : value.roleIds();
     if (roles.size() > 1000
         || roles.stream().anyMatch(java.util.Objects::isNull)
         || (value.allRoles() && !roles.isEmpty())
-        || (!value.allRoles() && roles.isEmpty())) throw invalid();
-    for (UUID role : roles) {
+        || (!value.allRoles() && roles.isEmpty()))
+      issues.add(
+          definitionIssue("definition.roleIds", "Choose applicable roles or select all roles."));
+    for (UUID role : roles.stream().filter(java.util.Objects::nonNull).toList()) {
       if (!Boolean.TRUE.equals(
           jdbc.queryForObject(
               "SELECT EXISTS(SELECT 1 FROM roles WHERE id=? AND role_key<>'SUPER_USER' AND active)",
               Boolean.class,
-              role))) throw invalid();
+              role)))
+        issues.add(
+            definitionIssue("definition.roleIds", "One or more selected roles are unavailable."));
     }
     var options = value.options() == null ? List.<Option>of() : value.options();
-    if (options.size() > 100
-        || (value.type() != Type.SINGLE_SELECT && !options.isEmpty())
-        || (value.type() == Type.SINGLE_SELECT
-            && options.stream().noneMatch(o -> o != null && o.active()))) throw invalid();
+    if (value.type() != null && value.type() != Type.SINGLE_SELECT && !options.isEmpty())
+      issues.add(definitionIssue("definition.options", "Review the options for this field type."));
     var keys = new HashSet<String>();
-    for (var option : options) {
+    for (int index = 0; index < options.size(); index++) {
+      var option = options.get(index);
       if (option == null
           || option.key() == null
           || !option.key().matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}")
@@ -328,16 +385,31 @@ public class ProfileFieldService {
           || option.label().isBlank()
           || option.label().length() > 250
           || option.label().indexOf(0) >= 0
-          || !keys.add(option.key())) throw invalid();
+          || !keys.add(option.key()))
+        issues.add(
+            definitionIssue(
+                "definition.options[" + index + "]", "Check this option's key and label."));
     }
-    if (value.type() != Type.NUMBER && (value.minimum() != null || value.maximum() != null))
-      throw invalid();
+    if (value.options() != null && value.options().size() > 100)
+      issues.add(definitionIssue("definition.options", "Use at most 100 options."));
+    if (value.type() == Type.SINGLE_SELECT
+        && options.stream().noneMatch(o -> o != null && o.active()))
+      issues.add(definitionIssue("definition.options", "A select field needs an active option."));
+    if (value.type() != null
+        && value.type() != Type.NUMBER
+        && (value.minimum() != null || value.maximum() != null))
+      issues.add(
+          definitionIssue("definition.minimum", "Numeric bounds apply only to number fields."));
     if (value.minimum() != null
         && value.maximum() != null
-        && value.minimum().compareTo(value.maximum()) > 0) throw invalid();
+        && value.minimum().compareTo(value.maximum()) > 0)
+      issues.add(definitionIssue("definition.maximum", "Maximum must be at least the minimum."));
     if (java.util.stream.Stream.of(value.minimum(), value.maximum())
         .filter(java.util.Objects::nonNull)
-        .anyMatch(n -> n.precision() > 24 || Math.abs(n.scale()) > 8)) throw invalid();
+        .anyMatch(n -> n.precision() > 24 || Math.abs(n.scale()) > 8))
+      issues.add(
+          definitionIssue("definition.minimum", "Use numeric bounds with supported precision."));
+    if (!issues.isEmpty()) throw invalidDefinition(issues);
     return new Definition(
         value.key(),
         value.label().strip(),
@@ -364,8 +436,7 @@ public class ProfileFieldService {
   }
 
   private static void checkVersion(Field field, long expected) {
-    if (expected < 0 || field.version() != expected)
-      throw problem("STALE_VERSION", "Profile field changed.");
+    if (expected < 0 || field.version() != expected) throw problem(STALE_VERSION);
   }
 
   private void changed(UUID actor, UUID id, String reason, String action) {
@@ -417,11 +488,33 @@ public class ProfileFieldService {
         rs.getLong("version"));
   }
 
-  static ContractProblem problem(String code, String message) {
-    return new ContractProblem(HttpStatus.CONFLICT, code, message, Map.of());
+  private static ContractProblem problem(ErrorDefinition definition) {
+    return new ContractProblem(definition);
+  }
+
+  static ContractProblem setupIncomplete() {
+    return problem(SETUP_INCOMPLETE);
+  }
+
+  static ContractProblem staleProfileVersion() {
+    return problem(STALE_PROFILE_VERSION);
+  }
+
+  private static ErrorDefinition conflict(String code, String detail) {
+    return new ErrorDefinition(
+        code, HttpStatus.CONFLICT, ErrorDefinition.FailureKind.EXPECTED, detail);
+  }
+
+  private static Map<String, String> definitionIssue(String field, String detail) {
+    return Map.of("field", field, "code", "INVALID_VALUE", "detail", detail);
+  }
+
+  private static ContractProblem invalidDefinition(List<Map<String, String>> issues) {
+    return new ContractProblem(
+        INVALID_PROFILE_DEFINITION, Map.of("errors", List.copyOf(issues)), null);
   }
 
   private static IllegalArgumentException invalid() {
-    return new com.oas.server.common.InvalidInput("Invalid profile field definition");
+    return new com.oas.server.common.InvalidInput(INVALID_PROFILE_FIELD_STATE);
   }
 }

@@ -1,5 +1,6 @@
 package com.oas.server.orchestration;
 
+import com.oas.server.letter.LetterErrorDefinitions;
 import com.oas.server.letter.LetterService.Actor;
 import com.oas.server.media.MediaFiles;
 import com.oas.server.media.MediaProblem;
@@ -60,8 +61,7 @@ public class LetterUploads {
           request,
           () -> {
             var current = graph.lockEditor(actor, letterId, task, revision);
-            if (!editor.equals(current))
-              throw LetterLifecycle.conflict("STALE_VERSION", "The editor context has changed.");
+            if (!editor.equals(current)) throw staleEditorContext("STALE_VERSION");
           },
           id -> graph.bindUpload(id, editor));
     }
@@ -80,8 +80,19 @@ public class LetterUploads {
                   : !Objects.equals(editor.stepId(), current.stepId())
                       ? "STALE_STEP"
                       : "STALE_REVISION";
-          throw LetterLifecycle.conflict(code, "The editor context has changed.");
+          throw staleEditorContext(code);
         });
+  }
+
+  private static MediaProblem staleEditorContext(String code) {
+    var definition =
+        switch (code) {
+          case "STALE_VERSION" -> LetterErrorDefinitions.STALE_VERSION_CONTEXT;
+          case "STALE_STEP" -> LetterErrorDefinitions.STALE_STEP_CONTEXT;
+          case "STALE_REVISION" -> LetterErrorDefinitions.STALE_REVISION_CONTEXT;
+          default -> throw new IllegalArgumentException("Unsupported editor context failure");
+        };
+    return new MediaProblem(definition);
   }
 
   public MediaFiles.Download preview(Actor actor, UUID letterId, UUID fileId) {

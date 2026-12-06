@@ -56,4 +56,38 @@ class LiveAccountFilterTest {
     org.junit.jupiter.api.Assertions.assertFalse(
         response.getContentAsString().contains("private database detail"));
   }
+
+  @Test
+  void malformedIdentityClaimsAreRejectedBeforeDatabaseLookup() throws Exception {
+    var jdbc = mock(JdbcTemplate.class);
+    var filter = new LiveAccountFilter(jdbc, new JsonMapper());
+    var response = new MockHttpServletResponse();
+    var request = new MockHttpServletRequest("GET", "/api/v1/users");
+    var missingSubject =
+        Jwt.withTokenValue("token")
+            .header("alg", "RS256")
+            .issuedAt(Instant.now())
+            .claim("credential_version", 1)
+            .build();
+    SecurityContextHolder.getContext()
+        .setAuthentication(new JwtAuthenticationToken(missingSubject));
+    filter.doFilter(request, response, new MockFilterChain());
+    assertEquals(401, response.getStatus());
+    org.mockito.Mockito.verifyNoInteractions(jdbc);
+
+    SecurityContextHolder.clearContext();
+    response = new MockHttpServletResponse();
+    var fractionalVersion =
+        Jwt.withTokenValue("token")
+            .header("alg", "RS256")
+            .subject(UUID.randomUUID().toString())
+            .issuedAt(Instant.now())
+            .claim("credential_version", 1.5)
+            .build();
+    SecurityContextHolder.getContext()
+        .setAuthentication(new JwtAuthenticationToken(fractionalVersion));
+    filter.doFilter(request, response, new MockFilterChain());
+    assertEquals(401, response.getStatus());
+    org.mockito.Mockito.verifyNoInteractions(jdbc);
+  }
 }

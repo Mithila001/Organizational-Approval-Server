@@ -2,9 +2,11 @@ package com.oas.server.workflow.execution;
 
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
+import com.oas.server.common.SafeFailureSummary;
 import com.oas.server.security.AccountAuthorityReader;
+import com.oas.server.workflow.WorkflowInputErrors;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,19 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class GraphDelivery {
+  private static final ErrorDefinition RECIPIENT_LIMIT =
+      new ErrorDefinition(
+          "RECIPIENT_LIMIT",
+          HttpStatus.CONFLICT,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Delivery audience exceeds its bound.");
+  private static final ErrorDefinition ACKNOWLEDGEMENT_NOT_FOUND =
+      new ErrorDefinition(
+          "ACKNOWLEDGEMENT_NOT_FOUND",
+          HttpStatus.NOT_FOUND,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Acknowledgement was not found.");
+
   private record Target(UUID workflow, UUID version, UUID group, UUID letter) {}
 
   private record Dispatch(
@@ -77,22 +92,36 @@ public class GraphDelivery {
         } else {
           var cause = failure.getCause();
           logger.warn(
-              "Workflow dispatch will retry [dispatchId={}, failure={}, cause={}]",
+              "Workflow dispatch will retry [dispatchId={}, failure={}, cause={}, SQLSTATE={}]{}",
               id,
               failure.getClass().getName(),
-              cause == null ? "none" : cause.getClass().getName());
+              cause == null ? "none" : cause.getClass().getName(),
+              sqlState(failure),
+              SafeFailureSummary.format(failure));
         }
         try {
           transactions.executeWithoutResult(status -> retry(id, diagnostic));
         } catch (RuntimeException retryFailure) {
           logger.error(
-              "Unable to reschedule workflow dispatch [dispatchId={}, deliveryFailure={}, rescheduleFailure={}]",
+              "Unable to reschedule workflow dispatch [dispatchId={}, deliveryFailure={}, deliverySQLSTATE={}, rescheduleFailure={}, rescheduleSQLSTATE={}]",
               id,
               failure.getClass().getName(),
-              retryFailure.getClass().getName());
+              sqlState(failure),
+              retryFailure.getClass().getName(),
+              sqlState(retryFailure));
         }
       }
     }
+  }
+
+  private static String sqlState(Throwable failure) {
+    // ponytail: inspect at most 8 wrappers; increase this bound if supported persistence wrappers
+    // deepen.
+    Throwable cause = failure;
+    for (int depth = 0; cause != null && depth < 8; depth++, cause = cause.getCause()) {
+      if (cause instanceof java.sql.SQLException sql) return sql.getSQLState();
+    }
+    return null;
   }
 
   private Target lockTarget(UUID id) {
@@ -168,9 +197,7 @@ public class GraphDelivery {
                 audience.size(),
                 target.group(),
                 audience.size())
-            != 1)
-      throw new ContractProblem(
-          HttpStatus.CONFLICT, "RECIPIENT_LIMIT", "Delivery audience exceeds its bound.", Map.of());
+            != 1) throw new ContractProblem(RECIPIENT_LIMIT);
 
     jdbc.update(
         """
@@ -301,7 +328,7 @@ public class GraphDelivery {
   public List<Acknowledgement> acknowledgements(
       UUID actor, int credentialVersion, boolean completed, int page, int size) {
     if (page < 0 || size < 1 || size > 100)
-      throw new com.oas.server.common.InvalidInput("Invalid page");
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.PAGE_INVALID);
     guard.acquire(false);
     var account = authority.read(actor);
     if (!account.available()
@@ -309,7 +336,7 @@ public class GraphDelivery {
         || account.mustChangePassword()
         || account.credentialVersion() != credentialVersion
         || !account.capabilities().contains("letter.acknowledge"))
-      throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+      throw new com.oas.server.common.ForbiddenOperation();
     return jdbc.query(
         """
         SELECT a.id,CASE WHEN d.reference_mode IS NOT NULL THEN s.letter_id END,
@@ -347,11 +374,7 @@ public class GraphDelivery {
         || account.mustChangePassword()
         || account.credentialVersion() != credentialVersion
         || !account.capabilities().contains("letter.acknowledge"))
-      throw new ContractProblem(
-          HttpStatus.NOT_FOUND,
-          "ACKNOWLEDGEMENT_NOT_FOUND",
-          "Acknowledgement was not found.",
-          Map.of());
+      throw new ContractProblem(ACKNOWLEDGEMENT_NOT_FOUND);
     var workflow =
         jdbc.query(
             """
@@ -367,12 +390,7 @@ public class GraphDelivery {
             acknowledgement,
             actor,
             account.capabilities().contains("letter.read"));
-    if (workflow.isEmpty())
-      throw new ContractProblem(
-          HttpStatus.NOT_FOUND,
-          "ACKNOWLEDGEMENT_NOT_FOUND",
-          "Acknowledgement was not found.",
-          Map.of());
+    if (workflow.isEmpty()) throw new ContractProblem(ACKNOWLEDGEMENT_NOT_FOUND);
     String reason =
         new com.oas.server.policy.ReasonPolicyService(jdbc).check("letter.acknowledge", rawReason);
     int updated =

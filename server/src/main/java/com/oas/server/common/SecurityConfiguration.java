@@ -54,7 +54,7 @@ public class SecurityConfiguration {
               json,
               request,
               response,
-              org.springframework.http.HttpStatus.UNAUTHORIZED,
+              org.springframework.http.HttpStatus.valueOf(response.getStatus()),
               "AUTH_REQUIRED",
               "Authentication is required.");
         };

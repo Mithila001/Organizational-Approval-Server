@@ -45,7 +45,7 @@ public class ProfileAccess {
     if (!actor.available()
         || actor.mustChangePassword()
         || actor.credentialVersion() != credentials)
-      throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
+      throw new com.oas.server.common.ForbiddenOperation();
     if (!"ACTIVE"
         .equals(
             java.util.Objects.requireNonNull(
@@ -53,7 +53,7 @@ public class ProfileAccess {
                     "SELECT (SELECT setup_state FROM organization_settings WHERE id=1)",
                     String.class),
                 "Organization settings are unavailable")))
-      throw ProfileFieldService.problem("SETUP_INCOMPLETE", "Organization setup is incomplete.");
+      throw ProfileFieldService.setupIncomplete();
     boolean self = actorId.equals(targetId) && !actor.system();
     String operation = write ? "user.profile_edit" : "user.read";
     if (!self && !actor.system()) AuthorizationPolicy.requireCapability(actor, operation);
@@ -102,7 +102,7 @@ public class ProfileAccess {
     if (!actor.available()
         || actor.mustChangePassword()
         || actor.credentialVersion() != credentials)
-      throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
+      throw new com.oas.server.common.ForbiddenOperation();
     if (!"ACTIVE"
         .equals(
             java.util.Objects.requireNonNull(
@@ -110,7 +110,7 @@ public class ProfileAccess {
                     "SELECT (SELECT setup_state FROM organization_settings WHERE id=1)",
                     String.class),
                 "Organization settings are unavailable")))
-      throw ProfileFieldService.problem("SETUP_INCOMPLETE", "Organization setup is incomplete.");
+      throw ProfileFieldService.setupIncomplete();
     if (!actor.system()) AuthorizationPolicy.requireCapability(actor, "user.create");
     if (!AuthorizationPolicy.permitsTarget(actor, "user.create.destination", role, unit)
         || !Boolean.TRUE.equals(
@@ -126,7 +126,7 @@ public class ProfileAccess {
 
   void version(Target target, long expected) {
     if (expected < 0 || target.version() != expected)
-      throw ProfileFieldService.problem("STALE_VERSION", "The account profile changed.");
+      throw ProfileFieldService.staleProfileVersion();
   }
 
   void changed(UUID actor, Target target, Map<String, Object> metadata) {

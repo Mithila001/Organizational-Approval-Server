@@ -115,7 +115,7 @@ public class SystemOverviewService {
     var authority = accounts.read(actor);
     AuthorizationPolicy.requireProtected(authority, ProtectedOperation.SETUP);
     if (authority.mustChangePassword() || authority.credentialVersion() != credentialVersion)
-      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
+      throw new com.oas.server.common.ForbiddenOperation();
     Runtime runtime;
     try {
       runtime =

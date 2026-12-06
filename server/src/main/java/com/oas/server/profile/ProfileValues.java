@@ -1,6 +1,7 @@
 package com.oas.server.profile;
 
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,25 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Uses its caller's guarded transaction, including the account-provisioning transaction. */
 public final class ProfileValues {
+  private static final ErrorDefinition INVALID_PROFILE_VALUES =
+      new ErrorDefinition(
+          "INVALID_PROFILE_VALUES",
+          HttpStatus.BAD_REQUEST,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Review the profile values.");
+  private static final ErrorDefinition PROFILE_REQUIRED =
+      new ErrorDefinition(
+          "PROFILE_REQUIRED",
+          HttpStatus.BAD_REQUEST,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Complete the required profile fields you can edit.");
+  private static final ErrorDefinition PROFILE_FIELD_NOT_WRITABLE =
+      new ErrorDefinition(
+          "INVALID_PROFILE_VALUES",
+          HttpStatus.BAD_REQUEST,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Profile field is not writable.");
+
   private final JdbcTemplate jdbc;
 
   public ProfileValues(JdbcTemplate jdbc) {
@@ -52,13 +72,13 @@ public final class ProfileValues {
       boolean self,
       Map<UUID, Object> supplied) {
     if (supplied == null || supplied.size() > 100)
-      throw new com.oas.server.common.InvalidInput("Invalid profile values");
+      throw new com.oas.server.common.InvalidInput(INVALID_PROFILE_VALUES);
     var writable = new LinkedHashMap<UUID, ProfileFieldService.Field>();
     for (var field : applicable) {
       if (!self || field.definition().employeeEditable()) writable.put(field.id(), field);
     }
     if (supplied.keySet().stream().anyMatch(id -> !writable.containsKey(id)))
-      throw new com.oas.server.common.InvalidInput("Profile field is not writable");
+      throw new com.oas.server.common.InvalidInput(PROFILE_FIELD_NOT_WRITABLE);
     var changes = new LinkedHashMap<UUID, Object>();
     var issues = new java.util.ArrayList<Map<String, String>>();
     var invalidFields = new java.util.HashSet<UUID>();
@@ -96,17 +116,15 @@ public final class ProfileValues {
             .toList();
     if (!issues.isEmpty()) {
       throw new ContractProblem(
-          HttpStatus.BAD_REQUEST,
-          "INVALID_PROFILE_VALUES",
-          "Review the profile values.",
-          Map.of("errors", issues, "fieldIds", missing));
+          INVALID_PROFILE_VALUES,
+          Map.of("errors", appendRequiredIssues(issues, missing), "fieldIds", missing),
+          null);
     }
     if (!missing.isEmpty()) {
       throw new ContractProblem(
-          HttpStatus.BAD_REQUEST,
-          "PROFILE_REQUIRED",
-          "Complete the required profile fields you can edit.",
-          Map.of("fieldIds", missing));
+          PROFILE_REQUIRED,
+          Map.of("errors", appendRequiredIssues(List.of(), missing), "fieldIds", missing),
+          null);
     }
     changes.forEach(
         (id, value) -> {
@@ -125,6 +143,18 @@ public final class ProfileValues {
                 actor);
           }
         });
+  }
+
+  private static List<Map<String, String>> appendRequiredIssues(
+      List<Map<String, String>> existing, List<UUID> missing) {
+    var issues = new java.util.ArrayList<>(existing);
+    for (UUID id : missing)
+      issues.add(
+          Map.of(
+              "field", "profileValues." + id,
+              "code", "REQUIRED",
+              "detail", "Complete this required field."));
+    return List.copyOf(issues);
   }
 
   List<ProfileFieldService.Field> retained(UUID user, UUID role) {

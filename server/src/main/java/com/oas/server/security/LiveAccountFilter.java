@@ -38,7 +38,12 @@ public class LiveAccountFilter extends OncePerRequestFilter {
       UUID userId;
       try {
         userId = UUID.fromString(jwt.getSubject());
-      } catch (IllegalArgumentException ex) {
+      } catch (IllegalArgumentException | NullPointerException ex) {
+        unauthorized(request, response);
+        return;
+      }
+      Object claim = jwt.getClaims().get("credential_version");
+      if (!(claim instanceof Integer version)) {
         unauthorized(request, response);
         return;
       }
@@ -53,7 +58,6 @@ public class LiveAccountFilter extends OncePerRequestFilter {
                 (rs, n) ->
                     new Account(rs.getInt(1), rs.getBoolean(2), rs.getBoolean(3), rs.getString(4)),
                 userId);
-        Object claim = jwt.getClaims().get("credential_version");
         if (rows.isEmpty()
             && !Boolean.TRUE.equals(
                 jdbc.queryForObject(
@@ -70,9 +74,7 @@ public class LiveAccountFilter extends OncePerRequestFilter {
               "Authentication is temporarily unavailable.");
           return;
         }
-        if (!(claim instanceof Number version)
-            || rows.isEmpty()
-            || rows.getFirst().version() != version.intValue()) {
+        if (rows.isEmpty() || rows.getFirst().version() != version) {
           unauthorized(request, response);
           return;
         }

@@ -2,6 +2,7 @@ package com.oas.server.system;
 
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.media.MediaFiles;
 import com.oas.server.policy.ReasonPolicyService;
 import com.oas.server.security.AccountAuthorityReader;
@@ -13,7 +14,6 @@ import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.core.env.Environment;
@@ -27,6 +27,24 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Durable, deliberately small reset coordinator. No destructive work occurs in prepare(). */
 @Service
 public class FactoryResetService {
+  private static final ErrorDefinition STALE_VERSION =
+      conflict("STALE_VERSION", "Organization state has changed.");
+  private static final ErrorDefinition RESET_MEDIA_UNSAFE =
+      new ErrorDefinition(
+          "RESET_MEDIA_UNSAFE",
+          HttpStatus.SERVICE_UNAVAILABLE,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Managed media storage is not safe to reset.");
+  private static final ErrorDefinition RESET_LEASE_CHANGED =
+      conflict("RESET_LEASE_CHANGED", "Reset recovery owns this operation.");
+  private static final ErrorDefinition RESET_BUSY =
+      conflict(
+          "RESET_BUSY", "Reset is still running; recovery is available after its lease expires.");
+  private static final ErrorDefinition RESET_STATE_CHANGED =
+      conflict("RESET_STATE_CHANGED", "Organization state does not permit this reset operation.");
+  private static final ErrorDefinition RESET_AUTHORIZATION_INVALID =
+      conflict("RESET_AUTHORIZATION_INVALID", "Reset authorization is invalid or expired.");
+
   @io.swagger.v3.oas.annotations.media.Schema(name = "FactoryResetPrepared")
   public record Prepared(
       String token,
@@ -119,8 +137,7 @@ public class FactoryResetService {
                   jdbc.queryForObject(
                       "SELECT password_hash FROM users WHERE id=?", String.class, actor))) {
             throttle.failed(throttleKey);
-            throw new com.oas.server.common.ForbiddenOperation(
-                "Fresh Super User authentication required");
+            throw new com.oas.server.common.ForbiddenOperation();
           }
           throttle.succeeded(throttleKey);
           String sessionHash = sessionHash(session);
@@ -181,8 +198,7 @@ public class FactoryResetService {
               guard.lock(true);
               authorize(actor, credential);
               Organization organization = organization();
-              if (organization.version() != expectedVersion)
-                throw problem("STALE_VERSION", "Organization state has changed.");
+              if (organization.version() != expectedVersion) throw problem(STALE_VERSION);
               if (resume) requireState(organization, "RESETTING", "RESET_FAILED");
               else requireState(organization, "ACTIVE", "INITIALIZING");
               if (token == null || !token.matches("[A-Za-z0-9_-]{43}"))
@@ -224,8 +240,7 @@ public class FactoryResetService {
                 try {
                   fingerprint = media.fingerprint();
                 } catch (IOException unsafe) {
-                  throw problem(
-                      "RESET_MEDIA_UNSAFE", "Managed media storage is not safe to reset.");
+                  throw problem(RESET_MEDIA_UNSAFE);
                 }
                 jdbc.update(
                     """
@@ -336,10 +351,11 @@ public class FactoryResetService {
                       : "DATABASE_RESET_FAILED";
       org.slf4j.LoggerFactory.getLogger(FactoryResetService.class)
           .warn(
-              "Factory reset {} failed, code={}, cause={}",
+              "Factory reset {} failed, code={}, cause={}{}",
               started.operation(),
               code,
-              failure.getClass().getName());
+              failure.getClass().getName(),
+              com.oas.server.common.SafeFailureSummary.format(failure));
       try {
         tx.executeWithoutResult(
             ignored -> {
@@ -363,10 +379,12 @@ public class FactoryResetService {
       } catch (RuntimeException persistenceFailure) {
         org.slf4j.LoggerFactory.getLogger(FactoryResetService.class)
             .error(
-                "Unable to record factory reset failure, operation={}, originalCause={}, persistenceCause={}",
+                "Unable to record factory reset failure, operation={}, originalCause={}, persistenceCause={}{}{}",
                 started.operation(),
                 failure.getClass().getName(),
-                persistenceFailure.getClass().getName());
+                persistenceFailure.getClass().getName(),
+                com.oas.server.common.SafeFailureSummary.format(failure),
+                com.oas.server.common.SafeFailureSummary.format(persistenceFailure));
         throw persistenceFailure;
       }
     }
@@ -390,7 +408,7 @@ public class FactoryResetService {
   private Operation leased(Started started) {
     Operation operation = operation(started.operation());
     if (!operation.state().equals("RESETTING") || !started.lease().equals(operation.lease()))
-      throw problem("RESET_LEASE_CHANGED", "Reset recovery owns this operation.");
+      throw problem(RESET_LEASE_CHANGED);
     requireState(organization(), "RESETTING");
     return operation;
   }
@@ -399,7 +417,7 @@ public class FactoryResetService {
     var authority = accounts.read(actor);
     AuthorizationPolicy.requireProtected(authority, ProtectedOperation.SETUP);
     if (authority.mustChangePassword() || authority.credentialVersion() != credential)
-      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
+      throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private Organization organization() {
@@ -476,31 +494,30 @@ public class FactoryResetService {
   private static void requireExpiredLease(Operation operation) {
     if (operation.lease() != null
         && operation.leaseExpiresAt() != null
-        && operation.leaseExpiresAt().isAfter(OffsetDateTime.now()))
-      throw problem(
-          "RESET_BUSY", "Reset is still running; recovery is available after its lease expires.");
+        && operation.leaseExpiresAt().isAfter(OffsetDateTime.now())) throw problem(RESET_BUSY);
   }
 
   private static void requireState(Organization organization, String... allowed) {
-    if (!Set.of(allowed).contains(organization.state()))
-      throw problem(
-          "RESET_STATE_CHANGED", "Organization state does not permit this reset operation.");
+    if (!Set.of(allowed).contains(organization.state())) throw problem(RESET_STATE_CHANGED);
   }
 
   private static String sessionHash(String session) {
     if (session == null || session.isBlank() || session.length() > 256)
-      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
+      throw new com.oas.server.common.ForbiddenOperation();
     return ManagedMediaReset.digest(session);
   }
 
   private static ContractProblem invalidAuthorization() {
-    return problem("RESET_AUTHORIZATION_INVALID", "Reset authorization is invalid or expired.");
+    return problem(RESET_AUTHORIZATION_INVALID);
   }
 
-  private static ContractProblem problem(String code, String detail) {
-    var status =
-        code.equals("RESET_MEDIA_UNSAFE") ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.CONFLICT;
-    return new ContractProblem(status, code, detail, Map.of());
+  private static ContractProblem problem(ErrorDefinition definition) {
+    return new ContractProblem(definition);
+  }
+
+  private static ErrorDefinition conflict(String code, String detail) {
+    return new ErrorDefinition(
+        code, HttpStatus.CONFLICT, ErrorDefinition.FailureKind.EXPECTED, detail);
   }
 
   // Each table has an explicit owner and deletion order. Unknown schema additions fail closed.

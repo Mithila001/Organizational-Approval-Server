@@ -22,6 +22,22 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class ApiErrors {
   public record Issue(String field, String code, String detail) {}
 
+  private static final java.util.Set<String> EXTENSIONS =
+      java.util.Set.of(
+          "mode",
+          "policyRevision",
+          "issues",
+          "version",
+          "fieldIds",
+          "checkpoint",
+          "checkpoints",
+          "edge",
+          "signal",
+          "occupantId",
+          "field",
+          "diagnostics",
+          "errors");
+
   @io.swagger.v3.oas.annotations.media.Schema(description = "RFC 9457 error response")
   public record Problem(
       String type,
@@ -31,7 +47,20 @@ public class ApiErrors {
       String instance,
       String code,
       String requestId,
-      java.util.List<Issue> errors) {}
+      java.util.List<Issue> errors,
+      String mode,
+      Long policyRevision,
+      java.util.List<com.oas.server.user.SetupStatusService.Issue> issues,
+      Long version,
+      java.util.List<java.util.UUID> fieldIds,
+      String checkpoint,
+      java.util.List<String> checkpoints,
+      String edge,
+      String signal,
+      String occupantId,
+      String field,
+      java.util.List<com.oas.server.workflow.definition.WorkflowDefinitions.Diagnostic>
+          diagnostics) {}
 
   private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ApiErrors.class);
 
@@ -42,23 +71,69 @@ public class ApiErrors {
         .properties()
         .forEach(
             (key, value) -> {
-              if (java.util.Set.of(
-                      "mode",
-                      "policyRevision",
-                      "issues",
-                      "version",
-                      "fieldIds",
-                      "checkpoint",
-                      "checkpoints",
-                      "edge",
-                      "signal",
-                      "occupantId",
-                      "field",
-                      "diagnostics",
-                      "errors")
-                  .contains(key)) result.getBody().setProperty(key, value);
+              if (EXTENSIONS.contains(key) && safeExtension(key, value))
+                result.getBody().setProperty(key, value);
             });
     return result;
+  }
+
+  private static boolean safeExtension(String key, Object value) {
+    return switch (key) {
+      case "mode" ->
+          value instanceof com.oas.server.policy.ReasonPolicyService.Mode
+              || java.util.Set.of("REQUIRED", "OPTIONAL", "OFF").contains(value);
+      case "policyRevision", "version" -> value instanceof Long number && number >= 0;
+      case "issues" ->
+          value instanceof java.util.List<?> issues
+              && issues.size() <= 100
+              && issues.stream()
+                  .allMatch(com.oas.server.user.SetupStatusService.Issue.class::isInstance);
+      case "fieldIds" ->
+          value instanceof java.util.List<?> ids
+              && ids.size() <= 100
+              && ids.stream().allMatch(java.util.UUID.class::isInstance);
+      case "diagnostics" ->
+          value instanceof java.util.List<?> diagnostics
+              && diagnostics.size() <= 500
+              && diagnostics.stream()
+                  .allMatch(
+                      com.oas.server.workflow.definition.WorkflowDefinitions.Diagnostic.class
+                          ::isInstance);
+      case "errors" -> safeIssues(value);
+      case "checkpoints" ->
+          value instanceof java.util.List<?> checkpoints
+              && checkpoints.size() <= 100
+              && checkpoints.stream().allMatch(item -> safeReference(item, 256));
+      case "checkpoint", "edge", "signal", "occupantId", "field" -> safeReference(value, 256);
+      default -> false;
+    };
+  }
+
+  private static boolean safeIssues(Object value) {
+    if (!(value instanceof java.util.List<?> issues) || issues.size() > 100) return false;
+    return issues.stream()
+        .allMatch(
+            issue -> {
+              if (issue instanceof Issue typed)
+                return safeReference(typed.code(), 128)
+                    && safeReference(typed.detail(), 1000)
+                    && (typed.field() == null || safeReference(typed.field(), 256));
+              if (!(issue instanceof java.util.Map<?, ?> map) || map.size() > 3) return false;
+              return map.keySet().stream()
+                      .allMatch(java.util.Set.of("field", "code", "detail")::contains)
+                  && map.get("code") instanceof String code
+                  && safeReference(code, 128)
+                  && map.get("detail") instanceof String detail
+                  && safeReference(detail, 1000)
+                  && (map.get("field") == null || safeReference(map.get("field"), 256));
+            });
+  }
+
+  private static boolean safeReference(Object value, int maxLength) {
+    return value instanceof String text
+        && !text.isBlank()
+        && text.length() <= maxLength
+        && text.chars().noneMatch(Character::isISOControl);
   }
 
   @ExceptionHandler(com.oas.server.media.MediaProblem.class)
@@ -142,6 +217,7 @@ public class ApiErrors {
     MethodArgumentNotValidException.class,
     org.springframework.web.method.annotation.HandlerMethodValidationException.class,
     org.springframework.web.bind.MissingServletRequestParameterException.class,
+    org.springframework.web.multipart.support.MissingServletRequestPartException.class,
     MethodArgumentTypeMismatchException.class,
     HttpMessageNotReadableException.class
   })
@@ -179,6 +255,21 @@ public class ApiErrors {
                       "REQUIRED",
                       "detail",
                       "A value is required.")));
+    } else if (exception
+        instanceof
+        org.springframework.web.multipart.support.MissingServletRequestPartException missing) {
+      result
+          .getBody()
+          .setProperty(
+              "errors",
+              java.util.List.of(
+                  java.util.Map.of(
+                      "field",
+                      missing.getRequestPartName(),
+                      "code",
+                      "REQUIRED",
+                      "detail",
+                      "A file or value is required.")));
     } else if (exception instanceof MethodArgumentTypeMismatchException mismatch) {
       result
           .getBody()
@@ -243,9 +334,6 @@ public class ApiErrors {
   @ExceptionHandler(DataIntegrityViolationException.class)
   ResponseEntity<ProblemDetail> integrity(
       DataIntegrityViolationException exception, HttpServletRequest request) {
-    if (knownUniqueConflict(exception, request))
-      return problem(
-          HttpStatus.CONFLICT, "CONFLICT", "The request conflicts with current data.", request);
     return unexpected(exception, request);
   }
 
@@ -253,41 +341,7 @@ public class ApiErrors {
   ResponseEntity<ProblemDetail> transaction(
       org.springframework.transaction.TransactionSystemException exception,
       HttpServletRequest request) {
-    if (knownUniqueConflict(exception, request))
-      return problem(
-          HttpStatus.CONFLICT, "CONFLICT", "The request conflicts with current data.", request);
     return unexpected(exception, request);
-  }
-
-  private static boolean knownUniqueConflict(Throwable exception, HttpServletRequest request) {
-    Object selected =
-        request.getAttribute(
-            org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE);
-    if (!(selected instanceof org.springframework.web.method.HandlerMethod handler)) return false;
-    String operation = handler.getBeanType().getName() + "#" + handler.getMethod().getName();
-    Throwable cause = exception;
-    for (int depth = 0; cause != null && depth < 8; depth++, cause = cause.getCause()) {
-      if (cause instanceof org.postgresql.util.PSQLException sql
-          && "23505".equals(sql.getSQLState())
-          && sql.getServerErrorMessage() != null
-          && sql.getServerErrorMessage().getConstraint() != null) {
-        String constraint = sql.getServerErrorMessage().getConstraint();
-        return switch (constraint) {
-          case "users_username" ->
-              operation.equals("com.oas.server.user.AccountLifecycleController#create");
-          case "units_name" ->
-              operation.equals("com.oas.server.user.IdentityAdminController#createUnit")
-                  || operation.equals("com.oas.server.user.IdentityAdminController#updateUnit");
-          case "roles_role_key_key" ->
-              operation.equals("com.oas.server.user.IdentityAdminController#createRole");
-          case "profile_field_definitions_field_key_key" ->
-              operation.equals("com.oas.server.profile.ProfileFieldController#create")
-                  || operation.equals("com.oas.server.profile.ProfileFieldController#update");
-          default -> false;
-        };
-      }
-    }
-    return false;
   }
 
   @ExceptionHandler(ConcurrencyFailureException.class)
@@ -360,12 +414,24 @@ public class ApiErrors {
   @ExceptionHandler(ForbiddenOperation.class)
   ResponseEntity<ProblemDetail> forbidden(
       ForbiddenOperation exception, HttpServletRequest request) {
-    return problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied.", request);
+    return problem(
+        exception.definition().status(),
+        exception.definition().code(),
+        exception.definition().detail(),
+        request);
   }
 
   @ExceptionHandler(InvalidInput.class)
   ResponseEntity<ProblemDetail> badRequest(InvalidInput exception, HttpServletRequest request) {
-    return problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Invalid request.", request);
+    var response =
+        problem(
+            exception.definition().status(),
+            exception.definition().code(),
+            exception.definition().detail(),
+            request);
+    if (exception.issue() != null)
+      response.getBody().setProperty("errors", java.util.List.of(exception.issue()));
+    return response;
   }
 
   @ExceptionHandler({
@@ -394,27 +460,16 @@ public class ApiErrors {
   @ExceptionHandler(EmptyResultDataAccessException.class)
   ResponseEntity<ProblemDetail> missingRow(
       EmptyResultDataAccessException exception, HttpServletRequest request) {
-    return problem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found.", request);
+    return unexpected(exception, request);
   }
 
   @ExceptionHandler(Exception.class)
   ResponseEntity<ProblemDetail> unexpected(Exception exception, HttpServletRequest request) {
     // Exception messages can contain SQL parameters or private Letter content.
-    var trace = new StringBuilder();
-    Throwable cause = exception;
-    for (int depth = 0; cause != null && depth < 8; depth++, cause = cause.getCause()) {
-      trace.append('\n').append(cause.getClass().getName());
-      if (cause instanceof java.sql.SQLException sql)
-        trace.append(" SQLSTATE=").append(sql.getSQLState());
-      var frames = cause.getStackTrace();
-      for (int frame = 0; frame < Math.min(frames.length, 12); frame++)
-        trace.append("\n  at ").append(frames[frame]);
-      var suppressed = cause.getSuppressed();
-      for (int index = 0; index < Math.min(suppressed.length, 4); index++)
-        trace.append("\n  suppressed: ").append(suppressed[index].getClass().getName());
-    }
     LOG.error(
-        "Unhandled request failure [requestId={}]{}", request.getAttribute("requestId"), trace);
+        "Unhandled request failure [requestId={}]{}",
+        request.getAttribute("requestId"),
+        SafeFailureSummary.format(exception));
     return problem(
         HttpStatus.INTERNAL_SERVER_ERROR,
         "INTERNAL_ERROR",
@@ -425,6 +480,8 @@ public class ApiErrors {
   private ResponseEntity<ProblemDetail> problem(
       HttpStatus status, String code, String detail, HttpServletRequest request) {
     ProblemDetail body = ProblemResponses.create(status, code, detail, request);
-    return ResponseEntity.status(status).body(body);
+    return ResponseEntity.status(status)
+        .header("X-Request-Id", ProblemResponses.requestId(request))
+        .body(body);
   }
 }

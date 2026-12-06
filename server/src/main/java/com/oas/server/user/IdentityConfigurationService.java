@@ -3,6 +3,7 @@ package com.oas.server.user;
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.common.ListQuery;
 import com.oas.server.common.PageResult;
 import com.oas.server.policy.ReasonPolicyService;
@@ -25,6 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class IdentityConfigurationService {
+  private static final ErrorDefinition UNIT_CONFLICT =
+      conflict("Unit still contains active accounts or assignments.");
+  private static final ErrorDefinition ROLE_CONFLICT =
+      conflict("Role still contains active accounts.");
+  private static final ErrorDefinition MAINTENANCE_CONFLICT =
+      conflict("Organization is in maintenance.");
+
   public record Unit(UUID id, String name, boolean active, long version) {}
 
   public record Role(UUID id, String key, String displayName, boolean active, long version) {}
@@ -129,9 +137,15 @@ public class IdentityConfigurationService {
   public Unit createUnit(UUID id, String name) {
     var actor = unitActor(id, true, "unit.manage");
     if (!actor.system() && actor.scope().unitMode() != AdministrativeScope.UnitMode.ALL_UNITS)
-      throw new com.oas.server.common.ForbiddenOperation("All-unit scope required");
+      throw new com.oas.server.common.ForbiddenOperation();
     UUID unit = UUID.randomUUID();
-    jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,?)", unit, name.strip());
+    try {
+      jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,?)", unit, name.strip());
+    } catch (org.springframework.dao.DataAccessException failure) {
+      var conflict = com.oas.server.common.UniqueConstraintErrors.translate(failure, "units_name");
+      if (conflict != null) throw conflict;
+      throw failure;
+    }
     var result = unit(unit);
     event(id, "unit.create", "unit", unit, null, null, unitMetadata(result));
     return result;
@@ -154,15 +168,21 @@ public class IdentityConfigurationService {
         """,
                 Boolean.class,
                 unitId,
-                unitId))) throw conflict("Unit still contains active accounts or assignments.");
-    jdbc.update(
-        """
+                unitId))) throw new ContractProblem(UNIT_CONFLICT);
+    try {
+      jdbc.update(
+          """
         UPDATE organizational_units SET name=COALESCE(?,name),active=COALESCE(?,active),
           version=version+1 WHERE id=?
         """,
-        name == null ? null : name.strip(),
-        active,
-        unitId);
+          name == null ? null : name.strip(),
+          active,
+          unitId);
+    } catch (org.springframework.dao.DataAccessException failure) {
+      var conflict = com.oas.server.common.UniqueConstraintErrors.translate(failure, "units_name");
+      if (conflict != null) throw conflict;
+      throw failure;
+    }
     var result = unit(unitId);
     event(id, "unit.update", "unit", unitId, null, unitMetadata(before), unitMetadata(result));
     return result;
@@ -215,11 +235,18 @@ public class IdentityConfigurationService {
           "key",
           "Use a non-reserved uppercase role key beginning with a letter, followed by letters, digits or underscores, up to 100 characters.");
     UUID role = UUID.randomUUID();
-    jdbc.update(
-        "INSERT INTO roles(id,role_key,display_name) VALUES (?,?,?)",
-        role,
-        key,
-        displayName.strip());
+    try {
+      jdbc.update(
+          "INSERT INTO roles(id,role_key,display_name) VALUES (?,?,?)",
+          role,
+          key,
+          displayName.strip());
+    } catch (org.springframework.dao.DataAccessException failure) {
+      var conflict =
+          com.oas.server.common.UniqueConstraintErrors.translate(failure, "roles_role_key_key");
+      if (conflict != null) throw conflict;
+      throw failure;
+    }
     var result = role(role);
     event(id, "system.role.create", "role", role, null, null, roleMetadata(result));
     return result;
@@ -241,7 +268,7 @@ public class IdentityConfigurationService {
         SELECT EXISTS(SELECT 1 FROM users WHERE role_id=? AND account_status='ACTIVE')
         """,
                 Boolean.class,
-                roleId))) throw conflict("Role still contains active accounts.");
+                roleId))) throw new ContractProblem(ROLE_CONFLICT);
     jdbc.update(
         """
         UPDATE roles SET display_name=COALESCE(?,display_name),active=COALESCE(?,active),
@@ -347,13 +374,15 @@ public class IdentityConfigurationService {
           || target.slot() == null
           || target.roleId() == null
           || !targetKeys.add(new EffectiveAuthority.Target(target.slot().key, target.roleId())))
-        throw new com.oas.server.common.InvalidInput("Invalid delegation target");
+        throw new com.oas.server.common.InvalidInput(
+            IdentityErrorDefinitions.INVALID_DELEGATION_TARGET, "targets");
       effect(target.effect(), individual);
       role(target.roleId());
     }
     for (var permission : permissions) {
       if (permission == null || permission.key() == null || !permissionKeys.add(permission.key()))
-        throw new com.oas.server.common.InvalidInput("Invalid delegation capability");
+        throw new com.oas.server.common.InvalidInput(
+            IdentityErrorDefinitions.INVALID_DELEGATION_PERMISSION, "permissions");
       effect(permission.effect(), individual);
       permission(permission.key(), true);
     }
@@ -426,7 +455,8 @@ public class IdentityConfigurationService {
   private static void effect(AccountLifecycleService.Effect effect, boolean individual) {
     if (individual && (effect == null || effect == AccountLifecycleService.Effect.INHERIT)
         || !individual && effect != null && effect != AccountLifecycleService.Effect.ALLOW)
-      throw new com.oas.server.common.InvalidInput("Invalid delegation effect");
+      throw new com.oas.server.common.InvalidInput(
+          IdentityErrorDefinitions.INVALID_DELEGATION_EFFECT, "effect");
   }
 
   @Transactional
@@ -440,18 +470,13 @@ public class IdentityConfigurationService {
             && !requested.units().isEmpty()
         || requested.workflowMode() != AdministrativeScope.WorkflowMode.SELECTED_WORKFLOWS
             && !requested.workflows().isEmpty())
-      throw new ContractProblem(
-          HttpStatus.BAD_REQUEST,
-          "INVALID_SCOPE",
-          "Selected IDs do not match scope mode.",
-          Map.of());
+      throw new ContractProblem(IdentityErrorDefinitions.INVALID_SCOPE_MODE);
     for (UUID unit : requested.units()) unit(unit);
     for (UUID workflow : requested.workflows()) {
       if (!Boolean.TRUE.equals(
           jdbc.queryForObject(
               "SELECT EXISTS(SELECT 1 FROM workflows WHERE id=?)", Boolean.class, workflow)))
-        throw new ContractProblem(
-            HttpStatus.BAD_REQUEST, "INVALID_SCOPE", "Invalid workflow scope.", Map.of());
+        throw new ContractProblem(IdentityErrorDefinitions.INVALID_SCOPE_WORKFLOW);
     }
     jdbc.update("DELETE FROM user_unit_scopes WHERE user_id=?", subject);
     jdbc.update("DELETE FROM user_workflow_scopes WHERE user_id=?", subject);
@@ -476,8 +501,7 @@ public class IdentityConfigurationService {
 
   private long ordinaryVersion(UUID subject, UUID actor) {
     if (subject.equals(actor) || reader.read(subject).system())
-      throw new ContractProblem(
-          HttpStatus.FORBIDDEN, "PROTECTED_TARGET", "Protected target.", Map.of());
+      throw new ContractProblem(IdentityErrorDefinitions.PROTECTED_TARGET);
     return jdbc.queryForObject("SELECT version FROM users WHERE id=?", Long.class, subject);
   }
 
@@ -505,7 +529,7 @@ public class IdentityConfigurationService {
             """
         SELECT setup_state IN ('RESETTING','RESET_FAILED') FROM organization_settings WHERE id=1
         """,
-            Boolean.class))) throw conflict("Organization is in maintenance.");
+            Boolean.class))) throw new ContractProblem(MAINTENANCE_CONFLICT);
   }
 
   private void validateRole(UUID id, AuthorityChangeSet.Kind kind) {
@@ -551,10 +575,7 @@ public class IdentityConfigurationService {
             (rs, n) -> rs.getObject(1, UUID.class), key, delegable)
         .stream()
         .findFirst()
-        .orElseThrow(
-            () ->
-                new ContractProblem(
-                    HttpStatus.BAD_REQUEST, "INVALID_CAPABILITY", "Invalid capability.", Map.of()));
+        .orElseThrow(() -> new ContractProblem(IdentityErrorDefinitions.INVALID_CAPABILITY));
   }
 
   private static String roleSearch() {
@@ -591,8 +612,9 @@ public class IdentityConfigurationService {
     if (actual != expected) throw new IdentityAdminService.StaleUser();
   }
 
-  private static ContractProblem conflict(String detail) {
-    return new ContractProblem(HttpStatus.CONFLICT, "INVALID_STATE", detail, Map.of());
+  private static ErrorDefinition conflict(String detail) {
+    return new ErrorDefinition(
+        "INVALID_STATE", HttpStatus.CONFLICT, ErrorDefinition.FailureKind.EXPECTED, detail);
   }
 
   private static String json(Object value) {

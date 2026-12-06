@@ -2,6 +2,7 @@ package com.oas.server.profile;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.oas.server.common.ContractProblem;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,27 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ProfileValueValidationTest {
+  @Test
+  void definitionValidationCollectsIndependentFieldIssues() {
+    var fields = new ProfileFieldService(null, null, null, null, null);
+    var invalid =
+        new ProfileFieldService.Definition(
+            "Bad key", "", "", null, false, true, Set.of(), false, true, -1, null, null, List.of());
+    var problem = assertThrows(ContractProblem.class, () -> fields.validate(invalid));
+    assertEquals("INVALID_PROFILE_DEFINITION", problem.code());
+    var issues = (List<Map<String, String>>) problem.properties().get("errors");
+    assertEquals(
+        Set.of(
+            "definition.key",
+            "definition.label",
+            "definition.type",
+            "definition.displayOrder",
+            "definition.employeeEditable"),
+        issues.stream()
+            .map(issue -> issue.get("field"))
+            .collect(java.util.stream.Collectors.toSet()));
+  }
+
   @Test
   void scalarsHaveExactTypesAndBoundedNonExecutableValidation() {
     assertEquals("Employee", value(ProfileFieldService.Type.SHORT_TEXT, "  Employee  "));

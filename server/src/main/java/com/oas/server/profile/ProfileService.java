@@ -37,8 +37,7 @@ public class ProfileService {
   @Transactional
   public Profile get(UUID actor, int credentials, UUID user, boolean includeRetained) {
     var target = access.authorize(actor, credentials, user, false);
-    if (includeRetained && target.self())
-      throw new com.oas.server.common.ForbiddenOperation("Administrative history access required");
+    if (includeRetained && target.self()) throw new com.oas.server.common.ForbiddenOperation();
     return view(target, includeRetained);
   }
 

@@ -164,7 +164,13 @@ public final class WorkflowGraph {
           routeProblems.add(
               new GraphProblem(
                   "MISSING_PRIMARY",
-                  Map.of("checkpoint", node.key(), "signal", action.signal.name())));
+                  Map.of(
+                      "checkpoint",
+                      node.key(),
+                      "signal",
+                      action.signal.name(),
+                      "field",
+                      "primaryRoutes")));
           continue;
         }
         if (derivations.size() >= MAX_ACTIONABLE_DESTINATIONS)
@@ -180,7 +186,7 @@ public final class WorkflowGraph {
     transitions = Map.copyOf(planned);
 
     Map<String, Workload> completed = new HashMap<>();
-    Set<String> visiting = new HashSet<>();
+    List<String> visiting = new ArrayList<>();
     Workload maximum = new Workload(0, 0);
     boolean hasEntry = false;
     for (Checkpoint node : checkpoints) {
@@ -220,11 +226,15 @@ public final class WorkflowGraph {
       Checkpoint node,
       Map<String, Checkpoint> nodes,
       Map<String, Workload> completed,
-      Set<String> visiting) {
+      List<String> visiting) {
     Workload cached = completed.get(node.key());
     if (cached != null) return cached;
-    if (!visiting.add(node.key()))
-      throw new GraphProblem("CYCLE", Map.of("checkpoint", node.key()));
+    int cycleStart = visiting.indexOf(node.key());
+    if (cycleStart >= 0)
+      throw new GraphProblem(
+          "CYCLE",
+          Map.of("checkpoints", List.copyOf(visiting.subList(cycleStart, visiting.size()))));
+    visiting.add(node.key());
     Workload maximum = new Workload(0, node.recipientLimit());
     for (Action action : node.actions()) {
       Transition transition = transition(node.key(), action.signal);
@@ -239,7 +249,7 @@ public final class WorkflowGraph {
       }
       maximum = max(maximum, result);
     }
-    visiting.remove(node.key());
+    visiting.removeLast();
     completed.put(node.key(), maximum);
     return maximum;
   }

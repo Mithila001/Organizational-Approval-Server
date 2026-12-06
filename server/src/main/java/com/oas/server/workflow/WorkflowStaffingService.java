@@ -2,6 +2,7 @@ package com.oas.server.workflow;
 
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
+import com.oas.server.common.ErrorDefinition;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,6 +11,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class WorkflowStaffingService {
+  private static final ErrorDefinition NODE_RETIREMENT_CONFLICT =
+      new ErrorDefinition(
+          "NODE_RETIREMENT_CONFLICT",
+          org.springframework.http.HttpStatus.CONFLICT,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Only a non-root leaf without unfinished dependencies can retire.");
+
   public record Assignment(
       UUID workflowId,
       UUID nodeId,
@@ -42,7 +50,8 @@ public class WorkflowStaffingService {
 
   public void replace(UUID actor, Assignment assignment, UUID replacement, String reason) {
     validate(assignment, reason);
-    if (replacement == null) throw new com.oas.server.common.InvalidInput("Replacement required");
+    if (replacement == null)
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.REPLACEMENT_REQUIRED);
     transactions.executeWithoutResult(
         status -> {
           guard.acquire(false);
@@ -52,7 +61,7 @@ public class WorkflowStaffingService {
           Occupant source = old == null ? previousUnit(assignment) : old;
           authorize(actor, "workflow.occupant_manage", source, next);
           if (old != null && old.userId().equals(replacement))
-            throw new com.oas.server.common.InvalidInput("Same occupant");
+            throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.SAME_OCCUPANT);
           close(assignment);
           open(assignment, next);
           execution.notifyInheritance(assignment.nodeId(), next.userId());
@@ -67,7 +76,7 @@ public class WorkflowStaffingService {
         || first.expectedOccupantId() == null
         || second.expectedOccupantId() == null
         || first.expectedOccupantId().equals(second.expectedOccupantId()))
-      throw new com.oas.server.common.InvalidInput("Invalid swap");
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.SWAP_INVALID);
     transactions.executeWithoutResult(
         status -> {
           guard.acquire(false);
@@ -173,10 +182,7 @@ public class WorkflowStaffingService {
           if (parent == null
               || Boolean.TRUE.equals(shape.get("has_children"))
               || reader.hasUnfinishedDependency(workflow, node))
-            throw new com.oas.server.media.MediaProblem(
-                org.springframework.http.HttpStatus.CONFLICT,
-                "NODE_RETIREMENT_CONFLICT",
-                "Only a non-root leaf without unfinished dependencies can retire");
+            throw new com.oas.server.media.MediaProblem(NODE_RETIREMENT_CONFLICT);
           close(target);
           jdbc.update(
               "UPDATE workflow_nodes SET retired_at=GREATEST(clock_timestamp(),created_at) WHERE id=?",
@@ -232,7 +238,7 @@ public class WorkflowStaffingService {
                   workflow);
           if (!superUser) {
             if (affected.isEmpty() || affected.stream().anyMatch(u -> u.id() == null))
-              throw new com.oas.server.common.ForbiddenOperation("Scope required");
+              throw new com.oas.server.common.ForbiddenOperation();
             authorize(
                 actor,
                 "workflow.pause",
@@ -258,7 +264,7 @@ public class WorkflowStaffingService {
                     id,
                     workflow);
             if (!superUser && !"HR".equals(authority))
-              throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+              throw new com.oas.server.common.ForbiddenOperation();
             jdbc.update(
                 "UPDATE workflow_pauses SET lifted_at=clock_timestamp(),lifted_by=?,lift_reason=? WHERE id=?",
                 actor,
@@ -306,7 +312,7 @@ public class WorkflowStaffingService {
         || reason == null
         || reason.isBlank()
         || reason.length() > 1000)
-      throw new com.oas.server.common.InvalidInput("Invalid assignment");
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.ASSIGNMENT_INVALID);
   }
 
   private void lockWorkflow(Assignment a) {
@@ -334,10 +340,7 @@ public class WorkflowStaffingService {
             a.nodeId());
     if (nodes.isEmpty())
       throw new com.oas.server.common.ContractProblem(
-          org.springframework.http.HttpStatus.NOT_FOUND,
-          "RESOURCE_NOT_FOUND",
-          "Resource not found.",
-          java.util.Map.of());
+          com.oas.server.common.CommonErrors.RESOURCE_NOT_FOUND);
     Occupant old = nodes.getFirst();
     return old.userId() == null ? null : old;
   }
@@ -368,7 +371,8 @@ public class WorkflowStaffingService {
             a.workflowId(),
             a.nodeId(),
             user);
-    if (rows.isEmpty()) throw new com.oas.server.common.InvalidInput("Ineligible occupant");
+    if (rows.isEmpty())
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.OCCUPANT_INELIGIBLE);
     if (jdbc.queryForObject(
             "SELECT count(*) FROM workflow_version_nodes vn JOIN instance_steps st ON st.version_node_id=vn.id JOIN workflow_instances wi ON wi.id=st.instance_id AND wi.state='ACTIVE' JOIN users u ON u.id=? WHERE vn.workflow_id=? AND vn.node_id=? AND vn.required_role_id<>u.role_id",
             Integer.class,
@@ -377,7 +381,7 @@ public class WorkflowStaffingService {
             a.nodeId())
         > 0)
       throw new com.oas.server.common.InvalidInput(
-          "Occupant does not match continuing workflow responsibilities");
+          WorkflowInputErrors.CONTINUING_RESPONSIBILITY_MISMATCH);
     return rows.getFirst();
   }
 
@@ -396,7 +400,7 @@ public class WorkflowStaffingService {
                   capability,
                   capability,
                   occupant.unitId())
-              == 0) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+              == 0) throw new com.oas.server.common.ForbiddenOperation();
     }
   }
 

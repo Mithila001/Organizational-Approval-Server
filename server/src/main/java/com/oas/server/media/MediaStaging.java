@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -149,11 +148,7 @@ public class MediaStaging {
                   ? MediaProblem.unavailable()
                   : MediaProblem.unavailable(scan.failure());
           case STORAGE_UNAVAILABLE -> throw MediaProblem.storageUnavailable(scan.failure());
-          case INFECTED ->
-              throw new MediaProblem(
-                  HttpStatus.UNPROCESSABLE_CONTENT,
-                  "MALWARE_DETECTED",
-                  "The file was rejected by scanning.");
+          case INFECTED -> throw new MediaProblem(MediaErrorDefinitions.MALWARE_DETECTED);
           case CLEAN -> {}
         }
       }
@@ -195,10 +190,7 @@ public class MediaStaging {
   }
 
   private static MediaProblem unsupportedPhoto() {
-    return new MediaProblem(
-        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-        "UNSUPPORTED_MEDIA_TYPE",
-        "Use a JPEG or PNG photograph.");
+    return new MediaProblem(MediaErrorDefinitions.PHOTO_UNSUPPORTED);
   }
 
   private synchronized void admit(UUID actor) {
@@ -211,8 +203,7 @@ public class MediaStaging {
     if (globalRequests >= 60
         || requests.getOrDefault(actor, 0) >= 6
         || processing.size() >= 2
-        || processing.contains(actor))
-      throw new MediaProblem(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "Try again later.");
+        || processing.contains(actor)) throw new MediaProblem(MediaErrorDefinitions.RATE_LIMITED);
     processing.add(actor);
     requests.merge(actor, 1, Integer::sum);
     globalRequests++;

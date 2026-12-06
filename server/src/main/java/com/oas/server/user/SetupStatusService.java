@@ -3,6 +3,7 @@ package com.oas.server.user;
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.policy.ReasonPolicyService;
 import com.oas.server.security.AccountAuthorityReader;
 import com.oas.server.security.AuthorizationPolicy;
@@ -19,6 +20,25 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class SetupStatusService {
+  private static final ErrorDefinition SETUP_NOT_READY =
+      new ErrorDefinition(
+          "SETUP_NOT_READY",
+          HttpStatus.CONFLICT,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Organization setup is incomplete.");
+  private static final ErrorDefinition SETUP_CLOSED =
+      new ErrorDefinition(
+          "SETUP_CLOSED",
+          HttpStatus.CONFLICT,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Organization setup is not open.");
+  private static final ErrorDefinition STALE_VERSION =
+      new ErrorDefinition(
+          "STALE_VERSION",
+          HttpStatus.CONFLICT,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Organization setup has changed.");
+
   @io.swagger.v3.oas.annotations.media.Schema(name = "OrganizationSetupStatus")
   public record Status(
       String state,
@@ -87,11 +107,7 @@ public class SetupStatusService {
     Status before = initializing(expected);
     Readiness readiness = issues(before);
     if (!readiness.ready())
-      throw new ContractProblem(
-          HttpStatus.CONFLICT,
-          "SETUP_NOT_READY",
-          "Organization setup is incomplete.",
-          Map.of("issues", readiness.issues()));
+      throw new ContractProblem(SETUP_NOT_READY, Map.of("issues", readiness.issues()), null);
     String reason = reasons.check("system.setup.finalize", rawReason);
     jdbc.update(
         "UPDATE organization_settings SET setup_state='ACTIVE',finalized_at=clock_timestamp(),version=version+1 WHERE id=1");
@@ -104,7 +120,7 @@ public class SetupStatusService {
     var actor = accounts.read(id);
     AuthorizationPolicy.requireProtected(actor, ProtectedOperation.SETUP);
     if (actor.mustChangePassword() || actor.credentialVersion() != credentialVersion)
-      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
+      throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private Status current() {
@@ -130,15 +146,9 @@ public class SetupStatusService {
 
   private Status initializing(long expected) {
     Status current = current();
-    if (!current.state().equals("INITIALIZING"))
-      throw new ContractProblem(
-          HttpStatus.CONFLICT, "SETUP_CLOSED", "Organization setup is not open.", Map.of());
+    if (!current.state().equals("INITIALIZING")) throw new ContractProblem(SETUP_CLOSED);
     if (current.version() != expected)
-      throw new ContractProblem(
-          HttpStatus.CONFLICT,
-          "STALE_VERSION",
-          "Organization setup has changed.",
-          Map.of("version", current.version()));
+      throw new ContractProblem(STALE_VERSION, Map.of("version", current.version()), null);
     return current;
   }
 

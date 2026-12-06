@@ -6,6 +6,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Component
 public class AuthorizationGuard {
+  private static final ErrorDefinition MAINTENANCE_MODE =
+      new ErrorDefinition(
+          "MAINTENANCE_MODE",
+          org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Organization reset is in progress; only protected recovery operations are available.");
+
   private final JdbcTemplate jdbc;
 
   public AuthorizationGuard(JdbcTemplate jdbc) {
@@ -38,12 +45,7 @@ public class AuthorizationGuard {
       } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
         throw new IllegalStateException("Organization settings are unavailable", missing);
       }
-      if (Boolean.TRUE.equals(resetting))
-        throw new ContractProblem(
-            org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
-            "MAINTENANCE_MODE",
-            "Organization reset is in progress; only protected recovery operations are available.",
-            java.util.Map.of());
+      if (Boolean.TRUE.equals(resetting)) throw new ContractProblem(MAINTENANCE_MODE);
     }
     var authentication =
         org.springframework.security.core.context.SecurityContextHolder.getContext()
@@ -65,8 +67,7 @@ public class AuthorizationGuard {
                   Boolean.class,
                   java.util.UUID.fromString(jwt.getSubject()),
                   version.intValue(),
-                  allowForcedChange)))
-        throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
+                  allowForcedChange))) throw new com.oas.server.common.ForbiddenOperation();
     }
   }
 

@@ -3,6 +3,7 @@ package com.oas.server.orchestration;
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.letter.LetterService;
 import com.oas.server.letter.LetterService.Actor;
 import com.oas.server.letter.LetterService.Content;
@@ -25,13 +26,30 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class GraphLetterActions {
+  private static final ErrorDefinition WORKFLOW_UNAVAILABLE =
+      conflictDefinition("WORKFLOW_UNAVAILABLE", "The workflow is currently unavailable.");
+  private static final ErrorDefinition RESUBMISSION_UNAVAILABLE =
+      conflictDefinition(
+          "RESUBMISSION_UNAVAILABLE", "The configured resubmission destination is unavailable.");
+  private static final ErrorDefinition NO_AVAILABLE_ENTRY =
+      conflictDefinition(
+          "NO_AVAILABLE_ENTRY", "No entry is currently available for this workflow.");
+  private static final ErrorDefinition ENTRY_REQUIRED =
+      conflictDefinition("ENTRY_REQUIRED", "Choose an available entry before submitting.");
+  private static final ErrorDefinition ENTRY_UNAVAILABLE =
+      conflictDefinition("ENTRY_UNAVAILABLE", "The selected entry is unavailable.");
+  private static final ErrorDefinition STALE_REVISION =
+      conflictDefinition(
+          "STALE_REVISION", "The Letter revision has changed. Review the current version.");
+  private static final ErrorDefinition TASK_ALREADY_COMPLETED =
+      conflictDefinition("TASK_ALREADY_COMPLETED", "This task has already been completed.");
+
   private record Task(
       UUID checkpoint,
       UUID revision,
@@ -342,7 +360,7 @@ public class GraphLetterActions {
         || account.mustChangePassword()
         || account.credentialVersion() != actor.credentialVersion()
         || !account.capabilities().containsAll(List.of(capabilities)))
-      throw new com.oas.server.common.ForbiddenOperation("Letter operation is forbidden");
+      throw new com.oas.server.common.ForbiddenOperation();
     return account;
   }
 
@@ -366,8 +384,7 @@ public class GraphLetterActions {
     var task = locked.task();
     if (!expectedRevision.equals(task.revision())) throw conflict("STALE_REVISION");
     if (!task.actions().contains(action) || (content != null && !task.editable()))
-      throw new com.oas.server.common.ForbiddenOperation(
-          "Action or edit is unavailable at this checkpoint");
+      throw new com.oas.server.common.ForbiddenOperation();
 
     String operation = "letter." + action.name().toLowerCase(Locale.ROOT);
     String reason = reasons.check(operation, rawReason);
@@ -556,18 +573,25 @@ public class GraphLetterActions {
   }
 
   private static ContractProblem conflict(String code) {
-    String detail =
+    var definition =
         switch (code) {
-          case "WORKFLOW_UNAVAILABLE" -> "The workflow is currently unavailable.";
-          case "RESUBMISSION_UNAVAILABLE" ->
-              "The configured resubmission destination is unavailable.";
-          case "NO_AVAILABLE_ENTRY" -> "No entry is currently available for this workflow.";
-          case "ENTRY_REQUIRED" -> "Choose an available entry before submitting.";
-          case "ENTRY_UNAVAILABLE" -> "The selected entry is unavailable.";
-          case "STALE_REVISION" -> "The Letter revision has changed. Review the current version.";
-          case "TASK_ALREADY_COMPLETED" -> "This task has already been completed.";
-          default -> "Letter action could not advance.";
+          case "WORKFLOW_UNAVAILABLE" -> WORKFLOW_UNAVAILABLE;
+          case "RESUBMISSION_UNAVAILABLE" -> RESUBMISSION_UNAVAILABLE;
+          case "NO_AVAILABLE_ENTRY" -> NO_AVAILABLE_ENTRY;
+          case "ENTRY_REQUIRED" -> ENTRY_REQUIRED;
+          case "ENTRY_UNAVAILABLE" -> ENTRY_UNAVAILABLE;
+          case "STALE_REVISION" -> STALE_REVISION;
+          case "TASK_ALREADY_COMPLETED" -> TASK_ALREADY_COMPLETED;
+          default -> throw new IllegalArgumentException("Unsupported Letter action conflict");
         };
-    return new ContractProblem(HttpStatus.CONFLICT, code, detail, Map.of());
+    return new ContractProblem(definition);
+  }
+
+  private static ErrorDefinition conflictDefinition(String code, String detail) {
+    return new ErrorDefinition(
+        code,
+        org.springframework.http.HttpStatus.CONFLICT,
+        ErrorDefinition.FailureKind.EXPECTED,
+        detail);
   }
 }

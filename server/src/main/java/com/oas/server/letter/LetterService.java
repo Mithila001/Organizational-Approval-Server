@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -39,15 +38,15 @@ public class LetterService {
           || attachmentIds == null
           || attachmentIds.stream().anyMatch(java.util.Objects::isNull)
           || new HashSet<>(attachmentIds).size() != attachmentIds.size())
-        throw new com.oas.server.common.InvalidInput("Invalid Letter content");
+        throw new com.oas.server.common.InvalidInput(
+            com.oas.server.letter.LetterErrorDefinitions.INVALID_CONTENT);
       title = title.strip();
       attachmentIds = List.copyOf(attachmentIds);
     }
 
     void requireReady() {
       if (title.isBlank() || body.isBlank())
-        throw new MediaProblem(
-            HttpStatus.UNPROCESSABLE_CONTENT, "LETTER_NOT_READY", "A title and body are required.");
+        throw new MediaProblem(LetterErrorDefinitions.LETTER_NOT_READY);
     }
   }
 
@@ -259,7 +258,8 @@ public class LetterService {
   public WorkPage work(Actor actor, WorkKind kind, int page, int size) {
     guard.acquire(false);
     if (kind == null || page < 0 || size < 1 || size > 100)
-      throw new com.oas.server.common.InvalidInput("Invalid work queue filter");
+      throw new com.oas.server.common.InvalidInput(
+          com.oas.server.letter.LetterErrorDefinitions.INVALID_QUEUE_FILTER);
     var access = access(actor);
     var args = new Object[] {actor.id(), false, access.canCreate(), kind.name()};
     long count =
@@ -360,7 +360,8 @@ public class LetterService {
 
   public Page list(Actor actor, View view, State state, String search, int page, int size) {
     if (page < 0 || size < 1 || size > 100 || (search != null && search.length() > 250))
-      throw new com.oas.server.common.InvalidInput("Invalid pagination or search");
+      throw new com.oas.server.common.InvalidInput(
+          com.oas.server.letter.LetterErrorDefinitions.INVALID_PAGINATION);
     return transactions.execute(
         status -> {
           guard.acquire(false);
@@ -544,9 +545,7 @@ public class LetterService {
           var access = lockReadable(actor, id);
           var source = visible(actor, access, id);
           requireCreate(access);
-          if (correct && !source.correction())
-            throw new com.oas.server.common.ForbiddenOperation(
-                "Correction requires responsibility for the rejected Letter");
+          if (correct && !source.correction()) throw new com.oas.server.common.ForbiddenOperation();
           var files = source.revision() == null ? draftIds(id) : revisionIds(source.revision());
           checkFiles(actor, id, files, files);
           return createDraft(
@@ -594,8 +593,7 @@ public class LetterService {
     var access = access(actor);
     lockOwnedLetter(actor, id, true);
     Draft draft = draft(actor, id);
-    if (!access.canCreate())
-      throw new com.oas.server.common.ForbiddenOperation("Draft editing requires capability");
+    if (!access.canCreate()) throw new com.oas.server.common.ForbiddenOperation();
     return draft;
   }
 
@@ -644,7 +642,8 @@ public class LetterService {
 
   public RevisionPage revisions(Actor actor, UUID id, int page, int size) {
     if (page < 0 || size < 1 || size > 100)
-      throw new com.oas.server.common.InvalidInput("Invalid pagination");
+      throw new com.oas.server.common.InvalidInput(
+          com.oas.server.letter.LetterErrorDefinitions.INVALID_PAGE);
     return transactions.execute(
         status -> {
           if (isGraphLetter(id)) {
@@ -745,9 +744,7 @@ public class LetterService {
     guard.acquire(false);
     requireCreate(access(actor));
     lockOwnedLetter(actor, id, true);
-    if (latest(id) != null)
-      throw new MediaProblem(
-          HttpStatus.CONFLICT, "ALREADY_SUBMITTED", "The Letter was already submitted.");
+    if (latest(id) != null) throw new MediaProblem(LetterErrorDefinitions.ALREADY_SUBMITTED);
     Draft draft = draft(actor, id);
     checkVersion(draft.version(), expectedVersion);
 
@@ -767,8 +764,7 @@ public class LetterService {
     jdbc.queryForObject("SELECT id FROM letters WHERE id=? FOR UPDATE", UUID.class, id);
     Revision previous = latest(id);
     if (previous == null || !previous.id().equals(expectedRevision))
-      throw new MediaProblem(
-          HttpStatus.CONFLICT, "STALE_REVISION", "The Letter revision has changed.");
+      throw new MediaProblem(LetterErrorDefinitions.STALE_REVISION);
     content.requireReady();
     checkFiles(actor, id, previous.content().attachmentIds(), content.attachmentIds());
     if (previous.content().equals(content)) return previous;
@@ -866,8 +862,7 @@ public class LetterService {
       Actor actor, UUID letter, UUID task, UUID expectedRevision, Content content, Instant time) {
     Revision previous = latest(letter);
     if (previous == null || !previous.id().equals(expectedRevision))
-      throw new MediaProblem(
-          HttpStatus.CONFLICT, "STALE_REVISION", "The Letter revision has changed.");
+      throw new MediaProblem(LetterErrorDefinitions.STALE_REVISION);
     if (content == null || previous.content().equals(content)) return previous;
     content.requireReady();
     checkFiles(actor, letter, previous.content().attachmentIds(), content.attachmentIds());
@@ -936,7 +931,7 @@ public class LetterService {
   }
 
   private static MediaProblem staleVersion() {
-    return new MediaProblem(HttpStatus.CONFLICT, "STALE_VERSION", "The draft has changed.");
+    return new MediaProblem(LetterErrorDefinitions.STALE_VERSION);
   }
 
   private Draft draft(Actor actor, UUID id) {
@@ -1062,8 +1057,7 @@ public class LetterService {
   }
 
   private static void requireCreate(Access access) {
-    if (!access.canCreate())
-      throw new com.oas.server.common.ForbiddenOperation("Letter creation requires capability");
+    if (!access.canCreate()) throw new com.oas.server.common.ForbiddenOperation();
   }
 
   public Access access(Actor actor) {
@@ -1091,7 +1085,7 @@ public class LetterService {
             actor.credentialVersion())
         .stream()
         .findFirst()
-        .orElseThrow(() -> new com.oas.server.common.ForbiddenOperation("Inactive actor"));
+        .orElseThrow(() -> new com.oas.server.common.ForbiddenOperation());
   }
 
   private List<UUID> draftIds(UUID id) {
@@ -1112,20 +1106,14 @@ public class LetterService {
       if (row == null
           || !row.state().equals("READY")
           || (!retained.contains(fileId) && !row.stagedFor(actor.id(), id, now)))
-        throw new MediaProblem(
-            HttpStatus.UNPROCESSABLE_CONTENT,
-            "INVALID_ATTACHMENT",
-            "An attachment is unavailable for this Letter.");
+        throw new MediaProblem(LetterErrorDefinitions.INVALID_ATTACHMENT);
       if (row.attachment().sizeBytes() > remaining) throw attachmentLimit();
       remaining -= row.attachment().sizeBytes();
     }
   }
 
   private static MediaProblem attachmentLimit() {
-    return new MediaProblem(
-        HttpStatus.UNPROCESSABLE_CONTENT,
-        "ATTACHMENT_LIMIT",
-        "Attachment count or total size exceeds the limit.");
+    return new MediaProblem(LetterErrorDefinitions.ATTACHMENT_LIMIT);
   }
 
   public Revision latest(UUID letterId) {

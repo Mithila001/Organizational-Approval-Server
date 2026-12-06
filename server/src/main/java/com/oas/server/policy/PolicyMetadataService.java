@@ -3,6 +3,7 @@ package com.oas.server.policy;
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.security.AccountAuthorityReader;
 import com.oas.server.security.AuthorizationPolicy;
 import com.oas.server.security.ProtectedOperation;
@@ -17,6 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PolicyMetadataService {
+  private static final ErrorDefinition STALE_POLICY =
+      new ErrorDefinition(
+          "STALE_POLICY",
+          HttpStatus.CONFLICT,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Policy has changed.");
+
   public record Policies(long policyRevision, Map<String, ReasonPolicyService.Mode> operations) {}
 
   public record Metadata(
@@ -51,7 +59,7 @@ public class PolicyMetadataService {
     if (!actor.available()
         || actor.mustChangePassword()
         || actor.credentialVersion() != credentialVersion)
-      throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
+      throw new com.oas.server.common.ForbiddenOperation();
     Policies all = current();
     var applicable = new TreeMap<String, ReasonPolicyService.Mode>();
     all.operations()
@@ -84,10 +92,7 @@ public class PolicyMetadataService {
     Policies before = current();
     if (before.policyRevision() != expected)
       throw new ContractProblem(
-          HttpStatus.CONFLICT,
-          "STALE_POLICY",
-          "Policy has changed.",
-          Map.of("policyRevision", before.policyRevision()));
+          STALE_POLICY, Map.of("policyRevision", before.policyRevision()), null);
     if (operations == null
         || !operations.keySet().equals(ReasonPolicyService.defaults().keySet())
         || operations.containsValue(null))
@@ -136,7 +141,7 @@ public class PolicyMetadataService {
     var actor = accounts.read(id);
     AuthorizationPolicy.requireProtected(actor, ProtectedOperation.SETUP);
     if (actor.mustChangePassword() || actor.credentialVersion() != credentialVersion)
-      throw new com.oas.server.common.ForbiddenOperation("Invalid session");
+      throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private Policies current() {

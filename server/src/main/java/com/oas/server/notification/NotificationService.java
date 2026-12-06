@@ -2,6 +2,7 @@ package com.oas.server.notification;
 
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ListQuery;
+import com.oas.server.common.SafeFailureSummary;
 import com.oas.server.letter.LetterAccessPolicy;
 import java.time.Instant;
 import java.util.*;
@@ -118,13 +119,14 @@ public class NotificationService {
     }
     LoggerFactory.getLogger(NotificationService.class)
         .warn(
-            "In-app notification failed [requestId={}, event={}, phase={}, failure={}, cause={}, SQLSTATE={}]",
+            "In-app notification failed [requestId={}, event={}, phase={}, failure={}, cause={}, SQLSTATE={}]{}",
             org.slf4j.MDC.get("requestId"),
             event,
             phase,
             failure.getClass().getName(),
             failure.getCause() == null ? "none" : failure.getCause().getClass().getName(),
-            sqlState);
+            sqlState,
+            SafeFailureSummary.format(failure));
   }
 
   private void authorize(UUID user, int credentials) {
@@ -138,7 +140,7 @@ public class NotificationService {
         """,
             Boolean.class,
             user,
-            credentials))) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+            credentials))) throw new com.oas.server.common.ForbiddenOperation();
   }
 
   @Transactional
@@ -237,9 +239,6 @@ public class NotificationService {
             user)
         == 0)
       throw new com.oas.server.common.ContractProblem(
-          org.springframework.http.HttpStatus.NOT_FOUND,
-          "RESOURCE_NOT_FOUND",
-          "Resource not found.",
-          java.util.Map.of());
+          com.oas.server.common.CommonErrors.RESOURCE_NOT_FOUND);
   }
 }

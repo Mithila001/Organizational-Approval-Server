@@ -1,6 +1,7 @@
 package com.oas.server.workflow.execution;
 
 import com.fasterxml.jackson.annotation.JsonRawValue;
+import com.oas.server.workflow.WorkflowInputErrors;
 import com.oas.server.workflow.WorkflowMembershipReader.RouteNode;
 import com.oas.server.workflow.WorkflowQueries;
 import java.sql.ResultSet;
@@ -402,7 +403,7 @@ public class WorkflowExecution {
 
   public AcknowledgementPage acknowledgements(UUID actor, boolean completed, int page, int size) {
     if (page < 0 || size < 1 || size > 100)
-      throw new com.oas.server.common.InvalidInput("Invalid pagination");
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.PAGINATION_INVALID);
     String filter =
         completed
             ? " WHERE a.state='COMPLETED' AND a.resolved_by=?"

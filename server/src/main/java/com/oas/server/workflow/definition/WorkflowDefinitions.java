@@ -2,7 +2,9 @@ package com.oas.server.workflow.definition;
 
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
+import com.oas.server.common.CommonErrors;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.common.ListQuery;
 import com.oas.server.common.PageResult;
 import com.oas.server.policy.ReasonPolicyService;
@@ -27,6 +29,54 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class WorkflowDefinitions {
+  private static final Map<String, ErrorDefinition> CONFLICT_DEFINITIONS =
+      Map.ofEntries(
+          Map.entry(
+              "STALE_WORKFLOW",
+              conflictDefinition(
+                  "STALE_WORKFLOW", "The workflow has changed. Review the current version.")),
+          Map.entry(
+              "STALE_VERSION",
+              conflictDefinition(
+                  "STALE_VERSION", "The workflow has changed. Review the current version.")),
+          Map.entry(
+              "VERSION_IMMUTABLE",
+              conflictDefinition(
+                  "VERSION_IMMUTABLE", "This workflow version can no longer be edited.")),
+          Map.entry(
+              "MISSING_COVERAGE",
+              conflictDefinition(
+                  "MISSING_COVERAGE",
+                  "The workflow does not have the required eligible staffing.")),
+          Map.entry(
+              "VERSION_UNAVAILABLE",
+              conflictDefinition(
+                  "VERSION_UNAVAILABLE",
+                  "This workflow version is unavailable for the operation.")),
+          Map.entry(
+              "WORKFLOW_UNAVAILABLE",
+              conflictDefinition(
+                  "WORKFLOW_UNAVAILABLE", "This workflow is currently unavailable.")),
+          Map.entry(
+              "RESUBMISSION_UNAVAILABLE",
+              conflictDefinition(
+                  "RESUBMISSION_UNAVAILABLE",
+                  "The configured resubmission destination is unavailable.")),
+          Map.entry(
+              "WORKFLOW_UNFINISHED",
+              conflictDefinition(
+                  "WORKFLOW_UNFINISHED", "Resolve unfinished workflow work before continuing.")),
+          Map.entry(
+              "WORKFLOW_TERMINATED",
+              conflictDefinition("WORKFLOW_TERMINATED", "This workflow has been terminated.")),
+          Map.entry(
+              "WORKFLOW_NOT_FOUND",
+              new ErrorDefinition(
+                  "WORKFLOW_NOT_FOUND",
+                  HttpStatus.NOT_FOUND,
+                  ErrorDefinition.FailureKind.EXPECTED,
+                  "Workflow was not found.")));
+
   public enum HistoryPolicy {
     PARTICIPANT_REVISIONS,
     FULL_COMMITTED_HISTORY
@@ -69,6 +119,13 @@ public class WorkflowDefinitions {
 
   public record DiagnosticTarget(String type, String key, String signal, String occupantId) {}
 
+  private record DiagnosticDefinition(
+      String code, String severity, String title, String explanation) {
+    static DiagnosticDefinition of(String code, String explanation) {
+      return new DiagnosticDefinition(code, "ERROR", diagnosticTitle(code), explanation);
+    }
+  }
+
   public record Diagnostic(
       String code,
       String severity,
@@ -78,14 +135,46 @@ public class WorkflowDefinitions {
       List<DiagnosticTarget> targets) {
     public Diagnostic(
         String code, String severity, String explanation, Map<String, Object> references) {
+      this(DiagnosticDefinition.of(code, explanation), references);
+    }
+
+    private Diagnostic(DiagnosticDefinition definition, Map<String, Object> references) {
       this(
-          code,
-          severity,
-          "Workflow needs attention",
-          explanation,
+          definition.code(),
+          definition.severity(),
+          definition.title(),
+          definition.explanation(),
           references,
           diagnosticTargets(references));
     }
+  }
+
+  private static String diagnosticTitle(String code) {
+    return switch (code) {
+      case "MISSING_PRIMARY" -> "Continuing route required";
+      case "INVALID_PRIMARY" -> "Invalid continuing route";
+      case "MISSING_ENTRY" -> "Entry checkpoint required";
+      case "UNREACHABLE_CHECKPOINT" -> "Checkpoint is unreachable";
+      case "CYCLE" -> "Workflow contains a cycle";
+      case "INVALID_EDGE", "INVALID_EDGE_KEY" -> "Connection needs correction";
+      case "UNKNOWN_EDGE_ENDPOINT" -> "Connection endpoint is unavailable";
+      case "SELF_EDGE" -> "Connection returns to the same checkpoint";
+      case "MISSING_EDGE_SIGNAL" -> "Connection signal required";
+      case "INCOMING_ENTRY_EDGE" -> "Entry checkpoint cannot have incoming connections";
+      case "DUPLICATE_EDGE_KEY" -> "Connection key is duplicated";
+      case "DUPLICATE_DESTINATION" -> "Duplicate connection destination";
+      case "UNSUPPORTED_SIGNAL" -> "Signal is not produced by the source";
+      case "INVALID_CHECKPOINT_SETTINGS" -> "Checkpoint settings are incompatible";
+      case "INVALID_CHECKPOINT_ACTION" -> "Action is incompatible with checkpoint type";
+      case "INELIGIBLE_OCCUPANT" -> "Staffing selection is unavailable";
+      case "INVALID_CHECKPOINT_KEY" -> "Checkpoint key is invalid";
+      case "DUPLICATE_CHECKPOINT" -> "Checkpoint key is duplicated";
+      case "DEFINITION_LIMIT" -> "Workflow definition is too large";
+      case "RECIPIENT_OUT_OF_SCOPE" -> "Recipient is outside the permitted scope";
+      case "FAN_OUT_LIMIT" -> "Too many derived destinations";
+      case "INSTANCE_LIMIT", "DELIVERY_LIMIT" -> "Workflow estimate exceeds its limit";
+      default -> "Workflow definition needs attention";
+    };
   }
 
   private static List<DiagnosticTarget> diagnosticTargets(Map<String, Object> references) {
@@ -104,6 +193,10 @@ public class WorkflowDefinitions {
       targets.add(new DiagnosticTarget("EDGE", edge, null, null));
     if (references.get("field") instanceof String field)
       targets.add(new DiagnosticTarget("CONFIGURATION", field, null, null));
+    if (references.get("fields") instanceof List<?> fields)
+      for (Object value : fields)
+        if (value instanceof String field)
+          targets.add(new DiagnosticTarget("CONFIGURATION", field, null, null));
     if (references.get("checkpoints") instanceof List<?> checkpoints)
       for (Object key : checkpoints)
         if (key instanceof String value)
@@ -114,7 +207,11 @@ public class WorkflowDefinitions {
 
   private static final class DesignProblem extends ContractProblem {
     DesignProblem(String code, String detail, Map<String, Object> references) {
-      super(HttpStatus.BAD_REQUEST, code, detail, references);
+      super(
+          new ErrorDefinition(
+              code, HttpStatus.BAD_REQUEST, ErrorDefinition.FailureKind.EXPECTED, detail),
+          references,
+          null);
     }
   }
 
@@ -1273,8 +1370,7 @@ public class WorkflowDefinitions {
     guard.acquire(false);
     var actor = authority.read(actorId);
     if (!actor.system() || !actor.available() || actor.mustChangePassword())
-      throw new ContractProblem(
-          HttpStatus.FORBIDDEN, "FORBIDDEN", "Workflow operation is forbidden.", Map.of());
+      throw new ContractProblem(CommonErrors.FORBIDDEN);
   }
 
   private void validate(EffectiveAuthority actor, Definition definition) {
@@ -1284,7 +1380,13 @@ public class WorkflowDefinitions {
     var properties = new HashMap<String, Object>(first.references());
     properties.put("diagnostics", result.diagnostics());
     throw new ContractProblem(
-        HttpStatus.BAD_REQUEST, first.code(), first.explanation(), properties);
+        new ErrorDefinition(
+            first.code(),
+            HttpStatus.BAD_REQUEST,
+            ErrorDefinition.FailureKind.EXPECTED,
+            first.explanation()),
+        properties,
+        null);
   }
 
   private WorkflowGraph.Workload validateGraph(EffectiveAuthority actor, Definition definition) {
@@ -1320,7 +1422,13 @@ public class WorkflowDefinitions {
     if (!diagnostics.isEmpty()) {
       var problem = diagnostics.getFirst();
       throw new ContractProblem(
-          HttpStatus.BAD_REQUEST, problem.code(), problem.explanation(), problem.references());
+          new ErrorDefinition(
+              problem.code(),
+              HttpStatus.BAD_REQUEST,
+              ErrorDefinition.FailureKind.EXPECTED,
+              problem.explanation()),
+          problem.references(),
+          null);
     }
   }
 
@@ -1440,14 +1548,15 @@ public class WorkflowDefinitions {
         || definition.edges() == null
         || definition.primaryRoutes() == null
         || definition.historyPolicy() == null
-        || definition.resubmissionPolicy() == null
-        || definition.nodes().size() > WorkflowGraph.MAX_CHECKPOINTS
+        || definition.resubmissionPolicy() == null) throw invalid("INVALID_DEFINITION");
+    if (definition.nodes().size() > WorkflowGraph.MAX_CHECKPOINTS
         || definition.edges().size() > WorkflowGraph.MAX_EDGES
         || definition.primaryRoutes().size()
             > WorkflowGraph.MAX_CHECKPOINTS * WorkflowGraph.Action.values().length)
-      throw invalid("INVALID_DEFINITION");
+      throw invalid("DEFINITION_LIMIT");
 
     Map<String, Node> nodes = new HashMap<>();
+    Map<String, Integer> nodeIndexes = new HashMap<>();
     List<Diagnostic> issues = new ArrayList<>();
     for (int index = 0; index < definition.nodes().size(); index++) {
       Node node = definition.nodes().get(index);
@@ -1456,16 +1565,37 @@ public class WorkflowDefinitions {
           || node.checkpoint().type() == null
           || node.checkpoint().key() == null
           || node.checkpoint().key().isBlank()
-          || node.checkpoint().key().length() > 100
           || node.label() == null
           || node.label().isBlank()
           || node.label().length() > 250
           || node.occupants() == null
-          || node.occupants().stream().anyMatch(java.util.Objects::isNull)
-          || nodes.putIfAbsent(node.checkpoint().key(), node) != null) {
+          || node.occupants().stream().anyMatch(java.util.Objects::isNull)) {
         addShapeIssue(issues, "INVALID_CHECKPOINT", Map.of("field", "nodes[" + index + "]"));
         continue;
       }
+      String checkpointKey = node.checkpoint().key();
+      if (checkpointKey.length() > 100) {
+        addShapeIssue(
+            issues,
+            "INVALID_CHECKPOINT_KEY",
+            Map.of("field", "nodes[" + index + "].checkpoint.key"));
+        continue;
+      }
+      Integer firstIndex = nodeIndexes.putIfAbsent(checkpointKey, index);
+      if (firstIndex != null) {
+        addShapeIssue(
+            issues,
+            "DUPLICATE_CHECKPOINT",
+            Map.of(
+                "checkpoint",
+                checkpointKey,
+                "fields",
+                List.of(
+                    "nodes[" + firstIndex + "].checkpoint.key",
+                    "nodes[" + index + "].checkpoint.key")));
+        continue;
+      }
+      nodes.put(checkpointKey, node);
       var checkpoint = node.checkpoint();
       boolean passive = checkpoint.type() == WorkflowGraph.Type.PASSIVE_DELIVERY;
       boolean notification = checkpoint.type() == WorkflowGraph.Type.WORKFLOW_NOTIFICATION;
@@ -1474,23 +1604,29 @@ public class WorkflowDefinitions {
               || checkpoint.type() == WorkflowGraph.Type.ENTRY
               || checkpoint.type() == WorkflowGraph.Type.HUMAN;
       if ((!manned && node.requiredRoleId() != null)
-          || (manned && node.requiredRoleId() == null && !node.occupants().isEmpty())
-          || (node.editingEnabled() && checkpoint.type() != WorkflowGraph.Type.HUMAN)
-          || (!passive
-              && !notification
-              && (node.referenceMode() != null || node.acknowledgementMode() != null))
-          || (node.acknowledgementMode() != null) != (passive || notification)
-          || (node.recipientSelector() != null) != notification
-          || (!manned && !node.occupants().isEmpty())
+          || (manned && node.requiredRoleId() == null && !node.occupants().isEmpty()))
+        addCheckpointFieldIssue(issues, checkpoint.key(), index, "requiredRoleId");
+      if (node.editingEnabled() && checkpoint.type() != WorkflowGraph.Type.HUMAN)
+        addCheckpointFieldIssue(issues, checkpoint.key(), index, "editingEnabled");
+      if ((!passive && !notification && node.referenceMode() != null)
+          || (node.acknowledgementMode() != null) != (passive || notification))
+        addCheckpointFieldIssue(
+            issues,
+            checkpoint.key(),
+            index,
+            node.referenceMode() != null ? "referenceMode" : "acknowledgementMode");
+      if ((node.recipientSelector() != null) != notification)
+        addCheckpointFieldIssue(issues, checkpoint.key(), index, "recipientSelector");
+      if ((!manned && !node.occupants().isEmpty())
           || node.occupants().size() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS
-          || (passive && node.occupants().size() > checkpoint.recipientLimit())
-          || (notification && checkpoint.recipientLimit() != WorkflowGraph.MAX_SELECTOR_ACCOUNTS)
+          || (passive && node.occupants().size() > checkpoint.recipientLimit()))
+        addCheckpointFieldIssue(issues, checkpoint.key(), index, "occupants");
+      if ((notification && checkpoint.recipientLimit() != WorkflowGraph.MAX_SELECTOR_ACCOUNTS)
           || (!notification && !passive && checkpoint.recipientLimit() != 0)
           || (passive
               && (checkpoint.recipientLimit() < 0
                   || checkpoint.recipientLimit() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS)))
-        addShapeIssue(
-            issues, "INVALID_CHECKPOINT_SETTINGS", Map.of("checkpoint", checkpoint.key()));
+        addCheckpointFieldIssue(issues, checkpoint.key(), index, "recipientLimit");
       if (notification
           && node.recipientSelector() != null
           && (node.recipientSelector().length() > 16_000
@@ -1506,7 +1642,10 @@ public class WorkflowDefinitions {
                   action ->
                       checkpoint.type() != WorkflowGraph.Type.ENTRY
                           || action != WorkflowGraph.Action.SUBMIT))
-        addShapeIssue(issues, "INVALID_CHECKPOINT_ACTION", Map.of("checkpoint", checkpoint.key()));
+        addShapeIssue(
+            issues,
+            "INVALID_CHECKPOINT_ACTION",
+            Map.of("checkpoint", checkpoint.key(), "field", "nodes[" + index + "].actions"));
     }
     if (!issues.isEmpty()) throw shapeProblem(issues);
 
@@ -1514,25 +1653,25 @@ public class WorkflowDefinitions {
     Set<List<String>> endpoints = new HashSet<>();
     for (int index = 0; index < definition.edges().size(); index++) {
       var edge = definition.edges().get(index);
-      if (edge == null
-          || edge.key() == null
-          || edge.key().isBlank()
-          || edge.key().length() > 100
-          || !nodes.containsKey(edge.source())
-          || !nodes.containsKey(edge.destination())
-          || edge.source().equals(edge.destination())
-          || edge.signals().isEmpty()
-          || nodes.get(edge.destination()).checkpoint().type() == WorkflowGraph.Type.ENTRY
-          || edges.putIfAbsent(edge.key(), edge) != null
-          || !endpoints.add(List.of(edge.source(), edge.destination()))) {
-        addShapeIssue(
-            issues,
-            "INVALID_EDGE",
-            edge != null && edge.key() != null && !edge.key().isBlank()
-                ? Map.of("edge", edge.key())
-                : Map.of("field", "edges[" + index + "]"));
+      String invalidEdge = null;
+      if (edge == null) invalidEdge = "INVALID_EDGE";
+      else if (edge.key() == null || edge.key().isBlank() || edge.key().length() > 100)
+        invalidEdge = "INVALID_EDGE_KEY";
+      else if (!nodes.containsKey(edge.source()) || !nodes.containsKey(edge.destination()))
+        invalidEdge = "UNKNOWN_EDGE_ENDPOINT";
+      else if (edge.source().equals(edge.destination())) invalidEdge = "SELF_EDGE";
+      else if (edge.signals() == null || edge.signals().isEmpty())
+        invalidEdge = "MISSING_EDGE_SIGNAL";
+      else if (nodes.get(edge.destination()).checkpoint().type() == WorkflowGraph.Type.ENTRY)
+        invalidEdge = "INCOMING_ENTRY_EDGE";
+      else if (edges.containsKey(edge.key())) invalidEdge = "DUPLICATE_EDGE_KEY";
+      else if (!endpoints.add(List.of(edge.source(), edge.destination())))
+        invalidEdge = "DUPLICATE_DESTINATION";
+      if (invalidEdge != null) {
+        addShapeIssue(issues, invalidEdge, edgeReferences(edge, index, nodes));
         continue;
       }
+      edges.put(edge.key(), edge);
       for (var signal : edge.signals()) {
         if (nodes.get(edge.source()).checkpoint().actions().stream()
             .noneMatch(action -> action.signal == signal))
@@ -1564,6 +1703,26 @@ public class WorkflowDefinitions {
       List<Diagnostic> issues, String code, Map<String, Object> references) {
     var problem = invalid(code, references);
     issues.add(new Diagnostic(code, "ERROR", problem.getMessage(), references));
+  }
+
+  private static void addCheckpointFieldIssue(
+      List<Diagnostic> issues, String checkpoint, int index, String field) {
+    addShapeIssue(
+        issues,
+        "INVALID_CHECKPOINT_SETTINGS",
+        Map.of("checkpoint", checkpoint, "field", "nodes[" + index + "]." + field));
+  }
+
+  private static Map<String, Object> edgeReferences(
+      WorkflowGraph.Edge edge, int index, Map<String, Node> nodes) {
+    var references = new HashMap<String, Object>();
+    references.put("field", "edges[" + index + "]");
+    if (edge == null) return references;
+    if (edge.key() != null && !edge.key().isBlank()) references.put("edge", edge.key());
+    if (nodes.containsKey(edge.source())) references.put("checkpoint", edge.source());
+    if (edge.signals() != null && !edge.signals().isEmpty())
+      references.put("signal", edge.signals().stream().sorted().findFirst().orElseThrow().name());
+    return Map.copyOf(references);
   }
 
   private static DesignProblem shapeProblem(List<Diagnostic> issues) {
@@ -1809,9 +1968,7 @@ public class WorkflowDefinitions {
         || actor.mustChangePassword()
         || actor.system()
         || !actor.capabilities().contains(capability)
-        || !scoped)
-      throw new ContractProblem(
-          HttpStatus.FORBIDDEN, "FORBIDDEN", "Workflow operation is forbidden.", Map.of());
+        || !scoped) throw new ContractProblem(CommonErrors.FORBIDDEN);
     return actor;
   }
 
@@ -1902,8 +2059,16 @@ public class WorkflowDefinitions {
           case "HUMAN_ACTIONS" -> "Enable at least one action on this Human checkpoint.";
           case "ENTRY_ACTIONS" -> "An Entry checkpoint must have the Submit action.";
           case "AUTOMATIC_ACTIONS" -> "Automatic checkpoints cannot have employee actions.";
-          case "INVALID_EDGE", "INVALID_EDGE_KEY", "DUPLICATE_DESTINATION" ->
-              "Check that the connection has distinct valid endpoints and a supported signal.";
+          case "INVALID_EDGE" -> "Review the connection definition.";
+          case "INVALID_EDGE_KEY" -> "Provide a unique connection key of at most 100 characters.";
+          case "UNKNOWN_EDGE_ENDPOINT" ->
+              "Choose source and destination checkpoints in this definition.";
+          case "SELF_EDGE" -> "Choose a different destination checkpoint.";
+          case "MISSING_EDGE_SIGNAL" -> "Choose at least one signal for this connection.";
+          case "INCOMING_ENTRY_EDGE" -> "Remove the connection into this Entry checkpoint.";
+          case "DUPLICATE_EDGE_KEY" -> "Choose a unique connection key.";
+          case "DUPLICATE_DESTINATION" ->
+              "Keep only one connection between each source and destination checkpoint.";
           case "UNSUPPORTED_SIGNAL" ->
               "Choose a signal produced by an enabled action on the source checkpoint.";
           case "SECONDARY_END" -> "Only the continuing route may lead to an End checkpoint.";
@@ -1919,6 +2084,10 @@ public class WorkflowDefinitions {
               "This checkpoint type does not support the configured action.";
           case "INVALID_CHECKPOINT", "DUPLICATE_CHECKPOINT" ->
               "Check checkpoint names, types and unique identities.";
+          case "INVALID_CHECKPOINT_KEY" ->
+              "Provide a non-empty checkpoint key of at most 100 characters.";
+          case "DEFINITION_LIMIT" ->
+              "Reduce checkpoints, connections or continuing routes to the supported limits.";
           case "CHECKPOINT_COUNT" ->
               "Add a checkpoint or reduce the graph to the supported checkpoint limit.";
           case "EDGE_COUNT" -> "Reduce the number of connections.";
@@ -1934,25 +2103,18 @@ public class WorkflowDefinitions {
   }
 
   private static ContractProblem conflict(String code) {
-    String detail =
-        switch (code) {
-          case "STALE_WORKFLOW", "STALE_VERSION" ->
-              "The workflow has changed. Review the current version.";
-          case "VERSION_IMMUTABLE" -> "This workflow version can no longer be edited.";
-          case "MISSING_COVERAGE" -> "The workflow does not have the required eligible staffing.";
-          case "VERSION_UNAVAILABLE" -> "This workflow version is unavailable for the operation.";
-          case "WORKFLOW_UNAVAILABLE" -> "This workflow is currently unavailable.";
-          case "RESUBMISSION_UNAVAILABLE" ->
-              "The configured resubmission destination is unavailable.";
-          case "WORKFLOW_UNFINISHED" -> "Resolve unfinished workflow work before continuing.";
-          case "WORKFLOW_TERMINATED" -> "This workflow has been terminated.";
-          default -> "Workflow state changed or is unavailable.";
-        };
-    return new ContractProblem(HttpStatus.CONFLICT, code, detail, Map.of());
+    var definition = CONFLICT_DEFINITIONS.get(code);
+    if (definition == null || definition.status() != HttpStatus.CONFLICT)
+      throw new IllegalArgumentException("Unsupported workflow conflict");
+    return new ContractProblem(definition);
   }
 
   private static ContractProblem missing() {
-    return new ContractProblem(
-        HttpStatus.NOT_FOUND, "WORKFLOW_NOT_FOUND", "Workflow was not found.", Map.of());
+    return new ContractProblem(CONFLICT_DEFINITIONS.get("WORKFLOW_NOT_FOUND"));
+  }
+
+  private static ErrorDefinition conflictDefinition(String code, String detail) {
+    return new ErrorDefinition(
+        code, HttpStatus.CONFLICT, ErrorDefinition.FailureKind.EXPECTED, detail);
   }
 }

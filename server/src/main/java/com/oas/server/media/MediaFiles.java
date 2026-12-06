@@ -102,11 +102,7 @@ public class MediaFiles {
   }
 
   void begin(UUID id) {
-    if (!activeOrganization())
-      throw new MediaProblem(
-          org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
-          "MAINTENANCE_ACTIVE",
-          "Media writes are unavailable during maintenance.");
+    if (!activeOrganization()) throw new MediaProblem(MediaErrorDefinitions.MAINTENANCE_ACTIVE);
     active.add(id);
   }
 
@@ -363,10 +359,11 @@ public class MediaFiles {
       } catch (RuntimeException e) {
         var cause = e.getCause();
         LOG.warn(
-            "Media cleanup for {} will retry [failure={}, cause={}]",
+            "Media cleanup for {} will retry [failure={}, cause={}, SQLSTATE={}]",
             id,
             e.getClass().getName(),
-            cause == null ? "none" : cause.getClass().getName());
+            cause == null ? "none" : cause.getClass().getName(),
+            sqlState(e));
       }
     }
   }
@@ -377,6 +374,16 @@ public class MediaFiles {
         .equals(
             jdbc.queryForObject(
                 "SELECT setup_state FROM organization_settings WHERE id=1", String.class));
+  }
+
+  private static String sqlState(Throwable failure) {
+    // ponytail: inspect at most 8 wrappers; increase this bound if supported persistence wrappers
+    // deepen.
+    Throwable cause = failure;
+    for (int depth = 0; cause != null && depth < 8; depth++, cause = cause.getCause()) {
+      if (cause instanceof java.sql.SQLException sql) return sql.getSQLState();
+    }
+    return null;
   }
 
   private File claim(UUID id) {

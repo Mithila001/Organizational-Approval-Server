@@ -1,64 +1,57 @@
 package com.oas.server.media;
 
+import com.oas.server.common.ErrorDefinition;
 import org.springframework.http.HttpStatus;
 
 public class MediaProblem extends RuntimeException {
   public final HttpStatus status;
   public final String code;
+  private final ErrorDefinition definition;
 
-  public MediaProblem(HttpStatus status, String code, String message) {
-    super(message);
-    this.status = status;
-    this.code = code;
+  public MediaProblem(ErrorDefinition definition) {
+    this(definition, null);
   }
 
-  public MediaProblem(HttpStatus status, String code, String message, Throwable cause) {
-    super(message, cause);
-    this.status = status;
-    this.code = code;
+  public MediaProblem(ErrorDefinition definition, Throwable cause) {
+    super(definition.detail(), cause);
+    this.definition = definition;
+    this.status = definition.status();
+    this.code = definition.code();
+  }
+
+  public ErrorDefinition definition() {
+    return definition;
   }
 
   public static MediaProblem missing() {
-    return new MediaProblem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found.");
+    return new MediaProblem(MediaErrorDefinitions.RESOURCE_NOT_FOUND);
   }
 
   static MediaProblem unavailable() {
-    return new MediaProblem(
-        HttpStatus.SERVICE_UNAVAILABLE, "SCANNER_UNAVAILABLE", "Scanning is unavailable.");
+    return new MediaProblem(MediaErrorDefinitions.SCANNER_UNAVAILABLE);
   }
 
   static MediaProblem unavailable(Throwable cause) {
-    return new MediaProblem(
-        HttpStatus.SERVICE_UNAVAILABLE, "SCANNER_UNAVAILABLE", "Scanning is unavailable.", cause);
+    return new MediaProblem(MediaErrorDefinitions.SCANNER_UNAVAILABLE, cause);
   }
 
   static MediaProblem storageUnavailable() {
-    return new MediaProblem(
-        HttpStatus.SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "Media storage is unavailable.");
+    return new MediaProblem(MediaErrorDefinitions.STORAGE_UNAVAILABLE);
   }
 
   static MediaProblem storageUnavailable(Throwable cause) {
-    return new MediaProblem(
-        HttpStatus.SERVICE_UNAVAILABLE,
-        "STORAGE_UNAVAILABLE",
-        "Media storage is unavailable.",
-        cause);
+    return new MediaProblem(MediaErrorDefinitions.STORAGE_UNAVAILABLE, cause);
   }
 
   static MediaProblem invalid() {
-    return new MediaProblem(
-        HttpStatus.UNPROCESSABLE_CONTENT,
-        "INVALID_FILE",
-        "File content is invalid or violates the media policy.");
+    return new MediaProblem(MediaErrorDefinitions.INVALID_FILE);
   }
 
   static MediaProblem tooLarge() {
-    return new MediaProblem(
-        HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE", "The upload exceeds the permitted size.");
+    return new MediaProblem(MediaErrorDefinitions.FILE_TOO_LARGE);
   }
 
   static MediaProblem unsupported() {
-    return new MediaProblem(
-        HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE", "Use a JPEG, PNG or PDF.");
+    return new MediaProblem(MediaErrorDefinitions.UNSUPPORTED_MEDIA_TYPE);
   }
 }

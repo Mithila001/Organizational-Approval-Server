@@ -77,8 +77,11 @@ def isolated_postgres(root, binaries):
             port = free_port()
             command([binary("initdb"), "-D", data, "-A", "trust", "-U", "postgres", "--no-locale", "-E", "UTF8"], env=env)
             # Unix socket paths are disabled; only an ephemeral loopback port is opened.
+            options = f"-h 127.0.0.1 -p {port}"
+            if os.name != "nt":
+                options += " -c unix_socket_directories=''"
             command([binary("pg_ctl"), "-D", data, "-l", root / "postgres.log", "-w", "-t", "30",
-                     "-o", f"-h 127.0.0.1 -p {port} -c unix_socket_directories=''", "start"], env=env)
+                     "-o", options, "start"], env=env)
             started = True
             sql_command = [binary("psql"), "-X", "-h", "127.0.0.1", "-p", str(port),
                            "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1"]
@@ -288,7 +291,7 @@ def main():
     parser.add_argument("--postgres-bin", type=Path, help="installed PostgreSQL bin directory; a new temporary cluster is always created")
     parser.add_argument("--runtime-output", type=Path, default=SERVER / "target/openapi-runtime.json")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="oas-openapi-") as directory:
+    with tempfile.TemporaryDirectory(prefix="oas-openapi-", dir=SERVER / "target") as directory:
         root = Path(directory).resolve()
         root.chmod(0o700)
         try:

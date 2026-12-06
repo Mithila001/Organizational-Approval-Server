@@ -169,7 +169,7 @@ public class AuditReader {
         """,
             Boolean.class,
             actor,
-            credentials))) throw new com.oas.server.common.ForbiddenOperation("Forbidden");
+            credentials))) throw new com.oas.server.common.ForbiddenOperation();
   }
 
   public Page list(UUID actor, int credentials, Filter filter, int page, int size) {

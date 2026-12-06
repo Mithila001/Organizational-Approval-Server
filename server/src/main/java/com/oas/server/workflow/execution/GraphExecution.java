@@ -1,12 +1,12 @@
 package com.oas.server.workflow.execution;
 
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.workflow.definition.WorkflowGraph.Action;
 import com.oas.server.workflow.definition.WorkflowGraph.Type;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -14,6 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class GraphExecution {
+  private static final ErrorDefinition TASK_ALREADY_COMPLETED =
+      conflictDefinition("TASK_ALREADY_COMPLETED", "This task has already been completed.");
+  private static final ErrorDefinition INSTANCE_LIMIT =
+      conflictDefinition("INSTANCE_LIMIT", "This workflow has reached its Letter instance limit.");
+  private static final ErrorDefinition ROUTE_UNAVAILABLE =
+      conflictDefinition("ROUTE_UNAVAILABLE", "The workflow route is currently unavailable.");
+
   public record Position(UUID workflow, UUID version, UUID group, UUID letter, UUID instance) {}
 
   public record Destination(UUID checkpoint, Type type, boolean continuing) {}
@@ -213,13 +220,21 @@ public class GraphExecution {
   }
 
   private static ContractProblem conflict(String code) {
-    String detail =
+    var definition =
         switch (code) {
-          case "TASK_ALREADY_COMPLETED" -> "This task has already been completed.";
-          case "INSTANCE_LIMIT" -> "This workflow has reached its Letter instance limit.";
-          case "ROUTE_UNAVAILABLE" -> "The workflow route is currently unavailable.";
-          default -> "Workflow action could not advance.";
+          case "TASK_ALREADY_COMPLETED" -> TASK_ALREADY_COMPLETED;
+          case "INSTANCE_LIMIT" -> INSTANCE_LIMIT;
+          case "ROUTE_UNAVAILABLE" -> ROUTE_UNAVAILABLE;
+          default -> throw new IllegalArgumentException("Unsupported workflow action conflict");
         };
-    return new ContractProblem(HttpStatus.CONFLICT, code, detail, Map.of());
+    return new ContractProblem(definition);
+  }
+
+  private static ErrorDefinition conflictDefinition(String code, String detail) {
+    return new ErrorDefinition(
+        code,
+        org.springframework.http.HttpStatus.CONFLICT,
+        ErrorDefinition.FailureKind.EXPECTED,
+        detail);
   }
 }

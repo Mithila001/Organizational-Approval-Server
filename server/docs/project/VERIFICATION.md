@@ -46,6 +46,8 @@ The source verifier handles literal positional, `path=`, `value=` and array mapp
 
 ## Targeted correction commands
 
+Phase 1 focused checks cover changed error serialization, missing-row classification, profile issues, live-account claims, and workflow diagnostic targets. Run these before requesting the full Phase 2 acceptance gate. Runtime OpenAPI refresh requires the documented disposable PostgreSQL 18.4 environment.
+
 Unit class:
 
 ```powershell

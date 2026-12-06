@@ -1,6 +1,7 @@
 package com.oas.server.policy;
 
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -46,6 +47,12 @@ public class ReasonPolicyService {
           "system.profile_field.update");
   private static final Set<String> OFF =
       Set.of("letter.submit", "letter.acknowledge", "workflow.edit_draft", "system.setup.finalize");
+  private static final ErrorDefinition REASON_TOO_LONG =
+      invalidReason("The reason must be at most 1000 characters.");
+  private static final ErrorDefinition REASON_REQUIRED =
+      invalidReason("Enter a reason for this operation.");
+  private static final ErrorDefinition REASON_NOT_ALLOWED =
+      invalidReason("Remove the reason for this operation.");
 
   private record Policy(Mode mode, long revision) {}
 
@@ -89,16 +96,13 @@ public class ReasonPolicyService {
     if (reason.length() > 1000
         || (reason.isEmpty() && policy.mode() == Mode.REQUIRED)
         || (!reason.isEmpty() && policy.mode() == Mode.OFF)) {
-      String detail =
+      ErrorDefinition definition =
           reason.length() > 1000
-              ? "The reason must be at most 1000 characters."
-              : policy.mode() == Mode.REQUIRED
-                  ? "Enter a reason for this operation."
-                  : "Remove the reason for this operation.";
+              ? REASON_TOO_LONG
+              : policy.mode() == Mode.REQUIRED ? REASON_REQUIRED : REASON_NOT_ALLOWED;
+      String detail = definition.detail();
       throw new ContractProblem(
-          HttpStatus.BAD_REQUEST,
-          "REASON_POLICY_MISMATCH",
-          detail,
+          definition,
           Map.of(
               "mode",
               policy.mode(),
@@ -106,8 +110,17 @@ public class ReasonPolicyService {
               policy.revision(),
               "errors",
               java.util.List.of(
-                  Map.of("field", "reason", "code", "REASON_POLICY_MISMATCH", "detail", detail))));
+                  Map.of("field", "reason", "code", "REASON_POLICY_MISMATCH", "detail", detail))),
+          null);
     }
     return reason.isEmpty() ? null : reason;
+  }
+
+  private static ErrorDefinition invalidReason(String detail) {
+    return new ErrorDefinition(
+        "REASON_POLICY_MISMATCH",
+        HttpStatus.BAD_REQUEST,
+        ErrorDefinition.FailureKind.EXPECTED,
+        detail);
   }
 }

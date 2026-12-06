@@ -17,6 +17,64 @@ import org.junit.jupiter.api.Test;
 
 class WorkflowGraphTest {
   @Test
+  void workflowDiagnosticsHaveSpecificTitlesAndConfigurationTargets() {
+    var diagnostic =
+        new com.oas.server.workflow.definition.WorkflowDefinitions.Diagnostic(
+            "INVALID_CHECKPOINT_SETTINGS",
+            "ERROR",
+            "Check this checkpoint setting.",
+            Map.of("checkpoint", "review", "field", "nodes[1].editingEnabled"));
+    assertThat(diagnostic.title()).isEqualTo("Checkpoint settings are incompatible");
+    assertThat(diagnostic.targets())
+        .containsExactly(
+            new com.oas.server.workflow.definition.WorkflowDefinitions.DiagnosticTarget(
+                "CHECKPOINT", "review", null, null),
+            new com.oas.server.workflow.definition.WorkflowDefinitions.DiagnosticTarget(
+                "CONFIGURATION", "nodes[1].editingEnabled", null, null));
+  }
+
+  @Test
+  void edgeDiagnosticsNameTheKnownFailureAndTargetConnection() {
+    var diagnostic =
+        new com.oas.server.workflow.definition.WorkflowDefinitions.Diagnostic(
+            "UNKNOWN_EDGE_ENDPOINT",
+            "ERROR",
+            "Choose source and destination checkpoints in this definition.",
+            Map.of("field", "edges[2]", "edge", "handoff"));
+
+    assertThat(diagnostic.title()).isEqualTo("Connection endpoint is unavailable");
+    assertThat(diagnostic.targets())
+        .containsExactly(
+            new com.oas.server.workflow.definition.WorkflowDefinitions.DiagnosticTarget(
+                "EDGE", "handoff", null, null),
+            new com.oas.server.workflow.definition.WorkflowDefinitions.DiagnosticTarget(
+                "CONFIGURATION", "edges[2]", null, null));
+  }
+
+  @Test
+  void duplicateCheckpointDiagnosticsTargetBothSubmittedKeys() {
+    var diagnostic =
+        new com.oas.server.workflow.definition.WorkflowDefinitions.Diagnostic(
+            "DUPLICATE_CHECKPOINT",
+            "ERROR",
+            "Check checkpoint names, types and unique identities.",
+            Map.of(
+                "checkpoint",
+                "review",
+                "fields",
+                List.of("nodes[1].checkpoint.key", "nodes[3].checkpoint.key")));
+
+    assertThat(diagnostic.targets())
+        .containsExactly(
+            new com.oas.server.workflow.definition.WorkflowDefinitions.DiagnosticTarget(
+                "CHECKPOINT", "review", null, null),
+            new com.oas.server.workflow.definition.WorkflowDefinitions.DiagnosticTarget(
+                "CONFIGURATION", "nodes[1].checkpoint.key", null, null),
+            new com.oas.server.workflow.definition.WorkflowDefinitions.DiagnosticTarget(
+                "CONFIGURATION", "nodes[3].checkpoint.key", null, null));
+  }
+
+  @Test
   void reportsIndependentMissingRoutesInStableOrder() {
     var checkpoints =
         List.of(
@@ -29,6 +87,9 @@ class WorkflowGraphTest {
     assertThat(failure.problems())
         .extracting(problem -> problem.references().get("checkpoint"))
         .containsExactly("first", "second");
+    assertThat(failure.problems())
+        .extracting(problem -> problem.references().get("field"))
+        .containsExactly("primaryRoutes", "primaryRoutes");
   }
 
   private final RouteKey entry = new RouteKey("entry", Signal.SUBMITTED);
@@ -84,7 +145,9 @@ class WorkflowGraphTest {
             new Edge("start", "entry", "a", Set.of(Signal.SUBMITTED)),
             new Edge("next", "a", "b", Set.of(Signal.VERIFIED)),
             new Edge("back", "b", "a", Set.of(Signal.VERIFIED)));
-    assertThatThrownBy(
+    var cycle =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            WorkflowGraph.GraphProblem.class,
             () ->
                 new WorkflowGraph(
                     cycleNodes,
@@ -95,9 +158,9 @@ class WorkflowGraphTest {
                         new RouteKey("a", Signal.VERIFIED),
                         "next",
                         new RouteKey("b", Signal.VERIFIED),
-                        "back")))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage("CYCLE");
+                        "back")));
+    assertThat(cycle.getMessage()).isEqualTo("CYCLE");
+    assertThat(cycle.references().get("checkpoints")).isEqualTo(List.of("a", "b"));
     var withUnused = new java.util.ArrayList<>(nodes);
     withUnused.add(new Checkpoint("unused", Type.END, Set.of(), 0));
     assertThatThrownBy(

@@ -24,7 +24,7 @@ public final class WorkflowTree {
 
   public static void validate(List<Node> nodes) {
     if (nodes == null || nodes.isEmpty())
-      throw new com.oas.server.common.InvalidInput("Tree is empty");
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.TREE_EMPTY);
     Map<String, Node> byKey = new HashMap<>();
     Set<UUID> occupants = new HashSet<>();
     int roots = 0;
@@ -36,20 +36,22 @@ public final class WorkflowTree {
           || node.occupantUserId() == null
           || byKey.putIfAbsent(node.clientKey(), node) != null
           || !occupants.add(node.occupantUserId()))
-        throw new com.oas.server.common.InvalidInput("Invalid node or duplicate key or occupant");
+        throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.TREE_INVALID);
       if (node.parentClientKey() == null) roots++;
     }
-    if (roots != 1) throw new com.oas.server.common.InvalidInput("Tree must have exactly one root");
+    if (roots != 1)
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.TREE_ROOT_COUNT);
     for (Node node : nodes) {
       Set<String> path = new HashSet<>();
       Node cursor = node;
       while (cursor != null) {
         if (!path.add(cursor.clientKey()))
-          throw new com.oas.server.common.InvalidInput("Tree has a cycle");
+          throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.TREE_CYCLE);
         String parent = cursor.parentClientKey();
         if (parent == null) break;
         cursor = byKey.get(parent);
-        if (cursor == null) throw new com.oas.server.common.InvalidInput("Unknown parent");
+        if (cursor == null)
+          throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.TREE_PARENT_UNKNOWN);
       }
     }
   }

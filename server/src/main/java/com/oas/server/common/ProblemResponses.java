@@ -25,8 +25,8 @@ public final class ProblemResponses {
   public static ProblemDetail create(
       HttpStatus status, String code, String detail, HttpServletRequest request) {
     var body = ProblemDetail.forStatusAndDetail(status, detail);
-    var requestId = java.util.Objects.toString(request.getAttribute("requestId"), "");
-    if (!requestId.isEmpty()) body.setInstance(URI.create("urn:uuid:" + requestId));
+    var requestId = requestId(request);
+    body.setInstance(URI.create("urn:uuid:" + requestId));
     body.setProperty("code", code);
     body.setProperty("requestId", requestId);
     return body;
@@ -41,9 +41,24 @@ public final class ProblemResponses {
       String detail)
       throws IOException {
     if (response.isCommitted()) return;
+    response.setHeader("X-Request-Id", requestId(request));
     response.setStatus(status.value());
     response.setContentType("application/problem+json");
     response.setCharacterEncoding("UTF-8");
     json.writeValue(response.getOutputStream(), create(status, code, detail, request));
+  }
+
+  public static String requestId(HttpServletRequest request) {
+    Object existing = request.getAttribute("requestId");
+    if (existing instanceof String id) {
+      try {
+        return java.util.UUID.fromString(id).toString();
+      } catch (IllegalArgumentException ignored) {
+        // Replace malformed internal state with a server-generated identifier.
+      }
+    }
+    String id = java.util.UUID.randomUUID().toString();
+    request.setAttribute("requestId", id);
+    return id;
   }
 }

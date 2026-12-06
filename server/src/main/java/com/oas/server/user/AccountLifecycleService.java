@@ -3,6 +3,7 @@ package com.oas.server.user;
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ErrorDefinition;
 import com.oas.server.common.ListQuery;
 import com.oas.server.common.PageResult;
 import com.oas.server.policy.ReasonPolicyService;
@@ -14,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,6 +22,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AccountLifecycleService {
+  private static final ErrorDefinition INVALID_STATE =
+      expected("INVALID_STATE", 409, "Role and unit must be active.");
+  private static final ErrorDefinition SELF_AUTHORITY_CHANGE =
+      expected("SELF_AUTHORITY_CHANGE", 403, "Self-administration is denied.");
+  private static final ErrorDefinition SETUP_INCOMPLETE =
+      expected("SETUP_INCOMPLETE", 409, "Organization setup is incomplete.");
+  private static final ErrorDefinition INVALID_DESTINATION =
+      expected("INVALID_DESTINATION", 400, "Invalid destination.");
+  private static final ErrorDefinition INVALID_OVERRIDE =
+      expected("INVALID_OVERRIDE", 400, "Invalid permission override.");
+
   public enum Action {
     DISABLE("user.disable", "DISABLED"),
     ENABLE("user.enable", "ACTIVE"),
@@ -78,8 +89,7 @@ public class AccountLifecycleService {
 
     if (action == Action.DISABLE || action == Action.ENABLE) {
       boolean enable = action == Action.ENABLE;
-      if (enable && (!target.roleActive() || !target.unitActive()))
-        throw error(HttpStatus.CONFLICT, "INVALID_STATE", "Role and unit must be active.");
+      if (enable && (!target.roleActive() || !target.unitActive())) throw error(INVALID_STATE);
       var proposed =
           new AuthorityChangeSet.Actor(
               targetId, true, enable, target.roleId(), target.unitId(), target.capabilities());
@@ -160,13 +170,12 @@ public class AccountLifecycleService {
         ordinaryAdmin(
             actorId, operation.equals("user.role_change.target") ? "user.role_change" : operation);
     var target = authorities.read(targetId);
-    if (target.system()) throw error(HttpStatus.FORBIDDEN, "PROTECTED_TARGET", "Protected target.");
+    if (target.system()) throw error(IdentityErrorDefinitions.PROTECTED_TARGET);
     if (!AuthorizationPolicy.permitsTarget(actor, operation, target.roleId(), target.unitId()))
       throw new IdentityAdminService.MissingIdentity();
-    if (actorId.equals(targetId))
-      throw error(HttpStatus.FORBIDDEN, "SELF_AUTHORITY_CHANGE", "Self-administration is denied.");
+    if (actorId.equals(targetId)) throw error(SELF_AUTHORITY_CHANGE);
     if (!actor.system() && AuthorizationPolicy.privileged(target))
-      throw error(HttpStatus.FORBIDDEN, "PROTECTED_TARGET", "Protected target.");
+      throw error(IdentityErrorDefinitions.PROTECTED_TARGET);
     long current =
         jdbc.queryForObject("SELECT version FROM users WHERE id=?", Long.class, targetId);
     if (current != version) throw new IdentityAdminService.StaleUser();
@@ -177,7 +186,7 @@ public class AccountLifecycleService {
       UUID actorId, String capability) {
     var actor = authorities.read(actorId);
     if (!actor.available() || actor.mustChangePassword())
-      throw new com.oas.server.common.ForbiddenOperation("Inactive actor");
+      throw new com.oas.server.common.ForbiddenOperation();
     if (!actor.system()) AuthorizationPolicy.requireCapability(actor, capability);
     if (!"ACTIVE"
         .equals(
@@ -186,7 +195,7 @@ public class AccountLifecycleService {
                     "SELECT (SELECT setup_state FROM organization_settings WHERE id=1)",
                     String.class),
                 "Organization settings are unavailable"))) {
-      throw error(HttpStatus.CONFLICT, "SETUP_INCOMPLETE", "Organization setup is incomplete.");
+      throw error(SETUP_INCOMPLETE);
     }
     return actor;
   }
@@ -217,8 +226,7 @@ public class AccountLifecycleService {
         """,
             Boolean.class,
             role,
-            unit)))
-      throw error(HttpStatus.BAD_REQUEST, "INVALID_DESTINATION", "Invalid destination.");
+            unit))) throw error(INVALID_DESTINATION);
     String reason = reasons.check(operation, rawReason);
     if (role.equals(target.roleId()) && unit.equals(target.unitId())) return;
     Set<String> keys =
@@ -448,8 +456,7 @@ public class AccountLifecycleService {
         """,
             Boolean.class,
             role,
-            unit)))
-      throw error(HttpStatus.BAD_REQUEST, "INVALID_DESTINATION", "Invalid role or unit.");
+            unit))) throw error(INVALID_DESTINATION);
     if (temporaryPassword == null
         || temporaryPassword.length() < 12
         || temporaryPassword.length() > 128)
@@ -460,17 +467,24 @@ public class AccountLifecycleService {
     if (displayName == null || displayName.isBlank() || displayName.length() > 250)
       throw ContractProblem.invalid("displayName", "Enter a display name of up to 250 characters.");
     UUID id = UUID.randomUUID();
-    jdbc.update(
-        """
+    try {
+      jdbc.update(
+          """
         INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,account_status,
           must_change_password) VALUES (?,?,?,?,?,?,'ACTIVE',true)
         """,
-        id,
-        role,
-        unit,
-        username.strip().toLowerCase(java.util.Locale.ROOT),
-        displayName.strip(),
-        passwords.encode(temporaryPassword));
+          id,
+          role,
+          unit,
+          username.strip().toLowerCase(java.util.Locale.ROOT),
+          displayName.strip(),
+          passwords.encode(temporaryPassword));
+    } catch (org.springframework.dao.DataAccessException failure) {
+      var conflict =
+          com.oas.server.common.UniqueConstraintErrors.translate(failure, "users_username");
+      if (conflict != null) throw conflict;
+      throw failure;
+    }
     new com.oas.server.profile.ProfileValues(jdbc).initialize(id, role, actorId, profileValues);
     var user = loadInsertedUser(id);
     String context =
@@ -543,8 +557,7 @@ public class AccountLifecycleService {
       if (change == null
           || change.permissionKey() == null
           || change.effect() == null
-          || !keys.add(change.permissionKey()))
-        throw error(HttpStatus.BAD_REQUEST, "INVALID_OVERRIDE", "Invalid permission override.");
+          || !keys.add(change.permissionKey())) throw error(INVALID_OVERRIDE);
       UUID permission =
           jdbc
               .query(
@@ -555,8 +568,7 @@ public class AccountLifecycleService {
                   change.permissionKey())
               .stream()
               .findFirst()
-              .orElseThrow(
-                  () -> error(HttpStatus.BAD_REQUEST, "INVALID_CAPABILITY", "Invalid capability."));
+              .orElseThrow(() -> error(IdentityErrorDefinitions.INVALID_CAPABILITY));
       AuthorizationPolicy.requireOverride(actor, change.permissionKey());
       if (change.effect() == Effect.INHERIT) {
         jdbc.update(
@@ -623,7 +635,15 @@ public class AccountLifecycleService {
         user);
   }
 
-  private static ContractProblem error(HttpStatus status, String code, String detail) {
-    return new ContractProblem(status, code, detail, Map.of());
+  private static ContractProblem error(ErrorDefinition definition) {
+    return new ContractProblem(definition);
+  }
+
+  private static ErrorDefinition expected(String code, int status, String detail) {
+    return new ErrorDefinition(
+        code,
+        org.springframework.http.HttpStatus.valueOf(status),
+        ErrorDefinition.FailureKind.EXPECTED,
+        detail);
   }
 }
