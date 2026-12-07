@@ -1,6 +1,6 @@
 # Backend development and initialization
 
-Development uses one application database, oas_dev, owned by the non-superuser oas_dev role. Root .env.dev is the local configuration source. The root Windows scripts inject Spring Boot configuration automatically.
+For first installation and everyday commands, start with the [installation guide](../../../docs/GETTING_STARTED.md). This guide covers backend-specific initialization, fixture behavior and verification. Development uses one application database, oas_dev, owned by the non-superuser oas_dev role. Root .env.dev is the local configuration source. The root Windows scripts inject Spring Boot configuration automatically.
 
 ## Normal startup
 
@@ -31,7 +31,7 @@ Stop the running backend and disconnect database clients before any seed. This c
 ```
 
 
-The root seed command is destructive **only to the disposable local `oas_dev` database**. Stop the backend and database clients first. The organization contains 31 ordinary employees across eight units and six roles, plus the protected account. The shared disposable fixture password is `CaeDemo2026A`, read from root `.env.dev` as `OAS_DEV_SEED_PASSWORD`; keep the temporary bootstrap credential distinct. Do not reuse these passwords anywhere else.
+The root seed command is destructive **only to the disposable local `oas_dev` database**. Stop the backend and database clients first. The organization contains 31 ordinary employees across eight units and six roles, plus the protected account. The shared disposable fixture password is read from root `.env.dev` as `OAS_DEV_SEED_PASSWORD` (default `CaeDemo2026A`); keep the temporary bootstrap credential distinct. Do not reuse these passwords anywhere else.
 
 | Command mode | Data |
 | --- | --- |
@@ -100,4 +100,3 @@ Use [Deployment](DEPLOYMENT.md) for the durable verification command interface. 
 - `SCANNER_UNAVAILABLE`: configure and ready ClamAV for upload tests. Disabling scanning does not enable unscanned uploads.
 - `RESETTING` / `RESET_FAILED`: use the protected recovery sequence in [Deployment](DEPLOYMENT.md); do not toggle the organization state with SQL.
 - Legacy workflows retained by V5 are non-admitting until explicitly reconfigured. No automatic conversion of active tree instances into DAG instances occurs.
-

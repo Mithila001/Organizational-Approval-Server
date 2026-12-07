@@ -1,14 +1,24 @@
-# Server documentation
+# Backend documentation
 
-- [API reference](api/README.md): current consumer contracts and route inventory.
-- [Authentication](api/AUTHENTICATION.md): credentials, CSRF, current authority and setup/recovery gates.
-- [Letters and workspaces](api/LETTERS.md): responsibility queues, revision visibility, delivery context and private media.
-- [Administration](api/ADMINISTRATION.md): identities, profiles, workflow operations, audit and protected system controls.
-- [Development](project/DEVELOPMENT.md): local runtime, organization initialization and disposable verification.
-- [Deployment](project/DEPLOYMENT.md): operator configuration, maintenance and recovery.
-- [Frontend handover](project/FRONTEND_HANDOVER.md): request sequencing and navigation contracts.
-- [Engineering index](project/README.md) and [Foundation](project/FOUNDATION.md): backend structure and configuration.
+The Java 25 / Spring Boot backend owns the REST API, business rules, authorization, workflow execution and persistence. Start with the [system architecture](../../docs/ARCHITECTURE.md) for context.
 
-Operational commands and permanent contracts live under `server/scripts/`, `scripts/`, and these documentation directories. Generated API shape is checked against [route-manifest.json](api/route-manifest.json) and a disposable runtime export. Historical implementation reports are not current API or acceptance specifications.
+## Develop and operate
 
-For intended domain behavior use the [living specifications](../../docs/README.md#product-specifications); for historical verification see [acceptance evidence](project/ACCEPTANCE.md).
+| Guide | Scope |
+| --- | --- |
+| [Foundation](project/FOUNDATION.md) | Module structure, schema, transactions, security and runtime configuration |
+| [Development](project/DEVELOPMENT.md) | Native runtime, seed fixture internals and initialization |
+| [Deployment](project/DEPLOYMENT.md) | Operator configuration, Compose, TLS, backup and recovery |
+| [Media](project/MEDIA.md) | Private files, scanner behavior, limits and reconciliation |
+| [Verification](project/VERIFICATION.md) | Automated checks and test coverage |
+| [Acceptance evidence](project/ACCEPTANCE.md) | Recorded results and remaining boundaries |
+
+## API
+
+- [API reference](api/README.md): common conventions and route inventory.
+- [Authentication](api/AUTHENTICATION.md): credentials, CSRF, sessions, authority and setup/recovery.
+- [Letters and workspaces](api/LETTERS.md): queues, revision visibility, delivery and attachments.
+- [Administration](api/ADMINISTRATION.md): identity, workflow management, policies and protected operations.
+- [Client API integration](../../client/docs/API_INTEGRATION.md): request sequencing, navigation and consumer preconditions.
+
+The committed [OpenAPI export](api/openapi.json) and independent [route manifest](api/route-manifest.json) are checked against actual runtime behavior. The [shared business specifications](../../docs/README.md#product-specifications) describe intended rules.

@@ -1,26 +1,19 @@
-# Planning and historical records
+# Planning
 
-Create a plan only for a significant change that benefits from coordination or cross-session continuity. Small fixes do not need a planning directory entry.
-
-For a larger initiative, create a short `planning/<change>/PLAN.md` with intended behavior/delta, scope, affected contracts, meaningful acceptance criteria and execution order. Add temporary STATUS.md only when resuming across sessions requires it; replace stale progress rather than appending a diary. Plans do not authorize unrelated changes or override approved current specifications.
-
-On completion, consolidate approved behavior into [living specifications](../docs/README.md#product-specifications), record enduring decisions where justified, retain verification evidence, and remove completed temporary work from the active checkout. Keep an archive only if it has demonstrated ongoing reference value.
+Keep this directory for active work, not permanent product specifications. Create a short plan for significant work and a temporary status file only when necessary. Describe scope, intended behavior, execution order and acceptance. On completion consolidate enduring decisions and evidence into the authoritative documents, then remove completed working notes from the active checkout.
 
 ## Active work
 
-- [UI refinement](ui-refinement/STATUS.md) and [workflow canvas](workflow-canvas/STATUS.md): retain the remaining acceptance records; source implementation alone is not integrated acceptance.
+- [First alpha release finalization](release-finalization/PLAN.md): outstanding documentation verification, focused UI/browser checks, deployment evaluation, screenshots and release preparation.
 
-## Historical sources (read only for a specific unresolved detail)
+## Historical references
 
-Original files are preserved through these commit-pinned links. They contain earlier proposals, superseded rules and one-time phase/model/testing instructions, not current work. The current specifications and API/engineering guides are the normal development path.
+Previous development files remain available through Git history. These are evidence or historical proposals, not active instructions.
 
-- [Completed backend error-management implementation and acceptance handoff](https://github.com/Mithila001/Organizational-Approval-Server/blob/64f227c7e33bd746b2c85873727322fbeb5337fa/planning/error-management-completion/PLAN.md); current evidence is in the acceptance index.
-- [Completed Ceylon Axis demo-seeding design and target matrix](demo-seeding/PLAN.md); retained as the reference for the exact showcase narratives, with executable fixture data in `server/config` and current evidence in [acceptance](../server/docs/project/ACCEPTANCE.md).
-- [Original baseline and seven-phase plan](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/planning/README.md)
-- [Five-phase backend upgrade, agreed requirements and handoff](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/planning/backend-upgrade/README.md)
-- [Backend upgrade acceptance/Windows evidence](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/planning/backend-upgrade/STATUS.md); see [current acceptance evidence index](../server/docs/project/ACCEPTANCE.md)
-- [Architecture decision discussions](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/README.md)
-- [Frontend design discussion](https://github.com/Mithila001/Organizational-Approval-Server/blob/7246db2c3344b2687c8e3e09e23079e846ad75ca/docs/frontend-discussion/README.md)
-- [First-release implementation and acceptance reports](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/server/docs/project/IMPLEMENTATION_STATUS.md) and [Phase 07](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/server/docs/project/PHASE_07_ACCEPTANCE.md)
+- [Completed Ceylon Axis seed specification](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/demo-seeding/PLAN.md).
+- [UI refinement plan](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/ui-refinement/PLAN.md), [correction requirements](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/ui-refinement/CORRECTIONS.md) and [verification status](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/ui-refinement/STATUS.md).
+- [Workflow canvas plan](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/workflow-canvas/PLAN.md) and [verification status](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/workflow-canvas/STATUS.md).
+- [Backend error-management handoff](https://github.com/Mithila001/Organizational-Approval-Server/blob/64f227c7e33bd746b2c85873727322fbeb5337fa/planning/error-management-completion/PLAN.md).
+- [Earlier architecture and implementation history](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/README.md).
 
-The archives retain exact prior requirement IDs and trade-offs. If a material ambiguity remains, inspect the relevant finalized decision, not an earlier proposal, and confirm before changing business behavior.
+Use the [shared business specifications](../docs/README.md#product-specifications) for intended behavior and [acceptance evidence](../server/docs/project/ACCEPTANCE.md) for test history.

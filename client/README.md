@@ -1,10 +1,10 @@
 # Organizational Approval — client
 
-React 19, TypeScript, Vite, Tailwind CSS 4, TanStack React Query, Axios, Ant Design 6.7.2 and Lucide. The client uses the current graph backend and real authentication.
+React 19, TypeScript, Vite, Tailwind CSS 4, TanStack React Query, Axios, Ant Design 6.7.2 and Lucide. The client presents configured workflow graphs, organization administration and personal workspaces. The server owns authorization and domain rules. See the [root README](../README.md) for the project overview.
 
 ## Run locally
 
-Run root setup.ps1 and start the backend as described in [Development](../server/docs/project/DEVELOPMENT.md). From the repository root:
+Follow [installation and configuration](../docs/GETTING_STARTED.md) to prepare the local database and backend. From the repository root:
 
 ```powershell
 .\scripts\start-frontend.ps1
@@ -15,6 +15,8 @@ Vite reads exactly one root mode file: .env.dev for npm run dev, .env.prod for n
 The protected Super User has no ordinary Letter workspace. It configures the organization and roles, provisions ordinary accounts, and inspects protected system operations. Use a scoped ordinary workflow manager to create and publish a DAG. The old offline preview adapter is intentionally disabled because its tree/HR contracts do not match the new server.
 
 ## Verification
+
+From the client directory, install the locked dependencies if needed with `npm ci`, then run:
 
 ```powershell
 npm run typecheck
@@ -29,9 +31,11 @@ node --experimental-strip-types client/scripts/check-graph-routes.mjs
 node --experimental-strip-types client/scripts/check-workflow-recovery.mjs
 node --experimental-strip-types client/scripts/check-workflow-revision.mjs
 node --experimental-strip-types client/scripts/check-diagnostic-targets.mjs
+node --experimental-strip-types client/scripts/check-staffing-model.mjs
+node --experimental-strip-types client/scripts/check-canvas-model.mjs
 ```
 
-The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; older tree/HR features remain unmounted during the transition. Shared UI, theme, authentication and secure token coordination are retained. See [backend integration handover](../server/docs/project/FRONTEND_HANDOVER.md) and [API reference](../server/docs/api/README.md).
+The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; older tree/HR features remain unmounted during the transition. Shared UI, theme, authentication and secure token coordination are retained. See [API integration](docs/API_INTEGRATION.md) and [API reference](../server/docs/api/README.md).
 
 ## Current behavior and boundaries
 

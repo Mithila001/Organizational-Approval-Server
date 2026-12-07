@@ -1,4 +1,4 @@
-﻿# Product
+# Product
 
 <!-- impeccable:product-schema 1 -->
 
@@ -8,11 +8,11 @@ web
 
 ## Users
 
-Organizations use OAS for internal correspondence. Employees create and submit Letters; assigned reviewers and approvers act on them. Administrators manage organizational structure, permissions, workflows and staffing within their authority.
+Organizations selectively use OAS for structured internal correspondence, including recurring and project-specific processes. Employees create and submit Letters; assigned reviewers and approvers act on them. Administrators manage organizational structure, permissions, workflows and staffing within their authority.
 
 ## Product Purpose
 
-Route internal Letters through configurable approval workflows, making responsibilities and decisions clear and retaining a record of the work.
+Route internal Letters through configurable communication workflows, making responsibilities and decisions clear and retaining a record of the work. OAS is not an ERP or a company-wide communication replacement.
 
 ## Positioning
 
@@ -20,7 +20,7 @@ Letters run through published, versioned workflow graphs. Each execution remains
 
 ## Operating Context
 
-Employees work with drafts, shared review tasks, decisions, deliveries and personal acknowledgements. The Work Queue presents outstanding responsibilities; authorized Letter collections provide access to documents and references. See [the glossary](GLOSSARY.md) and [product specifications](docs/README.md#product-specifications) for authoritative terminology and rules.
+Employees work with drafts, shared review tasks, decisions, deliveries and personal acknowledgements. The Work Queue presents outstanding responsibilities; authorized Letter collections provide access to documents and references. See [the glossary](docs/GLOSSARY.md) and [product specifications](docs/README.md#product-specifications) for authoritative terminology and rules.
 
 ## Capabilities and Constraints
 
@@ -31,7 +31,7 @@ Employees work with drafts, shared review tasks, decisions, deliveries and perso
 
 ## Evidence on Hand
 
-The repository contains product specifications, an application usage guide, and development seed data. The README identifies this as an alpha demonstration release and lists screenshots as not yet available. Do not invent customer evidence or production adoption claims.
+The repository contains product specifications, an application usage guide and a fictional Ceylon Axis showcase with six workflows and 68 Letters. The README identifies this as an alpha demonstration release and lists screenshots as not yet available. Do not invent customer evidence or production adoption claims.
 
 ## Product Principles
 

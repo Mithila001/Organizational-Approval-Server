@@ -1,46 +1,56 @@
-# Local development on Windows
+# Installation and configuration
 
-Local development uses Spring Boot and Vite directly on Windows, with Docker running PostgreSQL. There is exactly one application database, **oas_dev**, shared by all seed modes. All local configuration is in the ignored root .env.dev.
+OAS has a local development runtime and a separate container-oriented deployment configuration. Start with local development to explore the showcase or change source code. The backend and frontend run directly on Windows while Docker hosts PostgreSQL. Container deployment requires additional operator configuration; it is not a one-command frontend/backend installation.
 
-## Prerequisites
+## Local development on Windows
 
-- Windows PowerShell 5.1 or PowerShell 7, Git for Windows (includes OpenSSL).
-- Java 25 JDK, Node.js 22.12+ and npm.
-- Docker Desktop in Linux containers mode, Compose v2 supporting up --wait.
+### Prerequisites
 
-Start Docker Desktop and run from the repository root:
+- Java 25 JDK and Node.js 22.12+ with npm.
+- Git for Windows (including OpenSSL).
+- PowerShell 5.1 or 7.
+- Docker Desktop in Linux-container mode, Compose v2 supporting `up --wait`.
+
+Start Docker Desktop. Clone the repository, check out the intended revision, and run commands from its root.
 
 ```powershell
 .\scripts\setup.ps1
 ```
 
-Setup prepares JWT keys, installs frontend dependencies, generates missing database secrets, and creates or configures the local unprivileged database role. It preserves existing database records. Review root .env.dev and keep it private. Existing runtime database credentials are migrated to root .env.dev; setup reconciles the local database role password with that file.
+Setup creates the ignored root `.env.dev` when absent, generates missing database secrets and local JWT keys, prepares the non-superuser database role and database, and installs frontend dependencies. It preserves existing records and reconciles the role password with the environment file.
 
-To skip installing frontend dependencies, run `.\scripts\setup.ps1 -SkipFrontend`. Node.js and npm are not required for this option. Run setup again without the switch before starting the frontend.
+Use `-SkipFrontend` for backend-only setup. Run setup again without it before starting the frontend. Known legacy development configuration is migrated into root `.env.dev`; review and remove obsolete files yourself.
 
-## Choose a seed
+### Choose a seed
 
-Stop the backend and disconnect database clients first. All seed modes permanently replace the same development database and then start the backend. Choose exactly one:
+All five modes replace the same local database, `oas_dev`, and start the backend. Stop the backend and disconnect database clients first. Choose one:
 
 ```powershell
-.\scripts\seed-dev.ps1 -Mode Initialization
-# OR (not both):
 .\scripts\seed-dev.ps1 -Mode Full
+# OR choose a different mode, e.g. Initialization.
 ```
 
-| Seed | Result | Login |
-| --- | --- | --- |
-| Initialization | Super User only; organization INITIALIZING | OAS_BOOTSTRAP_USERNAME and OAS_BOOTSTRAP_PASSWORD |
-| Organization | ACTIVE organization with 31 employees, eight units and six roles, plus Super User | OAS_DEV_SEED_PASSWORD |
-| Configured | Organization plus six staffed workflows and seven published versions, without Letters | OAS_DEV_SEED_PASSWORD |
-| Full | 60 initial Letters, two linked resubmissions, six derived Letters and operational history (68 records) | OAS_DEV_SEED_PASSWORD |
-| Extended | Full plus a 100-checkpoint draft and suspension of shared Orion reviewer 026 | OAS_DEV_SEED_PASSWORD |
+| Mode | Result |
+| --- | --- |
+| Initialization | Protected account only; organization INITIALIZING |
+| Organization | Active Ceylon Axis organization with 31 ordinary employees, eight units and six roles, plus Super User |
+| Configured | Organization plus six staffed workflows and seven published versions, no Letters |
+| Full | 60 initial Letters, two linked resubmissions, six derived Letters and operational history (68 records) |
+| Extended | Full plus a 100-checkpoint draft and controlled shared-reviewer suspension |
 
-In Initialization mode, complete the mandatory password change and sign in again to configure and finalize the organization through the frontend. In Organization, Configured, Full and Extended modes, active fixture accounts can log in directly. Set OAS_DEV_SEED_PASSWORD=CaeDemo2026A in root .env.dev for the disposable shared fixture credential. The local development login page groups the accounts by role and offers click-to-login. See [Development](../server/docs/project/DEVELOPMENT.md) for details.
+Full is recommended for exploration. In Initialization, sign in using OAS_BOOTSTRAP_USERNAME and OAS_BOOTSTRAP_PASSWORD, change the temporary password, sign in again and finish setup. In other modes, active fixture accounts use OAS_DEV_SEED_PASSWORD (disposable default CaeDemo2026A) with no forced first-login password change. The local-only picker currently supports quick login.
 
-The first explicit reseed also removes the obsolete oas_dev_seed database if it exists, is owned by oas_dev, and has no connected sessions. No seed mode drops a Docker volume or touches demo/production. Existing uploaded files on disk are not deleted by database reseeding.
+A seed permanently replaces development data. It checks database ownership and refuses connected sessions; it may also remove the obsolete oas_dev_seed database if owned by the dev role and disconnected. No seed drops a Docker volume or resets demo/prod. Existing files on disk are not deleted.
 
-## Everyday startup
+### Start and check
+
+The seed starts the backend. In another terminal:
+
+```powershell
+.\scripts\start-frontend.ps1
+```
+
+Open http://127.0.0.1:5173 (or your configured port). On subsequent starts, run the following instead of seeding:
 
 ```powershell
 .\scripts\start-backend.ps1
@@ -48,26 +58,62 @@ The first explicit reseed also removes the obsolete oas_dev_seed database if it 
 .\scripts\start-frontend.ps1
 ```
 
-Open http://127.0.0.1:5173, or the frontend port configured in root .env.dev. Normal startup applies pending Flyway migrations, never seeds, and preserves all existing data and passwords. Stop the native servers with Ctrl+C. The Docker volume persists when PostgreSQL stops.
-
-If the backend reports that its port is in use, check the reported PID and confirm whether OAS is already running before stopping anything. To use a different port, change `OAS_API_PORT` in root .env.dev and restart both servers; update `OAS_API_PROXY_TARGET` too if explicitly configured. The port check is advisory: another process can claim the port during startup, in which case Spring Boot reports the conflict.
+Normal startup applies pending Flyway migrations and preserves data and passwords. Stop native services with Ctrl+C in their own terminals. PostgreSQL data persists in its Docker volume.
 
 ```powershell
 .\scripts\check.ps1 -Frontend
-# Optional: verify the full-seed Super User and ACTIVE organization
+# Optional: check Full-seed protected login and active setup
 .\scripts\check.ps1 -Frontend -SeedAccounts
 ```
 
-## Configuration
+Explore the [user guide](USER_GUIDE.md); see [backend development](../server/docs/project/DEVELOPMENT.md) for fixture internals.
 
-Use simple KEY=value lines with literal single-line values; avoid variable interpolation and escape sequences. Deployment builds expose only VITE_API_BASE_URL. The loopback Vite development server additionally embeds the disposable shared fixture credential and account roster for quick login; never put real credentials in those settings. The launchers automatically inject the appropriate Spring Boot settings; Vite reads the root .env.dev directly, and Docker Compose uses it for local PostgreSQL. There is no need to export variables from PowerShell.
+## Environment configuration
 
-The dev database name and role are fixed to oas_dev. The single committed template is .env.example. Copy it to .env.dev, .env.demo or .env.prod, and set OAS_PROFILE to match. All three use the same common names, with environment-only sections at the bottom. Setup creates .env.dev if absent and migrates known legacy development values from old root/client environment files; remove the obsolete files after reviewing them. No launcher reads the plain .env as its normal configuration. Demo and production have separate operator-managed deployment configuration.
+The committed [.env.example](../.env.example) is the common template. Use literal single-line KEY=value entries. Setup creates .env.dev if absent. For explicitly managed deployments, copy the template to .env.demo or .env.prod and match OAS_PROFILE. The normal launchers do not use plain .env or a per-client environment file.
 
-See [Development](../server/docs/project/DEVELOPMENT.md), [Deployment](../server/docs/project/DEPLOYMENT.md) and [Troubleshooting](TROUBLESHOOTING.md).
+| Setting | Meaning |
+| --- | --- |
+| OAS_PROFILE | dev, demo or prod |
+| OAS_DB_NAME / OAS_DB_USER | Database and least-privilege role; fixed to oas_dev locally |
+| OAS_DB_PASSWORD / POSTGRES_ADMIN_PASSWORD | Private database credentials |
+| OAS_DB_PORT | Local PostgreSQL host port (5433) |
+| OAS_API_PORT / OAS_FRONTEND_PORT | Local HTTP ports (8080 / 5173) |
+| OAS_BOOTSTRAP_USERNAME / OAS_BOOTSTRAP_PASSWORD | Initial protected credentials |
+| OAS_DEV_SEED_PASSWORD | Disposable local fixture credential |
+| OAS_SCANNER_ENABLED | Enable malware scanning |
+| VITE_API_BASE_URL | Public API base embedded in the frontend |
+| OAS_API_PROXY_TARGET | Optional local Vite proxy override |
 
-For the expanded Ceylon Axis fixture and optional seed modes, see [Ceylon Axis local fixture](../server/docs/project/DEVELOPMENT.md#ceylon-axis-local-fixture).
+Keep actual environment files, signing keys and passwords private. Deployment builds expose only the public API base; the loopback development server also includes the fixture helper. Never put secrets in VITE_ variables. For signing keys, TLS, browser origins and image settings see [deployment](../server/docs/project/DEPLOYMENT.md).
 
-### Personal default workflows in local fixtures
+### File scanning
 
-Full, Configured and Extended Ceylon Axis seeds explicitly assign default workflow preferences to participating fixture employees. New ordinary accounts have no default. To replace the disposable development database and recreate Full fixtures, stop the backend and run `./scripts/seed-dev.ps1 -Mode Full` from the repository root. This destroys existing `oas_dev` data; it also starts the backend after Flyway migration.
+Local development defaults to scanning disabled. New uploads fail closed, not accepted unscanned. To test uploads:
+
+```powershell
+docker compose --env-file .env.dev --profile scanning up -d clamav
+```
+
+Set OAS_SCANNER_ENABLED=true in .env.dev, restart the intended backend and wait for readiness. Allow enough memory for ClamAV and its definitions. See [private media](../server/docs/project/MEDIA.md).
+
+## Containerized deployment
+
+Use both root Compose files, a separate project name, matching environment file, distinct database/role and unique credentials and signing keys. The overlay runs the backend, PostgreSQL and production scanning; build and serve the frontend separately. Follow the [deployment guide](../server/docs/project/DEPLOYMENT.md) for provisioning, TLS and persistence. Do not run local Full seeding against deployed data. Complete deployment and scanner-backed operations still require acceptance.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Java is missing or Maven selects another version | Set `JAVA_HOME` to the Java 25 JDK and prepend its `bin` directory to PATH for that terminal. Run `java -version` and `javac -version`. Both should report 25. |
+| Docker connection fails | Start Docker Desktop in Linux containers mode. Run `docker info --format '{{.ServerVersion}}'` and expect a server version. |
+| PostgreSQL connection fails | Use `docker compose --env-file .env.dev ps postgres` and expect a healthy service. Check `docker compose --env-file .env.dev logs postgres` for startup errors. The API uses port 5433 and the `oas_dev` login. Check OAS_DB_PASSWORD in root .env.dev and rerun setup. |
+| A port is already in use | Run `Get-NetTCPConnection -LocalPort 5433,8080,5173 -State Listen -ErrorAction SilentlyContinue` to identify listeners. Stop the intended conflicting service through its normal controls before restarting. |
+| Missing role or database | Rerun the root setup script. Keep the existing database and role if present. |
+| JWT key configuration fails | Confirm OpenSSL is installed for initial generation. For overrides, supply both absolute PEM paths to a matching RSA pair. Restore a missing private key from its backup if the public key already exists. |
+| Seed refuses reset | Stop the running backend and disconnect database clients from oas_dev and any obsolete oas_dev_seed. Check the reported owner. |
+| Script execution is restricted | Inspect `Get-ExecutionPolicy -List`. If organizational policy permits it, unblock the reviewed script file with `Unblock-File -LiteralPath <script-path>`, or use the manual setup. |
+| Frontend cannot reach the backend | Run scripts/check.ps1 -Frontend; verify root .env.dev ports and optional OAS_API_PROXY_TARGET. Restart Vite. |
+| Sign-in fails | Confirm the database was seeded if using sample accounts and that both health checks pass. Use `127.0.0.1:5173` consistently to keep session cookies on the expected origin. |
+
+For deployment-specific failures, see the [deployment guide](../server/docs/project/DEPLOYMENT.md).

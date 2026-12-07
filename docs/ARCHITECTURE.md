@@ -1,6 +1,6 @@
 # System architecture
 
-OAS is a modular server and separate client. React presents organizational administration, workflow design and personal Letter work. The Spring MVC API owns authorization, domain integrity and orchestration; PostgreSQL stores identity, configuration, execution, revisions and business audit. Private filesystem storage retains validated media.
+OAS is a modular monolith with a separate web client. It supports selectively configured communication workflows rather than one predefined approval process. The separation lets the backend enforce business behavior consistently while the client focuses on administration and personal workspaces. React presents organizational administration, workflow design and personal Letter work. The Spring MVC API owns authorization, domain integrity and orchestration; PostgreSQL stores identity, configuration, execution, revisions and business audit. Private filesystem storage retains validated media.
 
     React / Vite client
              |
@@ -44,4 +44,4 @@ The [client architecture](../client/docs/ARCHITECTURE.md) describes routing, sta
 
 Native development runs Vite and Spring Boot with Compose PostgreSQL. One root environment template and separate profile files select configuration; see [getting started](GETTING_STARTED.md). Demo/production use the deployment overlay and persistent private data. Production scanning is required. [Deployment guide](../server/docs/project/DEPLOYMENT.md) owns operator instructions.
 
-[Architecture decision records](adr/README.md) explain significant trade-offs; [verification](../server/docs/project/VERIFICATION.md) and current CI establish implementation evidence. Approved requirements are not automatic claims that all behavior has been independently verified.
+[Architecture decision records](adr/README.md) explain significant trade-offs; [verification](../server/docs/project/VERIFICATION.md) describes how to establish evidence; consult actual test and CI results. Approved requirements are not automatic claims that all behavior has been independently verified.

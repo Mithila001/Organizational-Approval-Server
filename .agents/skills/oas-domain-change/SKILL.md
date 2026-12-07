@@ -5,7 +5,7 @@ description: Apply when changing OAS business behavior, authorization, workflow 
 
 # Domain change
 
-1. Read the relevant [living specification](../../../docs/README.md#product-specifications), [glossary](../../../GLOSSARY.md) and owning code. Trace callers, current tests, and affected projections or contracts. Use historical decisions only to resolve a specific ambiguity.
+1. Read the relevant [living specification](../../../docs/README.md#product-specifications), [glossary](../../../docs/GLOSSARY.md) and owning code. Trace callers, current tests, and affected projections or contracts. Use historical decisions only to resolve a specific ambiguity.
 2. Identify the intended behavior delta, affected actors/resources, authority and domain invariants. Distinguish actual implementation from approved behavior. If a material contradiction would change security, business meaning or retained data, surface the exact conflict; do not invent a new requirement.
 3. For a significant change, define compact acceptance criteria and an ordered plan per [planning conventions](../../../planning/README.md). Prefer a complete testable slice; do not manufacture phases for small fixes.
 4. Reuse the owning policy/service and transaction boundary. Check relevant live authorization, target/scope, coverage, version pinning, revision visibility, audit, and concurrent/stale requests. Preserve applied Flyway migrations; use a reviewed forward migration if necessary.

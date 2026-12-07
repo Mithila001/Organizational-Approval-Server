@@ -1,6 +1,6 @@
 # UI guidelines
 
-OAS is a compact desktop-first working environment used repeatedly by employees and administrators. Prioritize desktop office workflows in visual reviews and improvements; maintain usable narrow layouts without treating mobile optimization as an equal priority. These are enduring design goals, not claims that every feature below is already implemented.
+OAS is a compact desktop-first working environment used repeatedly by employees and administrators. Prioritize desktop office workflows in visual reviews and improvements; maintain usable narrow layouts without treating mobile optimization as an equal priority. These are enduring interaction and accessibility goals, not claims that every feature below is already implemented. Root [DESIGN.md](../../DESIGN.md) describes visual identity and representative design tokens; executable values belong to the shared theme and styles. Use this guide for interaction behavior and application-specific UI decisions.
 
 For the visual system, theme roles, typography, geometry and component states, see [DESIGN.md](../../DESIGN.md). Keep that reference and its `.impeccable/design.json` companion aligned when shared visual foundations change; the implementation remains the source of executable values.
 

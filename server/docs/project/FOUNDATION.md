@@ -1,6 +1,6 @@
 # Backend foundation
 
-The application is a Java 25 / Spring MVC modular monolith under `com.oas.server`. Controllers validate transport inputs and call services. Services own SQL persistence and business invariants; orchestration joins Letter, workflow, media and audit writes. Flyway owns PostgreSQL schema changes. JPA schema validation remains enabled, open-in-view and SQL logging remain disabled, and stored timestamps use UTC.
+The backend owns domain integrity and transactional business operations. It is a Java 25 / Spring MVC modular monolith under `com.oas.server`. Controllers validate transport inputs and call services. Services own SQL persistence and business invariants; orchestration joins Letter, workflow, media and audit writes. Flyway owns PostgreSQL schema changes. JPA schema validation remains enabled, open-in-view and SQL logging remain disabled, and stored timestamps use UTC.
 
 ## Schema and migration boundaries
 
@@ -58,7 +58,7 @@ Dev scanning remains disabled by default. With the implemented fail-closed uploa
 
 Private media and technical log roots are configured with `OAS_MEDIA_ROOT` and `OAS_LOG_ROOT`. Media subdirectories must share one filesystem. Health requires writable storage and the configured free-space floor. Logs rotate with bounded retention. Bootstrap is explicitly enabled with an initial username, display name and temporary password; it creates the protected identity if absent and never resets an existing account. The initial password must be changed before setup administration.
 
-Permanent entry points: [API](../api/README.md), [Development](DEVELOPMENT.md), [Deployment](DEPLOYMENT.md), [Verification](VERIFICATION.md), [Frontend handover](FRONTEND_HANDOVER.md). Build, migration, runtime and verification tooling do not read temporary planning records.
+Permanent entry points: [API](../api/README.md), [Development](DEVELOPMENT.md), [Deployment](DEPLOYMENT.md), [Verification](VERIFICATION.md), [Client API integration](../../../client/docs/API_INTEGRATION.md). Build, migration, runtime and verification tooling do not read temporary planning records.
 ### HTTP errors and diagnostics
 
 Application errors use the shared `ContractProblem` and `ProblemResponses` path. Define stable code, HTTP status, expected/technical classification, and safe default detail in a reusable common or domain-owned definition. Do not construct public detail from exception text, rejected values, SQL parameters, paths, or private business content. Add field issues using submitted API paths and preserve optional extension keys only when their values are safe and authorized. Translate a missing user-selected resource to the existing concealed 404 at the owning boundary. An unclassified missing required row is an internal failure. Database constraint errors become client conflicts only at the operation that knows the expected constraint. Technical logs retain bounded cause class, SQLSTATE, stack frames, and real request or operation correlation without exception messages or private data. Do not automatically replay failed mutations.

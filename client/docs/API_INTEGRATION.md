@@ -1,6 +1,6 @@
-# Frontend integration handover
+# Client API integration
 
-The backend is `0.1.0-alpha.1` with `/api/v1`. See [Development](DEVELOPMENT.md) for Java 25/PostgreSQL 18 startup, explicit organization initialization and development fixtures. The client uses the current graph backend; former tree/HR APIs are not a compatibility contract. See [client architecture](../../../client/docs/ARCHITECTURE.md) for mounted source paths.
+The frontend consumes the backend's versioned REST API at `/api/v1`. This guide explains request ordering and navigation behavior that cannot be inferred from an endpoint list alone. The backend is authoritative for every business action and visibility decision. See [Development](../../server/docs/project/DEVELOPMENT.md) for Java 25/PostgreSQL 18 startup, explicit organization initialization and development fixtures. The client uses the current graph backend; former tree/HR APIs are not a compatibility contract. See [client architecture](ARCHITECTURE.md) for mounted source paths.
 
 ## Authenticate and establish organization state
 
@@ -41,6 +41,6 @@ The audit API returns safe typed operational metadata and scoped totals. Never e
 
 ## Current references and errors
 
-Use the [API index](../api/README.md), [Letters](../api/LETTERS.md), [Administration](../api/ADMINISTRATION.md) and [Authentication](../api/AUTHENTICATION.md). [route-manifest.json](../api/route-manifest.json) is the independent route inventory. Runtime `/v3/api-docs` requires bearer access in dev/demo; springdoc is disabled in production. Validate the generated [OpenAPI JSON](../api/openapi.json) with the documented disposable compare/refresh command before generating a client from it.
+Use the [API index](../../server/docs/api/README.md), [Letters](../../server/docs/api/LETTERS.md), [Administration](../../server/docs/api/ADMINISTRATION.md) and [Authentication](../../server/docs/api/AUTHENTICATION.md). [route-manifest.json](../../server/docs/api/route-manifest.json) is the independent route inventory. Runtime `/v3/api-docs` requires bearer access in dev/demo; springdoc is disabled in production. Validate the generated [OpenAPI JSON](../../server/docs/api/openapi.json) with the documented disposable compare/refresh command before generating a client from it.
 
-Handle RFC 9457 Problem Details by `code`, including validation, authentication, stale version/revision, already-completed task, scope denial and current-policy conflicts. Never use submitted secrets or server internals as UI error detail. Development scanning mode, limits and byte-access behavior are described in [Media](MEDIA.md).
+Handle RFC 9457 Problem Details by `code`, including validation, authentication, stale version/revision, already-completed task, scope denial and current-policy conflicts. Never use submitted secrets or server internals as UI error detail. Development scanning mode, limits and byte-access behavior are described in [Media](../../server/docs/project/MEDIA.md).

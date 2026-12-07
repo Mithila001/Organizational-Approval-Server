@@ -1,6 +1,6 @@
 # Bounded backend verification
 
-Use Java 25, Python 3.10+ and a running Docker engine. The Maven wrapper pins the build tool. PostgreSQL integration tests use disposable `postgres:18.4` containers; reset tests never target the normal application database. Keep local passwords and `helper.txt` private. None of these acceptance commands need that file or a working database password.
+Verification establishes observed behavior on a named revision, independently of what the specifications intend. Choose checks according to the risk of the change. Use Java 25, Python 3.10+ and a running Docker engine. The Maven wrapper pins the build tool. PostgreSQL integration tests use disposable `postgres:18.4` containers; reset tests never target the normal application database. Keep local passwords and `helper.txt` private. None of these acceptance commands need that file or a working database password.
 
 This is backend acceptance, with no frontend installation, browser walkthrough, load test, antivirus-definition download or repeated full-suite sweep. Inspect the first concrete failure and rerun only the affected class after a settled correction. Reuse a green CI result for identical source content instead of running the same suite again for reassurance.
 

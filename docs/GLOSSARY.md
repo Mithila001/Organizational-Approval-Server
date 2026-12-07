@@ -1,6 +1,6 @@
 # OAS glossary
 
-Use these terms consistently in requirements, code, API names and UI. Definitions describe domain meaning, not every implementation detail. See [product specifications](docs/README.md#product-specifications) for rules.
+Use these terms consistently in requirements, code, API names and UI. Definitions describe domain meaning, not every implementation detail. See [product specifications](README.md#product-specifications) for rules.
 
 ## Identity and governance
 

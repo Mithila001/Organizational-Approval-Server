@@ -1,43 +1,26 @@
 # Changelog
 
-## 0.1.0-alpha.1
+## 0.1.0-alpha.1 — first demonstration release (in preparation)
 
-- Introduces organizational units, user administration, scoped HR and delegated permissions.
-- Supports hierarchical Letter workflows, staffing handovers, review and decisions, linked corrections, immutable revisions, acknowledgements and private attachments.
-- Includes personal queues, notifications, audit history, Windows setup scripts and MIT licensing.
+- Configurable, versioned DAG workflows with scoped staffing, validation, independent derived Letters and read-only delivery.
+- Organization setup, units, roles, employee profiles, individual permissions and protected administration.
+- Letter drafting, submission, verification, approval, rejection, immutable finalized revisions and linked resubmissions.
+- Work Queue, workspace preferences, notifications, acknowledgements, audit and private attachments.
+- Desktop-first React/Ant Design client with a workflow designer and light/dark themes.
+- Windows setup scripts, PostgreSQL/Flyway, separate deployment profiles and automated verification.
+- Ceylon Axis Full showcase: 32 accounts, eight units, six workflow identities, seven published versions and 68 Letter records.
+- PolyForm Noncommercial 1.0.0 license for project-owned software in this revision.
 
 ### Limitations
 
-Alpha maturity. Backend verification covers representative workflows, authorization and concurrency cases. Frontend integration coverage remains partial across roles and error states. [Acceptance evidence and current boundaries](server/docs/project/ACCEPTANCE.md)
+- Alpha maturity: representative backend and local showcase verification is recorded; not all authenticated browser paths, failure states and canvas interactions have been independently exercised on the final revision.
+- Full container deployment, container-restart persistence and live scanner acceptance remain open. Local development restart persistence has been exercised.
+- Uploads fail closed when scanning is disabled or unavailable. Production-oriented settings require scanning.
+- One backend writer process owns its private media root; load, multi-instance and production readiness are not certified.
+- The client is desktop-first; larger usability and performance refinements are deferred.
 
-Application-wide work remains to add appropriate client-side validation, clear feedback and contextual tooltips wherever forms need them. Server validation remains authoritative.
+See [acceptance evidence](server/docs/project/ACCEPTANCE.md) and [release finalization](planning/release-finalization/PLAN.md). Earlier development discussions remain in Git history.
 
-Workflow administration needs UI/UX improvement: role permission checkboxes do not explain that an individual workflow scope also limits access. A user can have every workflow permission yet be unable to create or manage workflows when their scope is empty; creation currently requires All workflows scope, while the Super User cannot create ordinary workflows directly. Make these restrictions and the steps to configure access clear, including the broader effects of All workflows scope. Review whether backend authorization and scope rules should change to support the intended administration experience; any change requires an explicit decision on protected authority and security before implementation.
+### Release version
 
-Workflow Notification recipient configuration uses a focused popup with four existing sources, searchable scoped employee discovery and retained selections. The selector and delivery semantics are unchanged. Wider audience semantics, mixed-source delivery, role-matrix and recovery acceptance remain separate evaluation areas.
-
-New usernames use ASCII letters and digits, start with a letter and are stored lowercase; legacy usernames remain usable for sign-in. Role and profile field keys use lowercase snake_case. Role keys are migrated by V12 with collision/invalid-key safeguards; the protected principal kind remains unchanged. Role management lists active roles before inactive roles.
-
-#### Frontend inspection: future work
-
-These are observations and requests from application inspection, not verified defects or approved changes to existing security and workflow rules. Investigate current behavior and resolve any specification conflicts before implementation.
-
-- **Keyboard and forms:** Support appropriate keyboard actions for OK and similar buttons. Review inputs and labels across the frontend to prevent password managers such as Bitwarden from incorrectly offering autofill; allow appropriate autofill on the login page.
-- **Roles and permissions:** Review whether a more guided role creation and permission assignment flow would reduce accidental creation without permissions.
-- **Employees and Letters:** Significantly improve the Employee page and Letter page UI/UX. Improve the visibility and presentation of Letter revisions. Investigate whether users can delete draft Letters, what permission is required, and how the frontend should expose it.
-- **Dropdowns and actions:** Review dropdowns that contain pagination and remove that interaction in favor of a usable selection experience. For actions a user's role can potentially use but current configuration or authorization prevents, keep the action visible and disabled with a clear reason where appropriate; for example, New Workflow. Review disclosure and authorization rules before applying this consistently.
-- **Workflow designer:** Consider enabling “Continue original Letter” by default where applicable. Allow workflow arrows to connect to any side of a node. Investigate the legend area remaining expanded after validation errors disappear until refresh. Improve validation success/error presentation and messages. Review whether requiring End nodes in every scenario creates unnecessary canvas clutter and whether the concept should change.
-- **Workflow selection:** When a user has exactly one assigned workflow, open the application in that workflow after login. Remember the selected workflow for the browser session across logout and login, while checking that it remains available to the current user. This request differs from the no-auto-selection direction in the earlier [UI refinement plan](planning/ui-refinement/PLAN.md); resolve the intended behavior before implementation.
-- **Notifications:** Provide a way to open the related Letter or content page from a notification when available and authorized.
-
-The original release's validation-only upload path has been superseded in the current backend: new uploads fail closed when scanning is disabled or unavailable. Production requires real malware scanning. Full Docker deployment, persistence across container restarts and scanner-backed operations remain unverified. Production readiness has yet to be established.
-
-### GitHub release
-
-**Title** — Organizational Approval System v0.1.0-alpha.1
-
-**Tag** — `v0.1.0-alpha.1` (prerelease)
-
-**Notes** — The first alpha demonstrates hierarchical Letter approval from draft through review, decision and acknowledgement, with delegated administration and a traceable revision history. The Windows setup guide includes a sample organization and accounts for evaluation. Production deployment and real scanner verification are deferred.
-
-Future versions follow Semantic Versioning. Use `0.1.0-alpha.2` for subsequent alpha improvements, `0.1.0-beta.1` for the first beta, `0.1.0` for the first non-prerelease in this series and `1.0.0` for the first stable major release.
+The intended first GitHub prerelease is `v0.1.0-alpha.1`. Tag and publish after release acceptance. Subsequent versions follow Semantic Versioning.

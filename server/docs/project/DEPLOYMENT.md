@@ -1,6 +1,6 @@
 # Deployment, maintenance and verification
 
-The backend is an alpha, MIT-licensed application. Use Java 25 and PostgreSQL 18, one application process, and its own private media filesystem. The database authorization fence coordinates business writes and maintenance; media upload quiescence is tracked in the single writer process. Multiple JVMs sharing one media root are not supported by this reset/upload coordination.
+This guide describes an isolated demo or production-oriented runtime for the alpha backend. Project-owned software is licensed under PolyForm Noncommercial 1.0.0; a runtime profile does not grant additional usage rights. Complete deployment acceptance remains outstanding. Use Java 25 and PostgreSQL 18, one application process, and its own private media filesystem. The database authorization fence coordinates business writes and maintenance; media upload quiescence is tracked in the single writer process. Multiple JVMs sharing one media root are not supported by this reset/upload coordination.
 
 ## Native development
 
@@ -31,9 +31,13 @@ Use a reverse proxy to terminate TLS and keep the application port private. Rout
 
 Inject secrets through the process environment or deployment secret store. The PEM private key stays outside Git and readable only by the intended runtime identity. Bootstrap creates a single protected Super User with a mandatory first-password change; it never replaces an existing protected identity. Disable bootstrap and remove its temporary password after first setup. Rotate the signing pair together; old access JWTs then fail signature validation, while valid refresh families can mint new access tokens unless separately revoked. Keep issuer/audience stable for ordinary key rotation.
 
+### Serve the frontend
+
+The Compose deployment overlay does not include a frontend service. Build from the client directory after preparing the matching root environment file and public VITE_API_BASE_URL. Use `npm ci` followed by `npm run build -- --mode demo` for demo, or `npm run build` for production. Serve the generated client/dist assets with an appropriate web server, configure SPA history fallback, and proxy /api/v1 to the private backend (or configure the authorized API origin). Vite's development or preview server is not the deployment web server. Configure TLS and cookie behavior as described above; verify the deployed login and authenticated API requests before claiming readiness.
+
 ## Migrations and initialization
 
-Flyway applies V1–V8 on startup. V1–V5 are unchanged by the operations/profile completion: V6 adds employee fields/values/photo ownership, V7 adds durable reset authorizations/progress/technical events and the development initialization fingerprint, and V8 adds read-model indexes. Do not delete Flyway history or modify applied migrations. V5 deliberately retains legacy workflow definitions as non-admitting; it does not invent a conversion of active tree instances into DAG instances.
+Flyway applies the current committed migrations on startup (through V12 in this baseline). V1–V5 are unchanged by the operations/profile completion: V6 adds employee fields/values/photo ownership, V7 adds durable reset authorizations/progress/technical events and the development initialization fingerprint, and V8 adds read-model indexes. Do not delete Flyway history or modify applied migrations. V5 deliberately retains legacy workflow definitions as non-admitting; it does not invent a conversion of active tree instances into DAG instances.
 
 A new organization remains `INITIALIZING` until protected setup readiness succeeds and finalization commits. Only the protected identity can use the necessary authentication/setup/configuration routes in that state. Ordinary provisioning, authentication and workflow business operations require `ACTIVE`. Units and roles/capability/delegation configuration must be valid, draft profile definitions must be published/retired, and the protected first-password change must be complete. Employees, workflows and tasks are not prerequisites for activation.
 

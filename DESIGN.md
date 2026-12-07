@@ -74,7 +74,7 @@ The light theme uses saturated blue navigation and cool, subdued neutral working
 
 - Use semantic roles for page, surface, muted surface, border, divider and control boundary; they serve different purposes. Use foreground accent for links and focus, and primary-action for filled buttons. In dark mode these are deliberately different colors.
 - Use solid blue for primary actions, red for destructive actions, green for positive status and amber for warnings; table status tags use softer semantic fills. Add labels or icons so meaning does not depend on color alone. Sign-out uses its own restrained red.
-- Clear Slate increases dark surface separation in response to the owner?s concern about distinguishing components. Review representative dashboard, dense list and workspace screens at a glance in both themes before adjusting the shared palette. Preserve text and essential control contrast and the separation of page, panel and controls; do not treat the present dark values as proof that every component is sufficiently distinct.
+- Clear Slate increases dark surface separation in response to the owner's concern about distinguishing components. Review representative dashboard, dense list and workspace screens at a glance in both themes before adjusting the shared palette. Preserve text and essential control contrast and the separation of page, panel and controls; do not treat the present dark values as proof that every component is sufficiently distinct.
 - Check normal text at 4.5:1 and large text and essential non-text indicators at 3:1 against their actual adjacent backgrounds. Decorative boundaries are assessed in context.
 
 ## Typography

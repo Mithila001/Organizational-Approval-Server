@@ -1,13 +1,13 @@
 # HTTP API
 
-The `0.1.0-alpha.1` backend uses `/api/v1`. JSON uses camelCase and UUID identifiers. The backend retains its alpha/MIT identity. The complete method/path inventory is [route-manifest.json](route-manifest.json); controller annotations generate the live OpenAPI document at `/v3/api-docs` in dev/demo. The checked-in [openapi.json](openapi.json) is validated against a disposable runtime export by `server/scripts/check_openapi.py`; use its compare result when assessing whether that generated artifact matches the checkout.
+The `0.1.0-alpha.1` backend uses `/api/v1`. JSON uses camelCase and UUID identifiers. The backend is an alpha; project-owned software is licensed under PolyForm Noncommercial 1.0.0. The complete method/path inventory is [route-manifest.json](route-manifest.json); controller annotations generate the live OpenAPI document at `/v3/api-docs` in dev/demo. The checked-in [openapi.json](openapi.json) is validated against a disposable runtime export by `server/scripts/check_openapi.py`; use its compare result when assessing whether that generated artifact matches the checkout.
 
 ## Consumer guides
 
 - [Authentication and current authority](AUTHENTICATION.md): CSRF, bearer/refresh tokens, setup gates and protected principals.
 - [Letters, personal workspaces and deliveries](LETTERS.md): unified responsibilities, visible revisions, content actions and private attachments.
 - [Administration](ADMINISTRATION.md): roles, target restrictions, account lifecycle, employee profiles, workflow management, audit and protected operations.
-- [Frontend handover](../project/FRONTEND_HANDOVER.md): request ordering, navigation, preconditions and replacement routes.
+- [Client API integration](../../../client/docs/API_INTEGRATION.md): request ordering, navigation, preconditions and replacement routes.
 
 ## Common list contract
 

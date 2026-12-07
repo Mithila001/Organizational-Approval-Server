@@ -1,26 +1,31 @@
-# Project knowledge
+# Documentation
 
-Choose the references relevant to the task. [AGENTS.md](../AGENTS.md) is the coding-agent entry point; [GLOSSARY.md](../GLOSSARY.md) defines shared terminology.
+Start with the [project README](../README.md) for the overview, technology stack and installation options.
+
+## Install and use
+
+- [Installation and configuration](GETTING_STARTED.md): setup, seed options, environment settings, scanning and troubleshooting.
+- [User guide](USER_GUIDE.md): organization setup, workflow design and Letter processing.
+- [Glossary](GLOSSARY.md): consistent domain terminology.
+
+## Develop and operate
+
+- [System architecture](ARCHITECTURE.md), [engineering and documentation standards](CODING_STANDARDS.md), [architecture decisions](adr/README.md).
+- [Backend engineering and API](../server/docs/README.md), [deployment](../server/docs/project/DEPLOYMENT.md), [verification](../server/docs/project/VERIFICATION.md).
+- [Client development](../client/README.md), [client architecture](../client/docs/ARCHITECTURE.md), [API integration](../client/docs/API_INTEGRATION.md), [UI guidelines](../client/docs/UI_GUIDELINES.md).
+- [Acceptance evidence](../server/docs/project/ACCEPTANCE.md) and [release limitations](../CHANGELOG.md#limitations).
 
 ## Product specifications
 
-These describe approved intended behavior. If implementation differs, report the discrepancy and resolve it rather than silently changing the requirement.
+These approved business requirements are shared by developers and coding agents. They describe intended behavior; source and tests establish observed behavior. Resolve discrepancies rather than silently changing requirements.
 
 | Topic | Specification |
 | --- | --- |
 | Accounts, capabilities, delegation and scope | [Identity and authorization](specs/identity-and-authorization.md) |
-| Graph, versions, staffing, coverage and routing | [Workflows](specs/workflows.md) |
+| Graph, versions, staffing and routing | [Workflows](specs/workflows.md) |
 | Content, decisions, delivery and personal work | [Letters and workspaces](specs/letters-and-workspaces.md) |
 | Setup, profiles, policies and protected operations | [Organization and policies](specs/organization-and-policies.md) |
 
-## Engineering and delivery
+## Development guidance
 
-- [System architecture](ARCHITECTURE.md), [coding standards](CODING_STANDARDS.md), [architecture decisions](adr/README.md).
-- [Server engineering and API](../server/docs/README.md), [client architecture](../client/docs/ARCHITECTURE.md), [UI guidelines](../client/docs/UI_GUIDELINES.md), [visual design system](../DESIGN.md).
-- [Development and setup](GETTING_STARTED.md), [deployment](../server/docs/project/DEPLOYMENT.md), [troubleshooting](TROUBLESHOOTING.md).
-- [User guide](USER_GUIDE.md), [acceptance evidence](../server/docs/project/ACCEPTANCE.md), [known alpha limitations](../CHANGELOG.md#limitations).
-- [Planning and historical sources](../planning/README.md). Temporary proposals are not current specifications.
-
-GitHub Actions runs backend and frontend verification on pull requests targeting `main`, and documentation verification on every push to any branch. The workflow definitions in [.github/workflows](../.github/workflows) list the individual checks.
-
-Update the affected authoritative document with the corresponding implementation or approved requirement change. Keep references instead of copying facts between files.
+AI coding agents begin at [AGENTS.md](../AGENTS.md). [Planning](../planning/README.md) contains unfinished work and pointers to selected historical records, not current business specifications.
