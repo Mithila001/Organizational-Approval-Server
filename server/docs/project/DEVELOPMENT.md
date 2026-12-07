@@ -12,7 +12,7 @@ Development uses one application database, oas_dev, owned by the non-superuser o
 .\scripts\start-backend.ps1
 ```
 
-Setup prepares PostgreSQL, JWT keys and frontend dependencies without deleting database records. Normal startup never reseeds or replaces passwords. Spring Boot runs pending Flyway migrations automatically before serving requests; after pulling changes to the API or migrations, stop and restart the backend as well as the frontend. Do not reseed to resolve an incompatible staffing response. Migration V11 permits incomplete draft checkpoint roles without altering existing assignments. Java 25 and PostgreSQL 18 are required. The API binds to loopback. Start the frontend in another terminal with scripts/start-frontend.ps1.
+Setup prepares PostgreSQL, JWT keys and frontend dependencies without deleting database records. Backend startup runs Maven clean to remove previous build output before starting Spring Boot; this also applies when starting through the seed command. Normal startup never reseeds or replaces passwords. Spring Boot runs pending Flyway migrations automatically before serving requests; after pulling changes to the API or migrations, stop and restart the backend as well as the frontend. Do not reseed to resolve an incompatible staffing response. Migration V11 permits incomplete draft checkpoint roles without altering existing assignments. Java 25 and PostgreSQL 18 are required. The API binds to loopback. Start the frontend in another terminal with scripts/start-frontend.ps1.
 
 Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE when scanning is disabled. Set OAS_SCANNER_ENABLED=true in root .env.dev and start docker compose --env-file .env.dev --profile scanning up -d clamav when testing uploads.
 

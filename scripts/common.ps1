@@ -262,7 +262,7 @@ function Start-OasBackend([hashtable]$Config,[hashtable]$Keys,[string]$Mode = 'N
             [Environment]::SetEnvironmentVariable($name,$settings[$name],'Process')
         }
         Write-Host "[Backend] $Mode | oas_dev | http://127.0.0.1:$($Config.OAS_API_PORT)"
-        & .\mvnw.cmd spring-boot:run
+        & .\mvnw.cmd clean spring-boot:run
         if ($LASTEXITCODE) { throw 'Spring Boot exited unsuccessfully. Review the output above and server/storage/logs/server.log.' }
     } finally {
         foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process') }
