@@ -31,19 +31,19 @@ Stop the running backend and disconnect database clients before any seed. This c
 ```
 
 
-The root seed command is destructive **only to the disposable local `oas_dev` database**. Stop the backend and database clients first. The organization contains 40 ordinary employees across four units and seven roles, plus the protected account. The shared fixture password is read from root `.env.dev` as `OAS_DEV_SEED_PASSWORD` (template: `LocalDev12345`); keep the temporary bootstrap credential distinct. Do not reuse these passwords anywhere else.
+The root seed command is destructive **only to the disposable local `oas_dev` database**. Stop the backend and database clients first. The organization contains 31 ordinary employees across eight units and six roles, plus the protected account. The shared disposable fixture password is `CaeDemo2026A`, read from root `.env.dev` as `OAS_DEV_SEED_PASSWORD`; keep the temporary bootstrap credential distinct. Do not reuse these passwords anywhere else.
 
 | Command mode | Data |
 | --- | --- |
 | Initialization | Protected bootstrap only (existing behavior) |
 | Organization | Ceylon Axis identity, roles, profiles and scopes |
-| Configured | Organization plus three published workflows, staffing, exceptions and one inactive account |
-| Full | Configured plus 60 initial Letters, four resubmissions, derived Letters, real revisions, deliveries, notifications and audit |
-| Extended | Full plus a 100-checkpoint unpublished draft and a controlled shared-reviewer suspension |
+| Configured | Organization plus six published workflows and seven published versions, including Orion V2, with eligible default preferences and no Letters |
+| Full | Configured plus 60 initial Letters, two linked resubmissions, six derived Letters, real revisions, deliveries, notifications and audit (68 Letter records) |
+| Extended | Full plus a 100-checkpoint unpublished draft and suspension of reviewer 026 after activity; reviewer 025 remains on shared Orion site review |
 
-Run `.\scripts\seed-dev.ps1 -Mode Full` from the root. Start the frontend separately using `.\scripts\start-frontend.ps1`. The local Vite development login picker reads the organization fixture and shared password directly from the local root environment; the roster and secret are excluded from deployment builds. Disabled/suspended fixture accounts are still listed, but real authentication correctly denies them. No attachments or profile photographs are seeded.
+Run `.\scripts\seed-dev.ps1 -Mode Full` from the root. Start the frontend separately using `.\scripts\start-frontend.ps1`. The local Vite development login picker reads the organization fixture and shared password directly from the local root environment; the roster and secret are excluded from deployment builds. Every Full account is active. Extended suspends reviewer 026 through the account lifecycle service. The optional attachment cases require an enabled scanner. No profile photographs are seeded.
 
-`server/config/dev-organization.seed.json` owns the roster and profiles; `dev-workflows.seed.json` owns the graphs, role-based staffing and second procurement version; `dev-activity.seed.json` owns the 60 distinct Letter scenarios. Employee references in workflow fixtures are the numeric suffix of CAE employee numbers. The activity runner requires explicit shared local development initialization and verifies original state counts through real domain actions. It records completed stages transactionally and uses the ordinary delivery processor; it never backdates history or inserts fake business state. If a stage fails, inspect the diagnostics before explicitly retrying or resetting the disposable database. Never use this runner in demo or production.
+`server/config/dev-organization.seed.json` owns the roster and profiles; `dev-workflows.seed.json` owns the six graphs, role-based staffing and Orion Variation V2; `dev-activity.seed.json` owns the 60 distinct Letter scenarios. Employee references in workflow fixtures are the numeric suffix of CAE employee numbers. The activity runner requires explicit shared local development initialization and verifies original state counts through real domain actions. It records completed stages transactionally and uses the ordinary delivery processor; it never backdates history or inserts fake business state. If a stage fails, inspect the diagnostics before explicitly retrying or resetting the disposable database. Never use this runner in demo or production.
 
 Subsequent normal starts preserve existing accounts and password changes. All seed modes target the fixed local Compose project and database, check ownership and refuse connected development sessions. The obsolete oas_dev_seed database is removed during the first explicit reseed if present. Existing files on disk are not deleted by reseeding.
 
@@ -51,7 +51,7 @@ Subsequent normal starts preserve existing accounts and password changes. All se
 .\scripts\check.ps1 -Frontend -SeedAccounts
 ```
 
-This verifies protected credentials and ACTIVE setup. The extended integration test exercises fixture counts, real actions, retry behavior and staffing-only authorization.
+This verifies protected credentials and ACTIVE setup. The seed integration test exercises the exact roster and role counts, real action paths and outcomes, version pinning, resubmission provenance, derived Letters, receipt acknowledgements, retry behavior, and ordinary-user staffing denial.
 
 ## Bounded JSON development initialization
 

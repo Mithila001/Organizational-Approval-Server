@@ -31,12 +31,12 @@ Stop the backend and disconnect database clients first. All seed modes permanent
 | Seed | Result | Login |
 | --- | --- | --- |
 | Initialization | Super User only; organization INITIALIZING | OAS_BOOTSTRAP_USERNAME and OAS_BOOTSTRAP_PASSWORD |
-| Organization | ACTIVE organization with 40 employees and Super User | OAS_DEV_SEED_PASSWORD |
-| Configured | Organization plus three staffed workflows | OAS_DEV_SEED_PASSWORD |
-| Full | Configured plus 60 original Letters and related operational history | OAS_DEV_SEED_PASSWORD |
-| Extended | Full plus the optional stress draft and suspension scenario | OAS_DEV_SEED_PASSWORD |
+| Organization | ACTIVE organization with 31 employees, eight units and six roles, plus Super User | OAS_DEV_SEED_PASSWORD |
+| Configured | Organization plus six staffed workflows and seven published versions, without Letters | OAS_DEV_SEED_PASSWORD |
+| Full | 60 initial Letters, two linked resubmissions, six derived Letters and operational history (68 records) | OAS_DEV_SEED_PASSWORD |
+| Extended | Full plus a 100-checkpoint draft and suspension of shared Orion reviewer 026 | OAS_DEV_SEED_PASSWORD |
 
-In Initialization mode, complete the mandatory password change and sign in again to configure and finalize the organization through the frontend. In Organization, Configured, Full and Extended modes, active fixture accounts can log in directly. Set OAS_DEV_SEED_PASSWORD=LocalDev12345 in your existing root .env.dev if using the default shared fixture credential. The local development login page groups the accounts by role and offers click-to-login. See [Development](../server/docs/project/DEVELOPMENT.md) for details.
+In Initialization mode, complete the mandatory password change and sign in again to configure and finalize the organization through the frontend. In Organization, Configured, Full and Extended modes, active fixture accounts can log in directly. Set OAS_DEV_SEED_PASSWORD=CaeDemo2026A in root .env.dev for the disposable shared fixture credential. The local development login page groups the accounts by role and offers click-to-login. See [Development](../server/docs/project/DEVELOPMENT.md) for details.
 
 The first explicit reseed also removes the obsolete oas_dev_seed database if it exists, is owned by oas_dev, and has no connected sessions. No seed mode drops a Docker volume or touches demo/production. Existing uploaded files on disk are not deleted by database reseeding.
 

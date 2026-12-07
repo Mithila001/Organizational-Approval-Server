@@ -2,6 +2,27 @@
 
 This is an evidence index, not a live test report. Results apply to the named tested commits and do not establish that later source changes passed.
 
+## Demo-seeding refinement Phase 2
+
+On 2026-12-07, seed implementation and acceptance ran on the current uncommitted working tree. Automated PostgreSQL tests used disposable Testcontainers. The final local reset used only the authorized Docker Compose `oas_dev` database; the backend was then restarted through the non-destructive startup script.
+
+| Check | Result |
+| --- | --- |
+| Backend full gate | `mvnw clean spotless:check verify` compiled cleanly and passed 54 Surefire tests. Of 33 Failsafe tests, 32 passed; the sole failure identified two resubmission titles whose dash punctuation had been encoded as `?`. After correcting the fixture and adding an exact-title assertion, `-Dit.test=DevelopmentInitializationIT test-compile failsafe:integration-test failsafe:verify` passed all 5 seed tests, and its fresh report check passed. The other 32 integration tests passed in the full run. |
+| Current backend report set | `verify_test_reports.py --all` passed: 20 Surefire classes / 54 tests and 15 Failsafe classes / 33 tests, with zero failures, errors or skips. The corrected seed class report replaces the earlier failing report. |
+| Python verification tools | 7 tests passed. |
+| API inventory and runtime contract | 117 method/path pairs matched; runtime security/contracts validated and committed OpenAPI matched. |
+| Client | Typecheck passed. Lint reported 0 errors and 23 warnings. Production build passed; Vite reported chunks over 500 kB. Graph-route (304), workflow-revision (10), workflow-recovery and diagnostic-target checks passed. |
+| Full seed configuration | 32 live accounts (31 ordinary, 1 protected), 8 units, 6 business roles, 12 profile fields and 249 profile values. Role assignments: 2 executive, 1 HR manager, 4 unit heads, 2 project managers, 11 reviewers and 11 officers. All accounts are ACTIVE and `must_change_password=false`. |
+| Workflow validation and staffing | All 6 definitions validated and published through the backend services; the 37 active checkpoint/version staffing sets match the fixture exactly across all 7 published versions. Orion V1 retains 2 active pinned Letters while V2 is current. |
+| Planned Letter scenarios | All 60 initial titles, authors, workflow identities and supplied content facts match the plan tables. Full contains 68 Letter records: 60 originals (9 approved, 9 rejected, 14 neutral, 8 drafts and 20 active originals with pending tasks), 2 linked resubmissions with the exact planned titles and 6 derived Letters. |
+| Delivery and preferences | 27 personal receipts acknowledged, 27 open; 145 notifications remain unread; 30 account default-workflow preferences match the six planned workflow groups. |
+| Authentication | All 32 accounts logged in directly with the common fixture password, before and after normal restart. No account required a first-login password change. `scripts/check.ps1 -Frontend -SeedAccounts` passed for readiness, protected login, setup, policy metadata and overview. |
+| Frontend smoke | Fresh isolated browser showed the 32-account role picker. Selecting Imran Nizam logged in successfully; `/auth/login`, `/auth/me`, default-workflow, workspace, queue-count, queue and Letter requests returned 200, and the dashboard showed his Safety Audit work queue. No browser console errors. |
+| Local persistence and state | After normal restart, `oas_dev` retained the final Full counts and exact resubmission titles; both local health checks were UP. Docker `oas-postgres`, backend on 8080 and Vite on 5173 are running. |
+
+The first full integration run exposed fixture text encoding rather than a domain incompatibility. The fixture now preserves the plan's en dashes, and the seed integration test asserts the two resubmission titles. No API contract or valid domain behavior was changed. The backend tests were not rerun as one aggregate after that data-only correction; the affected integration class passed in a fresh targeted run, and all other integration classes passed in the full run. Client lint warnings and the Vite chunk-size notice remain non-blocking. The current local database is the corrected Full showcase seed.
+
 ## Identity and notification-recipient refinement Phase 2
 
 On 2026-12-07, the consolidated automated evaluation and focused authenticated browser walkthrough completed on the current working tree. No commit had been created for this work. M-1 login was sampled against the pre-existing shared application, which was running an older backend; all current-code browser writes below used a disposable PostgreSQL 18.4 container, current backend, isolated Vite instance and seeded development accounts. No shared database was changed or restarted.
@@ -81,7 +102,7 @@ Earlier release verification: [historical Phase 07 report](https://github.com/Mi
 ## Current boundaries
 
 - Legacy workflow/Letter data is retained/non-admitting; no automatic in-flight migration to DAG.
-- The full local Ceylon Axis development fixture defines 40 ordinary employees across four units and seven roles, plus the protected account, workflows and 60 Letter scenarios. The sampled M-1 browser evaluation above used existing accounts, not a fresh full seed run. See [development](DEVELOPMENT.md).
+- The local Ceylon Axis seed defines 31 ordinary employees across eight units and six roles, plus the protected account, six workflows and 60 initial Letter scenarios. The seed integration test runs on disposable PostgreSQL and exercises 68 Full Letter records, including two linked resubmissions and six derived follow-ups. See [development](DEVELOPMENT.md).
 - New uploads fail closed when scanning is disabled/unavailable; live ClamAV/deployment and restart persistence acceptance remain open. Reset/media coordination is bounded to one application process and its own media root.
 - Frontend type/lint/build and authenticated end-to-end/visual verification are distinct. Full role and error-state browser acceptance is not established; see [client guide](../../../client/README.md).
 - Production readiness, performance/load and multi-instance behavior are not certified.

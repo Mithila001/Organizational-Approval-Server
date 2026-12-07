@@ -4,10 +4,7 @@ import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.letter.LetterService;
 import com.oas.server.letter.LetterService.Actor;
 import com.oas.server.letter.LetterService.Content;
-import com.oas.server.notification.NotificationService;
 import com.oas.server.orchestration.GraphLetterActions;
-import com.oas.server.security.AdministrativeScope;
-import com.oas.server.security.AdministrativeScope.WorkflowMode;
 import com.oas.server.workflow.definition.WorkflowDefinitions;
 import com.oas.server.workflow.definition.WorkflowDefinitions.AcknowledgementMode;
 import com.oas.server.workflow.definition.WorkflowDefinitions.Definition;
@@ -21,6 +18,7 @@ import com.oas.server.workflow.definition.WorkflowGraph.Action;
 import com.oas.server.workflow.definition.WorkflowGraph.Type;
 import com.oas.server.workflow.execution.GraphDelivery;
 import com.oas.server.workflow.execution.GraphExecution.Receipt;
+import com.oas.server.workspace.WorkspaceReader;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -76,23 +74,32 @@ public class CeylonAxisSeed implements ApplicationRunner {
   record FlowSpec(
       String key, String name, List<NodeSpec> nodes, List<EdgeSpec> edges, HistoryPolicy history) {}
 
-  record FlowPlan(List<FlowSpec> workflows, FlowSpec procurementV2) {}
+  record FlowPlan(List<FlowSpec> workflows, FlowSpec orionVariationV2) {}
 
-  enum State {
-    DRAFT,
-    REVIEW,
-    APPROVAL,
-    APPROVED,
-    REJECTED
-  }
+  record Activity(
+      int id,
+      String workflow,
+      int author,
+      String title,
+      String body,
+      int version,
+      String status,
+      String pendingCheckpoint,
+      String preRejectAt,
+      String rejectAt,
+      String comment,
+      String derivedStatus) {}
 
-  record Activity(String workflow, String title, String body, State state) {}
+  record Resubmission(
+      String id, int sourceId, int author, String title, String body, String pendingCheckpoint) {}
 
-  record Pending(UUID letter, UUID task, UUID revision, UUID checkpoint, boolean editable) {}
+  record ActivityPlan(
+      List<Activity> letters,
+      List<Resubmission> resubmissions,
+      Map<String, List<Integer>> acknowledgements) {}
 
-  record Owned(UUID owner, UUID id) {}
-
-  record Rejected(Actor author, Receipt receipt) {}
+  record Pending(
+      UUID letter, UUID task, UUID revision, UUID checkpoint, String key, boolean editable) {}
 
   private final Environment env;
   private final JdbcTemplate jdbc;
@@ -101,10 +108,9 @@ public class CeylonAxisSeed implements ApplicationRunner {
   private final WorkflowDefinitions definitions;
   private final GraphLetterActions letters;
   private final LetterService letterService;
-  private final IdentityConfigurationService identities;
   private final AccountLifecycleService accounts;
   private final GraphDelivery delivery;
-  private final NotificationService notifications;
+  private final WorkspaceReader workspaces;
 
   public CeylonAxisSeed(
       Environment env,
@@ -114,10 +120,9 @@ public class CeylonAxisSeed implements ApplicationRunner {
       WorkflowDefinitions definitions,
       GraphLetterActions letters,
       LetterService letterService,
-      IdentityConfigurationService identities,
       AccountLifecycleService accounts,
       GraphDelivery delivery,
-      NotificationService notifications) {
+      WorkspaceReader workspaces) {
     this.env = env;
     this.jdbc = jdbc;
     this.guard = guard;
@@ -126,10 +131,9 @@ public class CeylonAxisSeed implements ApplicationRunner {
     this.definitions = definitions;
     this.letters = letters;
     this.letterService = letterService;
-    this.identities = identities;
     this.accounts = accounts;
     this.delivery = delivery;
-    this.notifications = notifications;
+    this.workspaces = workspaces;
   }
 
   @Override
@@ -150,13 +154,13 @@ public class CeylonAxisSeed implements ApplicationRunner {
         Path.of(env.getRequiredProperty("OAS_DEV_INIT_CONFIG")).toAbsolutePath().normalize();
     var organization = DevelopmentInitialization.parse(read(config));
     if (!organization.organization().name().equals("Ceylon Axis Engineering (Pvt) Ltd")
-        || organization.employees().size() != 40)
+        || organization.employees().size() != 31)
       throw new IllegalStateException(
-          "Ceylon Axis activity requires the matching 40-account fixture");
+          "Ceylon Axis activity requires the matching 31-account fixture");
     var plan =
         JSON.readValue(read(config.resolveSibling("dev-workflows.seed.json")), FlowPlan.class);
     var activity =
-        JSON.readValue(read(config.resolveSibling("dev-activity.seed.json")), Activity[].class);
+        JSON.readValue(read(config.resolveSibling("dev-activity.seed.json")), ActivityPlan.class);
     var context = new Context(organization, plan);
     tx.executeWithoutResult(
         s -> {
@@ -166,7 +170,7 @@ public class CeylonAxisSeed implements ApplicationRunner {
               || count("SELECT count(*) FROM letters") != 0)
             throw new IllegalStateException(
                 "Activity initialization requires an empty operational fixture");
-          context.configure();
+          context.configure(mode.equals("Configured"));
           mark(1);
         });
     if (!mode.equals("Configured")) {
@@ -187,7 +191,7 @@ public class CeylonAxisSeed implements ApplicationRunner {
             s -> {
               guard.acquire(true);
               if (stage() >= 3) return;
-              context.completeSomeReceipts();
+              context.completeSomeReceipts(activity);
               mark(3);
             });
       }
@@ -202,7 +206,7 @@ public class CeylonAxisSeed implements ApplicationRunner {
                     Boolean.class))) return;
             context.stress();
             context.changeStatus(
-                15,
+                26,
                 AccountLifecycleService.Action.SUSPEND,
                 "Controlled shared-reviewer suspension exercise");
             jdbc.update("UPDATE development_initializations SET fixture_extended=true WHERE id=1");
@@ -256,9 +260,9 @@ public class CeylonAxisSeed implements ApplicationRunner {
     final Map<Integer, UUID> users = new LinkedHashMap<>();
     final Map<String, UUID> roles = new HashMap<>();
     final Map<String, FlowSpec> flows = new LinkedHashMap<>();
-    final FlowSpec procurementV2;
-    final UUID system;
+    final FlowSpec orionVariationV2;
     final UUID manager;
+    final Map<Integer, UUID> originals = new LinkedHashMap<>();
 
     Context(DevelopmentInitialization.Configuration organization, FlowPlan plan) {
       for (var employee : organization.employees()) {
@@ -270,9 +274,8 @@ public class CeylonAxisSeed implements ApplicationRunner {
       for (var role : organization.roles())
         roles.put(role.key(), uuid("SELECT id FROM roles WHERE role_key=?", role.key()));
       for (var flow : plan.workflows()) flows.put(flow.key(), flow);
-      procurementV2 = plan.procurementV2();
-      system = uuid("SELECT id FROM users WHERE principal_kind='SUPER_USER'");
-      manager = user(1);
+      orionVariationV2 = plan.orionVariationV2();
+      manager = user(4);
     }
 
     UUID user(int number) {
@@ -283,71 +286,33 @@ public class CeylonAxisSeed implements ApplicationRunner {
       return uuid("SELECT id FROM workflows WHERE name=?", flows.get(key).name());
     }
 
-    void configure() {
-      // Overrides precede staffing: safety approval requires Saman's effective edit capability.
-      override(12, "letter.acknowledge", AccountLifecycleService.Effect.ALLOW);
-      override(18, "letter.delete_draft", AccountLifecycleService.Effect.DENY);
-      override(38, "letter.resubmit", AccountLifecycleService.Effect.DENY);
-      override(32, "letter.edit", AccountLifecycleService.Effect.ALLOW);
+    void configure(boolean publishOrionV2) {
       for (var flow : flows.values()) {
         var created = definitions.create(manager, flow.name());
         save(created.workflowId(), created.versionId(), flow, true);
       }
-      scope(
-          20,
-          AdministrativeScope.UnitMode.OWN_AND_SELECTED,
-          Set.of(
-              uuid("SELECT id FROM organizational_units WHERE name=?", "Engineering & Projects")),
-          Set.of(workflow("procurement"), workflow("technical")));
-      scope(
-          3,
-          AdministrativeScope.UnitMode.ALL_UNITS,
-          Set.of(),
-          Set.of(workflow("general"), workflow("procurement"), workflow("technical")));
-      scope(
-          4,
-          AdministrativeScope.UnitMode.OWN_AND_SELECTED,
-          Set.of(
-              uuid("SELECT id FROM organizational_units WHERE name=?", "Engineering & Projects")),
-          Set.of(workflow("general"), workflow("procurement")));
-      changeStatus(29, AccountLifecycleService.Action.DISABLE, "Inactive site supervisor fixture");
-      // Explicit fixture preferences. Normal account creation leaves the column null.
+      if (publishOrionV2) publishOrionVariationV2();
       var defaults =
           Map.of(
-              "general", List.of(6, 9, 12, 14, 24),
-              "procurement",
-                  List.of(
-                      8, 10, 13, 15, 16, 18, 19, 21, 22, 23, 25, 27, 30, 33, 34, 36, 37, 38, 39,
-                      40),
-              "technical", List.of(7, 11, 17, 26, 28, 31, 32, 35));
+              "management_circular", List.of(1, 2, 5, 8, 12, 16, 19),
+              "expense_reimbursement", List.of(3, 6, 7, 9, 11, 15, 21),
+              "orion_variation", List.of(10, 13, 14, 22, 23, 25, 26),
+              "orion_progress", List.of(20, 24),
+              "atlas_clearance", List.of(27, 28, 29, 30, 31),
+              "safety_audit", List.of(17, 18));
       defaults.forEach(
           (key, employees) -> {
             UUID workflowId = workflow(key);
             for (int employee : employees)
-              jdbc.update(
-                  "UPDATE users SET default_workflow_id=? WHERE id=?", workflowId, user(employee));
+              workspaces.setDefaultWorkflow(actor(user(employee)), workflowId);
           });
     }
 
-    void override(int number, String capability, AccountLifecycleService.Effect effect) {
-      UUID target = user(number);
-      accounts.override(
-          manager,
-          target,
-          version(target),
-          List.of(new AccountLifecycleService.Override(capability, effect)),
-          REASON);
-    }
-
-    void scope(
-        int number, AdministrativeScope.UnitMode unitMode, Set<UUID> units, Set<UUID> workflows) {
-      UUID target = user(number);
-      identities.scope(
-          system,
-          target,
-          version(target),
-          new AdministrativeScope(unitMode, units, WorkflowMode.SELECTED_WORKFLOWS, workflows),
-          REASON);
+    void publishOrionVariationV2() {
+      UUID workflow = workflow("orion_variation");
+      UUID current = uuid("SELECT current_version_id FROM workflows WHERE id=?", workflow);
+      UUID draft = definitions.createDraft(manager, workflow, current, null);
+      save(workflow, draft, orionVariationV2, true);
     }
 
     void changeStatus(int number, AccountLifecycleService.Action action, String reason) {
@@ -411,113 +376,181 @@ public class CeylonAxisSeed implements ApplicationRunner {
       }
     }
 
-    void activity(Activity[] items) {
-      if (items.length != 60 || count("SELECT count(*) FROM letters") != 0)
+    void activity(ActivityPlan plan) {
+      List<Activity> items =
+          plan.letters().stream().sorted(java.util.Comparator.comparingInt(Activity::id)).toList();
+      if (items.size() != 60 || count("SELECT count(*) FROM letters") != 0)
         throw new IllegalStateException("Activity fixture must contain exactly 60 initial Letters");
-      Map<String, Integer> index = new HashMap<>();
-      List<Rejected> rejected = new ArrayList<>();
       for (var item : items) {
-        int i = index.merge(item.workflow(), 1, Integer::sum) - 1;
-        UUID workflow = workflow(item.workflow());
-        FlowSpec flow = flows.get(item.workflow());
-        if (item.workflow().equals("procurement") && i == 12) {
-          UUID current = uuid("SELECT current_version_id FROM workflows WHERE id=?", workflow);
-          UUID next = definitions.createDraft(manager, workflow, current, null);
-          save(workflow, next, procurementV2, true);
-        }
-        if (item.workflow().equals("procurement") && i >= 12) flow = procurementV2;
-        var entries = flow.nodes().stream().filter(n -> n.type() == Type.ENTRY).toList();
-        var entry = entries.get(i % entries.size());
-        int employee = entry.staff().get((i / entries.size()) % entry.staff().size());
-        // Select a different entry occupant if this rejected Letter is intended for resubmission.
-        if (item.state() == State.REJECTED && employee == 38) employee = entry.staff().getFirst();
-        Actor author = actor(user(employee));
+        if (item.id() == 25) publishOrionVariationV2();
+        FlowSpec flow = flow(item.workflow(), item.version());
+        UUID workflowId = workflow(item.workflow());
+        UUID authorId = user(item.author());
+        Actor author = actor(authorId);
+        NodeSpec entry =
+            flow.nodes().stream()
+                .filter(n -> n.type() == Type.ENTRY && n.staff().contains(item.author()))
+                .findFirst()
+                .orElseThrow(
+                    () ->
+                        new IllegalStateException(
+                            "Scenario author is not staffed on an Entry: " + item.id()));
         var draft =
             letters.createDraft(
-                author, workflow, new Content(item.title(), item.body(), List.of()));
-        if (item.state() == State.DRAFT) continue;
+                author, workflowId, new Content(item.title(), item.body(), List.of()));
+        originals.put(item.id(), draft.id());
+        if (item.status().equals("DRAFT")) continue;
         UUID entryId =
-            letters.entries(author, workflow).stream()
+            letters.entries(author, workflowId).stream()
                 .filter(e -> e.label().equals(entry.label()) && e.available())
                 .findFirst()
-                .orElseThrow()
+                .orElseThrow(
+                    () -> new IllegalStateException("Scenario Entry is unavailable: " + item.id()))
                 .id();
         Receipt receipt = letters.submit(author, draft.id(), draft.version(), entryId, null);
-        receipt = advance(receipt, item.state(), i);
-        if (item.state() == State.REJECTED && !item.workflow().equals("technical"))
-          rejected.add(new Rejected(author, receipt));
+        flow = flow(item.workflow(), item.version());
+        receipt = advance(receipt, item);
+        verifyScenario(item, receipt);
       }
-      if (rejected.size() < 4) throw new IllegalStateException("Missing resubmission sources");
-      for (var source : rejected.subList(0, 4)) {
-        var draft =
-            letters.resubmitDraft(
-                source.author(), source.receipt().letterId(), source.receipt().revisionId());
-        var revised =
-            letters.saveDraft(
-                source.author(),
-                draft.id(),
-                draft.version(),
-                new Content(
-                    draft.title() + " — revised",
-                    draft.body()
-                        + "\n\nRevised submission: the requested clarification has been incorporated for further review.",
-                    List.of()));
-        UUID entry =
-            letters.entries(source.author(), revised.workflowId()).stream()
-                .filter(GraphLetterActions.Entry::available)
-                .findFirst()
-                .orElseThrow()
-                .id();
-        letters.submit(source.author(), revised.id(), revised.version(), entry, null);
+      for (var resubmission : plan.resubmissions()) resubmit(resubmission);
+      List<Activity> progress =
+          items.stream()
+              .filter(
+                  item -> item.workflow().equals("orion_progress") && item.derivedStatus() != null)
+              .toList();
+      if (progress.size() != 6
+          || count("SELECT count(*) FROM letters WHERE source_relationship='DERIVED'") != 6)
+        throw new IllegalStateException(
+            "Progress reports did not produce exactly six derived Letters");
+      for (Activity source : progress) {
+        UUID child =
+            uuid(
+                "SELECT id FROM letters WHERE source_relationship='DERIVED' AND source_letter_id=?",
+                originals.get(source.id()));
+        if (!source.derivedStatus().equals("PENDING")) {
+          Pending task = pending(child);
+          Action action = source.derivedStatus().equals("REJECTED") ? Action.REJECT : Action.VERIFY;
+          Receipt result = act(task, action, source);
+          if (!source.derivedStatus().equals("REJECTED") && result.taskId() != null)
+            throw new IllegalStateException("Procurement review did not complete: " + source.id());
+        }
+        if (source.derivedStatus().equals("REJECTED")
+            && count("SELECT count(*) FROM letters WHERE id=? AND final_outcome='REJECTED'", child)
+                != 1)
+          throw new IllegalStateException("Procurement follow-up was not rejected: " + source.id());
       }
-      // Complete a subset of independent derived Letters, leaving others actionable.
-      List<UUID> branches =
-          jdbc.queryForList(
-              """
-          SELECT l.id FROM letters l JOIN workflow_tasks t ON t.letter_id=l.id AND t.state='PENDING'
-          WHERE l.source_relationship='DERIVED' ORDER BY l.created_at,l.id
-          """,
-              UUID.class);
-      for (int i = 0; i < branches.size(); i++) {
-        if (i % 3 == 0) continue;
-        driveBranch(branches.get(i), i % 3 == 1 ? State.APPROVED : State.REJECTED, i);
-      }
+      if (count("SELECT count(*) FROM letters WHERE source_relationship='RESUBMISSION'") != 2)
+        throw new IllegalStateException("Fixture must create exactly two linked resubmissions");
       verifyOriginalCounts();
     }
 
-    Receipt advance(Receipt receipt, State target, int index) {
-      int reviews = 0;
-      for (int i = 0; i < 100 && receipt.taskId() != null; i++) {
+    FlowSpec flow(String key, int version) {
+      if (key.equals("orion_variation") && version == 2) return orionVariationV2;
+      return Objects.requireNonNull(flows.get(key), "Unknown workflow fixture key");
+    }
+
+    void resubmit(Resubmission source) {
+      UUID sourceLetter = originals.get(source.sourceId());
+      UUID revision = uuid("SELECT current_revision_id FROM letters WHERE id=?", sourceLetter);
+      Actor author = actor(user(source.author()));
+      var draft = letters.resubmitDraft(author, sourceLetter, revision);
+      var revised =
+          letters.saveDraft(
+              author,
+              draft.id(),
+              draft.version(),
+              new Content(source.title(), source.body(), List.of()));
+      UUID entry =
+          letters.entries(author, revised.workflowId()).stream()
+              .filter(GraphLetterActions.Entry::available)
+              .findFirst()
+              .orElseThrow()
+              .id();
+      Receipt receipt = letters.submit(author, revised.id(), revised.version(), entry, null);
+      String workflowKey = source.id().equals("R02") ? "orion_variation" : "expense_reimbursement";
+      int version = source.id().equals("R02") ? 2 : 1;
+      Activity target =
+          new Activity(
+              0,
+              workflowKey,
+              source.author(),
+              source.title(),
+              source.body(),
+              version,
+              "PENDING",
+              source.pendingCheckpoint(),
+              null,
+              null,
+              null,
+              null);
+      advance(receipt, target);
+      if (count(
+              "SELECT count(*) FROM letters WHERE id=? AND source_relationship='RESUBMISSION' AND source_letter_id=?",
+              revised.id(),
+              sourceLetter)
+          != 1)
+        throw new IllegalStateException("Resubmission provenance was not recorded: " + source.id());
+    }
+
+    Receipt advance(Receipt receipt, Activity target) {
+      boolean preRejectApplied = false;
+      for (int i = 0; i < 30 && receipt.taskId() != null; i++) {
         Pending task = pending(receipt.letterId());
-        boolean reviewer = hasAction(task, Action.VERIFY);
-        if (target == State.REVIEW && reviewer && reviews >= index % 2) return receipt;
-        // General and technical flows have one review before approval.
-        if (target == State.REVIEW && reviewer && !hasLaterReview(task)) return receipt;
-        if (target == State.APPROVAL && !reviewer) return receipt;
-        if (target == State.REJECTED && (index % 2 == 0 || !reviewer))
-          return act(task, Action.REJECT, index);
-        receipt = act(task, reviewer ? Action.VERIFY : Action.APPROVE, index);
-        if (reviewer) reviews++;
+        if (target.pendingCheckpoint() != null && task.key().equals(target.pendingCheckpoint()))
+          return receipt;
+        Action action;
+        if (!preRejectApplied && task.key().equals(target.preRejectAt())) {
+          action = Action.REJECT;
+          preRejectApplied = true;
+        } else if (target.rejectAt() != null && task.key().equals(target.rejectAt())) {
+          receipt = act(task, Action.REJECT, target);
+          if (!receipt.state().equals("REJECTED"))
+            throw new IllegalStateException("Expected final rejection at " + task.key());
+          return receipt;
+        } else if (task.key().equals("correction") && preRejectApplied) {
+          action = Action.SUBMIT;
+        } else if (hasAction(task, Action.VERIFY)) {
+          action = Action.VERIFY;
+        } else if (hasAction(task, Action.APPROVE)) {
+          action = Action.APPROVE;
+        } else if (hasAction(task, Action.SUBMIT)) {
+          action = Action.SUBMIT;
+        } else {
+          throw new IllegalStateException(
+              "No configured action for scenario " + target.id() + " at " + task.key());
+        }
+        receipt = act(task, action, target);
       }
+      if (receipt.taskId() != null)
+        throw new IllegalStateException("Scenario did not reach its target: " + target.id());
       return receipt;
     }
 
-    boolean hasLaterReview(Pending task) {
-      return count(
-              """
-          SELECT count(*) FROM workflow_edges e JOIN workflow_checkpoint_actions a
-            ON a.checkpoint_id=e.destination_id AND a.action_kind='VERIFY'
-          JOIN workflow_primary_routes p ON p.edge_id=e.id AND p.signal='VERIFIED'
-          WHERE e.source_id=?
-          """,
-              task.checkpoint())
-          > 0;
+    void verifyScenario(Activity item, Receipt receipt) {
+      String outcome =
+          item.status().equals("APPROVED")
+              ? "APPROVED"
+              : item.status().equals("REJECTED")
+                  ? "REJECTED"
+                  : item.status().equals("DONE") ? "NEUTRAL" : null;
+      if (outcome != null
+          && count(
+                  "SELECT count(*) FROM letters WHERE id=? AND final_outcome=?",
+                  receipt.letterId(),
+                  outcome)
+              != 1)
+        throw new IllegalStateException(
+            "Scenario final outcome differs from the plan: " + item.id());
+      if (item.pendingCheckpoint() != null
+          && !pending(receipt.letterId()).key().equals(item.pendingCheckpoint()))
+        throw new IllegalStateException(
+            "Scenario is pending at the wrong checkpoint: " + item.id());
     }
 
     Pending pending(UUID letter) {
       return jdbc.queryForObject(
           """
-          SELECT t.letter_id,t.id,t.input_revision_id,t.checkpoint_id,c.editing_enabled
+          SELECT t.letter_id,t.id,t.input_revision_id,t.checkpoint_id,c.client_key,c.editing_enabled
           FROM workflow_tasks t JOIN workflow_checkpoints c ON c.id=t.checkpoint_id
           WHERE t.letter_id=? AND t.state='PENDING'
           """,
@@ -527,7 +560,8 @@ public class CeylonAxisSeed implements ApplicationRunner {
                   rs.getObject(2, UUID.class),
                   rs.getObject(3, UUID.class),
                   rs.getObject(4, UUID.class),
-                  rs.getBoolean(5)),
+                  rs.getString(5),
+                  rs.getBoolean(6)),
           letter);
     }
 
@@ -539,56 +573,67 @@ public class CeylonAxisSeed implements ApplicationRunner {
           > 0;
     }
 
-    Receipt act(Pending task, Action action, int index) {
-      var occupants =
-          jdbc.queryForList(
-              """
-          SELECT s.user_id FROM workflow_staffing s JOIN users u ON u.id=s.user_id
-          JOIN live_accounts a ON a.id=u.id AND NOT a.must_change_password
-          WHERE s.checkpoint_id=? AND s.ended_at IS NULL ORDER BY u.username
-          """,
-              UUID.class,
-              task.checkpoint());
-      Actor reviewer = actor(occupants.get(Math.floorMod(index, occupants.size())));
+    Receipt act(Pending task, Action action, Activity scenario) {
+      FlowSpec flow = flow(scenario.workflow(), scenario.version());
+      NodeSpec checkpoint =
+          flow.nodes().stream()
+              .filter(node -> node.key().equals(task.key()))
+              .findFirst()
+              .orElseThrow(
+                  () -> new IllegalStateException("Unknown fixture checkpoint " + task.key()));
+      int actorNumber = checkpoint.staff().getFirst();
+      if (checkpoint.staff().size() > 1)
+        actorNumber = checkpoint.staff().get(scenario.id() % 2 == 1 ? 0 : 1);
+      String facts = (scenario.title() + " " + scenario.body()).toLowerCase(java.util.Locale.ROOT);
+      if (task.key().equals("financial")) actorNumber = 10;
+      if (task.key().equals("technical")) {
+        if (facts.contains("structural") || facts.contains("civil")) actorNumber = 13;
+        else if (facts.contains("mep")
+            || facts.contains("electrical")
+            || facts.contains("mechanical")) actorNumber = 14;
+      }
       Content content = null;
-      if (task.editable() && action == Action.VERIFY && index % 2 == 0) {
-        var revision = letterService.latest(task.letter());
-        String checkpoint =
-            jdbc.queryForObject(
-                "SELECT label FROM workflow_checkpoints WHERE id=?",
-                String.class,
-                task.checkpoint());
+      if (task.key().equals("correction") && action == Action.SUBMIT) {
+        String correction =
+            switch (scenario.id()) {
+              case 54 ->
+                  "Corrected index includes references to the obsolete document revisions for reconciliation.";
+              case 57 -> "The completion reference is now included in the corrective evidence.";
+              case 58 ->
+                  "The revised evidence still lacks confirmation of the required training record.";
+              default -> "The requested evidence clarification has been added for recheck.";
+            };
+        var latest = letterService.latest(task.letter());
         content =
             new Content(
-                revision.content().title(),
-                revision.content().body()
-                    + "\n\n"
-                    + checkpoint
-                    + ": checked against the current project records and forwarded for the next authorized decision.",
+                latest.content().title(), latest.content().body() + "\n\n" + correction, List.of());
+      } else if (scenario.id() == 4 && task.key().equals("review") && action == Action.VERIFY) {
+        var latest = letterService.latest(task.letter());
+        content =
+            new Content(
+                latest.content().title(),
+                latest.content().body()
+                    + "\n\nAccounts verification: receipt totals reconciled to LKR 18,450.",
                 List.of());
       }
       String reason =
           action == Action.REJECT
-              ? "Supporting justification is incomplete; clarify the requested scope before resubmission."
-              : action == Action.VERIFY
-                  ? "Reviewed against the available project information."
-                  : "Authorized within the stated scope.";
+              ? scenario.comment() == null
+                  ? "Supplier delivery dates are not confirmed."
+                  : scenario.comment()
+              : action == Action.SUBMIT
+                  ? null
+                  : action == Action.VERIFY
+                      ? "Reviewed against the stated request details."
+                      : "Authorized through the assigned decision checkpoint.";
       return letters.act(
-          reviewer, task.letter(), task.task(), task.revision(), action, content, reason);
-    }
-
-    void driveBranch(UUID letter, State target, int index) {
-      for (int i = 0; i < 10; i++) {
-        var task = pending(letter);
-        boolean review = hasAction(task, Action.VERIFY);
-        var receipt =
-            act(
-                task,
-                target == State.REJECTED ? Action.REJECT : review ? Action.VERIFY : Action.APPROVE,
-                index);
-        if (receipt.taskId() == null) return;
-      }
-      throw new IllegalStateException("Fixture branch did not terminate");
+          actor(user(actorNumber)),
+          task.letter(),
+          task.task(),
+          task.revision(),
+          action,
+          content,
+          reason);
     }
 
     void verifyOriginalCounts() {
@@ -598,55 +643,77 @@ public class CeylonAxisSeed implements ApplicationRunner {
                   "SELECT count(*)"
                       + base
                       + "EXISTS(SELECT 1 FROM letter_drafts d WHERE d.letter_id=l.id)")
-              != 10
-          || count("SELECT count(*)" + base + "l.final_outcome='APPROVED'") != 20
-          || count("SELECT count(*)" + base + "l.final_outcome='REJECTED'") != 8
+              != 8
+          || count("SELECT count(*)" + base + "l.final_outcome='APPROVED'") != 9
+          || count("SELECT count(*)" + base + "l.final_outcome='REJECTED'") != 9
+          || count("SELECT count(*)" + base + "l.final_outcome='NEUTRAL'") != 14
           || count(
                   "SELECT count(*)"
                       + base
-                      + """
-              EXISTS(SELECT 1 FROM workflow_tasks t JOIN workflow_checkpoint_actions a ON a.checkpoint_id=t.checkpoint_id
-              WHERE t.letter_id=l.id AND t.state='PENDING' AND a.action_kind='VERIFY')
-              """)
-              != 12
+                      + "EXISTS(SELECT 1 FROM workflow_tasks t WHERE t.letter_id=l.id AND t.state='PENDING')")
+              != 20
+          || count("SELECT count(*) FROM letters") != 68
+          || count("SELECT count(*) FROM workflows") != 6
+          || count("SELECT count(*) FROM workflow_versions WHERE lifecycle='PUBLISHED'") != 7
           || count(
-                  "SELECT count(*)"
-                      + base
-                      + """
-              EXISTS(SELECT 1 FROM workflow_tasks t JOIN workflow_checkpoint_actions a ON a.checkpoint_id=t.checkpoint_id
-              WHERE t.letter_id=l.id AND t.state='PENDING' AND a.action_kind='APPROVE')
-              """)
-              != 10)
+                  "SELECT count(*) FROM workflow_instances i JOIN workflows w ON w.id=i.workflow_id JOIN letters l ON l.id=i.letter_id JOIN letter_revisions r ON r.id=l.current_revision_id WHERE w.name=? AND i.state='ACTIVE' AND r.title IN (?,?)",
+                  flows.get("orion_variation").name(),
+                  "Relocation of Level 2 electrical distribution panel",
+                  "Revised basement drainage route")
+              != 2)
         throw new IllegalStateException(
-            "Initial Letter state counts do not match the fixture plan");
+            "Persisted Letter, workflow or version counts differ from the showcase plan");
+      UUID variation = workflow("orion_variation");
+      if (count(
+              "SELECT count(*) FROM workflow_instances i JOIN workflows w ON w.id=i.workflow_id JOIN workflow_versions v ON v.id=i.version_id WHERE w.id=? AND v.version_number=1 AND i.state='ACTIVE' AND EXISTS(SELECT 1 FROM workflow_tasks t WHERE t.instance_id=i.id AND t.state='PENDING')",
+              variation)
+          != 2) throw new IllegalStateException("Orion V1 must retain two active pinned Letters");
+      if (count(
+              "SELECT count(*) FROM workflow_versions v JOIN workflows w ON w.id=v.workflow_id WHERE w.id=? AND v.lifecycle='PUBLISHED' AND v.version_number=2 AND w.current_version_id=v.id AND NOT v.source_admission",
+              variation)
+          != 1)
+        throw new IllegalStateException("Orion V2 must be current and disallow source admission");
     }
 
-    void completeSomeReceipts() {
-      var acknowledgements =
-          jdbc.query(
-              """
-          SELECT user_id,id FROM workflow_personal_acknowledgements WHERE acknowledged_at IS NULL
-          ORDER BY user_id,id
-          """,
-              (rs, n) -> new Owned(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)));
-      for (int i = 0; i < acknowledgements.size(); i += 2) {
-        var receipt = acknowledgements.get(i);
-        delivery.acknowledge(
-            receipt.owner(), actor(receipt.owner()).credentialVersion(), receipt.id(), null);
-      }
-      var unread =
-          jdbc.query(
-              """
-          SELECT recipient_user_id,id FROM notifications WHERE read_at IS NULL ORDER BY recipient_user_id,id
-          """,
-              (rs, n) -> new Owned(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)));
-      for (int i = 0; i < unread.size(); i += 2) {
-        var notification = unread.get(i);
-        notifications.read(
-            notification.owner(),
-            actor(notification.owner()).credentialVersion(),
-            notification.id());
-      }
+    void completeSomeReceipts(ActivityPlan plan) {
+      plan.acknowledgements()
+          .forEach(
+              (source, recipients) -> {
+                UUID letter = Objects.requireNonNull(originals.get(Integer.parseInt(source)));
+                for (int employee : recipients) {
+                  UUID acknowledgement =
+                      jdbc
+                          .queryForList(
+                              """
+                          SELECT a.id FROM workflow_personal_acknowledgements a
+                          JOIN workflow_dispatches d ON d.id=a.dispatch_id
+                          WHERE d.letter_id=? AND a.user_id=? AND a.acknowledged_at IS NULL
+                          """,
+                              UUID.class,
+                              letter,
+                              user(employee))
+                          .stream()
+                          .findFirst()
+                          .orElseThrow(
+                              () ->
+                                  new IllegalStateException(
+                                      "Expected personal receipt is unavailable for Letter "
+                                          + source));
+                  delivery.acknowledge(
+                      user(employee),
+                      actor(user(employee)).credentialVersion(),
+                      acknowledgement,
+                      null);
+                }
+              });
+      if (count(
+                  "SELECT count(*) FROM workflow_personal_acknowledgements WHERE acknowledged_at IS NOT NULL")
+              != 27
+          || count(
+                  "SELECT count(*) FROM workflow_personal_acknowledgements WHERE acknowledged_at IS NULL")
+              != 27)
+        throw new IllegalStateException(
+            "Expected 27 completed and 27 outstanding personal receipts");
     }
 
     void stress() {
@@ -658,7 +725,7 @@ public class CeylonAxisSeed implements ApplicationRunner {
               "Major project request",
               Type.ENTRY,
               "officer",
-              List.of(12, 13, 18, 24, 25, 27, 28, 36, 38),
+              List.of(3, 6, 7, 11, 15, 18),
               Set.of(Action.SUBMIT),
               false,
               null,
@@ -670,8 +737,8 @@ public class CeylonAxisSeed implements ApplicationRunner {
               "entry_b",
               "Commercial submission",
               Type.ENTRY,
-              "coordinator",
-              List.of(8, 10, 11, 22, 23, 26, 34, 35),
+              "officer",
+              List.of(21, 23, 24, 28, 29, 3),
               Set.of(Action.SUBMIT),
               false,
               null,
@@ -690,7 +757,7 @@ public class CeylonAxisSeed implements ApplicationRunner {
         "Programme review",
         "Contract assessment"
       };
-      List<Integer> reviewers = List.of(14, 16, 17, 30, 31, 39);
+      List<Integer> reviewers = List.of(9, 10, 13, 14, 17, 20, 25, 26, 30, 31);
       for (int i = 1; i <= 96; i++) {
         String key = "stage_" + i;
         boolean last = i == 96;
@@ -700,10 +767,8 @@ public class CeylonAxisSeed implements ApplicationRunner {
                 key,
                 last ? "Executive authorization" : labels[(i - 1) % labels.length] + " " + i,
                 Type.HUMAN,
-                last ? "approver" : "reviewer",
-                last
-                    ? List.of(9, 19, 32, 37, 40)
-                    : List.of(reviewers.get((i - 1) % reviewers.size())),
+                last ? "executive" : "reviewer",
+                last ? List.of(1, 2) : List.of(reviewers.get((i - 1) % reviewers.size())),
                 Set.of(action, Action.REJECT),
                 !last,
                 null,

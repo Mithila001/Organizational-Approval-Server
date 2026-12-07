@@ -65,7 +65,7 @@ The seed starts the backend. In another terminal, run:
 .\scripts\start-frontend.ps1
 ```
 
-Open http://127.0.0.1:5173. Full seed: the Ceylon Axis organization includes 40 employees, three operational workflows and realistic Letter activity. Click a grouped fixture account on the local development login page, or sign in manually using OAS_DEV_SEED_PASSWORD in root .env.dev (default LocalDev12345). Initialization seed: use OAS_BOOTSTRAP_PASSWORD, change it, and complete the setup UI. For later starts use the non-destructive start-backend.ps1 script. See [installation](docs/GETTING_STARTED.md) for details.
+Open http://127.0.0.1:5173. Full seed: Ceylon Axis includes 31 ordinary employees in eight units, six workflows, and 68 Letters including resubmissions and derived follow-ups. Click a grouped fixture account on the local development login page, or sign in manually using OAS_DEV_SEED_PASSWORD in root .env.dev (default CaeDemo2026A). Initialization seed: use OAS_BOOTSTRAP_PASSWORD, change it, and complete the setup UI. For later starts use the non-destructive start-backend.ps1 script. See [installation](docs/GETTING_STARTED.md) for details.
 
 ## Documentation
 

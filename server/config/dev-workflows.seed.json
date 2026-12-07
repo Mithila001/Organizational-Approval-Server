@@ -1,17 +1,26 @@
 {
   "workflows": [
     {
-      "key": "general",
-      "name": "General Correspondence",
+      "key": "expense_reimbursement",
+      "name": "Staff Expense Reimbursement",
       "nodes": [
         {
           "key": "entry",
-          "label": "General correspondence",
+          "label": "Submit expense claim",
           "type": "ENTRY",
           "role": "officer",
           "staff": [
-            12,
-            24
+            3,
+            6,
+            7,
+            11,
+            15,
+            18,
+            21,
+            23,
+            24,
+            28,
+            29
           ],
           "actions": [
             "SUBMIT"
@@ -24,11 +33,12 @@
         },
         {
           "key": "review",
-          "label": "Review correspondence",
+          "label": "Accounts verification",
           "type": "HUMAN",
           "role": "reviewer",
           "staff": [
-            14
+            9,
+            10
           ],
           "actions": [
             "VERIFY",
@@ -42,11 +52,11 @@
         },
         {
           "key": "approval",
-          "label": "Corporate approval",
+          "label": "Finance approval",
           "type": "HUMAN",
-          "role": "approver",
+          "role": "unit_head",
           "staff": [
-            9
+            8
           ],
           "actions": [
             "APPROVE",
@@ -60,7 +70,7 @@
         },
         {
           "key": "approved",
-          "label": "Approved",
+          "label": "Claim approved",
           "type": "END",
           "role": null,
           "staff": [],
@@ -73,7 +83,7 @@
         },
         {
           "key": "rejected",
-          "label": "Rejected",
+          "label": "Claim rejected",
           "type": "END",
           "role": null,
           "staff": [],
@@ -85,19 +95,17 @@
           "limit": 0
         },
         {
-          "key": "records",
-          "label": "Records acknowledgement",
-          "type": "PASSIVE_DELIVERY",
-          "role": "recipient",
-          "staff": [
-            6
-          ],
+          "key": "notice",
+          "label": "Claim outcome",
+          "type": "WORKFLOW_NOTIFICATION",
+          "role": null,
+          "staff": [],
           "actions": [],
           "editable": false,
-          "reference": "SNAPSHOT",
-          "acknowledgement": "PERSONAL",
-          "selector": null,
-          "limit": 1
+          "reference": null,
+          "acknowledgement": "INFORMATIONAL",
+          "selector": "{\"originatingCreator\":true}",
+          "limit": 100
         }
       ],
       "edges": [
@@ -114,6 +122,18 @@
           "primary": true
         },
         {
+          "source": "review",
+          "destination": "rejected",
+          "action": "REJECT",
+          "primary": true
+        },
+        {
+          "source": "review",
+          "destination": "notice",
+          "action": "REJECT",
+          "primary": false
+        },
+        {
           "source": "approval",
           "destination": "approved",
           "action": "APPROVE",
@@ -121,15 +141,9 @@
         },
         {
           "source": "approval",
-          "destination": "records",
+          "destination": "notice",
           "action": "APPROVE",
           "primary": false
-        },
-        {
-          "source": "review",
-          "destination": "rejected",
-          "action": "REJECT",
-          "primary": true
         },
         {
           "source": "approval",
@@ -138,47 +152,133 @@
           "primary": true
         }
       ],
-      "history": "FULL_COMMITTED_HISTORY"
+      "history": "PARTICIPANT_REVISIONS"
     },
     {
-      "key": "procurement",
-      "name": "Project & Procurement Approval",
+      "key": "management_circular",
+      "name": "Management Circular",
       "nodes": [
         {
-          "key": "project",
-          "label": "Project request",
+          "key": "entry",
+          "label": "Issue management circular",
+          "type": "ENTRY",
+          "role": "executive",
+          "staff": [
+            1,
+            2
+          ],
+          "actions": [
+            "SUBMIT"
+          ],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "heads",
+          "label": "Department heads",
+          "type": "PASSIVE_DELIVERY",
+          "role": "unit_head",
+          "staff": [
+            8,
+            12,
+            16,
+            19
+          ],
+          "actions": [],
+          "editable": false,
+          "reference": "SNAPSHOT",
+          "acknowledgement": "PERSONAL",
+          "selector": null,
+          "limit": 4
+        },
+        {
+          "key": "sites",
+          "label": "Project managers",
+          "type": "PASSIVE_DELIVERY",
+          "role": "project_manager",
+          "staff": [
+            22,
+            27
+          ],
+          "actions": [],
+          "editable": false,
+          "reference": "SNAPSHOT",
+          "acknowledgement": "PERSONAL",
+          "selector": null,
+          "limit": 2
+        },
+        {
+          "key": "hr_records",
+          "label": "HR records",
+          "type": "PASSIVE_DELIVERY",
+          "role": "reviewer",
+          "staff": [
+            5
+          ],
+          "actions": [],
+          "editable": false,
+          "reference": "SNAPSHOT",
+          "acknowledgement": "INFORMATIONAL",
+          "selector": null,
+          "limit": 1
+        },
+        {
+          "key": "end",
+          "label": "Circular issued",
+          "type": "END",
+          "role": null,
+          "staff": [],
+          "actions": [],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        }
+      ],
+      "edges": [
+        {
+          "source": "entry",
+          "destination": "end",
+          "action": "SUBMIT",
+          "primary": true
+        },
+        {
+          "source": "entry",
+          "destination": "heads",
+          "action": "SUBMIT",
+          "primary": false
+        },
+        {
+          "source": "entry",
+          "destination": "sites",
+          "action": "SUBMIT",
+          "primary": false
+        },
+        {
+          "source": "entry",
+          "destination": "hr_records",
+          "action": "SUBMIT",
+          "primary": false
+        }
+      ],
+      "history": "PARTICIPANT_REVISIONS"
+    },
+    {
+      "key": "orion_variation",
+      "name": "Orion Project – Engineering Variation",
+      "nodes": [
+        {
+          "key": "entry",
+          "label": "Submit engineering variation",
           "type": "ENTRY",
           "role": "officer",
           "staff": [
-            13,
-            18,
-            24,
-            25,
-            27,
-            36,
-            38
-          ],
-          "actions": [
-            "SUBMIT"
-          ],
-          "editable": false,
-          "reference": null,
-          "acknowledgement": null,
-          "selector": null,
-          "limit": 0
-        },
-        {
-          "key": "material",
-          "label": "Material request",
-          "type": "ENTRY",
-          "role": "coordinator",
-          "staff": [
-            8,
-            10,
-            22,
             23,
-            26,
-            34
+            24
           ],
           "actions": [
             "SUBMIT"
@@ -190,13 +290,13 @@
           "limit": 0
         },
         {
-          "key": "initial",
-          "label": "Initial review",
+          "key": "site_review",
+          "label": "Site feasibility check",
           "type": "HUMAN",
           "role": "reviewer",
           "staff": [
-            14,
-            15
+            25,
+            26
           ],
           "actions": [
             "VERIFY",
@@ -210,12 +310,12 @@
         },
         {
           "key": "technical",
-          "label": "Technical review",
+          "label": "Engineering review",
           "type": "HUMAN",
           "role": "reviewer",
           "staff": [
-            16,
-            30
+            13,
+            14
           ],
           "actions": [
             "VERIFY",
@@ -229,11 +329,12 @@
         },
         {
           "key": "financial",
-          "label": "Financial review",
+          "label": "Cost assessment",
           "type": "HUMAN",
           "role": "reviewer",
           "staff": [
-            39
+            10,
+            9
           ],
           "actions": [
             "VERIFY",
@@ -246,13 +347,12 @@
           "limit": 0
         },
         {
-          "key": "project_approval",
-          "label": "Project approval",
+          "key": "project",
+          "label": "Project manager decision",
           "type": "HUMAN",
-          "role": "approver",
+          "role": "project_manager",
           "staff": [
-            9,
-            19
+            22
           ],
           "actions": [
             "APPROVE",
@@ -265,13 +365,13 @@
           "limit": 0
         },
         {
-          "key": "final_approval",
-          "label": "Final approval",
+          "key": "executive",
+          "label": "Executive authorization",
           "type": "HUMAN",
-          "role": "approver",
+          "role": "executive",
           "staff": [
-            37,
-            40
+            1,
+            2
           ],
           "actions": [
             "APPROVE",
@@ -285,7 +385,7 @@
         },
         {
           "key": "approved",
-          "label": "Approved",
+          "label": "Variation authorized",
           "type": "END",
           "role": null,
           "staff": [],
@@ -298,7 +398,7 @@
         },
         {
           "key": "rejected",
-          "label": "Rejected",
+          "label": "Variation rejected",
           "type": "END",
           "role": null,
           "staff": [],
@@ -310,25 +410,8 @@
           "limit": 0
         },
         {
-          "key": "records",
-          "label": "Records distribution",
-          "type": "PASSIVE_DELIVERY",
-          "role": "recipient",
-          "staff": [
-            6,
-            21,
-            33
-          ],
-          "actions": [],
-          "editable": false,
-          "reference": "SNAPSHOT",
-          "acknowledgement": "PERSONAL",
-          "selector": null,
-          "limit": 3
-        },
-        {
-          "key": "notification",
-          "label": "Outcome notification",
+          "key": "notice",
+          "label": "Variation outcome",
           "type": "WORKFLOW_NOTIFICATION",
           "role": null,
           "staff": [],
@@ -342,19 +425,13 @@
       ],
       "edges": [
         {
-          "source": "project",
-          "destination": "initial",
+          "source": "entry",
+          "destination": "site_review",
           "action": "SUBMIT",
           "primary": true
         },
         {
-          "source": "material",
-          "destination": "initial",
-          "action": "SUBMIT",
-          "primary": true
-        },
-        {
-          "source": "initial",
+          "source": "site_review",
           "destination": "technical",
           "action": "VERIFY",
           "primary": true
@@ -367,39 +444,39 @@
         },
         {
           "source": "financial",
-          "destination": "project_approval",
+          "destination": "project",
           "action": "VERIFY",
           "primary": true
         },
         {
-          "source": "project_approval",
-          "destination": "final_approval",
+          "source": "project",
+          "destination": "executive",
           "action": "APPROVE",
           "primary": true
         },
         {
-          "source": "final_approval",
+          "source": "executive",
           "destination": "approved",
           "action": "APPROVE",
           "primary": true
         },
         {
-          "source": "final_approval",
-          "destination": "records",
+          "source": "executive",
+          "destination": "notice",
           "action": "APPROVE",
           "primary": false
         },
         {
-          "source": "final_approval",
-          "destination": "notification",
-          "action": "APPROVE",
-          "primary": false
-        },
-        {
-          "source": "initial",
+          "source": "site_review",
           "destination": "rejected",
           "action": "REJECT",
           "primary": true
+        },
+        {
+          "source": "site_review",
+          "destination": "notice",
+          "action": "REJECT",
+          "primary": false
         },
         {
           "source": "technical",
@@ -408,70 +485,56 @@
           "primary": true
         },
         {
-          "source": "financial",
-          "destination": "rejected",
-          "action": "REJECT",
-          "primary": true
-        },
-        {
-          "source": "project_approval",
-          "destination": "rejected",
-          "action": "REJECT",
-          "primary": true
-        },
-        {
-          "source": "final_approval",
-          "destination": "rejected",
-          "action": "REJECT",
-          "primary": true
-        },
-        {
-          "source": "initial",
-          "destination": "notification",
-          "action": "REJECT",
-          "primary": false
-        },
-        {
           "source": "technical",
-          "destination": "notification",
+          "destination": "notice",
           "action": "REJECT",
           "primary": false
         },
         {
           "source": "financial",
-          "destination": "notification",
+          "destination": "rejected",
+          "action": "REJECT",
+          "primary": true
+        },
+        {
+          "source": "financial",
+          "destination": "notice",
           "action": "REJECT",
           "primary": false
         },
         {
-          "source": "project_approval",
-          "destination": "notification",
+          "source": "project",
+          "destination": "rejected",
+          "action": "REJECT",
+          "primary": true
+        },
+        {
+          "source": "project",
+          "destination": "notice",
           "action": "REJECT",
           "primary": false
         },
         {
-          "source": "final_approval",
-          "destination": "notification",
+          "source": "executive",
+          "destination": "rejected",
           "action": "REJECT",
-          "primary": false
+          "primary": true
         }
       ],
       "history": "FULL_COMMITTED_HISTORY"
     },
     {
-      "key": "technical",
-      "name": "Technical Change Authorization",
+      "key": "orion_progress",
+      "name": "Orion Project – Weekly Progress Report",
       "nodes": [
         {
-          "key": "engineering",
-          "label": "Engineering change request",
+          "key": "entry",
+          "label": "Submit weekly progress report",
           "type": "ENTRY",
           "role": "officer",
           "staff": [
-            12,
-            13,
-            27,
-            28
+            23,
+            24
           ],
           "actions": [
             "SUBMIT"
@@ -483,32 +546,13 @@
           "limit": 0
         },
         {
-          "key": "coordination",
-          "label": "Coordination change request",
-          "type": "ENTRY",
-          "role": "coordinator",
-          "staff": [
-            11,
-            26,
-            35
-          ],
-          "actions": [
-            "SUBMIT"
-          ],
-          "editable": false,
-          "reference": null,
-          "acknowledgement": null,
-          "selector": null,
-          "limit": 0
-        },
-        {
-          "key": "assessment",
-          "label": "Initial technical assessment",
+          "key": "site_review",
+          "label": "Verify progress report",
           "type": "HUMAN",
           "role": "reviewer",
           "staff": [
-            14,
-            17
+            25,
+            26
           ],
           "actions": [
             "VERIFY",
@@ -521,16 +565,197 @@
           "limit": 0
         },
         {
-          "key": "engineering_approval",
-          "label": "Engineering approval",
+          "key": "procurement",
+          "label": "Procurement impact check",
           "type": "HUMAN",
-          "role": "approver",
+          "role": "reviewer",
           "staff": [
-            19
+            20
           ],
           "actions": [
-            "APPROVE",
+            "VERIFY",
             "REJECT"
+          ],
+          "editable": true,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "executives",
+          "label": "Management distribution",
+          "type": "PASSIVE_DELIVERY",
+          "role": "executive",
+          "staff": [
+            1,
+            2
+          ],
+          "actions": [],
+          "editable": false,
+          "reference": "SNAPSHOT",
+          "acknowledgement": "INFORMATIONAL",
+          "selector": null,
+          "limit": 2
+        },
+        {
+          "key": "department_heads",
+          "label": "Department distribution",
+          "type": "PASSIVE_DELIVERY",
+          "role": "unit_head",
+          "staff": [
+            8,
+            12,
+            19
+          ],
+          "actions": [],
+          "editable": false,
+          "reference": "SNAPSHOT",
+          "acknowledgement": "INFORMATIONAL",
+          "selector": null,
+          "limit": 3
+        },
+        {
+          "key": "project_receipt",
+          "label": "Project manager receipt",
+          "type": "PASSIVE_DELIVERY",
+          "role": "project_manager",
+          "staff": [
+            22
+          ],
+          "actions": [],
+          "editable": false,
+          "reference": "SNAPSHOT",
+          "acknowledgement": "PERSONAL",
+          "selector": null,
+          "limit": 1
+        },
+        {
+          "key": "completed",
+          "label": "Report distributed",
+          "type": "END",
+          "role": null,
+          "staff": [],
+          "actions": [],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "procurement_done",
+          "label": "Procurement review completed",
+          "type": "END",
+          "role": null,
+          "staff": [],
+          "actions": [],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "rejected",
+          "label": "Report rejected",
+          "type": "END",
+          "role": null,
+          "staff": [],
+          "actions": [],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "procurement_rejected",
+          "label": "Procurement review rejected",
+          "type": "END",
+          "role": null,
+          "staff": [],
+          "actions": [],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        }
+      ],
+      "edges": [
+        {
+          "source": "entry",
+          "destination": "site_review",
+          "action": "SUBMIT",
+          "primary": true
+        },
+        {
+          "source": "site_review",
+          "destination": "completed",
+          "action": "VERIFY",
+          "primary": true
+        },
+        {
+          "source": "site_review",
+          "destination": "procurement",
+          "action": "VERIFY",
+          "primary": false
+        },
+        {
+          "source": "site_review",
+          "destination": "executives",
+          "action": "VERIFY",
+          "primary": false
+        },
+        {
+          "source": "site_review",
+          "destination": "department_heads",
+          "action": "VERIFY",
+          "primary": false
+        },
+        {
+          "source": "site_review",
+          "destination": "project_receipt",
+          "action": "VERIFY",
+          "primary": false
+        },
+        {
+          "source": "site_review",
+          "destination": "rejected",
+          "action": "REJECT",
+          "primary": true
+        },
+        {
+          "source": "procurement",
+          "destination": "procurement_done",
+          "action": "VERIFY",
+          "primary": true
+        },
+        {
+          "source": "procurement",
+          "destination": "procurement_rejected",
+          "action": "REJECT",
+          "primary": true
+        }
+      ],
+      "history": "PARTICIPANT_REVISIONS"
+    },
+    {
+      "key": "atlas_clearance",
+      "name": "Atlas Project – Technical Clearance",
+      "nodes": [
+        {
+          "key": "entry",
+          "label": "Submit clearance request",
+          "type": "ENTRY",
+          "role": "officer",
+          "staff": [
+            28,
+            29
+          ],
+          "actions": [
+            "SUBMIT"
           ],
           "editable": false,
           "reference": null,
@@ -539,11 +764,12 @@
           "limit": 0
         },
         {
-          "key": "safety",
-          "label": "Safety review",
+          "key": "site_review",
+          "label": "Site readiness check",
           "type": "HUMAN",
           "role": "reviewer",
           "staff": [
+            30,
             31
           ],
           "actions": [
@@ -557,30 +783,13 @@
           "limit": 0
         },
         {
-          "key": "safety_approval",
-          "label": "Safety approval",
-          "type": "HUMAN",
-          "role": "approver",
-          "staff": [
-            32
-          ],
-          "actions": [
-            "APPROVE",
-            "REJECT"
-          ],
-          "editable": true,
-          "reference": null,
-          "acknowledgement": null,
-          "selector": null,
-          "limit": 0
-        },
-        {
-          "key": "commercial",
-          "label": "Commercial review",
+          "key": "technical",
+          "label": "Technical assessment",
           "type": "HUMAN",
           "role": "reviewer",
           "staff": [
-            39
+            13,
+            14
           ],
           "actions": [
             "VERIFY",
@@ -593,12 +802,48 @@
           "limit": 0
         },
         {
-          "key": "commercial_approval",
-          "label": "Commercial approval",
+          "key": "safety",
+          "label": "Safety assessment",
           "type": "HUMAN",
-          "role": "approver",
+          "role": "reviewer",
           "staff": [
-            40
+            17
+          ],
+          "actions": [
+            "VERIFY",
+            "REJECT"
+          ],
+          "editable": true,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "safety_decision",
+          "label": "Quality & safety approval",
+          "type": "HUMAN",
+          "role": "unit_head",
+          "staff": [
+            16
+          ],
+          "actions": [
+            "APPROVE",
+            "REJECT"
+          ],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "project",
+          "label": "Site clearance decision",
+          "type": "HUMAN",
+          "role": "project_manager",
+          "staff": [
+            27
           ],
           "actions": [
             "APPROVE",
@@ -612,7 +857,7 @@
         },
         {
           "key": "approved",
-          "label": "Approved",
+          "label": "Clearance recorded",
           "type": "END",
           "role": null,
           "staff": [],
@@ -625,7 +870,7 @@
         },
         {
           "key": "rejected",
-          "label": "Rejected",
+          "label": "Clearance refused",
           "type": "END",
           "role": null,
           "staff": [],
@@ -637,40 +882,8 @@
           "limit": 0
         },
         {
-          "key": "records",
-          "label": "Document controller snapshot",
-          "type": "PASSIVE_DELIVERY",
-          "role": "recipient",
-          "staff": [
-            7
-          ],
-          "actions": [],
-          "editable": false,
-          "reference": "SNAPSHOT",
-          "acknowledgement": "PERSONAL",
-          "selector": null,
-          "limit": 1
-        },
-        {
-          "key": "coord_delivery",
-          "label": "Live coordination copy",
-          "type": "PASSIVE_DELIVERY",
-          "role": "coordinator",
-          "staff": [
-            11,
-            26,
-            35
-          ],
-          "actions": [],
-          "editable": false,
-          "reference": "LIVE",
-          "acknowledgement": "PERSONAL",
-          "selector": null,
-          "limit": 3
-        },
-        {
-          "key": "result",
-          "label": "Creator outcome notice",
+          "key": "notice",
+          "label": "Clearance outcome",
           "type": "WORKFLOW_NOTIFICATION",
           "role": null,
           "staff": [],
@@ -678,223 +891,323 @@
           "editable": false,
           "reference": null,
           "acknowledgement": "INFORMATIONAL",
-          "selector": "{\"originatingCreator\":true}",
+          "selector": "{\"originatingCreator\":true,\"actualParticipants\":true}",
           "limit": 100
+        }
+      ],
+      "edges": [
+        {
+          "source": "entry",
+          "destination": "site_review",
+          "action": "SUBMIT",
+          "primary": true
         },
         {
-          "key": "ack_notice",
-          "label": "Creator acknowledgement (where eligible)",
+          "source": "site_review",
+          "destination": "technical",
+          "action": "VERIFY",
+          "primary": true
+        },
+        {
+          "source": "technical",
+          "destination": "safety",
+          "action": "VERIFY",
+          "primary": true
+        },
+        {
+          "source": "safety",
+          "destination": "safety_decision",
+          "action": "VERIFY",
+          "primary": true
+        },
+        {
+          "source": "safety_decision",
+          "destination": "project",
+          "action": "APPROVE",
+          "primary": true
+        },
+        {
+          "source": "project",
+          "destination": "approved",
+          "action": "APPROVE",
+          "primary": true
+        },
+        {
+          "source": "project",
+          "destination": "notice",
+          "action": "APPROVE",
+          "primary": false
+        },
+        {
+          "source": "site_review",
+          "destination": "rejected",
+          "action": "REJECT",
+          "primary": true
+        },
+        {
+          "source": "site_review",
+          "destination": "notice",
+          "action": "REJECT",
+          "primary": false
+        },
+        {
+          "source": "technical",
+          "destination": "rejected",
+          "action": "REJECT",
+          "primary": true
+        },
+        {
+          "source": "technical",
+          "destination": "notice",
+          "action": "REJECT",
+          "primary": false
+        },
+        {
+          "source": "safety",
+          "destination": "rejected",
+          "action": "REJECT",
+          "primary": true
+        },
+        {
+          "source": "safety",
+          "destination": "notice",
+          "action": "REJECT",
+          "primary": false
+        },
+        {
+          "source": "safety_decision",
+          "destination": "rejected",
+          "action": "REJECT",
+          "primary": true
+        },
+        {
+          "source": "safety_decision",
+          "destination": "notice",
+          "action": "REJECT",
+          "primary": false
+        },
+        {
+          "source": "project",
+          "destination": "rejected",
+          "action": "REJECT",
+          "primary": true
+        }
+      ],
+      "history": "FULL_COMMITTED_HISTORY"
+    },
+    {
+      "key": "safety_audit",
+      "name": "Annual Safety Audit – Corrective Action",
+      "nodes": [
+        {
+          "key": "entry",
+          "label": "Submit corrective evidence",
+          "type": "ENTRY",
+          "role": "officer",
+          "staff": [
+            18,
+            23,
+            24,
+            28,
+            29
+          ],
+          "actions": [
+            "SUBMIT"
+          ],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "initial",
+          "label": "Evidence verification",
+          "type": "HUMAN",
+          "role": "reviewer",
+          "staff": [
+            17
+          ],
+          "actions": [
+            "VERIFY",
+            "REJECT"
+          ],
+          "editable": true,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "correction",
+          "label": "Coordinate additional evidence",
+          "type": "HUMAN",
+          "role": "officer",
+          "staff": [
+            18
+          ],
+          "actions": [
+            "SUBMIT"
+          ],
+          "editable": true,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "recheck",
+          "label": "Verify revised evidence",
+          "type": "HUMAN",
+          "role": "reviewer",
+          "staff": [
+            17
+          ],
+          "actions": [
+            "VERIFY",
+            "REJECT"
+          ],
+          "editable": true,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "decision",
+          "label": "Safety manager decision",
+          "type": "HUMAN",
+          "role": "unit_head",
+          "staff": [
+            16
+          ],
+          "actions": [
+            "APPROVE",
+            "REJECT"
+          ],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "closed",
+          "label": "Corrective action accepted",
+          "type": "END",
+          "role": null,
+          "staff": [],
+          "actions": [],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "rejected",
+          "label": "Evidence refused",
+          "type": "END",
+          "role": null,
+          "staff": [],
+          "actions": [],
+          "editable": false,
+          "reference": null,
+          "acknowledgement": null,
+          "selector": null,
+          "limit": 0
+        },
+        {
+          "key": "notice",
+          "label": "Audit outcome",
           "type": "WORKFLOW_NOTIFICATION",
           "role": null,
           "staff": [],
           "actions": [],
           "editable": false,
           "reference": null,
-          "acknowledgement": "PERSONAL",
-          "selector": "{\"originatingCreator\":true}",
+          "acknowledgement": "INFORMATIONAL",
+          "selector": "{\"originatingCreator\":true,\"actualParticipants\":true}",
           "limit": 100
         }
       ],
       "edges": [
         {
-          "source": "engineering",
-          "destination": "assessment",
+          "source": "entry",
+          "destination": "initial",
           "action": "SUBMIT",
           "primary": true
         },
         {
-          "source": "coordination",
-          "destination": "assessment",
+          "source": "initial",
+          "destination": "decision",
+          "action": "VERIFY",
+          "primary": true
+        },
+        {
+          "source": "initial",
+          "destination": "correction",
+          "action": "REJECT",
+          "primary": true
+        },
+        {
+          "source": "correction",
+          "destination": "recheck",
           "action": "SUBMIT",
           "primary": true
         },
         {
-          "source": "assessment",
-          "destination": "engineering_approval",
+          "source": "recheck",
+          "destination": "decision",
           "action": "VERIFY",
           "primary": true
         },
         {
-          "source": "assessment",
-          "destination": "safety",
-          "action": "VERIFY",
-          "primary": false
-        },
-        {
-          "source": "assessment",
-          "destination": "commercial",
-          "action": "VERIFY",
-          "primary": false
-        },
-        {
-          "source": "assessment",
-          "destination": "coord_delivery",
-          "action": "VERIFY",
-          "primary": false
-        },
-        {
-          "source": "engineering_approval",
-          "destination": "approved",
-          "action": "APPROVE",
-          "primary": true
-        },
-        {
-          "source": "safety",
-          "destination": "safety_approval",
-          "action": "VERIFY",
-          "primary": true
-        },
-        {
-          "source": "commercial",
-          "destination": "commercial_approval",
-          "action": "VERIFY",
-          "primary": true
-        },
-        {
-          "source": "safety_approval",
-          "destination": "approved",
-          "action": "APPROVE",
-          "primary": true
-        },
-        {
-          "source": "commercial_approval",
-          "destination": "approved",
-          "action": "APPROVE",
-          "primary": true
-        },
-        {
-          "source": "engineering_approval",
-          "destination": "records",
-          "action": "APPROVE",
-          "primary": false
-        },
-        {
-          "source": "engineering_approval",
-          "destination": "result",
-          "action": "APPROVE",
-          "primary": false
-        },
-        {
-          "source": "engineering_approval",
-          "destination": "ack_notice",
-          "action": "APPROVE",
-          "primary": false
-        },
-        {
-          "source": "assessment",
+          "source": "recheck",
           "destination": "rejected",
           "action": "REJECT",
           "primary": true
         },
         {
-          "source": "engineering_approval",
-          "destination": "rejected",
+          "source": "recheck",
+          "destination": "notice",
           "action": "REJECT",
+          "primary": false
+        },
+        {
+          "source": "decision",
+          "destination": "closed",
+          "action": "APPROVE",
           "primary": true
         },
         {
-          "source": "safety",
+          "source": "decision",
+          "destination": "notice",
+          "action": "APPROVE",
+          "primary": false
+        },
+        {
+          "source": "decision",
           "destination": "rejected",
           "action": "REJECT",
           "primary": true
-        },
-        {
-          "source": "safety_approval",
-          "destination": "rejected",
-          "action": "REJECT",
-          "primary": true
-        },
-        {
-          "source": "commercial",
-          "destination": "rejected",
-          "action": "REJECT",
-          "primary": true
-        },
-        {
-          "source": "commercial_approval",
-          "destination": "rejected",
-          "action": "REJECT",
-          "primary": true
-        },
-        {
-          "source": "assessment",
-          "destination": "result",
-          "action": "REJECT",
-          "primary": false
-        },
-        {
-          "source": "engineering_approval",
-          "destination": "result",
-          "action": "REJECT",
-          "primary": false
-        },
-        {
-          "source": "safety",
-          "destination": "result",
-          "action": "REJECT",
-          "primary": false
-        },
-        {
-          "source": "safety_approval",
-          "destination": "result",
-          "action": "REJECT",
-          "primary": false
-        },
-        {
-          "source": "commercial",
-          "destination": "result",
-          "action": "REJECT",
-          "primary": false
-        },
-        {
-          "source": "commercial_approval",
-          "destination": "result",
-          "action": "REJECT",
-          "primary": false
         }
       ],
       "history": "PARTICIPANT_REVISIONS"
     }
   ],
-  "procurementV2": {
-    "key": "procurement",
-    "name": "Project & Procurement Approval",
+  "orionVariationV2": {
+    "key": "orion_variation",
+    "name": "Orion Project – Engineering Variation",
     "nodes": [
       {
-        "key": "project",
-        "label": "Project request",
+        "key": "entry",
+        "label": "Submit engineering variation",
         "type": "ENTRY",
         "role": "officer",
         "staff": [
-          13,
-          18,
-          24,
-          25,
-          27,
-          36,
-          38
-        ],
-        "actions": [
-          "SUBMIT"
-        ],
-        "editable": false,
-        "reference": null,
-        "acknowledgement": null,
-        "selector": null,
-        "limit": 0
-      },
-      {
-        "key": "material",
-        "label": "Material request",
-        "type": "ENTRY",
-        "role": "coordinator",
-        "staff": [
-          8,
-          10,
-          22,
           23,
-          26,
-          34
+          24
         ],
         "actions": [
           "SUBMIT"
@@ -906,13 +1219,13 @@
         "limit": 0
       },
       {
-        "key": "initial",
-        "label": "Initial review",
+        "key": "site_review",
+        "label": "Site feasibility check",
         "type": "HUMAN",
         "role": "reviewer",
         "staff": [
-          14,
-          15
+          25,
+          26
         ],
         "actions": [
           "VERIFY",
@@ -926,12 +1239,30 @@
       },
       {
         "key": "technical",
-        "label": "Technical review",
+        "label": "Engineering review",
         "type": "HUMAN",
         "role": "reviewer",
         "staff": [
-          16,
-          30
+          13,
+          14
+        ],
+        "actions": [
+          "VERIFY",
+          "REJECT"
+        ],
+        "editable": true,
+        "reference": null,
+        "acknowledgement": null,
+        "selector": null,
+        "limit": 0
+      },
+      {
+        "key": "safety_check",
+        "label": "Safety impact review",
+        "type": "HUMAN",
+        "role": "reviewer",
+        "staff": [
+          17
         ],
         "actions": [
           "VERIFY",
@@ -945,11 +1276,12 @@
       },
       {
         "key": "financial",
-        "label": "Financial review",
+        "label": "Cost assessment",
         "type": "HUMAN",
         "role": "reviewer",
         "staff": [
-          39
+          10,
+          9
         ],
         "actions": [
           "VERIFY",
@@ -962,13 +1294,12 @@
         "limit": 0
       },
       {
-        "key": "project_approval",
-        "label": "Project approval",
+        "key": "project",
+        "label": "Project manager decision",
         "type": "HUMAN",
-        "role": "approver",
+        "role": "project_manager",
         "staff": [
-          9,
-          19
+          22
         ],
         "actions": [
           "APPROVE",
@@ -981,13 +1312,13 @@
         "limit": 0
       },
       {
-        "key": "final_approval",
-        "label": "Final approval",
+        "key": "executive",
+        "label": "Executive authorization",
         "type": "HUMAN",
-        "role": "approver",
+        "role": "executive",
         "staff": [
-          37,
-          40
+          1,
+          2
         ],
         "actions": [
           "APPROVE",
@@ -1001,7 +1332,7 @@
       },
       {
         "key": "approved",
-        "label": "Approved",
+        "label": "Variation authorized",
         "type": "END",
         "role": null,
         "staff": [],
@@ -1014,7 +1345,7 @@
       },
       {
         "key": "rejected",
-        "label": "Rejected",
+        "label": "Variation rejected",
         "type": "END",
         "role": null,
         "staff": [],
@@ -1026,25 +1357,8 @@
         "limit": 0
       },
       {
-        "key": "records",
-        "label": "Records distribution",
-        "type": "PASSIVE_DELIVERY",
-        "role": "recipient",
-        "staff": [
-          6,
-          21,
-          33
-        ],
-        "actions": [],
-        "editable": false,
-        "reference": "SNAPSHOT",
-        "acknowledgement": "PERSONAL",
-        "selector": null,
-        "limit": 3
-      },
-      {
-        "key": "notification",
-        "label": "Outcome notification",
+        "key": "notice",
+        "label": "Variation outcome",
         "type": "WORKFLOW_NOTIFICATION",
         "role": null,
         "staff": [],
@@ -1054,86 +1368,80 @@
         "acknowledgement": "INFORMATIONAL",
         "selector": "{\"originatingCreator\":true,\"actualParticipants\":true}",
         "limit": 100
-      },
-      {
-        "key": "commercial",
-        "label": "Commercial compliance review",
-        "type": "HUMAN",
-        "role": "reviewer",
-        "staff": [
-          39
-        ],
-        "actions": [
-          "VERIFY",
-          "REJECT"
-        ],
-        "editable": true,
-        "reference": null,
-        "acknowledgement": null,
-        "selector": null,
-        "limit": 0
       }
     ],
     "edges": [
       {
-        "source": "project",
-        "destination": "initial",
+        "source": "entry",
+        "destination": "site_review",
         "action": "SUBMIT",
         "primary": true
       },
       {
-        "source": "material",
-        "destination": "initial",
-        "action": "SUBMIT",
-        "primary": true
-      },
-      {
-        "source": "initial",
+        "source": "site_review",
         "destination": "technical",
         "action": "VERIFY",
         "primary": true
       },
       {
         "source": "technical",
+        "destination": "safety_check",
+        "action": "VERIFY",
+        "primary": true
+      },
+      {
+        "source": "safety_check",
         "destination": "financial",
         "action": "VERIFY",
         "primary": true
       },
       {
         "source": "financial",
-        "destination": "commercial",
+        "destination": "project",
         "action": "VERIFY",
         "primary": true
       },
       {
-        "source": "project_approval",
-        "destination": "final_approval",
+        "source": "project",
+        "destination": "executive",
         "action": "APPROVE",
         "primary": true
       },
       {
-        "source": "final_approval",
+        "source": "executive",
         "destination": "approved",
         "action": "APPROVE",
         "primary": true
       },
       {
-        "source": "final_approval",
-        "destination": "records",
+        "source": "executive",
+        "destination": "notice",
         "action": "APPROVE",
         "primary": false
       },
       {
-        "source": "final_approval",
-        "destination": "notification",
-        "action": "APPROVE",
-        "primary": false
-      },
-      {
-        "source": "initial",
+        "source": "safety_check",
         "destination": "rejected",
         "action": "REJECT",
         "primary": true
+      },
+      {
+        "source": "safety_check",
+        "destination": "notice",
+        "action": "REJECT",
+        "primary": false
+      },
+      {
+        "source": "site_review",
+        "destination": "rejected",
+        "action": "REJECT",
+        "primary": true
+      },
+      {
+        "source": "site_review",
+        "destination": "notice",
+        "action": "REJECT",
+        "primary": false
       },
       {
         "source": "technical",
@@ -1142,70 +1450,40 @@
         "primary": true
       },
       {
-        "source": "financial",
-        "destination": "rejected",
-        "action": "REJECT",
-        "primary": true
-      },
-      {
-        "source": "project_approval",
-        "destination": "rejected",
-        "action": "REJECT",
-        "primary": true
-      },
-      {
-        "source": "final_approval",
-        "destination": "rejected",
-        "action": "REJECT",
-        "primary": true
-      },
-      {
-        "source": "initial",
-        "destination": "notification",
-        "action": "REJECT",
-        "primary": false
-      },
-      {
         "source": "technical",
-        "destination": "notification",
+        "destination": "notice",
         "action": "REJECT",
         "primary": false
       },
       {
         "source": "financial",
-        "destination": "notification",
-        "action": "REJECT",
-        "primary": false
-      },
-      {
-        "source": "project_approval",
-        "destination": "notification",
-        "action": "REJECT",
-        "primary": false
-      },
-      {
-        "source": "final_approval",
-        "destination": "notification",
-        "action": "REJECT",
-        "primary": false
-      },
-      {
-        "source": "commercial",
-        "destination": "project_approval",
-        "action": "VERIFY",
-        "primary": true
-      },
-      {
-        "source": "commercial",
         "destination": "rejected",
         "action": "REJECT",
         "primary": true
       },
       {
-        "source": "commercial",
-        "destination": "notification",
+        "source": "financial",
+        "destination": "notice",
         "action": "REJECT",
         "primary": false
+      },
+      {
+        "source": "project",
+        "destination": "rejected",
+        "action": "REJECT",
+        "primary": true
+      },
+      {
+        "source": "project",
+        "destination": "notice",
+        "action": "REJECT",
+        "primary": false
+      },
+      {
+        "source": "executive",
+        "destination": "rejected",
+        "action": "REJECT",
+        "primary": true
       }
     ],
     "history": "FULL_COMMITTED_HISTORY"

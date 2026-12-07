@@ -140,17 +140,17 @@ class DevelopmentInitializationIT {
     initialization.initialize(config, "system", BOOTSTRAP, CURRENT);
     initialization.initialize(config, "system", BOOTSTRAP, CURRENT);
     assertEquals(
-        41,
+        32,
         jdbc.queryForObject(
             "SELECT count(*) FROM users JOIN live_accounts USING (id)", Integer.class));
     assertEquals(
-        40,
+        31,
         jdbc.queryForObject(
             "SELECT count(*) FROM users WHERE principal_kind='ORDINARY'", Integer.class));
     assertEquals(
-        4, jdbc.queryForObject("SELECT count(*) FROM organizational_units", Integer.class));
+        8, jdbc.queryForObject("SELECT count(*) FROM organizational_units", Integer.class));
     assertEquals(
-        7,
+        6,
         jdbc.queryForObject(
             "SELECT count(*) FROM roles WHERE role_key<>'super_user'", Integer.class));
     assertEquals(
@@ -213,8 +213,6 @@ class DevelopmentInitializationIT {
     var delivery =
         new com.oas.server.workflow.execution.GraphDelivery(
             jdbc, guard, execution, authority, manager);
-    var notifications =
-        new com.oas.server.notification.NotificationService(jdbc, guard, manager, Runnable::run);
     var seed =
         new CeylonAxisSeed(
             environment,
@@ -224,10 +222,9 @@ class DevelopmentInitializationIT {
             definitions,
             graphActions,
             letterService,
-            identities,
             accounts,
             delivery,
-            notifications);
+            new com.oas.server.workspace.WorkspaceReader(jdbc, guard, letterService));
     seed.run(null);
     seed.run(null);
     assertEquals(
@@ -238,12 +235,12 @@ class DevelopmentInitializationIT {
         jdbc.queryForObject(
             "SELECT fixture_extended FROM development_initializations", Boolean.class));
     assertEquals(
-        40,
+        31,
         jdbc.queryForObject(
             "SELECT count(*) FROM users WHERE principal_kind='ORDINARY'", Integer.class));
-    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM workflows", Integer.class));
+    assertEquals(7, jdbc.queryForObject("SELECT count(*) FROM workflows", Integer.class));
     assertEquals(
-        4,
+        7,
         jdbc.queryForObject(
             "SELECT count(*) FROM workflow_versions WHERE lifecycle='PUBLISHED'", Integer.class));
     assertEquals(
@@ -259,35 +256,56 @@ class DevelopmentInitializationIT {
         jdbc.queryForObject(
             "SELECT count(*) FROM letters WHERE source_relationship IS NULL", Integer.class));
     assertEquals(
-        4,
+        2,
         jdbc.queryForObject(
             "SELECT count(*) FROM letters WHERE source_relationship='RESUBMISSION'",
             Integer.class));
-    assertTrue(
+    assertEquals(
+        2,
         jdbc.queryForObject(
-                "SELECT count(*) FROM letters WHERE source_relationship='DERIVED'", Integer.class)
-            > 0);
-    assertTrue(
+            """
+            SELECT count(*) FROM letters l JOIN letter_revisions r ON r.id=l.current_revision_id
+            WHERE l.source_relationship='RESUBMISSION' AND r.title IN (?,?)
+            """,
+            Integer.class,
+            "Office meeting refreshments claim – itemized receipt supplied",
+            "Alternative fire-door specification – compliance evidence supplied"));
+    assertEquals(
+        6,
         jdbc.queryForObject(
-                "SELECT count(*) FROM workflow_personal_acknowledgements WHERE acknowledged_at IS NULL",
-                Integer.class)
-            > 0);
-    assertTrue(
+            "SELECT count(*) FROM letters WHERE source_relationship='DERIVED'", Integer.class));
+    assertEquals(
+        27,
         jdbc.queryForObject(
-                "SELECT count(*) FROM workflow_personal_acknowledgements WHERE acknowledged_at IS NOT NULL",
-                Integer.class)
-            > 0);
+            "SELECT count(*) FROM workflow_personal_acknowledgements WHERE acknowledged_at IS NULL",
+            Integer.class));
+    assertEquals(
+        27,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM workflow_personal_acknowledgements WHERE acknowledged_at IS NOT NULL",
+            Integer.class));
     assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM media_files", Integer.class));
+    assertEquals(68, jdbc.queryForObject("SELECT count(*) FROM letters", Integer.class));
+    assertEquals(
+        8, jdbc.queryForObject("SELECT count(*) FROM organizational_units", Integer.class));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM users WHERE principal_kind='ORDINARY' AND must_change_password",
+            Integer.class));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM users WHERE username='riyasa' AND account_status='SUSPENDED'",
+            Integer.class));
 
     // A staffing-only HR actor may change published staffing, but cannot modify a draft.
     var tx = new org.springframework.transaction.support.TransactionTemplate(manager);
-    UUID managerId =
-        jdbc.queryForObject("SELECT id FROM users WHERE username='dilshanperera'", UUID.class);
-    UUID hr =
-        jdbc.queryForObject("SELECT id FROM users WHERE username='nirmalafernando'", UUID.class);
+    UUID hr = jdbc.queryForObject("SELECT id FROM users WHERE username='dilinif'", UUID.class);
+    UUID ordinary = jdbc.queryForObject("SELECT id FROM users WHERE username='imrann'", UUID.class);
     UUID workflow =
         jdbc.queryForObject(
-            "SELECT id FROM workflows WHERE name='General Correspondence'", UUID.class);
+            "SELECT id FROM workflows WHERE name='Staff Expense Reimbursement'", UUID.class);
     UUID published =
         jdbc.queryForObject(
             "SELECT current_version_id FROM workflows WHERE id=?", UUID.class, workflow);
@@ -297,7 +315,7 @@ class DevelopmentInitializationIT {
             UUID.class,
             published);
     UUID reviewer =
-        jdbc.queryForObject("SELECT id FROM users WHERE username='sureshtharmalingam'", UUID.class);
+        jdbc.queryForObject("SELECT id FROM users WHERE username='mohameda'", UUID.class);
     long publishedVersion =
         jdbc.queryForObject(
             "SELECT version FROM workflow_versions WHERE id=?", Long.class, published);
@@ -313,7 +331,7 @@ class DevelopmentInitializationIT {
                         publishedVersion,
                         java.util.Set.of(reviewer))),
                 "Verify published staffing authority"));
-    UUID draft = tx.execute(s -> definitions.createDraft(managerId, workflow, published, null));
+    UUID draft = tx.execute(s -> definitions.createDraft(hr, workflow, published, null));
     UUID draftCheckpoint =
         jdbc.queryForObject(
             "SELECT id FROM workflow_checkpoints WHERE version_id=? AND client_key='review'",
@@ -328,7 +346,7 @@ class DevelopmentInitializationIT {
                 tx.execute(
                     s ->
                         definitions.replaceStaffing(
-                            hr,
+                            ordinary,
                             java.util.List.of(
                                 new com.oas.server.workflow.definition.WorkflowDefinitions
                                     .StaffingTarget(
@@ -339,6 +357,108 @@ class DevelopmentInitializationIT {
                                     java.util.Set.of(reviewer))),
                             "Attempt draft staffing")));
     assertEquals("FORBIDDEN", denied.code());
+    tx.execute(
+        s ->
+            definitions.replaceStaffing(
+                hr,
+                java.util.List.of(
+                    new com.oas.server.workflow.definition.WorkflowDefinitions.StaffingTarget(
+                        workflow,
+                        draft,
+                        draftCheckpoint,
+                        draftVersion,
+                        java.util.Set.of(reviewer))),
+                "Configure draft workflow staffing"));
+  }
+
+  @Test
+  void configuredCeylonFixturePublishesCurrentVersionsWithoutLetters() throws Exception {
+    environment
+        .withProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", "true")
+        .withProperty("OAS_DEV_INIT_ENABLED", "true")
+        .withProperty("OAS_DEV_ACTIVITY_MODE", "Configured")
+        .withProperty(
+            "OAS_DEV_INIT_CONFIG",
+            Path.of("config/dev-organization.seed.json").toAbsolutePath().toString())
+        .withProperty("OAS_DEV_EMPLOYEE_PASSWORD", CURRENT);
+    initialization.initialize(
+        Files.readAllBytes(Path.of("config/dev-organization.seed.json")),
+        "system",
+        BOOTSTRAP,
+        CURRENT);
+
+    var source = new DriverManagerDataSource(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword());
+    var manager = new DataSourceTransactionManager(source);
+    var guard = new AuthorizationGuard(jdbc);
+    var authority = new AccountAuthorityReader(jdbc);
+    var reason = new ReasonPolicyService(jdbc);
+    var audit = new AuditWriter(jdbc);
+    var integrity = new WorkflowIntegrityValidator(jdbc);
+    var definitions =
+        new com.oas.server.workflow.definition.WorkflowDefinitions(
+            jdbc, guard, authority, reason, audit);
+    var execution = new com.oas.server.workflow.execution.GraphExecution(jdbc);
+    var properties =
+        new com.oas.server.common.FoundationProperties(
+            null,
+            null,
+            new com.oas.server.common.FoundationProperties.Limits(1024, 4096, 10, 52428800),
+            null,
+            java.util.List.of());
+    var letterService =
+        new com.oas.server.letter.LetterService(
+            jdbc,
+            guard,
+            org.mockito.Mockito.mock(com.oas.server.media.MediaFiles.class),
+            properties,
+            manager);
+    var graphActions =
+        new com.oas.server.orchestration.GraphLetterActions(
+            jdbc, guard, authority, reason, letterService, execution, audit);
+    var accounts =
+        new AccountLifecycleService(jdbc, guard, authority, reason, integrity, audit, event -> {});
+    var delivery =
+        new com.oas.server.workflow.execution.GraphDelivery(
+            jdbc, guard, execution, authority, manager);
+    var seed =
+        new CeylonAxisSeed(
+            environment,
+            jdbc,
+            guard,
+            manager,
+            definitions,
+            graphActions,
+            letterService,
+            accounts,
+            delivery,
+            new com.oas.server.workspace.WorkspaceReader(jdbc, guard, letterService));
+    seed.run(null);
+
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT fixture_stage FROM development_initializations", Integer.class));
+    assertEquals(6, jdbc.queryForObject("SELECT count(*) FROM workflows", Integer.class));
+    assertEquals(
+        7,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM workflow_versions WHERE lifecycle='PUBLISHED'", Integer.class));
+    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM letters", Integer.class));
+    assertEquals(
+        30,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM users WHERE default_workflow_id IS NOT NULL", Integer.class));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM users WHERE username='dilinif' AND default_workflow_id IS NOT NULL",
+            Integer.class));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM workflows w JOIN workflow_versions v ON v.id=w.current_version_id WHERE w.name=? AND v.version_number=2",
+            Integer.class,
+            "Orion Project – Engineering Variation"));
   }
 
   @Test

@@ -1,362 +1,909 @@
-[
-  {
-    "workflow": "general",
-    "title": "Revised site inspection schedule",
-    "body": "Please confirm a revised inspection slot at the Gampaha commercial project. The site team has completed preparatory checks and requests coordination with the supervising engineer.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "general",
-    "title": "Subcontractor coordination meeting",
-    "body": "Request approval to convene the electrical and civil subcontractors next week to resolve access and sequencing constraints at the Colombo project.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "general",
-    "title": "Request for updated site contact directory",
-    "body": "The project office requests an updated internal contact directory for site supervisors, engineering staff and emergency coordination points.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "general",
-    "title": "Confirmation of client progress meeting",
-    "body": "Please confirm the proposed agenda and attendance for the upcoming client progress meeting. The engineering team will present the current programme and outstanding actions.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "general",
-    "title": "Office equipment relocation",
-    "body": "Request permission to relocate two workstations from the head office to the Gampaha project office for temporary reporting activities.",
-    "state": "REJECTED"
-  },
-  {
-    "workflow": "general",
-    "title": "Site visitor access arrangement",
-    "body": "Please approve the temporary visitor access arrangement for the client inspection. Visitors will be accompanied by the designated site supervisor.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "general",
-    "title": "Project handover meeting agenda",
-    "body": "The team proposes a handover coordination meeting to review outstanding snag items, documents and responsibilities before the scheduled client visit.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "general",
-    "title": "Request for internal transport coordination",
-    "body": "Please coordinate company transport for the engineering team attending the Trincomalee site inspection and confirm the departure arrangements.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "general",
-    "title": "Revision to weekly reporting deadline",
-    "body": "The site team requests an extension of the weekly progress report deadline to allow incorporation of the latest measured work quantities.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "general",
-    "title": "Invitation to quality awareness session",
-    "body": "Request authorization to circulate an invitation to site staff for the internal quality awareness session covering inspection records and corrective actions.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "general",
-    "title": "Temporary access to project office",
-    "body": "Please approve temporary access for the planning engineer to the Kandy site office during the programme review period.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "general",
-    "title": "Confirmation of site meeting minutes",
-    "body": "Please review the circulated meeting minutes and approve their release to the relevant internal departments.",
-    "state": "REJECTED"
-  },
-  {
-    "workflow": "general",
-    "title": "Request for archive reference numbers",
-    "body": "The engineering office requests reference numbers for recently approved correspondence so that project records can be indexed consistently.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "general",
-    "title": "Change of internal meeting venue",
-    "body": "The project team requests a change of venue due to the planned maintenance of the existing meeting room.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "general",
-    "title": "Request for additional printing facilities",
-    "body": "Please approve the temporary use of the head office printing facilities for the upcoming tender document review.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Purchase request for reinforcement steel",
-    "body": "Request review of reinforcement steel requirements for the next foundation pour. Quantities are based on the current bar bending schedule and must be checked before purchase.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Concrete supplier quotation review",
-    "body": "Please assess the supplier quotation for ready-mix concrete, including delivery capacity, specified strength grade and agreed payment terms.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Additional site equipment rental",
-    "body": "Request authorization to rent supplementary compaction equipment for earthwork activities at the Gampaha project.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Procurement of safety helmets",
-    "body": "The site team requests replacement safety helmets for newly mobilized workers. Confirm required quantities and compliance with the approved specification.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Request for scaffolding materials",
-    "body": "Additional scaffold components are required for the next structural work sequence. Please review stock availability before approving procurement.",
-    "state": "REJECTED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Supplier payment certification",
-    "body": "Submit the supplier payment request for verification against the approved purchase order and recorded delivery quantities.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Temporary generator hire",
-    "body": "Request approval to hire a temporary generator while the site electrical supply is undergoing planned maintenance.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Purchase of surveying accessories",
-    "body": "The surveying team requests replacement ranging poles and prism accessories to maintain the scheduled setting-out activities.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Concrete cube testing services",
-    "body": "Request approval for additional independent laboratory testing of concrete cubes in accordance with the project quality plan.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Procurement of drainage pipes",
-    "body": "Please review the proposed purchase of drainage pipes and fittings for the external works package.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Subcontractor interim valuation",
-    "body": "Submit the measured quantities and interim valuation for the external works subcontractor for technical and financial review.",
-    "state": "REJECTED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Revised material delivery programme",
-    "body": "Please approve the revised material delivery sequence to align with the current construction schedule and available storage space.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Purchase of electrical conduits",
-    "body": "The electrical subcontractor requires conduits and accessories for the upcoming slab installation. Confirm quantities and specification compliance.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Request for waterproofing materials",
-    "body": "Please review the waterproofing material requirement for the basement works against the approved material schedule.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Additional site labour authorization",
-    "body": "Request approval for additional temporary labour to complete the scheduled blockwork activities within the agreed programme.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Replacement of damaged hand tools",
-    "body": "Request authorization to replace damaged hand tools identified during the site inventory inspection.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Vehicle maintenance expenditure",
-    "body": "Submit a request for scheduled maintenance of the site utility vehicle. Review expenditure against the approved operations allocation.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Purchase of formwork plywood",
-    "body": "Additional formwork plywood is required for the next slab cycle. Please verify anticipated reuse and current inventory.",
-    "state": "REJECTED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Supplier advance payment request",
-    "body": "Request review of the proposed advance payment for ordered mechanical equipment and confirm the applicable contractual conditions.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Transport of construction materials",
-    "body": "Please authorize the proposed transport arrangement for moving materials between the Colombo warehouse and Kandy project site.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Hire of mobile crane",
-    "body": "Request approval of a mobile crane hire for the planned lifting operation, subject to confirmation of lifting capacity and site access.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Procurement of temporary fencing",
-    "body": "The site team requires temporary fencing to segregate the new work area from pedestrian access.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Purchase of cement and aggregates",
-    "body": "Submit the material purchase request for masonry and minor concrete works based on the revised weekly requirement.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Review of plumbing supplier quotation",
-    "body": "Please compare the proposed plumbing supplier quotation with the current approved schedule and delivery requirements.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Additional project testing allocation",
-    "body": "Request approval of the additional testing allocation required for the revised inspection and test plan.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Procurement of site lighting",
-    "body": "The operations team requests temporary lighting for the upcoming extended working shifts at the project site.",
-    "state": "REJECTED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Renewal of equipment rental agreement",
-    "body": "Request review of the existing equipment rental agreement and proposed extension based on the updated construction programme.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Purchase of fire safety equipment",
-    "body": "Please review the request for additional portable fire extinguishers for the temporary site facilities.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Approval of aggregate delivery charges",
-    "body": "Submit the revised transport charges for aggregate deliveries for verification against the supplier agreement.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Procurement of protective footwear",
-    "body": "Request approval to procure protective footwear for the newly mobilized project team.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Variation estimate for external paving",
-    "body": "Submit the revised estimate for additional external paving works for technical and commercial review.",
-    "state": "REJECTED"
-  },
-  {
-    "workflow": "procurement",
-    "title": "Replacement of site office furniture",
-    "body": "Request review of the replacement furniture requirement for the temporary project administration office.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "technical",
-    "title": "Foundation reinforcement detail revision",
-    "body": "The engineering team proposes revising reinforcement detailing at the footing junction to resolve a constructability concern. Review structural, site safety and commercial implications separately.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "technical",
-    "title": "Waterproofing material substitution",
-    "body": "A proposed alternative waterproofing system is available due to supplier lead times. Review compatibility with the approved technical specification and associated project impacts.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "technical",
-    "title": "Temporary site access modification",
-    "body": "The site team proposes a revised vehicle access route to accommodate the next excavation sequence. Evaluate the engineering, safety and cost implications.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "technical",
-    "title": "Revision to slab opening coordination",
-    "body": "A revised opening position is proposed to resolve a conflict with mechanical services. Confirm the structural and installation implications before authorization.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "technical",
-    "title": "Change to drainage alignment",
-    "body": "The proposed alignment adjustment avoids a previously unidentified utility corridor. Review the technical feasibility and impact on measured quantities.",
-    "state": "REJECTED"
-  },
-  {
-    "workflow": "technical",
-    "title": "Alternative retaining wall construction sequence",
-    "body": "The team proposes a revised sequence for retaining wall construction to improve access for compaction equipment. Assess stability and temporary works considerations.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "technical",
-    "title": "Modification of temporary works arrangement",
-    "body": "Request review of an adjusted temporary works arrangement based on updated site constraints. Confirm the engineering and safety requirements.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "technical",
-    "title": "Revision to concrete pour sequence",
-    "body": "A revised pour sequence is proposed to accommodate plant availability and access restrictions. Review joint locations and coordination requirements.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "technical",
-    "title": "Change to external pavement build-up",
-    "body": "The site team requests consideration of an alternative pavement build-up based on revised ground conditions.",
-    "state": "DRAFT"
-  },
-  {
-    "workflow": "technical",
-    "title": "Adjustment to service trench depth",
-    "body": "A change in service trench depth is proposed to resolve an obstruction. Review the relevant utility clearance requirements and excavation risks.",
-    "state": "APPROVAL"
-  },
-  {
-    "workflow": "technical",
-    "title": "Proposed alternative door schedule",
-    "body": "The coordination team proposes an amended door schedule to resolve supplier availability while maintaining the specified performance requirements.",
-    "state": "APPROVED"
-  },
-  {
-    "workflow": "technical",
-    "title": "Revision to site lifting arrangement",
-    "body": "The operations team proposes an alternative equipment positioning arrangement for the next lifting activity. Review the revised work sequence and associated commercial implications.",
-    "state": "REVIEW"
-  },
-  {
-    "workflow": "technical",
-    "title": "Change to boundary wall detail",
-    "body": "Request review of an amended boundary wall detail following confirmation of the actual site levels.",
-    "state": "APPROVED"
+{
+  "letters": [
+    {
+      "id": 1,
+      "workflow": "expense_reimbursement",
+      "author": 23,
+      "title": "Orion site inspection travel claim",
+      "body": "LKR 8,400 for two trips between head office and Orion; receipt reconciliation pending.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DRAFT",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 2,
+      "workflow": "expense_reimbursement",
+      "author": 6,
+      "title": "Recruitment fair transport reimbursement",
+      "body": "LKR 6,200 for taxi and parking; submit itemized expenses.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "review",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 3,
+      "workflow": "expense_reimbursement",
+      "author": 29,
+      "title": "Atlas supplier inspection travel",
+      "body": "LKR 12,600 for site-to-supplier travel; verified against approved visit.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "approval",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 4,
+      "workflow": "expense_reimbursement",
+      "author": 15,
+      "title": "Engineering drawing print expenses",
+      "body": "LKR 18,450 for 30 A1 tender drawings; receipt total reconciled.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "APPROVED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 5,
+      "workflow": "expense_reimbursement",
+      "author": 21,
+      "title": "Emergency store transport charges",
+      "body": "LKR 9,750 for urgent delivery coordination; scope confirmed.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "APPROVED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 6,
+      "workflow": "expense_reimbursement",
+      "author": 7,
+      "title": "Office meeting refreshments claim",
+      "body": "LKR 14,800; itemized receipt missing, request fresh claim with evidence.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "REJECTED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": "review",
+      "version": 1,
+      "comment": "LKR 14,800; itemized receipt missing, request fresh claim with evidence.",
+      "derivedStatus": null
+    },
+    {
+      "id": 7,
+      "workflow": "expense_reimbursement",
+      "author": 28,
+      "title": "Atlas site survey travel claim",
+      "body": "LKR 7,300 mileage and parking; draft awaiting mileage detail.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DRAFT",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 8,
+      "workflow": "expense_reimbursement",
+      "author": 3,
+      "title": "Client meeting documentation expenses",
+      "body": "LKR 4,900 printing and binding for client meeting packs.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "review",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 9,
+      "workflow": "expense_reimbursement",
+      "author": 18,
+      "title": "Safety workshop registration claim",
+      "body": "LKR 32,000; manager declines claim outside approved training allocation.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "REJECTED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": "approval",
+      "version": 1,
+      "comment": "LKR 32,000; manager declines claim outside approved training allocation.",
+      "derivedStatus": null
+    },
+    {
+      "id": 10,
+      "workflow": "expense_reimbursement",
+      "author": 11,
+      "title": "Bank document courier reimbursement",
+      "body": "LKR 2,350 courier costs for finance documents; verified and authorized.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "APPROVED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 11,
+      "workflow": "management_circular",
+      "author": 1,
+      "title": "Revised internal document naming convention",
+      "body": "Use project code, document type and revision on formal project correspondence; retain old references.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 12,
+      "workflow": "management_circular",
+      "author": 2,
+      "title": "December project reporting coordination",
+      "body": "Project managers coordinate reporting cut-off and confirm recipients before weekly submission.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 13,
+      "workflow": "management_circular",
+      "author": 1,
+      "title": "Delegation during year-end closure",
+      "body": "Existing approved delegations apply during office closure; urgent decisions follow designated contacts.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 14,
+      "workflow": "management_circular",
+      "author": 2,
+      "title": "Site visitor induction requirements",
+      "body": "All external visitors complete site induction and are accompanied by a responsible site representative.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 15,
+      "workflow": "management_circular",
+      "author": 1,
+      "title": "Management review meeting preparation",
+      "body": "Draft request for unit heads to prepare risk and outstanding-decision summaries.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DRAFT",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 16,
+      "workflow": "management_circular",
+      "author": 2,
+      "title": "Updated incident escalation contacts",
+      "body": "Confirm current safety escalation contacts and retain the approved contact sheet outside OAS.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 17,
+      "workflow": "management_circular",
+      "author": 1,
+      "title": "Internal purchase request reference format",
+      "body": "Cite the purchase request reference in related correspondence; procurement remains outside OAS.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 18,
+      "workflow": "management_circular",
+      "author": 2,
+      "title": "Temporary work-area access coordination",
+      "body": "Draft instruction to coordinate access windows between site teams and subcontractors.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DRAFT",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 19,
+      "workflow": "management_circular",
+      "author": 1,
+      "title": "Confidential handling of commercial documents",
+      "body": "Restrict circulation of supplier pricing to assigned participants; avoid broad forwarding.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 20,
+      "workflow": "management_circular",
+      "author": 2,
+      "title": "Project handover records preparation",
+      "body": "Unit heads identify required record owners for forthcoming handover preparation.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 21,
+      "workflow": "orion_variation",
+      "author": 23,
+      "title": "Relocation of Level 2 electrical distribution panel",
+      "body": "Panel conflicts with a service riser; alternative location reviewed, LKR 185,000 estimate awaits cost check.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "financial",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 22,
+      "workflow": "orion_variation",
+      "author": 24,
+      "title": "Revised basement drainage route",
+      "body": "Existing utility corridor conflicts with proposed route; engineering review pending.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "technical",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 23,
+      "workflow": "orion_variation",
+      "author": 23,
+      "title": "Adjustment to lobby lighting layout",
+      "body": "Revised layout resolves ceiling coordination clash; verified LKR 96,000 variation.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "APPROVED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 24,
+      "workflow": "orion_variation",
+      "author": 24,
+      "title": "Alternative fire-door specification",
+      "body": "Proposed supplier substitution lacks equivalent fire rating evidence.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "REJECTED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": "technical",
+      "version": 1,
+      "comment": "Proposed supplier substitution lacks equivalent fire rating evidence.",
+      "derivedStatus": null
+    },
+    {
+      "id": 25,
+      "workflow": "orion_variation",
+      "author": 23,
+      "title": "Level 3 slab opening position amendment",
+      "body": "Revised opening avoids MEP clash; technical review done, safety impact review outstanding.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "safety_check",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 2,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 26,
+      "workflow": "orion_variation",
+      "author": 24,
+      "title": "External service trench alignment change",
+      "body": "Existing utility discovered; revised alignment and LKR 210,000 estimate checked.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "project",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 2,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 27,
+      "workflow": "orion_variation",
+      "author": 23,
+      "title": "Revised rooftop equipment support detail",
+      "body": "Structural and safety checks completed; project manager endorsed LKR 340,000 estimate.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "executive",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 2,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 28,
+      "workflow": "orion_variation",
+      "author": 24,
+      "title": "Alternative facade fixing arrangement",
+      "body": "Proposed fixing method lacks a documented safe access arrangement.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "REJECTED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": "safety_check",
+      "version": 2,
+      "comment": "Proposed fixing method lacks a documented safe access arrangement.",
+      "derivedStatus": null
+    },
+    {
+      "id": 29,
+      "workflow": "orion_variation",
+      "author": 23,
+      "title": "Repositioning of sprinkler branch line",
+      "body": "Revised branch avoids duct clash; verified cost and safety impact, LKR 74,500.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "APPROVED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 2,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 30,
+      "workflow": "orion_variation",
+      "author": 24,
+      "title": "Revision to entrance canopy connection",
+      "body": "Draft proposal for connection detail after architect coordination; drawing reference pending.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DRAFT",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 2,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 31,
+      "workflow": "orion_progress",
+      "author": 23,
+      "title": "Orion weekly report – structural package W01",
+      "body": "Formwork and reinforcement progress; steel delivery outlook pending. No child.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DRAFT",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 32,
+      "workflow": "orion_progress",
+      "author": 24,
+      "title": "Orion weekly report – structural package W02",
+      "body": "Level 2 slab progress; next batch of reinforcement delivery requires coordination. No child yet.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "site_review",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 33,
+      "workflow": "orion_progress",
+      "author": 23,
+      "title": "Orion weekly report – MEP package W03",
+      "body": "First-fix work progressing; conduit order delivery confirmed.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": "DONE"
+    },
+    {
+      "id": 34,
+      "workflow": "orion_progress",
+      "author": 24,
+      "title": "Orion weekly report – finishes package W04",
+      "body": "Blockwork ahead of plan; tile sample delivery outstanding.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": "PENDING"
+    },
+    {
+      "id": 35,
+      "workflow": "orion_progress",
+      "author": 23,
+      "title": "Orion weekly report – external works W05",
+      "body": "Drainage quantities inconsistent with site measurement record. No child.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "REJECTED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": "site_review",
+      "version": 1,
+      "comment": "Drainage quantities inconsistent with site measurement record. No child.",
+      "derivedStatus": null
+    },
+    {
+      "id": 36,
+      "workflow": "orion_progress",
+      "author": 24,
+      "title": "Orion weekly report – MEP package W06",
+      "body": "Cable tray installation progressing; supplier delivery dates conflict with programme.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": "REJECTED"
+    },
+    {
+      "id": 37,
+      "workflow": "orion_progress",
+      "author": 23,
+      "title": "Orion weekly report – structural package W07",
+      "body": "Concrete pour completed; formwork inventory needs reconciliation.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": "PENDING"
+    },
+    {
+      "id": 38,
+      "workflow": "orion_progress",
+      "author": 24,
+      "title": "Orion weekly report – finishes package W08",
+      "body": "Partition installation ongoing; door hardware quotation pending. No child yet.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "site_review",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 39,
+      "workflow": "orion_progress",
+      "author": 23,
+      "title": "Orion weekly report – external works W09",
+      "body": "Drainage work resumed; pipes received as scheduled.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": "DONE"
+    },
+    {
+      "id": 40,
+      "workflow": "orion_progress",
+      "author": 24,
+      "title": "Orion weekly report – coordination W10",
+      "body": "Ceiling coordination resolved; revised lighting delivery forecast available.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DONE",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": "DONE"
+    },
+    {
+      "id": 41,
+      "workflow": "atlas_clearance",
+      "author": 28,
+      "title": "Clearance request for equipment foundation pour",
+      "body": "Foundation inspection evidence being prepared; request not yet submitted.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DRAFT",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 42,
+      "workflow": "atlas_clearance",
+      "author": 29,
+      "title": "Clearance request for overhead cable tray installation",
+      "body": "Proposed work area and equipment references submitted for site check.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "site_review",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 43,
+      "workflow": "atlas_clearance",
+      "author": 28,
+      "title": "Clearance request for warehouse slab repair",
+      "body": "Site readiness confirmed; repair method requires engineering review.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "technical",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 44,
+      "workflow": "atlas_clearance",
+      "author": 29,
+      "title": "Clearance request for equipment delivery access",
+      "body": "Technical route assessment done; safety review outstanding.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "safety",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 45,
+      "workflow": "atlas_clearance",
+      "author": 28,
+      "title": "Clearance request for structural inspection access",
+      "body": "Inspection access evidence verified; safety manager decision pending.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "safety_decision",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 46,
+      "workflow": "atlas_clearance",
+      "author": 29,
+      "title": "Clearance request for mechanical installation zone",
+      "body": "Site, engineering and safety approvals recorded; final project decision pending.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "project",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 47,
+      "workflow": "atlas_clearance",
+      "author": 28,
+      "title": "Clearance request for loading bay repair",
+      "body": "Inspection and work-area documentation checked; designated managers authorized clearance.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "APPROVED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 48,
+      "workflow": "atlas_clearance",
+      "author": 29,
+      "title": "Clearance request for temporary equipment platform",
+      "body": "Missing approved engineering detail for the proposed platform.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "REJECTED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": "technical",
+      "version": 1,
+      "comment": "Missing approved engineering detail for the proposed platform.",
+      "derivedStatus": null
+    },
+    {
+      "id": 49,
+      "workflow": "atlas_clearance",
+      "author": 28,
+      "title": "Clearance request for restricted warehouse aisle",
+      "body": "Required controlled-access arrangement not documented.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "REJECTED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": "safety",
+      "version": 1,
+      "comment": "Required controlled-access arrangement not documented.",
+      "derivedStatus": null
+    },
+    {
+      "id": 50,
+      "workflow": "atlas_clearance",
+      "author": 29,
+      "title": "Clearance request for pump room inspection",
+      "body": "Existing inspection evidence and access coordination verified; final clearance recorded.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "APPROVED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 51,
+      "workflow": "safety_audit",
+      "author": 18,
+      "title": "Audit finding QAS-01 – updated induction register",
+      "body": "Coordinator preparing evidence of completed register review.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "DRAFT",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 52,
+      "workflow": "safety_audit",
+      "author": 23,
+      "title": "Audit finding ORN-02 – missing inspection labels",
+      "body": "Replacement inspection labels recorded; submit evidence for verification.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "initial",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 53,
+      "workflow": "safety_audit",
+      "author": 28,
+      "title": "Audit finding ATL-03 – incomplete visitor record",
+      "body": "Evidence omits two visitor entries; central coordinator to obtain completed record.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "correction",
+      "preRejectAt": "initial",
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 54,
+      "workflow": "safety_audit",
+      "author": 24,
+      "title": "Audit finding ORN-04 – document revision index",
+      "body": "Initial index omitted obsolete revisions; Imran submits corrected index.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "recheck",
+      "preRejectAt": "initial",
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 55,
+      "workflow": "safety_audit",
+      "author": 29,
+      "title": "Audit finding ATL-05 – inspection record ownership",
+      "body": "Owners and references reconciled; safety manager decision pending.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "decision",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 56,
+      "workflow": "safety_audit",
+      "author": 18,
+      "title": "Audit finding QAS-06 – emergency contact update",
+      "body": "Updated contact record verified and accepted.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "APPROVED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 57,
+      "workflow": "safety_audit",
+      "author": 23,
+      "title": "Audit finding ORN-07 – corrective evidence follow-up",
+      "body": "First submission lacked completion reference; coordinator adds it, reviewer verifies, manager accepts.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "APPROVED",
+      "pendingCheckpoint": null,
+      "preRejectAt": "initial",
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 58,
+      "workflow": "safety_audit",
+      "author": 28,
+      "title": "Audit finding ATL-08 – outstanding training record",
+      "body": "Revised evidence still lacks confirmation of required training record; rejected without false completion.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "REJECTED",
+      "pendingCheckpoint": null,
+      "preRejectAt": "initial",
+      "rejectAt": "recheck",
+      "version": 1,
+      "comment": "Revised evidence still lacks confirmation of required training record; rejected without false completion.",
+      "derivedStatus": null
+    },
+    {
+      "id": 59,
+      "workflow": "safety_audit",
+      "author": 24,
+      "title": "Audit finding ORN-09 – archived checklist reconciliation",
+      "body": "Site reconciled archived checklist entries; awaits verification.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "PENDING",
+      "pendingCheckpoint": "initial",
+      "preRejectAt": null,
+      "rejectAt": null,
+      "version": 1,
+      "comment": null,
+      "derivedStatus": null
+    },
+    {
+      "id": 60,
+      "workflow": "safety_audit",
+      "author": 29,
+      "title": "Audit finding ATL-10 – updated area inspection checklist",
+      "body": "Checklist verified as a record, but manager declines closure because a required follow-up is still outstanding.\n\nPlease review the stated information at the assigned checkpoint.",
+      "status": "REJECTED",
+      "pendingCheckpoint": null,
+      "preRejectAt": null,
+      "rejectAt": "decision",
+      "version": 1,
+      "comment": "Checklist verified as a record, but manager declines closure because a required follow-up is still outstanding.",
+      "derivedStatus": null
+    }
+  ],
+  "resubmissions": [
+    {
+      "id": "R01",
+      "sourceId": 6,
+      "author": 7,
+      "title": "Office meeting refreshments claim – itemized receipt supplied",
+      "body": "The revised claim is for LKR 14,800 in office meeting refreshments. The itemized receipt is now available for accounts verification.",
+      "pendingCheckpoint": "review"
+    },
+    {
+      "id": "R02",
+      "sourceId": 24,
+      "author": 24,
+      "title": "Alternative fire-door specification – compliance evidence supplied",
+      "body": "The revised submission describes the alternative fire-door specification for the Orion project. Equivalent rating evidence is now supplied for review; no external certification is represented.",
+      "pendingCheckpoint": "technical"
+    }
+  ],
+  "acknowledgements": {
+    "11": [
+      8,
+      12,
+      16,
+      19,
+      22,
+      27
+    ],
+    "12": [
+      8,
+      12,
+      16,
+      19,
+      22,
+      27
+    ],
+    "13": [
+      8,
+      12,
+      22
+    ],
+    "14": [
+      8,
+      12,
+      22
+    ],
+    "16": [
+      8,
+      12,
+      22
+    ],
+    "17": [
+      8,
+      12,
+      22
+    ],
+    "33": [
+      22
+    ],
+    "39": [
+      22
+    ],
+    "40": [
+      22
+    ]
   }
-]
+}

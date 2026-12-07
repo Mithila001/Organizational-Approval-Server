@@ -15,6 +15,7 @@ On completion, consolidate approved behavior into [living specifications](../doc
 Original files are preserved through these commit-pinned links. They contain earlier proposals, superseded rules and one-time phase/model/testing instructions, not current work. The current specifications and API/engineering guides are the normal development path.
 
 - [Completed backend error-management implementation and acceptance handoff](https://github.com/Mithila001/Organizational-Approval-Server/blob/64f227c7e33bd746b2c85873727322fbeb5337fa/planning/error-management-completion/PLAN.md); current evidence is in the acceptance index.
+- [Completed Ceylon Axis demo-seeding design and target matrix](demo-seeding/PLAN.md); retained as the reference for the exact showcase narratives, with executable fixture data in `server/config` and current evidence in [acceptance](../server/docs/project/ACCEPTANCE.md).
 - [Original baseline and seven-phase plan](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/planning/README.md)
 - [Five-phase backend upgrade, agreed requirements and handoff](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/planning/backend-upgrade/README.md)
 - [Backend upgrade acceptance/Windows evidence](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/planning/backend-upgrade/STATUS.md); see [current acceptance evidence index](../server/docs/project/ACCEPTANCE.md)
