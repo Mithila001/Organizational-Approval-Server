@@ -114,6 +114,41 @@
   flex-direction: column
 }
 
+.designer-header-actions, .designer-header-commands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px
+}
+
+.designer-header-commands .ui-button { width: 96px; height: var(--control-height) }
+.designer-header-commands .ui-button.designer-saved:disabled {
+  color: var(--ui-success);
+  background: var(--ui-success-soft);
+  border-color: var(--ui-success)
+}
+
+.designer-problems { animation: designer-problems-enter 200ms ease-out }
+.designer-problems .ui-panel-header { flex-wrap: wrap; border-bottom: 0; border-radius: var(--radius-panel) }
+.designer-problems .ui-panel-header > div:last-child { flex-shrink: 1 }
+.designer-problem-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.designer-problem-actions .ui-button { margin-inline-start: 8px }
+@keyframes designer-problems-enter {
+  from { opacity: 0; transform: translateY(-6px) }
+  to { opacity: 1; transform: translateY(0) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .designer-problems { animation: none }
+}
+
+.designer-problem-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-secondary);
+  white-space: nowrap
+}
+
 .current-designer-body {
   flex: 1;
   display: grid;
@@ -490,15 +525,6 @@
   display: inline-flex;
   align-items: center;
   min-height: 32px
-}
-
-/* Keep validation and the affected graph visible together on desktop. */
-.current-designer[data-problems-open=true] .current-graph-scroll {
-  height: clamp(320px, calc(100dvh - 480px), calc(100dvh - 268px))
-}
-
-.current-designer[data-problems-open=true] .current-designer-controls {
-  max-height: clamp(300px, calc(100dvh - 460px), calc(100dvh - 248px))
 }
 
 /* Letter side panels are separate working regions, not transparent outlines. */

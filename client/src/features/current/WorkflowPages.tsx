@@ -2,15 +2,15 @@ import { LocalError } from '../../api/client'
 import { EmptyState } from '../../components/EmptyState'
 import { Empty } from 'antd'
 import { TableSkeleton } from '../../components/DataTable'
-import { App, Checkbox, Segmented, Table } from 'antd'
+import { App, Checkbox, Modal, Segmented, Table } from 'antd'
 import { NodeFields } from './WorkflowNodeFields'
 import { recipientSelectorError } from './recipientSelectorModel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { getApiProblem } from '../../api/client'
-import { Plus, Redo2, Undo2, PanelRightClose, PanelRightOpen } from 'lucide-react'
-import { Button, ButtonLink, IconButton, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, State, Textarea } from '../../components/ui'
+import { Plus, Redo2, Undo2, PanelRightClose, PanelRightOpen, CircleAlert, TriangleAlert } from 'lucide-react'
+import { Button, IconButton, Input, PageHeader, Panel, PanelBody, PanelHeader, ChoiceField, State, StatusBadge, Textarea } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
 import { Badge, CommandDialog, ErrorLine, get, humanize, Loading, PagedTable, post, put, RecordLink, useAuthority, useData, useList, useRefresh } from './shared'
 import { GraphCanvas } from './GraphCanvas'
@@ -383,21 +383,31 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
     const epoch=++validationEpoch.current
     validationInFlight.current=true
     const snapshot=definition
-    setEvaluating(true);setError(null);setPreview(null);setResultsOpen(true)
-    try{const result=await post<Preview>(base+'/validate',snapshot);if(epoch===validationEpoch.current){setPreview(result);setPreviewDefinition(snapshot);if(result.valid&&!result.diagnostics.length)setResultsOpen(false)}}
+    setEvaluating(true);setError(null);setPreview(null);setResultsOpen(false)
+    try{const result=await post<Preview>(base+'/validate',snapshot);if(epoch===validationEpoch.current){setPreview(result);setPreviewDefinition(snapshot)}}
     catch(e){if(epoch===validationEpoch.current)setError(e)}
     finally{if(epoch===validationEpoch.current){validationInFlight.current=false;setEvaluating(false)}}
   }
   function connect(){if(canEditCanvas&&node&&newDestination&&newSignal!==' ')createConnection(node.checkpoint.key,newDestination,[newSignal])}
   const dialogError=canvasDialog?.kind==='signals'?connectionError(definition,canvasDialog.source,canvasDialog.destination,canvasDialog.chosen):''
 
-  return <div className="current-designer" data-problems-open={resultsOpen}>
-    <PageHeader title={server.workflowName||'Workflow designer'} actions={<><Badge value={server.lifecycle}/><span className="text-xs font-medium">{saving?'Saving...':recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':dirty||pendingStaffing?'Unsaved changes':'Saved'}</span><ButtonLink to="/workflows">Workflows</ButtonLink>{!system&&can('workflow.validate')&&<><span className="text-xs text-muted" role="status">{evaluating?'Validating':error?'Validation failed':preview?(preview.valid?'Valid':'Problems found'):'Not validated'}</span><Button loading={evaluating} disabled={pendingStaffing||saving||!!command||!!canvasDialog||remoteAdvanced||uncertain} onClick={()=>void evaluate()}>Validate</Button></>}{editable&&<Button variant="primary" disabled={editLocked||uncertain||remoteAdvanced||pendingStaffing||!dirty} onClick={()=>{setSaveError(null);setLeaveAfterSave(false);setSaveOpen(true)}}>Save</Button>}{editable&&can('workflow.publish')&&<Button variant="success" disabled={dirty||pendingStaffing||!Number.isInteger(server.workflowVersion)||editLocked||uncertain||remoteAdvanced} onClick={()=>setCommand({title:'Publish version',operation:'workflow.publish',description:'The server revalidates the saved graph and staffing. Existing instances retain their pinned version.',perform:async reason=>{try{return await post(versionPath+'/publish',{expectedDraftVersion:baseline.version,expectedWorkflowVersion:server.workflowVersion,reason})}catch(e){const problem=getApiProblem(e);if(problem.status===400&&Array.isArray(problem.diagnostics)){setPreview({valid:false,workload:null,diagnostics:problem.diagnostics});setPreviewDefinition(baseline.definition);setResultsOpen(true)}throw e}}})}>Publish</Button>}</>}/>
+  return <div className="current-designer">
+    <PageHeader title={server.workflowName||'Workflow designer'} actions={<div className="designer-header-actions">
+      <Badge value={server.lifecycle}/>
+      {(recoveryOpen||conflict||uncertain||saveError||pendingStaffing)&&<span className="text-xs text-muted" role="status">{recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':'Unsaved changes'}</span>}
+      <div className="designer-header-commands">
+        {!system&&can('workflow.validate')&&<><span className="text-xs text-muted" role="status">{evaluating?'Validating':error?'Validation failed':''}</span><Button variant={preview?.valid?'success':'secondary'} loading={evaluating} disabled={pendingStaffing||saving||!!command||!!canvasDialog||remoteAdvanced||uncertain} onClick={()=>void evaluate()}>Validate</Button></>}
+        {editable&&<Button variant="primary" className={!dirty&&!pendingStaffing&&!saveError&&!uncertain&&!conflict?'designer-saved':''} loading={saving} disabled={editLocked||uncertain||remoteAdvanced||pendingStaffing||!dirty} onClick={()=>{setSaveError(null);setLeaveAfterSave(false);setSaveOpen(true)}}>{!dirty&&!pendingStaffing&&!saveError&&!uncertain&&!conflict?'Saved':'Save'}</Button>}
+        {editable&&can('workflow.publish')&&<span title={!preview?.valid?(can('workflow.validate')?'Validate to publish':'Validation permission required to publish'):undefined}><Button variant="success" disabled={!preview?.valid||dirty||pendingStaffing||!Number.isInteger(server.workflowVersion)||editLocked||uncertain||remoteAdvanced} onClick={()=>setCommand({title:'Publish version',operation:'workflow.publish',description:'The server revalidates the saved graph and staffing. Existing instances retain their pinned version.',perform:async reason=>{try{return await post(versionPath+'/publish',{expectedDraftVersion:baseline.version,expectedWorkflowVersion:server.workflowVersion,reason})}catch(e){const problem=getApiProblem(e);if(problem.status===400&&Array.isArray(problem.diagnostics)){setPreview({valid:false,workload:null,diagnostics:problem.diagnostics});setPreviewDefinition(baseline.definition);setResultsOpen(false)}throw e}}})}>Publish</Button></span>}
+      </div>
+    </div>}/>
     {localError&&<div role="alert" className="text-xs text-danger mb-2">{localError}</div>}
     <ErrorLine error={saveError}/>{uncertain&&<div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-warning p-2">The server version must be reviewed before another save. {conflict&&conflict.version===baseline.version&&definitionsEqual(conflict.definition,baseline.definition)&&<Button onClick={()=>{setUncertain(false);setConflict(null);setSaveError(null)}}>Keep edits and allow retry</Button>} {conflict&&<Button onClick={()=>{adoptServer(conflict);setConflict(null);setUncertain(false);setSaveError(null);setPendingStaffingData(null);clearRecovery()}}>{definitionsEqual(conflict.definition,definition)&&!pendingStaffing?'Confirm current server version':'Discard local changes and load server version'}</Button>}<Button onClick={async()=>{try{const latest=await get<VersionDefinition>(versionPath);if(latest.version>=baseline.version)setConflict(latest);else setSaveError(new LocalError('The refreshed version is older than the confirmed revision.'))}catch(e){setSaveError(e)}}}>Refresh server version</Button></div>}
-    {(resultsOpen||!!preview||!!error)&&<Panel className="mb-3">
-      <PanelHeader title="Problems" actions={<div className="flex items-center gap-2">{preview&&<><span className="text-xs text-danger">{preview.diagnostics.filter(d=>d.severity==='ERROR').length} errors</span><span className="text-xs text-warning">{preview.diagnostics.filter(d=>d.severity==='WARNING').length} warnings</span><Badge value={preview.valid?'VALID':'ERROR'}/></>}<Button variant="ghost" size="compact" onClick={()=>setResultsOpen(v=>!v)} aria-expanded={resultsOpen}>{resultsOpen?'Collapse':'Expand'}</Button></div>}/>
-      {resultsOpen&&<PanelBody className="grid max-h-52 gap-2 overflow-auto">
+    {(!!preview?.diagnostics.length||!!error)&&<Panel className="designer-problems mb-3">
+      <PanelHeader title="Problems" actions={<div className="designer-problem-actions">{preview&&<>{(['ERROR','WARNING'] as const).map(severity=>{const count=preview.diagnostics.filter(d=>d.severity===severity).length;return <StatusBadge key={severity} tone={count?(severity==='ERROR'?'danger':'warning'):'neutral'}><span className="designer-problem-count">{severity==='ERROR'?<CircleAlert size={15}/>:<TriangleAlert size={15}/>}<strong>{count}</strong> {severity==='ERROR'?(count===1?'error':'errors'):(count===1?'warning':'warnings')}</span></StatusBadge>})}</>}<Button size="compact" onClick={()=>setResultsOpen(true)}>View details</Button></div>}/>
+    </Panel>}
+    <Modal open={resultsOpen} title="Problems" onCancel={()=>setResultsOpen(false)} footer={null} width="80vw" centered styles={{body:{height:'calc(80vh - 100px)',overflowY:'auto'}}} destroyOnHidden>
+      <div className="grid gap-2">
         {evaluating&&<State title="Validating" loading/>}<ErrorLine error={error}/>{!evaluating&&!preview&&!error&&<p className="text-xs text-muted">The definition has changed. Validate again to refresh the problems.</p>}{!!error&&!evaluating&&<Button onClick={()=>void evaluate()}>Retry validation</Button>}
         {preview?.valid&&<p className="text-success text-sm">Workflow is valid.</p>}
         {preview?.workload&&<p className="text-sm">Design estimate: maximum {preview.workload.instances} Letter instances · {preview.workload.recipientRecords} recipient records.</p>}
@@ -412,11 +422,11 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
             {occupant&&<span>Employee: {occupant}</span>}
             {signal&&<span>Action signal: {humanize(signal)}</span>}
             <details><summary className="text-xs text-muted">Diagnostic details</summary><span className="text-xs text-muted">{d.code}</span></details>
-            {!!keys.length&&<div className="flex flex-wrap gap-2">{keys.map(key=><Button key={key} size="compact" variant="ghost" disabled={editLocked||pendingStaffing||!definition.nodes.some(n=>n.checkpoint.key===key)||!evaluated.nodes.some(n=>n.checkpoint.key===key)} onClick={()=>{setSelected(key);setCollapsed(false);setTab('configure');setFocusTarget({key})}}>Locate {evaluated.nodes.find(n=>n.checkpoint.key===key)?.label||'connection'}</Button>)}</div>}
+            {!!keys.length&&<div className="flex flex-wrap gap-2">{keys.map(key=><Button key={key} size="compact" variant="ghost" disabled={editLocked||pendingStaffing||!definition.nodes.some(n=>n.checkpoint.key===key)||!evaluated.nodes.some(n=>n.checkpoint.key===key)} onClick={()=>{setSelected(key);setCollapsed(false);setTab('configure');setFocusTarget({key});setResultsOpen(false)}}>Locate {evaluated.nodes.find(n=>n.checkpoint.key===key)?.label||'connection'}</Button>)}</div>}
           </div>
         })}
-      </PanelBody>}
-    </Panel>}
+      </div>
+    </Modal>
     <div className="current-designer-body" data-panel-closed={collapsed}>
       <GraphCanvas definition={definition} positions={positions} edgeLayouts={edgeLayouts} selection={selection} onSelect={selectCanvas}
         onLayoutChange={changeLayout} onLayout={arrange} editable={canEditCanvas} movable={canMoveCanvas}
