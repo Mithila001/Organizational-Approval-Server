@@ -1,0 +1,98 @@
+# Containerized demo and Full seed — implementation plan
+
+Status: approved direction; implementation and verification pending.
+Priority: complete before the final showcase walkthrough and release acceptance.
+Baseline: b2c54d7.
+
+## Objective and scope
+
+Make the actual Spring Boot `demo` profile a usable, production-like, containerized showcase. A developer should be able to start it with the complete Ceylon Axis data using a small number of Windows PowerShell commands, with Docker Desktop and Git/OpenSSL available, without requiring host Java, Maven or Node.js installations.
+
+The current development Full seed is already working. Reuse its exact business data, domain services and staged initialization; do not invent a second fixture dataset or change Letter behavior, permissions, workflow semantics, API contracts or applied migrations to accommodate the deployment. The owner wants an alpha showcase, not a production provisioning platform. Read [AGENTS.md](../../AGENTS.md), [development](../../server/docs/project/DEVELOPMENT.md), [deployment](../../server/docs/project/DEPLOYMENT.md), [verification](../../server/docs/project/VERIFICATION.md), the existing launchers, Compose files, seed classes, fixtures and their tests before editing.
+
+| Concern | dev | demo | prod |
+| --- | --- | --- | --- |
+| Backend | Native Spring Boot | Docker server | Existing production container configuration |
+| Frontend | Native Vite with hot reload | Docker, compiled React served by Nginx | Production-oriented deployment; reuse frontend image when applicable, no production rollout in this task |
+| Database and login role | oas_dev | oas_demo | Separate production database/role |
+| Data initialization | Existing five local modes | Explicit Full seed | No showcase seed |
+| Normal startup | Preserve state | Preserve state | Preserve state |
+| Scanner | Optional, default off | Optional, default off for loopback showcase | Required |
+| Network | Local developer access | Loopback only for this seeded demo | Existing production protections |
+| Credentials | Existing local fixture policy | Disposable shared demo password, no forced first-login change | Ordinary secure provisioning |
+
+The initial supported demo is an isolated local Docker deployment for showing the application, not an anonymously accessible public service. A public demo needs a separate decision about access restrictions, HTTPS and credentials. Do not expose shared-password accounts on public interfaces.
+
+## Phase 1 — Implementation
+
+### 1. Extend the existing seed eligibility, not its business logic
+
+Current code locations: `server/src/main/java/com/oas/server/user/DevelopmentSeed.java`, `DevelopmentInitialization.java`, `CeylonAxisSeed.java` and `IdentityBootstrap.java`. The organization adapter and its runner already accept dev/demo, but shared credential completion and activity initialization require dev/oas_dev. CeylonAxisSeed is also registered only under dev. The Docker image currently does not ship the three JSON fixtures or map the seed inputs.
+
+- Reuse the existing `server/config/dev-organization.seed.json`, `dev-workflows.seed.json`, and `dev-activity.seed.json` unchanged as the single source of the showcase data. Existing internal OAS_DEV_* names and class names can remain; do not undertake a repository-wide rename. Use read-only fixture mounting or an equally simple trusted container packaging approach; expose seed fixtures to the initializer, not the browser.
+- Extend CeylonAxisSeed and shared-fixture eligibility to exactly one supported active runtime profile with its corresponding database and login role: dev requires current_database/current_user = oas_dev, demo requires both = oas_demo. Preserve the existing refusal of mismatched targets, multi-profile configurations and prod. For demo, require explicit Full initialization and the matching Ceylon Axis fixture with demo designation. Do not infer permission from the organization's editable demo designation alone. Preserve the existing lower-level organization initialization contract where it is distinct from Full activity.
+- Reuse a small shared eligibility check if needed to prevent the two guards diverging. Validate the actual database/role/profile, seed request and required configuration before any seed-related credential or organizational mutations, including bootstrap when invoked for the explicit Full seed. No implicit activation merely because Spring runs with demo. Production must not execute this seed even if seed flags are mistakenly supplied; reject explicit invalid seed requests clearly. Preserve ordinary protected bootstrap, real account provisioning, password hashing, authorization and forced-password-change rules.
+- Map the shared local demo credential only for this explicitly initialized disposable target. All 32 seeded accounts, including the protected identity, should authenticate directly with the same configured fixture password after successful Full initialization. Continue using the normal authenticated password-change/service path rather than editing password hashes or authentication flags with SQL. Retain fingerprint/stage checks, real domain actions, revision creation, delivery processing and transaction boundaries. Demo only needs Full for this release, not Configured/Extended or arbitrary seed profiles. Existing dev modes must continue to work.
+- Normal startup must not reset, initialize, re-enable bootstrap, replace credentials or rerun activity. A repeated explicit Full request without reset must not duplicate records or overwrite an existing organization: refuse an already populated or partially initialized database and explain how to start normally or explicitly reset. Preserve existing backend idempotence and stage-based retry safeguards; do not assume a partially seeded database is safe for normal serving.
+
+### 2. Complete the Docker demo runtime
+
+Reuse [compose.yaml](../../compose.yaml), [compose.deploy.yaml](../../compose.deploy.yaml), the existing server Dockerfile, Vite mode handling and root [.env.example](../../.env.example). Use the same server artifact for initialization and normal running. Do not add a separate application, Kubernetes, a deployment pipeline, new testing frameworks or database migration machinery.
+
+- Compose project: `oas-demo`, separate from `oas` (development) and any production project. Separate named PostgreSQL, media and log volumes. No shared PostgreSQL volume across profiles; Docker images and build cache can be reused. Keep the PostgreSQL port private. Default demo frontend address: `http://127.0.0.1:5174`; demo backend host port 8081 if a diagnostic loopback binding is retained. These defaults avoid common dev port conflicts and remain configurable. Detect occupied ports/foreign container ownership rather than stopping unrelated processes.
+- Add a minimal multi-stage frontend Dockerfile (Node version compatible with the locked client, npm ci, npm run build -- --mode demo, Nginx serving dist) and Nginx configuration. Use SPA history fallback for browser navigation and proxy the complete /api/v1 URI to the server service on its container port 8080. Route browser requests through one origin using the existing relative API base /api/v1. Put frontend and server on the existing edge network; do not attach frontend to the private PostgreSQL network. Expose only loopback ports for this local demo, honor exact origin and cookie configuration, and preserve secure production behavior. Do not use Vite dev/preview as the demo serving process.
+- Add the frontend service for demo to the deployment Compose configuration (or a minimal demo-only overlay if necessary for isolation). Reuse the build artifact for future production serving; do not change existing production rollout/TLS behavior merely to implement this local demo. Keep the normal server environment free of seed variables/fixture credentials and bootstrap disabled after explicit initialization. Do not pass seed secrets as Docker build args, bake .env files into images, or mount the repository root into the runtime. Use a restrictive build context/.dockerignore. The existing dev-only login helper must remain absent from demo bundles; the separate final cleanup of the development login UI is out of scope.
+- Keep scanning off by default for the local seeded demo to avoid unnecessary ClamAV memory/download costs. Uploads must continue to fail closed. If testing real scanning later, configure the existing scanner properly; do not claim this plan verifies attachment scanning unless it is actually exercised. Keep production scanner enforcement unchanged.
+
+### 3. Implement the simple demo launcher
+
+Deliver `scripts/start-demo.ps1` with this user-facing contract (run from repository root, PowerShell 5.1 or 7):
+
+```powershell
+# First-time demo: create the configuration and empty DB, populate Full seed,
+# then start the normal frontend/backend containers.
+.\scripts\start-demo.ps1 -Seed Full
+
+# Ordinary startup: preserve all data and passwords.
+.\scripts\start-demo.ps1
+
+# Destructive, explicit demo database replacement and Full seed.
+.\scripts\start-demo.ps1 -Seed Full -Reset
+```
+
+Only `Full` is required for -Seed. Reject -Reset without -Seed Full, other mode values, incorrect profile/DB/role/project, invalid keys or credentials, and ambiguous/foreign resources. Ordinary startup against an absent or unfinished demo should explain how to initialize it rather than silently seed. Build missing images and provide a straightforward documented rebuild command or behavior after source changes, without deleting cached images. Reuse the smallest relevant existing configuration, OpenSSL, SQL and Docker helpers; do not turn this into a generic deployment framework.
+
+First-run sequence:
+
+1. Verify Docker Desktop, Compose v2 support, required ports and a valid target. Copy the root template to ignored `.env.demo` only if absent; preserve existing valid configuration. Set demo profile, database/role, independent demo issuer/audience and loopback HTTP opt-in. Use separate private demo signing-key paths and generate/reuse a matching RSA pair using the existing OpenSSL/Git approach (do not require host Java/Node to generate keys). Keep actual private config and keys out of Git and build contexts. Generate distinct DB/admin/temporary bootstrap credentials when missing. For the isolated seeded local demo, use configurable `OAS_DEMO_SEED_PASSWORD` with the agreed disposable alphanumeric default `CaeDemo2026A` (12 characters); bootstrap password must differ. Do not reuse real dev/prod database credentials or signing keys.
+2. Start PostgreSQL and wait for readiness. Provision the least-privilege oas_demo login and its owned database using the container's PostgreSQL administrative tools, without logging secrets. Confirm the actual project, container labels, selected database, owner and role privileges. If an existing volume has different admin credentials, fail with a useful explanation instead of overwriting them or deleting the volume. Never connect to a host/native database or a different Compose project. If no explicit reset was requested, do not drop anything.
+3. For -Reset, stop only the demo frontend/backend and any initializer owned by this launcher, confirm that the demo DB has no remaining connections and is owned by the expected non-superuser role. Stop and report foreign sessions rather than terminating them. Announce exactly which database will be destroyed. Drop/recreate only `oas_demo` on the validated isolated PostgreSQL container, then run the Full initialization. The explicit flag constitutes user intent for this disposable demo database only. Never drop development or production databases, delete volumes, prune images, erase the existing media/log volume or remove unrelated services. Keep any orphaned fixture media subject to normal application cleanup; do not promise a filesystem wipe from a database reset.
+4. For -Seed Full, run Flyway, protected bootstrap and the existing seed sequence in a one-time initialization container using the server image, isolated demo database and read-only fixtures. Pass the required OAS_DEV_* initializer inputs only to this invocation, sourced privately from demo configuration; explicitly set the actual demo runtime. Use no published host ports for the initializer. Provide a minimal seed-only completion/exit path if the current Spring runner remains alive: wait for all ordered runners, committed delivery processing and successful seed completion, then shut down cleanly with success; on failure return nonzero and do not start the regular application. Do not rely on a generic health endpoint, fixed sleep, or a log line alone to infer seed completion. Do not assume non-web Spring startup works; verify against current beans/security configuration. Reuse ApplicationRunner ordering and existing lifecycle infrastructure instead of introducing a separate seed application or REST endpoint.
+5. Start the ordinary server and frontend containers only after successful initialization. The regular runtime must not retain the bootstrap password, seed password, seed flags or fixture mount. Use bounded readiness checks and show the actual demo URL plus clear next-step instructions. Print representative usernames and the location of the configured fixture password, not private database/bootstrap credentials or full configuration. For normal startup, do not run step 3 or 4; preserve all operational data and passwords.
+
+If initialization fails, report the exact stage/error and leave only owned diagnostic resources when needed. Stop any incomplete serving instance. Do not repeatedly reset, silently switch databases, expose the initializer publicly or claim completion from partial data. Document recovery via explicit authorized reset or manual investigation. Document the non-destructive stop command using the same project/files/env/profile and `down` without `-v`.
+
+### 4. Update existing documentation
+
+Refine the root README installation options (local dev and fully containerized demo), [installation guide](../../docs/GETTING_STARTED.md), development/deployment guides, [.env.example](../../.env.example) and appropriate agent guidance. Use Approachable Professional style. Explain what each command does, prerequisites, the three commands above, configuration, account usage, preserved volumes, restart vs reset, optional scanner and local-only limitations. Retain the current user guide and the shared demo roster; no extra user documentation category or new data generator. Historical verification results remain historical. CI continues to run only for pull requests targeting main; do not add push-triggered pipelines or automatic deployment.
+
+## Phase 2 — Verification and handover
+
+Use an isolated authorized demo target and existing test infrastructure. The owner authorizes reset of that disposable demo DB for implementation/verification; do not reset the working dev or any production DB for this task. Run focused tests once and rerun only affected checks after corrections. Do not invent passing evidence if Docker, browser, PowerShell or Git access is unavailable.
+
+| Check | Required result |
+| --- | --- |
+| Seed guards | Existing dev behavior passes; demo/oas_demo explicit Full allowed; demo/oas_dev, dev/oas_demo, wrong login role, conflicting profiles and prod seed rejected without fixture mutation. Normal startup cannot accidentally seed. |
+| Clean start | Run documented first-time command with Docker only plus PowerShell/Git/OpenSSL on the host. Real image builds and services work; PostgreSQL private, frontend loopback, actual backend profile demo. Both health and completed initialization confirmed. |
+| Business dataset | 32 active accounts including protected, eight units, six ordinary roles plus protected, six published workflow identities/seven versions, 60 initial Letters + two resubmissions + six derived = 68 records; actual staffing, pinned V1/current V2, 27 acknowledged/27 open personal receipts. Compare against fixture/domain reads, not invented status rows. |
+| Login and serving | Authenticate through the Nginx-served UI as protected, dilinif, maliths, arjuns, amilar and hasinir (prefer all 32 via a bounded API check if practical); no forced credential change, correct permissions and work queues. Verify refresh/logout, direct SPA navigation/reload, correct proxy URI, and no roster/password picker or fixture credentials in built frontend. Protected account does not gain Letter access. |
+| Practical workflow | Complete one representative expense or variation path, read a received circular/acknowledgement, and inspect the derived procurement task. Verify normal mutations persist rather than just initial counts. No exhaustive browser matrix in this task. |
+| Normal restart | Change a harmless authorized demo record or password (restore if needed); stop/start/recreate normal containers. Data and credentials remain, seed is not invoked. Verify no bootstrap or seed inputs in normal container configuration. |
+| Explicit reset | Reject invalid reset arguments and existing Full without reset. Run valid -Seed Full -Reset against disposable demo, verify counts restored and a deliberately created marker record removed. Preserve named volume identities and existing Docker images, no dev/prod data touched. |
+| Failure and isolation | At least one wrong-target or incomplete-initialization check fails safely; no published initializer ports or normal frontend started after failure. Dev still runs via existing scripts, prod retains its restrictions. Validate Compose configurations without deploying production. Scanning-disabled upload fails closed; scanner acceptance remains open if not tested. |
+
+Reuse the existing DevelopmentInitializationIT and focused guard tests; extend proportionately for demo and negative targets. Verify the actual demo database login is a least-privilege role, not merely a superuser named oas_demo. Run affected backend compilation/formatting/tests, frontend lint/build or equivalent container build, Compose config validation and documentation checker. One real Docker walkthrough is essential; static inspection cannot replace it. Do not rerun the entire release browser matrix, runtime OpenAPI generation or all test tooling if contracts have not changed. Preserve the lean PR CI and use equivalent prior results where appropriate.
+
+Record the exact tested revision, commands, actual counts, login and restart/reset results, image/container/volume identities (not secrets), failed/skipped checks and blockers in the existing [acceptance evidence](../../server/docs/project/ACCEPTANCE.md). Provide a short noob-friendly startup/stop/reset walkthrough and leave the requested seeded local demo running only if it can be done safely in the owner's environment; otherwise state the actual service state. Update [release finalization](../release-finalization/PLAN.md) to reflect verified capabilities and remaining release checks. Once accepted, consolidate permanent documentation and remove this completed working plan per [planning conventions](../README.md).
+
+Out of scope: public hosting, production rollout, automated release deployment, production reset changes, new business features, changing the demo dataset, mandatory scanner installation, large-scale performance/load testing and redesigning the existing development login screen. The frontend container, loopback port defaults, one-time initialization process and explicit reset interface are implementation decisions for this local showcase; verify their feasibility during Phase 1 without weakening the safety constraints.

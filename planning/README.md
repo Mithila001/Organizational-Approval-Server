@@ -4,6 +4,8 @@ Keep this directory for active work, not permanent product specifications. Creat
 
 ## Active work
 
+- [Containerized demo and Full seed](containerized-demo/PLAN.md): implement and verify the Docker-hosted seeded demo before final showcase acceptance.
+
 - [First alpha release finalization](release-finalization/PLAN.md): outstanding documentation verification, focused UI/browser checks, deployment evaluation, screenshots and release preparation.
 
 ## Historical references

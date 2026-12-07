@@ -30,7 +30,7 @@ Historical details: [UI refinement matrix](https://github.com/Mithila001/Organiz
 
 ## 3. Deployment and operational verification
 
-Use an isolated demo target. Validate Compose configuration, private database role, unique credentials, signing keys, backend startup, frontend build and serving, reverse proxy/API origin, readiness and authenticated operations. Verify container restart persistence and environment isolation. Use real ClamAV for upload validation if available; record unverified cases and never permit unscanned uploads. Do not use the development Full runner against deployment data. A remotely accessible demo is optional; otherwise describe the release as a local showcase.
+Complete the [containerized demo and Full seed plan](../containerized-demo/PLAN.md) before the final showcase walkthrough. The isolated Docker demo must support explicit Full initialization, normal data-preserving startup and an authorized demo-only reset; development and production databases/volumes remain untouched. Reuse its verified Compose, credential, login, readiness, serving and restart/reset results for release acceptance rather than repeating the same checks. Keep production seed-disabled and never run the development launcher against deployed data. Real scanner acceptance remains separate if not exercised; unscanned uploads must fail closed. A remotely accessible demo is optional; the initial seeded deployment is loopback-only.
 
 ## 4. Presentation and release
 
