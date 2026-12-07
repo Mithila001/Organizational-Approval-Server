@@ -334,7 +334,7 @@ class WorkflowRuntimeIT {
       actions = new GraphLetterActions(jdbc, guard, authority, reason, letters, execution, audit);
 
       jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,'Office')", unit);
-      jdbc.update("INSERT INTO roles(id,role_key,display_name) VALUES (?,'STAFF','Staff')", role);
+      jdbc.update("INSERT INTO roles(id,role_key,display_name) VALUES (?,'staff','Staff')", role);
       jdbc.update(
           """
           INSERT INTO users(id,username,display_name,password_hash,account_status,

@@ -657,7 +657,7 @@ public class CeylonAxisSeed implements ApplicationRunner {
               "entry_a",
               "Major project request",
               Type.ENTRY,
-              "OFFICER",
+              "officer",
               List.of(12, 13, 18, 24, 25, 27, 28, 36, 38),
               Set.of(Action.SUBMIT),
               false,
@@ -670,7 +670,7 @@ public class CeylonAxisSeed implements ApplicationRunner {
               "entry_b",
               "Commercial submission",
               Type.ENTRY,
-              "COORDINATOR",
+              "coordinator",
               List.of(8, 10, 11, 22, 23, 26, 34, 35),
               Set.of(Action.SUBMIT),
               false,
@@ -700,7 +700,7 @@ public class CeylonAxisSeed implements ApplicationRunner {
                 key,
                 last ? "Executive authorization" : labels[(i - 1) % labels.length] + " " + i,
                 Type.HUMAN,
-                last ? "APPROVER" : "REVIEWER",
+                last ? "approver" : "reviewer",
                 last
                     ? List.of(9, 19, 32, 37, 40)
                     : List.of(reviewers.get((i - 1) % reviewers.size())),

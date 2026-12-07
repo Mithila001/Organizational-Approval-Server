@@ -16,12 +16,12 @@ export const units: Unit[] = [
   { id: 'u-archive', name: 'Records Management', isHr: false, active: false },
 ]
 export const roles: Role[] = [
-  { id: 'r-super', key: 'SUPER_USER', displayName: 'Super User', active: true },
-  { id: 'r-hr', key: 'HR_OFFICER', displayName: 'HR Officer', active: true },
-  { id: 'r-director', key: 'DIRECTOR', displayName: 'Director', active: true },
-  { id: 'r-manager', key: 'MANAGER', displayName: 'Manager', active: true },
-  { id: 'r-officer', key: 'OFFICER', displayName: 'Officer', active: true },
-  { id: 'r-assistant', key: 'ASSISTANT', displayName: 'Administrative Assistant', active: true },
+  { id: 'r-super', key: 'super_user', displayName: 'Super User', active: true },
+  { id: 'r-hr', key: 'hr_officer', displayName: 'HR Officer', active: true },
+  { id: 'r-director', key: 'director', displayName: 'Director', active: true },
+  { id: 'r-manager', key: 'manager', displayName: 'Manager', active: true },
+  { id: 'r-officer', key: 'officer', displayName: 'Officer', active: true },
+  { id: 'r-assistant', key: 'assistant', displayName: 'Administrative Assistant', active: true },
 ]
 const permissionKeys = [
   'letter.create','letter.submit','letter.review','letter.acknowledge','letter.edit_review','letter.read_history',
@@ -30,13 +30,13 @@ const permissionKeys = [
 ]
 export const permissions: Permission[] = permissionKeys.map((key, i) => ({ id: 'perm-' + (i + 1), key, individualGrantable: key === 'letter.edit_review' || key === 'letter.read_history' }))
 export const profile: Profile = {
-  id: 'preview-admin', username: 'preview', displayName: 'Preview user', roleKey: 'SUPER_USER',
+  id: 'preview-admin', username: 'preview', displayName: 'Preview user', roleKey: 'super_user',
   roleName: 'Mock preview', unitId: 'u-admin', unitName: 'Administration', mustChangePassword: false,
   // A deliberately combined view for inspecting every UI. Never a real account or role assignment.
   capabilities: [...permissionKeys],
   memberships: [
-    { workflowId: 'wf-finance', nodeId: 'fin-officer', requiredRole: 'OFFICER' },
-    { workflowId: 'wf-ict', nodeId: 'ict-manager', requiredRole: 'MANAGER' },
+    { workflowId: 'wf-finance', nodeId: 'fin-officer', requiredRole: 'officer' },
+    { workflowId: 'wf-ict', nodeId: 'ict-manager', requiredRole: 'manager' },
   ],
 }
 export function employee(id: string, displayName: string, username: string, roleId: string, unitId: string, mustChange = false, status: Employee['status'] = 'ACTIVE'): Employee {
@@ -61,7 +61,7 @@ export const users: Employee[] = [
   employee('emp-13','Pradeep Ratnayake','pradeep.r','r-director','u-operations'),
   employee('emp-14','Ishara Karunaratne','ishara.k','r-manager','u-finance'),
 ]
-export const roleGrants = new Map(roles.map(r => [r.id, r.key === 'SUPER_USER' || r.key === 'HR_OFFICER' ? [] : permissions.filter(p => p.key.startsWith('letter.') && (r.key !== 'ASSISTANT' || ['letter.create','letter.submit','letter.read_history'].includes(p.key))).map(p => p.id)]))
+export const roleGrants = new Map(roles.map(r => [r.id, r.key === 'super_user' || r.key === 'hr_officer' ? [] : permissions.filter(p => p.key.startsWith('letter.') && (r.key !== 'assistant' || ['letter.create','letter.submit','letter.read_history'].includes(p.key))).map(p => p.id)]))
 export const individualGrants = new Map<string,string[]>([['emp-01', permissions.filter(p => !p.key.startsWith('letter.')).map(p => p.id)], ['emp-04',['perm-5']]])
 export const scopes = new Map<string,HrScope>([['emp-01',{kind:'SELECTED_UNITS',unitIds:['u-finance','u-ict']}]])
 export function node(id: string, parentNodeId: string | null, roleId: string, occupantUserId: string | null): WorkflowNode {

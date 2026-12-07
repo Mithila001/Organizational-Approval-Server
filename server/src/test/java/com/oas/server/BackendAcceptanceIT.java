@@ -38,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
 class BackendAcceptanceIT {
   @Container static final PostgreSQLContainer DATABASE = new PostgreSQLContainer("postgres:18.4");
   private static final JsonMapper JSON = new JsonMapper();
-  private static final String PASSWORD = "Disposable-http-fixture-only-123";
+  private static final String PASSWORD = "Disposable-httpfixture-only-123";
   private int port;
 
   @Test
@@ -68,7 +68,7 @@ class BackendAcceptanceIT {
             "--oas.jwt.private-key=" + root.resolve("private.pem"),
             "--oas.jwt.public-key=" + root.resolve("public.pem"),
             "--OAS_BOOTSTRAP_ENABLED=true",
-            "--OAS_BOOTSTRAP_USERNAME=http-operator",
+            "--OAS_BOOTSTRAP_USERNAME=httpoperator",
             "--OAS_BOOTSTRAP_DISPLAY_NAME=HTTP operator",
             "--OAS_BOOTSTRAP_PASSWORD=" + PASSWORD,
             "--OAS_DEV_INIT_ENABLED=false",
@@ -80,7 +80,7 @@ class BackendAcceptanceIT {
       var operator = new Session();
       problem(operator.request("GET", "/v3/api-docs", null), 401, "AUTH_REQUIRED");
       problem(operator.request("POST", "/api/v1/auth/logout", null), 403, "FORBIDDEN");
-      operator.login("http-operator", PASSWORD);
+      operator.login("httpoperator", PASSWORD);
       String old = operator.token;
       problem(
           operator.request("GET", "/api/v1/system/setup", null), 403, "PASSWORD_CHANGE_REQUIRED");
@@ -92,7 +92,7 @@ class BackendAcceptanceIT {
               Map.of("currentPassword", PASSWORD, "newPassword", PASSWORD + "-changed")),
           204);
       problem(operator.request("GET", "/api/v1/auth/me", null), 401, "AUTH_REQUIRED");
-      operator.login("http-operator", PASSWORD + "-changed");
+      operator.login("httpoperator", PASSWORD + "-changed");
       assertNotEquals(old, operator.token);
       expect(operator.request("GET", "/api/v1/system/setup/readiness", null), 200);
       expect(operator.request("GET", "/api/v1/system/overview", null), 200);
@@ -104,7 +104,7 @@ class BackendAcceptanceIT {
       UUID unit = UUID.randomUUID(), role = UUID.randomUUID();
       jdbc.update("INSERT INTO organizational_units(id,name) VALUES(?,'HTTP office')", unit);
       jdbc.update(
-          "INSERT INTO roles(id,role_key,display_name) VALUES(?,'HTTP_STAFF','HTTP staff')", role);
+          "INSERT INTO roles(id,role_key,display_name) VALUES(?,'http_staff','HTTP staff')", role);
       jdbc.update(
           """
           INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key IN
@@ -112,11 +112,11 @@ class BackendAcceptanceIT {
              'letter.create','letter.submit','letter.edit','letter.verify','letter.approve','letter.acknowledge')
           """,
           role);
-      UUID creator = account(jdbc, role, unit, "http-creator");
-      UUID reviewer = account(jdbc, role, unit, "http-reviewer");
-      UUID approver = account(jdbc, role, unit, "http-approver");
-      UUID recipient = account(jdbc, role, unit, "http-recipient");
-      UUID unrelatedId = account(jdbc, role, unit, "http-unrelated");
+      UUID creator = account(jdbc, role, unit, "httpcreator");
+      UUID reviewer = account(jdbc, role, unit, "httpreviewer");
+      UUID approver = account(jdbc, role, unit, "httpapprover");
+      UUID recipient = account(jdbc, role, unit, "httprecipient");
+      UUID unrelatedId = account(jdbc, role, unit, "httpunrelated");
       jdbc.update("INSERT INTO user_workflow_scopes VALUES(?,'ALL_WORKFLOWS')", creator);
       jdbc.update(
           """
@@ -126,18 +126,18 @@ class BackendAcceptanceIT {
           recipient);
       var author = new Session();
       // Ordinary credentials remain unusable before setup is finalized.
-      problem(author.loginResponse("http-creator", PASSWORD), 401, "AUTH_REQUIRED");
+      problem(author.loginResponse("httpcreator", PASSWORD), 401, "AUTH_REQUIRED");
       jdbc.update(
           "UPDATE organization_settings SET setup_state='ACTIVE',organization_name='HTTP fixture'");
-      author.login("http-creator", PASSWORD);
+      author.login("httpcreator", PASSWORD);
       var review = new Session();
-      review.login("http-reviewer", PASSWORD);
+      review.login("httpreviewer", PASSWORD);
       var approve = new Session();
-      approve.login("http-approver", PASSWORD);
+      approve.login("httpapprover", PASSWORD);
       var receive = new Session();
-      receive.login("http-recipient", PASSWORD);
+      receive.login("httprecipient", PASSWORD);
       var unrelated = new Session();
-      unrelated.login("http-unrelated", PASSWORD);
+      unrelated.login("httpunrelated", PASSWORD);
 
       profileHttpChecks(operator, author, unrelated, creator, unrelatedId, jdbc);
 
@@ -158,7 +158,7 @@ class BackendAcceptanceIT {
           staffingPath
               + "/choices?roleId="
               + role
-              + "&type=ENTRY&actions=SUBMIT&search=http-creator";
+              + "&type=ENTRY&actions=SUBMIT&search=httpcreator";
       assertEquals(1, expect(author.request("GET", choices, null), 200).get("totalItems").asInt());
       assertEquals(
           0,
@@ -168,7 +168,7 @@ class BackendAcceptanceIT {
                       staffingPath
                           + "/choices?roleId="
                           + role
-                          + "&type=ENTRY&actions=SUBMIT&search=http-recipient",
+                          + "&type=ENTRY&actions=SUBMIT&search=httprecipient",
                       null),
                   200)
               .get("totalItems")
@@ -222,7 +222,7 @@ class BackendAcceptanceIT {
                       staffingPath
                           + "/choices?checkpointId="
                           + entryCheckpoint
-                          + "&type=PASSIVE_DELIVERY&search=http-creator",
+                          + "&type=PASSIVE_DELIVERY&search=httpcreator",
                       null),
                   200)
               .get("totalItems")
@@ -413,7 +413,7 @@ class BackendAcceptanceIT {
 
   private void resetRecoveryHttpCheck(Session operator, Path root, JdbcTemplate jdbc)
       throws Exception {
-    operator.login("http-operator", PASSWORD + "-changed");
+    operator.login("httpoperator", PASSWORD + "-changed");
     String reset = "/api/v1/system/factory-reset";
     var prepared =
         expect(
@@ -432,7 +432,7 @@ class BackendAcceptanceIT {
       assertEquals("MEDIA_CLEANUP_FAILED", failed.get("failureCode").asString());
       assertTrue(failed.get("requiresFreshLogin").asBoolean());
       problem(operator.request("GET", "/api/v1/auth/me", null), 401, "AUTH_REQUIRED");
-      operator.login("http-operator", PASSWORD + "-changed");
+      operator.login("httpoperator", PASSWORD + "-changed");
       problem(operator.request("GET", "/api/v1/system/overview", null), 503, "MAINTENANCE_MODE");
       var status = expect(operator.request("GET", reset + "/status", null), 200);
       assertEquals(failed.get("operationId").asString(), status.get("operationId").asString());

@@ -35,7 +35,7 @@ class IdentityAuthorizationIT {
     var other = UUID.randomUUID();
     var actor = UUID.randomUUID();
     var workflow = UUID.randomUUID();
-    jdbc.update("INSERT INTO roles(id,role_key,display_name) VALUES (?,'STAFF','Staff')", role);
+    jdbc.update("INSERT INTO roles(id,role_key,display_name) VALUES (?,'staff','Staff')", role);
     jdbc.update(
         "INSERT INTO organizational_units(id,name) VALUES (?,'Home'),(?,'Other')", unit, other);
     jdbc.update(
@@ -115,7 +115,7 @@ class IdentityAuthorizationIT {
     var managerRole = UUID.randomUUID();
     var emptyRole = UUID.randomUUID();
     jdbc.update(
-        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'MANAGER','Manager'),(?,'EMPTY','Empty')",
+        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'manager','Manager'),(?,'empty','Empty')",
         managerRole,
         emptyRole);
     jdbc.update(

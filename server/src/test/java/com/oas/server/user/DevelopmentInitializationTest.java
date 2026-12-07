@@ -19,7 +19,7 @@ class DevelopmentInitializationTest {
         config.employees().stream().allMatch(e -> e.passwordEnvironment().startsWith("OAS_DEV_")));
     assertTrue(
         config.profileFields().stream().noneMatch(DevelopmentInitialization.Field::required));
-    assertTrue(config.roles().stream().noneMatch(r -> r.key().equals("SUPER_USER")));
+    assertTrue(config.roles().stream().noneMatch(r -> r.key().equals("super_user")));
   }
 
   @Test

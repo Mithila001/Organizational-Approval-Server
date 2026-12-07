@@ -195,7 +195,7 @@ public class IdentityConfigurationService {
         query,
         roleSearch(),
         "id,role_key,display_name,active,version",
-        roleOrder(query, sort),
+        "active DESC, " + roleOrder(query, sort),
         List.of(query.literalSubstring(), query.literalSubstring()),
         ROLE);
   }
@@ -230,10 +230,10 @@ public class IdentityConfigurationService {
   @Transactional
   public Role createRole(UUID id, String key, String displayName) {
     protect(id, true, ProtectedOperation.ROLE_CONFIGURATION);
-    if (!key.matches("[A-Z][A-Z0-9_]{0,99}") || key.equals("SUPER_USER"))
+    if (key == null || !key.matches("[a-z][a-z0-9_]{0,99}") || key.equals("super_user"))
       throw ContractProblem.invalid(
           "key",
-          "Use a non-reserved uppercase role key beginning with a letter, followed by letters, digits or underscores, up to 100 characters.");
+          "Use a non-reserved lowercase role key beginning with a letter, followed by lowercase letters, digits or underscores, up to 100 characters.");
     UUID role = UUID.randomUUID();
     try {
       jdbc.update(
@@ -556,7 +556,7 @@ public class IdentityConfigurationService {
     return jdbc.queryForObject(
         """
         SELECT id,role_key,display_name,active,version FROM roles
-          WHERE id=? AND role_key<>'SUPER_USER'
+          WHERE id=? AND role_key<>'super_user'
         """,
         ROLE,
         id);
@@ -596,7 +596,7 @@ public class IdentityConfigurationService {
 
   private static String roleSearch() {
     return """
-        FROM roles WHERE role_key<>'SUPER_USER'
+        FROM roles WHERE role_key<>'super_user'
           AND (role_key ILIKE ? ESCAPE '!' OR display_name ILIKE ? ESCAPE '!')
         """;
   }

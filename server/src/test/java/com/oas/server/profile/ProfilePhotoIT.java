@@ -77,7 +77,7 @@ class ProfilePhotoIT {
         role = UUID.randomUUID(),
         unit = UUID.randomUUID();
     jdbc.update(
-        "INSERT INTO roles(id,role_key,display_name) VALUES(?,'EMPLOYEE','Employee')", role);
+        "INSERT INTO roles(id,role_key,display_name) VALUES(?,'employee','Employee')", role);
     jdbc.update("INSERT INTO organizational_units(id,name) VALUES(?,'Office')", unit);
     jdbc.update(
         """

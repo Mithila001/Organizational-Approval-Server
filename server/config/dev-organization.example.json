@@ -9,30 +9,30 @@
   ],
   "roles": [
     {
-      "key": "CREATOR", "name": "Creator",
+      "key": "creator", "name": "Creator",
       "capabilities": ["letter.read", "letter.edit", "letter.submit", "letter.resubmit"],
       "targets": [], "delegableCapabilities": []
     },
     {
-      "key": "REVIEWER", "name": "Reviewer",
+      "key": "reviewer", "name": "Reviewer",
       "capabilities": ["letter.read", "letter.edit", "letter.verify", "letter.approve", "letter.reject"],
       "targets": [], "delegableCapabilities": []
     },
     {
-      "key": "RECIPIENT", "name": "Recipient",
+      "key": "recipient", "name": "Recipient",
       "capabilities": ["letter.read", "letter.acknowledge"],
       "targets": [], "delegableCapabilities": []
     },
     {
-      "key": "MANAGER", "name": "Scoped Manager",
+      "key": "manager", "name": "Scoped Manager",
       "capabilities": ["user.read", "user.profile_edit", "workflow.create", "workflow.read_config", "workflow.validate", "workflow.edit_draft", "workflow.publish", "workflow.staffing_manage", "workflow.suspend_resume", "workflow.admission_manage", "audit.read"],
       "targets": [
-        { "operation": "READ", "role": "CREATOR" },
-        { "operation": "READ", "role": "REVIEWER" },
-        { "operation": "READ", "role": "RECIPIENT" },
-        { "operation": "PROFILE_EDIT", "role": "CREATOR" },
-        { "operation": "PROFILE_EDIT", "role": "REVIEWER" },
-        { "operation": "PROFILE_EDIT", "role": "RECIPIENT" }
+        { "operation": "READ", "role": "creator" },
+        { "operation": "READ", "role": "reviewer" },
+        { "operation": "READ", "role": "recipient" },
+        { "operation": "PROFILE_EDIT", "role": "creator" },
+        { "operation": "PROFILE_EDIT", "role": "reviewer" },
+        { "operation": "PROFILE_EDIT", "role": "recipient" }
       ],
       "delegableCapabilities": []
     }
@@ -48,27 +48,27 @@
   "reasonPolicies": {},
   "employees": [
     {
-      "username": "creator", "displayName": "Example Creator", "role": "CREATOR", "unit": "office",
+      "username": "creator", "displayName": "Example Creator", "role": "creator", "unit": "office",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
       "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "reviewer1", "displayName": "Example Reviewer One", "role": "REVIEWER", "unit": "office",
+      "username": "reviewer1", "displayName": "Example Reviewer One", "role": "reviewer", "unit": "office",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
       "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "reviewer2", "displayName": "Example Reviewer Two", "role": "REVIEWER", "unit": "office",
+      "username": "reviewer2", "displayName": "Example Reviewer Two", "role": "reviewer", "unit": "office",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
       "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "recipient", "displayName": "Example Recipient", "role": "RECIPIENT", "unit": "records",
+      "username": "recipient", "displayName": "Example Recipient", "role": "recipient", "unit": "records",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
       "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "manager", "displayName": "Example Scoped Manager", "role": "MANAGER", "unit": "office",
+      "username": "manager", "displayName": "Example Scoped Manager", "role": "manager", "unit": "office",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
       "unitScope": "OWN_AND_SELECTED", "selectedUnits": ["records"], "workflowScope": "ALL_WORKFLOWS"
     }

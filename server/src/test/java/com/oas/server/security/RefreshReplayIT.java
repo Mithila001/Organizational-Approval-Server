@@ -45,7 +45,7 @@ class RefreshReplayIT {
     jdbc.update(
         "INSERT INTO organizational_units(id,name,is_hr) VALUES (?,? ,false)", unit, "Unit");
     jdbc.update(
-        "INSERT INTO roles(id,role_key,display_name) VALUES (?,?,?)", role, "CLERK", "Clerk");
+        "INSERT INTO roles(id,role_key,display_name) VALUES (?,?,?)", role, "clerk", "Clerk");
     jdbc.update(
         "INSERT INTO users(id,username,display_name,unit_id,role_id,password_hash,account_status,must_change_password) VALUES (?,?,?,?,?,?,'ACTIVE',false)",
         user,

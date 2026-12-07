@@ -17,7 +17,7 @@ function QueueSection({ kind, label }: { kind: WorkKind; label: string }) {
 export function LiveDashboard() {
   const { profile } = useAuth()
   const counts = useQuery({ queryKey: ['work-queue', 'counts'], queryFn: workApi.counts, refetchOnWindowFocus: true })
-  const su = profile?.roleKey === 'SUPER_USER'
+  const su = profile?.roleKey === 'super_user'
   return <>
     <PageHeader title="Dashboard" actions={<NewLetterButton />} />
     <div className="ui-stat-grid mb-4">

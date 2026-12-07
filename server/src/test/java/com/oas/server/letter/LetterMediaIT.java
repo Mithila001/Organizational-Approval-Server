@@ -894,7 +894,7 @@ class LetterMediaIT {
       jdbc.update(
           "INSERT INTO roles(id,role_key,display_name) VALUES(?,?,?)",
           role,
-          "ROLE_" + role,
+          "role_" + role.toString().replace("-", ""),
           "Staff");
       jdbc.update(
           """
@@ -919,7 +919,7 @@ class LetterMediaIT {
           jdbc
               .query(
                   """
-          SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.role_key='SUPER_USER'
+          SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.role_key='super_user'
           """,
                   (rs, n) -> rs.getObject(1, UUID.class))
               .stream()
@@ -928,7 +928,7 @@ class LetterMediaIT {
       if (id != null) return new Actor(id, 0);
       UUID suRole = UUID.randomUUID();
       jdbc.update(
-          "INSERT INTO roles(id,role_key,display_name) VALUES(?,'SUPER_USER','Super User')",
+          "INSERT INTO roles(id,role_key,display_name) VALUES(?,'super_user','Super User')",
           suRole);
       return account(unit, suRole);
     }

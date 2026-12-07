@@ -193,7 +193,7 @@ class ScopedAuditIT {
           other.id(),
           other.name());
       jdbc.update(
-          "INSERT INTO roles(id,role_key,display_name) VALUES (?,'AUDITOR','Auditor'),(?,'STAFF','Staff'),(?,'RESTRICTED','Restricted')",
+          "INSERT INTO roles(id,role_key,display_name) VALUES (?,'auditor','Auditor'),(?,'staff','Staff'),(?,'restricted','Restricted')",
           auditRole,
           targetRole,
           restrictedRole);

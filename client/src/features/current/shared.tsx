@@ -27,7 +27,7 @@ export function useRefresh() {
 }
 export function useAuthority() {
   const {profile} = useAuth()
-  const system = profile?.principalKind === 'SUPER_USER' || profile?.roleKey === 'SUPER_USER'
+  const system = profile?.principalKind === 'SUPER_USER' || profile?.roleKey === 'super_user'
   return {profile, system, can: (key: string) => !!profile && (system ? !key.startsWith('letter.') : profile.capabilities.includes(key))}
 }
 export function humanize(value: string | null | undefined) {

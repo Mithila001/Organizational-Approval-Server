@@ -438,7 +438,7 @@ class WorkspaceVisibilityIT {
       reader = new WorkspaceReader(jdbc, guard, letters);
       catalogue = new WorkflowCatalogue(jdbc, guard);
       jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,'Office')", unit);
-      jdbc.update("INSERT INTO roles(id,role_key,display_name) VALUES (?,'STAFF','Staff')", role);
+      jdbc.update("INSERT INTO roles(id,role_key,display_name) VALUES (?,'staff','Staff')", role);
       jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
       jdbc.update(
           """

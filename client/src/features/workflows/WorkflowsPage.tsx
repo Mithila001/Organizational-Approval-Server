@@ -18,7 +18,7 @@ export function WorkflowsPage() {
   const { profile } = useAuth()
   const [page, setPage] = useState(0)
   const query = useQuery({ queryKey: ['workflows', page], queryFn: () => workflowApi.list(page) })
-  return <><PageHeader title="Workflows" actions={profile?.roleKey === 'SUPER_USER' && <ButtonLink to="/workflows/new" variant="primary"><Plus />New Workflow</ButtonLink>} />
+  return <><PageHeader title="Workflows" actions={profile?.roleKey === 'super_user' && <ButtonLink to="/workflows/new" variant="primary"><Plus />New Workflow</ButtonLink>} />
     <Panel><QueryState pending={query.isPending} error={query.error} retry={() => void query.refetch()}>{query.data && <>
       <DataTable label="Workflows" rows={query.data.items} rowKey={w => w.id} columns={[
         { id: 'name', label: 'Workflow', render: w => <Link to={'/workflows/' + w.id} className="font-medium text-primary hover:underline">{w.name}</Link> },

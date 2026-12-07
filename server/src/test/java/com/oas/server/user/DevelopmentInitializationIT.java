@@ -152,7 +152,7 @@ class DevelopmentInitializationIT {
     assertEquals(
         7,
         jdbc.queryForObject(
-            "SELECT count(*) FROM roles WHERE role_key<>'SUPER_USER'", Integer.class));
+            "SELECT count(*) FROM roles WHERE role_key<>'super_user'", Integer.class));
     assertEquals(
         0,
         jdbc.queryForObject(
@@ -282,9 +282,9 @@ class DevelopmentInitializationIT {
     // A staffing-only HR actor may change published staffing, but cannot modify a draft.
     var tx = new org.springframework.transaction.support.TransactionTemplate(manager);
     UUID managerId =
-        jdbc.queryForObject("SELECT id FROM users WHERE username='dilshan.perera'", UUID.class);
+        jdbc.queryForObject("SELECT id FROM users WHERE username='dilshanperera'", UUID.class);
     UUID hr =
-        jdbc.queryForObject("SELECT id FROM users WHERE username='nirmala.fernando'", UUID.class);
+        jdbc.queryForObject("SELECT id FROM users WHERE username='nirmalafernando'", UUID.class);
     UUID workflow =
         jdbc.queryForObject(
             "SELECT id FROM workflows WHERE name='General Correspondence'", UUID.class);
@@ -297,8 +297,7 @@ class DevelopmentInitializationIT {
             UUID.class,
             published);
     UUID reviewer =
-        jdbc.queryForObject(
-            "SELECT id FROM users WHERE username='suresh.tharmalingam'", UUID.class);
+        jdbc.queryForObject("SELECT id FROM users WHERE username='sureshtharmalingam'", UUID.class);
     long publishedVersion =
         jdbc.queryForObject(
             "SELECT version FROM workflow_versions WHERE id=?", Long.class, published);
@@ -346,7 +345,7 @@ class DevelopmentInitializationIT {
   void invalidReferencesAreRejectedBeforePasswordChangeOrOrganizationWrites() throws Exception {
     byte[] config =
         Files.readString(Path.of("config/dev-organization.example.json"))
-            .replace("\"role\": \"CREATOR\"", "\"role\": \"MISSING\"")
+            .replace("\"role\": \"creator\"", "\"role\": \"MISSING\"")
             .getBytes(StandardCharsets.UTF_8);
     assertThrows(
         IllegalArgumentException.class,

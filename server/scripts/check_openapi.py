@@ -207,7 +207,7 @@ class Client:
     def login(self, password):
         csrf = self.expect(200, "GET", "/api/v1/auth/csrf")["token"]
         result = self.expect(200, "POST", "/api/v1/auth/login",
-                             {"username": "openapi-operator", "password": password}, csrf=csrf)
+                             {"username": "openapioperator", "password": password}, csrf=csrf)
         if "refreshToken" in result or not any(cookie.name == "oas_refresh" for cookie in self.cookies):
             raise CheckFailure("Login did not use the documented refresh-cookie contract.")
         return result["accessToken"]
@@ -231,7 +231,7 @@ def application(root, db_port, db_password):
         "OAS_LOG_ROOT": str(root / "logs"), "OAS_JWT_ENABLED": "true",
         "OAS_JWT_ISSUER": "oas-openapi-fixture", "OAS_JWT_AUDIENCE": "oas-openapi-fixture",
         "OAS_JWT_PRIVATE_KEY": str(root / "private.pem"), "OAS_JWT_PUBLIC_KEY": str(root / "public.pem"),
-        "OAS_BOOTSTRAP_ENABLED": "true", "OAS_BOOTSTRAP_USERNAME": "openapi-operator",
+        "OAS_BOOTSTRAP_ENABLED": "true", "OAS_BOOTSTRAP_USERNAME": "openapioperator",
         "OAS_BOOTSTRAP_DISPLAY_NAME": "Isolated OpenAPI operator", "OAS_BOOTSTRAP_PASSWORD": bootstrap,
     })
     with (root / "server.log").open("wb") as log:

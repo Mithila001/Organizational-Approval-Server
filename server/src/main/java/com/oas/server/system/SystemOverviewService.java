@@ -175,7 +175,7 @@ public class SystemOverviewService {
               SELECT (SELECT count(*) FROM users WHERE principal_kind='ORDINARY'),
                 (SELECT count(*) FROM live_accounts l JOIN users u ON u.id=l.id WHERE u.principal_kind='ORDINARY'),
                 (SELECT count(*) FROM organizational_units),
-                (SELECT count(*) FROM roles WHERE role_key<>'SUPER_USER'),
+                (SELECT count(*) FROM roles WHERE role_key<>'super_user'),
                 (SELECT count(*) FROM workflows),(SELECT count(*) FROM letters)
               """)) {
             if (rows.next())

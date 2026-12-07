@@ -43,7 +43,7 @@ function PolicyEditor({ initial }: { initial: Policy }) {
 }
 export function SettingsPage() {
   const { profile } = useAuth()
-  const su = profile?.roleKey === 'SUPER_USER'
+  const su = profile?.roleKey === 'super_user'
   const prefs = useQuery({ queryKey: ['notification-preferences'], queryFn: () => api.get<Preference>('/me/notification-preferences').then(r => r.data) })
   const policy = useQuery({ queryKey: ['acknowledgement-policy'], queryFn: () => api.get<Policy>('/settings/acknowledgement-policy').then(r => r.data), enabled: su })
   return <>

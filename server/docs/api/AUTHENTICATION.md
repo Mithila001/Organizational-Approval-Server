@@ -17,6 +17,8 @@ Configure `OAS_ALLOWED_ORIGINS` as a comma-separated list of exact origins, incl
 
 Bootstrap is an explicit operator action. Set `OAS_BOOTSTRAP_ENABLED=true`, `OAS_BOOTSTRAP_USERNAME`, `OAS_BOOTSTRAP_DISPLAY_NAME`, and a unique `OAS_BOOTSTRAP_PASSWORD` of 12–128 characters. Start the server against the intended database, then disable bootstrap and remove the password from its environment. Bootstrap creates a single protected `SUPER_USER` principal with forced password change. Re-running it preserves the existing identity and credentials. V4 initializes organization setup independently.
 
+New bootstrap usernames follow the provisioning contract: 1–128 ASCII letters/digits, beginning with a letter; they are stored lowercase. Existing usernames that do not match the new provisioning format remain valid for case-insensitive sign-in and require explicit remediation before changing their names.
+
 ## Client flow
 
 1. Request `GET /api/v1/auth/csrf`; retain the CSRF cookie and returned token.

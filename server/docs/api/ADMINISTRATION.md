@@ -22,6 +22,8 @@ All paths are relative to `/api/v1` and require bearer authentication. Current o
 
 User lists support `roleId`, `unitId`, `status`, `profileIncomplete`, standard pagination/search/direction, and `sort=displayName|username|createdAt`. Profile completeness is evaluated only for already authorized users. Unit sort is `name`; role sort is `displayName|key`. Search does not inspect private profile values.
 
+New usernames use 1–128 ASCII letters/digits, beginning with a letter, and are stored lowercase. New role keys use lowercase snake_case (`^[a-z][a-z0-9_]{0,99}$`); `super_user` is reserved. Existing role keys are converted by additive migration V12 after invalid-key and case-fold collision checks.
+
 `OWN_UNIT`, `OWN_AND_SELECTED`, and `ALL_UNITS` are unit-scope modes; `SELECTED_WORKFLOWS` and `ALL_WORKFLOWS` are workflow modes. Current effective permissions combine role inheritance and individual ALLOW/DENY overrides. Account operations also enforce their own role-target slots; a generic administrator label is insufficient. `letter.edit`, `letter.submit`, `letter.verify`, `letter.approve`, `letter.reject`, and `letter.resubmit` require `letter.read`. `letter.acknowledge` may stand alone.
 
 Missing versions fail validation; stale versions require reload. Scoped-out resources may return 404. The former HR-scope, blanket historical-reading and additive individual-permission routes have been removed from the current contract. Role labels and any legacy stored HR metadata do not authorize these operations.

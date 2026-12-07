@@ -17,6 +17,103 @@ class SchemaIT {
   @Container static final PostgreSQLContainer DATABASE = new PostgreSQLContainer("postgres:18.4");
 
   @Test
+  void v12RejectsInvalidRoleKeysWithoutChangingTheLegacyValue() {
+    var source =
+        new DriverManagerDataSource(
+            DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
+    String schema = "invalid_role_" + UUID.randomUUID().toString().replace("-", "");
+    Flyway.configure()
+        .dataSource(source)
+        .schemas(schema)
+        .defaultSchema(schema)
+        .target("11")
+        .load()
+        .migrate();
+    var jdbc = new JdbcTemplate(source);
+    var role = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO " + schema + ".roles(id,role_key,display_name) VALUES (?,?,'Invalid')",
+        role,
+        "bad-key");
+
+    assertThrows(
+        org.flywaydb.core.api.FlywayException.class,
+        () ->
+            Flyway.configure()
+                .dataSource(source)
+                .schemas(schema)
+                .defaultSchema(schema)
+                .load()
+                .migrate());
+    assertEquals(
+        "bad-key",
+        jdbc.queryForObject(
+            "SELECT role_key FROM " + schema + ".roles WHERE id=?", String.class, role));
+  }
+
+  @Test
+  void v12RejectsCaseFoldCollisionsWithoutMergingRoleIds() {
+    var source =
+        new DriverManagerDataSource(
+            DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
+    String schema = "role_collision_" + UUID.randomUUID().toString().replace("-", "");
+    Flyway.configure()
+        .dataSource(source)
+        .schemas(schema)
+        .defaultSchema(schema)
+        .target("11")
+        .load()
+        .migrate();
+    var jdbc = new JdbcTemplate(source);
+    var lowerId = UUID.randomUUID();
+    var upperId = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO " + schema + ".roles(id,role_key,display_name) VALUES (?,?,'Lower')",
+        lowerId,
+        "super_user");
+    jdbc.update(
+        "INSERT INTO " + schema + ".roles(id,role_key,display_name) VALUES (?,?,'Upper')",
+        upperId,
+        "SUPER_USER");
+    jdbc.update(
+        "INSERT INTO "
+            + schema
+            + ".role_grants SELECT ?,id FROM "
+            + schema
+            + ".permissions WHERE permission_key='letter.read'",
+        lowerId);
+    jdbc.update(
+        "INSERT INTO "
+            + schema
+            + ".role_grants SELECT ?,id FROM "
+            + schema
+            + ".permissions WHERE permission_key='letter.read'",
+        upperId);
+
+    assertThrows(
+        org.flywaydb.core.api.FlywayException.class,
+        () ->
+            Flyway.configure()
+                .dataSource(source)
+                .schemas(schema)
+                .defaultSchema(schema)
+                .load()
+                .migrate());
+    assertEquals(
+        "super_user",
+        jdbc.queryForObject(
+            "SELECT role_key FROM " + schema + ".roles WHERE id=?", String.class, lowerId));
+    assertEquals(
+        "SUPER_USER",
+        jdbc.queryForObject(
+            "SELECT role_key FROM " + schema + ".roles WHERE id=?", String.class, upperId));
+    assertEquals(
+        2, jdbc.queryForObject("SELECT count(*) FROM " + schema + ".roles", Integer.class));
+    assertEquals(
+        2, jdbc.queryForObject("SELECT count(*) FROM " + schema + ".role_grants", Integer.class));
+  }
+
+  @Test
   void upgradesV3WithoutChangingLegacyCredentialsOrMigrationChecksums() {
     var source =
         new DriverManagerDataSource(
@@ -32,6 +129,9 @@ class SchemaIT {
     var actor = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO roles(id,role_key,display_name) VALUES (?,'SUPER_USER','Legacy')", role);
+    jdbc.update(
+        "INSERT INTO role_grants SELECT ?,id FROM permissions WHERE permission_key='letter.create'",
+        role);
     jdbc.update(
         "INSERT INTO organizational_units(id,name,is_hr) VALUES (?,'Legacy HR',true)", unit);
     jdbc.update(
@@ -64,6 +164,13 @@ class SchemaIT {
         workflow);
     var flyway = Flyway.configure().dataSource(source).load();
     flyway.migrate();
+    assertEquals(
+        "super_user",
+        jdbc.queryForObject("SELECT role_key FROM roles WHERE id=?", String.class, role));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM role_grants WHERE role_id=?", Integer.class, role));
     flyway.validate();
     assertEquals(
         "LEGACY",

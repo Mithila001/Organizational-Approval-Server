@@ -209,7 +209,7 @@ public class WorkflowStaffingService {
                   jdbc.queryForObject(
                       """
           SELECT EXISTS(SELECT 1 FROM users u JOIN roles r ON r.id=u.role_id
-          WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER')
+          WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='super_user')
           """,
                       Boolean.class,
                       actor));
@@ -364,7 +364,7 @@ public class WorkflowStaffingService {
   private Occupant eligible(Assignment a, UUID user) {
     var rows =
         jdbc.query(
-            "SELECT u.id,u.unit_id,o.name FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id JOIN workflow_version_nodes vn ON vn.required_role_id=u.role_id JOIN workflow_versions v ON v.id=vn.version_id AND v.ended_at IS NULL WHERE vn.workflow_id=? AND vn.node_id=? AND u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.active AND r.role_key<>'SUPER_USER' AND o.active AND o.is_hr=false AND EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=u.role_id AND p.permission_key='letter.review') AND EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=u.role_id AND p.permission_key='letter.acknowledge')",
+            "SELECT u.id,u.unit_id,o.name FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id JOIN workflow_version_nodes vn ON vn.required_role_id=u.role_id JOIN workflow_versions v ON v.id=vn.version_id AND v.ended_at IS NULL WHERE vn.workflow_id=? AND vn.node_id=? AND u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.active AND r.role_key<>'super_user' AND o.active AND o.is_hr=false AND EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=u.role_id AND p.permission_key='letter.review') AND EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=u.role_id AND p.permission_key='letter.acknowledge')",
             (rs, n) ->
                 new Occupant(
                     rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)),
@@ -387,7 +387,7 @@ public class WorkflowStaffingService {
 
   private void authorize(UUID actor, String capability, Occupant... affected) {
     if (jdbc.queryForObject(
-            "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
+            "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='super_user'",
             Integer.class,
             actor)
         > 0) return;

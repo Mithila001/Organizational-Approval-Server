@@ -83,7 +83,7 @@ function ActionDialog({ workflow: currentWorkflow, node: currentNode, action, pa
   }
   return <ReasonDialog wide={action === 'activate'} title={titles[action]} onClose={onClose} onSubmit={submit} danger={action === 'terminate' || action === 'retire'}>
     {action === 'rename' && <Input label="Name" value={value} onChange={e => setValue(e.target.value)} />}
-    {action === 'leaf' && <Select label="Required role" value={role} onChange={e => { setRole(e.target.value); setValue('') }}><option value="">Select role</option>{roles.data?.filter(r => r.active && r.key !== 'SUPER_USER').map(r => <option key={r.id} value={r.id}>{r.displayName}</option>)}</Select>}
+    {action === 'leaf' && <Select label="Required role" value={role} onChange={e => { setRole(e.target.value); setValue('') }}><option value="">Select role</option>{roles.data?.filter(r => r.active && r.key !== 'super_user').map(r => <option key={r.id} value={r.id}>{r.displayName}</option>)}</Select>}
     {staffing && <QueryState pending={users.isPending} error={users.error || roles.error}><Select label="Occupant" value={value} onChange={e => setValue(e.target.value)}><option value="">Select user</option>{users.data?.filter(u => !u.mustChange && u.roleId === (action === 'leaf' ? role : node?.requiredRoleId) && !workflow.nodes.some(n => !n.retiredAt && n.occupantUserId === u.id)).map(u => <option key={u.id} value={u.id}>{u.displayName} · {u.unitName}</option>)}</Select></QueryState>}
     {action === 'swap' && <><Select label="Other workflow" value={secondWorkflow} onChange={e => { setSecondWorkflow(e.target.value); setSecondNode(''); setSecondAssignment(null) }}><option value={workflow.id}>{workflow.name}</option>{workflows.data?.filter(w => w.id !== workflow.id).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</Select><Select label="Other node" value={secondNodeId} onChange={e => { const id = e.target.value; setSecondNode(id); const other = target?.nodes.find(n => n.nodeId === id); setSecondAssignment(target && other?.occupantUserId ? { workflowId: target.id, nodeId: other.nodeId, expectedOccupantId: other.occupantUserId, expectedVersion: target.version } : null) }}><option value="">Select node</option>{target?.nodes.filter(n => !n.retiredAt && n.occupantUserId && n.nodeId !== node?.nodeId).map(n => <option key={n.nodeId} value={n.nodeId}>{n.requiredRoleNameAtAdd} · {n.occupantDisplayName}</option>)}</Select></>}
     {action === 'activate' && <TreeEditor nodes={nodes} onChange={setNodes} />}
@@ -95,7 +95,7 @@ function ActionDialog({ workflow: currentWorkflow, node: currentNode, action, pa
 }
 function WorkflowEditor({ workflow }: { workflow: WorkflowDetail }) {
   const { profile } = useAuth()
-  const su = profile?.roleKey === 'SUPER_USER'
+  const su = profile?.roleKey === 'super_user'
   const [selectedId, setSelected] = useState(workflow.nodes.find(n => !n.retiredAt && !n.parentNodeId)?.nodeId || '')
   const [action, setAction] = useState<Action | null>(null)
   const [pauseId, setPause] = useState('')

@@ -24,7 +24,7 @@ public class WorkflowQueries {
   private static final String VISIBLE =
       """
       FROM workflows w CROSS JOIN actor a
-      WHERE a.role_key='SUPER_USER' OR (a.is_hr AND EXISTS (
+      WHERE a.role_key='super_user' OR (a.is_hr AND EXISTS (
         SELECT 1 FROM hr_scopes h WHERE h.hr_user_id=a.id AND (h.scope_kind='ALL_UNITS' OR EXISTS (
           SELECT 1 FROM node_occupancies occ JOIN users u ON u.id=occ.user_id
           JOIN hr_scope_units hu ON hu.hr_user_id=a.id AND hu.unit_id=u.unit_id
@@ -46,7 +46,7 @@ public class WorkflowQueries {
   private static final String USABLE =
       """
       u.account_status='ACTIVE' AND NOT u.must_change_password AND r.active AND ou.active
-      AND NOT ou.is_hr AND r.role_key<>'SUPER_USER' AND u.role_id=vn.required_role_id
+      AND NOT ou.is_hr AND r.role_key<>'super_user' AND u.role_id=vn.required_role_id
       AND 2=(SELECT count(*) FROM role_grants g JOIN permissions p ON p.id=g.permission_id
         WHERE g.role_id=u.role_id AND p.permission_key IN ('letter.review','letter.acknowledge'))
       """;
@@ -155,9 +155,9 @@ public class WorkflowQueries {
                vn.added_at AS "addedAt",n.retired_at AS "retiredAt"
         """
             + (current
-                ? ", CASE WHEN a.role_key='SUPER_USER' OR "
+                ? ", CASE WHEN a.role_key='super_user' OR "
                     + SCOPE
-                    + " THEN u.id END AS \"occupantUserId\", CASE WHEN a.role_key='SUPER_USER' OR "
+                    + " THEN u.id END AS \"occupantUserId\", CASE WHEN a.role_key='super_user' OR "
                     + SCOPE
                     + " THEN u.display_name END AS \"occupantDisplayName\", COALESCE(("
                     + USABLE
@@ -216,7 +216,7 @@ public class WorkflowQueries {
           JOIN workflows w ON w.id=occ.workflow_id JOIN workflow_versions v ON v.workflow_id=w.id AND v.ended_at IS NULL
           JOIN workflow_version_nodes vn ON vn.version_id=v.id AND vn.node_id=occ.node_id
           JOIN workflow_nodes n ON n.id=vn.node_id AND n.retired_at IS NULL
-          WHERE NOT a.is_hr AND a.role_key<>'SUPER_USER' AND a.role_id=vn.required_role_id AND
+          WHERE NOT a.is_hr AND a.role_key<>'super_user' AND a.role_id=vn.required_role_id AND
           """
                       + GRANTS
                       + " AND "

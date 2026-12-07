@@ -162,7 +162,7 @@ public class SetupStatusService {
       issues.add(new Issue("ACTIVE_UNIT_REQUIRED", "units"));
     if (!Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "SELECT EXISTS(SELECT 1 FROM roles WHERE active AND role_key<>'SUPER_USER')",
+            "SELECT EXISTS(SELECT 1 FROM roles WHERE active AND role_key<>'super_user')",
             Boolean.class))) issues.add(new Issue("ACTIVE_ROLE_REQUIRED", "roles"));
     if (Boolean.TRUE.equals(
         jdbc.queryForObject(
@@ -172,7 +172,7 @@ public class SetupStatusService {
     // requiring Letter read access cannot be activated without that prerequisite.
     for (UUID role :
         jdbc.queryForList(
-            "SELECT id FROM roles WHERE active AND role_key<>'SUPER_USER'", UUID.class)) {
+            "SELECT id FROM roles WHERE active AND role_key<>'super_user'", UUID.class)) {
       var capabilities =
           new java.util.HashSet<>(
               jdbc.queryForList(
@@ -192,7 +192,7 @@ public class SetupStatusService {
         jdbc.queryForObject(
             """
             SELECT EXISTS(SELECT 1 FROM role_operation_targets t
-              JOIN roles r ON r.id=t.target_role_id WHERE r.role_key='SUPER_USER')
+              JOIN roles r ON r.id=t.target_role_id WHERE r.role_key='super_user')
             OR EXISTS(SELECT 1 FROM role_delegable_permissions d
               JOIN permissions p ON p.id=d.permission_id WHERE NOT p.ordinary_capability OR p.permission_key NOT LIKE 'letter.%')
             """,

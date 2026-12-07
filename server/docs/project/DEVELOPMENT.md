@@ -57,6 +57,8 @@ This verifies protected credentials and ACTIVE setup. The extended integration t
 
 `server/config/dev-organization.example.json` is a non-secret schema-version-1 example. It describes organization metadata, stable unit/role keys, role capabilities/delegation, profile fields, optional reason-policy overrides and optional employee fixtures. It contains environment variable *names* for fixture passwords, never passwords. Unknown JSON properties, unsupported schema versions, unknown references and oversize input are refused. The file is limited to 256 KiB and its collections have explicit limits.
 
+New fixture usernames follow the provisioning rule in the [identity specification](../../../docs/specs/identity-and-authorization.md): ASCII letters and digits, 1–128 characters, beginning with a letter; stored values are lowercase. Role keys in organization/workflow fixtures use lowercase snake_case, including `super_user` for the reserved role key. Existing login normalization remains case-insensitive; existing nonconforming account names must be remediated explicitly rather than silently rewritten.
+
 Initialization is explicit and runs only in exactly one actual `dev` or `demo` profile. Setting a demo designation does not authorize this runner in production. Required environment:
 
 | Variable | Meaning |

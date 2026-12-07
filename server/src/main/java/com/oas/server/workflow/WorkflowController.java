@@ -279,6 +279,23 @@ class WorkflowController {
         new ListQuery(page, size, search, ListQuery.Direction.ASC));
   }
 
+  @GetMapping("/workflows/{workflowId}/versions/{versionId}/recipient-choices")
+  PageResult<WorkflowDefinitions.RecipientIdentity> recipientChoices(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID workflowId,
+      @PathVariable UUID versionId,
+      @RequestParam(required = false) Set<UUID> selectedIds,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size) {
+    return definitions.recipientChoices(
+        actor(jwt),
+        workflowId,
+        versionId,
+        selectedIds,
+        new ListQuery(page, size, search, ListQuery.Direction.ASC));
+  }
+
   @GetMapping("/workflows/{workflowId}/versions/{versionId}/staffing/choices")
   PageResult<WorkflowDefinitions.StaffingChoice> staffingChoices(
       @AuthenticationPrincipal Jwt jwt,

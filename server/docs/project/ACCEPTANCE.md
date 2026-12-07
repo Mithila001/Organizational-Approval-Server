@@ -2,6 +2,32 @@
 
 This is an evidence index, not a live test report. Results apply to the named tested commits and do not establish that later source changes passed.
 
+## Identity and notification-recipient refinement Phase 2
+
+On 2026-12-07, the consolidated automated evaluation and focused authenticated browser walkthrough completed on the current working tree. No commit had been created for this work. M-1 login was sampled against the pre-existing shared application, which was running an older backend; all current-code browser writes below used a disposable PostgreSQL 18.4 container, current backend, isolated Vite instance and seeded development accounts. No shared database was changed or restarted.
+
+| Check | Result |
+| --- | --- |
+| Backend `spotless:check verify` | BUILD SUCCESS; Surefire 54 tests across 20 classes and Failsafe 30 tests across 15 classes, zero failures/errors/skips |
+| Fresh backend report validation | Passed for the full gate |
+| Python verification tooling | 7 tests passed |
+| Source routes and runtime OpenAPI | 117 method/path pairs matched; runtime security/contracts validated and committed OpenAPI matched |
+| Migration `SchemaIT` | 3 tests passed: legacy role upgrade retains UUID grants; invalid keys and case-fold collisions fail without changing stored keys, role IDs or grants |
+| Client typecheck | Passed |
+| Client lint | Passed with 0 errors and 23 warnings; warnings include Fast Refresh export patterns and a `TreeEditor` hook dependency |
+| Client build | Passed; Vite reported chunks larger than 500 kB |
+| Role/profile key, graph-route, workflow recovery/revision, diagnostic-target and canvas model scripts | All passed after updating stale key assertions |
+| `git diff --check` | Passed |
+| M-1 browser sampling | Login succeeded against the older shared backend. Malformed role key feedback and employee username guidance were inspected; no form was submitted. |
+| Current-code disposable browser | Valid role creation and malformed-key rejection; mixed-case employee creation normalized the username, forced password change completed, and case-variant login succeeded. |
+| Scoped recipient editor | A workflow editor without `user.read` searched and selected two ordinary in-scope employees; an out-of-scope search returned no option. Selections remained visible across searches. Cancel discarded provisional selections and reopening allowed reconfiguration; all four recipient sources were configured and applied. |
+| Recipient persistence and directory isolation | Draft save and full reload retained the compact recipient summary. Network trace showed scoped `recipient-choices` requests (including selected IDs) and no general user-directory request. |
+| Published workflow inspection | Published version opened in inspect mode with no Save control; its existing graph and recipients were not modified. |
+
+The consolidated backend run exposed legacy development fixtures and assertions that still used uppercase role keys or punctuation in usernames; these were aligned with the canonical rules and the final gate passed. The targeted migration tests additionally cover invalid legacy values and case-fold collisions without merging role IDs or grants. The shared M-1 application still returned uppercase role keys and ordered an inactive role among active roles, confirming it was running older backend behavior; that observation is not evidence against the tested source. The M-1 Division Head account had no editable workflow configuration, so the current-code walkthrough used seeded disposable accounts instead. Live browser denial for a protected account and end-to-end delivery/audience deduplication were not independently exercised; the backend acceptance and workflow runtime tests remain the evidence for those invariants. No database reset/reseed, shared service restart, deployment, load/performance or multi-instance acceptance was performed.
+
+The initial `mvn clean spotless:check verify` attempt could not remove a Windows `hsperfdata` file under `target`; no process or file was stopped or deleted. The documented non-clean `spotless:check verify` gate then passed. Client lint warnings and the Vite chunk-size notice are recorded above; no baseline comparison was performed. An extra, undocumented `check-staffing-model.mjs` invocation could not resolve an extensionless TypeScript import under Node's required strip-types invocation; the documented and task-relevant client checks passed.
+
 ## Error-management Phase 2
 
 On 2026-12-06, Phase 2 backend acceptance passed for the working tree based on `d2c10ba` with the profile compatibility correction recorded in [the implementation handoff](https://github.com/Mithila001/Organizational-Approval-Server/blob/64f227c7e33bd746b2c85873727322fbeb5337fa/planning/error-management-completion/PLAN.md). The first full run found that a self-service write to a non-writable profile field returned `INVALID_PROFILE_VALUES`; the established HTTP contract expects `INVALID_REQUEST`. The correction restored that code for the concealed/non-writable case while preserving `INVALID_PROFILE_VALUES` for profile-value validation. The existing acceptance assertion was retained.

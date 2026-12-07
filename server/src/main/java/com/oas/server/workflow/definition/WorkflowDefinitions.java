@@ -699,6 +699,8 @@ public class WorkflowDefinitions {
   public record StaffingRole(
       UUID id, String displayName, boolean active, long eligibleCount, List<StaffingUnit> units) {}
 
+  public record RecipientIdentity(UUID id, String username, String displayName, String status) {}
+
   public record StaffingChoice(
       UUID id,
       String username,
@@ -762,7 +764,7 @@ public class WorkflowDefinitions {
     var required = WorkflowEligibility.requiredCapabilities(type, actions, editing);
     var counts = mayStaff ? required : Set.of("not-a-capability");
     String where =
-        " FROM roles r WHERE r.role_key<>'SUPER_USER' AND r.display_name ILIKE ? ESCAPE '!'";
+        " FROM roles r WHERE r.role_key<>'super_user' AND r.display_name ILIKE ? ESCAPE '!'";
     long total =
         jdbc.queryForObject("SELECT count(*)" + where, Long.class, query.literalSubstring());
     var items =
@@ -771,7 +773,7 @@ public class WorkflowDefinitions {
                 + """
         SELECT r.id,r.display_name,r.active,COALESCE(t.total,0) AS eligible_count
         FROM roles r LEFT JOIN totals t ON t.role_id=r.id
-        WHERE r.role_key<>'SUPER_USER' AND r.display_name ILIKE ? ESCAPE '!'
+        WHERE r.role_key<>'super_user' AND r.display_name ILIKE ? ESCAPE '!'
         ORDER BY (COALESCE(t.total,0)>0) DESC,r.active DESC,r.display_name,r.id
         LIMIT ? OFFSET ?
         """,
@@ -824,7 +826,7 @@ public class WorkflowDefinitions {
     if (!"DRAFT".equals(lockVersion(workflow, version).lifecycle()))
       throw conflict("VERSION_IMMUTABLE");
     String where =
-        " FROM roles r WHERE r.active AND r.role_key <> 'SUPER_USER' AND r.display_name ILIKE ? ESCAPE '!'";
+        " FROM roles r WHERE r.active AND r.role_key <> 'super_user' AND r.display_name ILIKE ? ESCAPE '!'";
     long total =
         jdbc.queryForObject("SELECT count(*)" + where, Long.class, query.literalSubstring());
     var items =
@@ -835,6 +837,55 @@ public class WorkflowDefinitions {
             query.literalSubstring(),
             query.size(),
             query.offset());
+    return PageResult.of(items, query, total);
+  }
+
+  @Transactional
+  public PageResult<RecipientIdentity> recipientChoices(
+      UUID actorId, UUID workflow, UUID version, Set<UUID> selectedIds, ListQuery query) {
+    var actor = authorize(actorId, workflow, "workflow.edit_draft");
+    if (!"DRAFT".equals(lockVersion(workflow, version).lifecycle()))
+      throw conflict("VERSION_IMMUTABLE");
+    var scope = actor.scope();
+    String unitClause =
+        switch (scope.unitMode()) {
+          case ALL_UNITS -> "";
+          case OWN_UNIT -> " AND u.unit_id=?";
+          case OWN_AND_SELECTED -> " AND u.unit_id=ANY(?::uuid[])";
+        };
+    String where =
+        " FROM users u WHERE u.principal_kind='ORDINARY'"
+            + unitClause
+            + " AND ((u.username ILIKE ? ESCAPE '!' OR u.display_name ILIKE ? ESCAPE '!')"
+            + (selectedIds == null || selectedIds.isEmpty() ? ")" : " OR u.id=ANY(?::uuid[]))");
+    var args = new ArrayList<Object>();
+    if (scope.unitMode() == com.oas.server.security.AdministrativeScope.UnitMode.OWN_UNIT)
+      args.add(actor.unitId());
+    if (scope.unitMode() == com.oas.server.security.AdministrativeScope.UnitMode.OWN_AND_SELECTED)
+      args.add(
+          java.util.stream.Stream.concat(
+                  java.util.stream.Stream.of(actor.unitId()), scope.units().stream())
+              .map(UUID::toString)
+              .collect(Collectors.joining(",", "{", "}")));
+    args.add(query.literalSubstring());
+    args.add(query.literalSubstring());
+    if (selectedIds != null && !selectedIds.isEmpty()) {
+      if (selectedIds.size() > 100) throw invalid("INVALID_SELECTOR", Map.of());
+      args.add(selectedIds.stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}")));
+    }
+    long total = jdbc.queryForObject("SELECT count(*)" + where, Long.class, args.toArray());
+    var pageArgs = new ArrayList<>(args);
+    pageArgs.add(query.size());
+    pageArgs.add(query.offset());
+    var items =
+        jdbc.query(
+            "SELECT u.id,u.username,u.display_name,u.account_status"
+                + where
+                + " ORDER BY u.display_name,u.id LIMIT ? OFFSET ?",
+            (rs, n) ->
+                new RecipientIdentity(
+                    rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4)),
+            pageArgs.toArray());
     return PageResult.of(items, query, total);
   }
 
@@ -1457,7 +1508,7 @@ public class WorkflowDefinitions {
           && staffed
           && !Boolean.TRUE.equals(
               jdbc.queryForObject(
-                  "SELECT EXISTS(SELECT 1 FROM roles WHERE id=? AND active AND role_key<>'SUPER_USER')",
+                  "SELECT EXISTS(SELECT 1 FROM roles WHERE id=? AND active AND role_key<>'super_user')",
                   Boolean.class,
                   node.requiredRoleId()))) {
         diagnostics.add(

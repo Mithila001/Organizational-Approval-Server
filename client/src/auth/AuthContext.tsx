@@ -70,5 +70,5 @@ export function useAuth() {
 }
 
 export function hasCapability(profile: Profile | null, ...keys: string[]) {
-  return !!profile && (profile.roleKey === 'SUPER_USER' || keys.some(key => profile.capabilities.includes(key)))
+  return !!profile && (profile.roleKey === 'super_user' || keys.some(key => profile.capabilities.includes(key)))
 }

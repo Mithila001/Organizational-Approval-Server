@@ -366,7 +366,7 @@ public class ProfileFieldService {
     for (UUID role : roles.stream().filter(java.util.Objects::nonNull).toList()) {
       if (!Boolean.TRUE.equals(
           jdbc.queryForObject(
-              "SELECT EXISTS(SELECT 1 FROM roles WHERE id=? AND role_key<>'SUPER_USER' AND active)",
+              "SELECT EXISTS(SELECT 1 FROM roles WHERE id=? AND role_key<>'super_user' AND active)",
               Boolean.class,
               role)))
         issues.add(
@@ -435,7 +435,8 @@ public class ProfileFieldService {
     try {
       return load(id);
     } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
-      throw new com.oas.server.common.ContractProblem(com.oas.server.common.CommonErrors.RESOURCE_NOT_FOUND);
+      throw new com.oas.server.common.ContractProblem(
+          com.oas.server.common.CommonErrors.RESOURCE_NOT_FOUND);
     }
   }
 

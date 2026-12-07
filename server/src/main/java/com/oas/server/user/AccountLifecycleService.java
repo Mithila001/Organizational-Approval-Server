@@ -222,7 +222,7 @@ public class AccountLifecycleService {
         jdbc.queryForObject(
             """
         SELECT EXISTS(SELECT 1 FROM roles r,organizational_units o
-          WHERE r.id=? AND o.id=? AND r.active AND r.role_key<>'SUPER_USER' AND o.active)
+          WHERE r.id=? AND o.id=? AND r.active AND r.role_key<>'super_user' AND o.active)
         """,
             Boolean.class,
             role,
@@ -309,7 +309,7 @@ public class AccountLifecycleService {
   private static final String USERS =
       """
       FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id
-      WHERE u.principal_kind='ORDINARY' AND r.role_key<>'SUPER_USER'
+      WHERE u.principal_kind='ORDINARY' AND r.role_key<>'super_user'
       """;
   private static final String USER_COLUMNS =
       """
@@ -452,7 +452,7 @@ public class AccountLifecycleService {
         jdbc.queryForObject(
             """
         SELECT EXISTS(SELECT 1 FROM roles r,organizational_units o
-          WHERE r.id=? AND o.id=? AND r.active AND r.role_key<>'SUPER_USER' AND o.active)
+          WHERE r.id=? AND o.id=? AND r.active AND r.role_key<>'super_user' AND o.active)
         """,
             Boolean.class,
             role,
@@ -462,8 +462,7 @@ public class AccountLifecycleService {
         || temporaryPassword.length() > 128)
       throw ContractProblem.invalid(
           "temporaryPassword", "The temporary password must be 12 to 128 characters.");
-    if (username == null || username.isBlank() || username.length() > 128)
-      throw ContractProblem.invalid("username", "Enter a username of up to 128 characters.");
+    String canonicalUsername = UsernameRules.canonical(username);
     if (displayName == null || displayName.isBlank() || displayName.length() > 250)
       throw ContractProblem.invalid("displayName", "Enter a display name of up to 250 characters.");
     UUID id = UUID.randomUUID();
@@ -476,7 +475,7 @@ public class AccountLifecycleService {
           id,
           role,
           unit,
-          username.strip().toLowerCase(java.util.Locale.ROOT),
+          canonicalUsername,
           displayName.strip(),
           passwords.encode(temporaryPassword));
     } catch (org.springframework.dao.DataAccessException failure) {

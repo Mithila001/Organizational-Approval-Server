@@ -2,7 +2,6 @@ package com.oas.server.user;
 
 import com.oas.server.audit.AuditWriter;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -37,7 +36,7 @@ public class IdentityBootstrap implements ApplicationRunner {
   @Override
   public void run(ApplicationArguments args) {
     if (!Boolean.parseBoolean(env.getProperty("OAS_BOOTSTRAP_ENABLED", "false"))) return;
-    String username = required("OAS_BOOTSTRAP_USERNAME").trim().toLowerCase(Locale.ROOT);
+    String username = UsernameRules.canonical(required("OAS_BOOTSTRAP_USERNAME"));
     String displayName = required("OAS_BOOTSTRAP_DISPLAY_NAME").trim();
     String password = required("OAS_BOOTSTRAP_PASSWORD");
     if (password.length() < 12 || password.length() > 128)
@@ -46,6 +45,8 @@ public class IdentityBootstrap implements ApplicationRunner {
   }
 
   void createInitialIdentity(String username, String displayName, String password) {
+    username = UsernameRules.canonical(username);
+    String canonicalUsername = username;
     tx.executeWithoutResult(
         status -> {
           new com.oas.server.common.AuthorizationGuard(jdbc).lock(true);
@@ -61,7 +62,7 @@ public class IdentityBootstrap implements ApplicationRunner {
           VALUES(?,?,?,?,'ACTIVE',true,'SUPER_USER')
           """,
               id,
-              username,
+              canonicalUsername,
               displayName,
               passwords.encode(password));
           auditWriter.append(

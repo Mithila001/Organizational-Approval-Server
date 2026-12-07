@@ -445,6 +445,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/recipient-choices"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/staffing/choices"
   },
   {

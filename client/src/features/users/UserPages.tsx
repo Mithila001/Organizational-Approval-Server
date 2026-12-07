@@ -27,7 +27,7 @@ export function NewUserPage() {
       <Input label="Display name" error={fieldError(mutation.error, 'displayName')} value={form.displayName} onChange={e => field('displayName', e.target.value)} required />
       <Input label="Username" error={fieldError(mutation.error, 'username')} value={form.username} onChange={e => field('username', e.target.value)} required autoComplete="off" />
       <Select label="Unit" error={fieldError(mutation.error, 'unitId')} value={form.unitId} required onChange={e => field('unitId', e.target.value)}><option value="">Select unit</option>{units.data?.filter(u => u.active).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>
-      <Select label="Role" error={fieldError(mutation.error, 'roleId')} value={form.roleId} required onChange={e => field('roleId', e.target.value)}><option value="">Select role</option>{roles.data?.filter(r => r.active && r.key !== 'SUPER_USER').map(r => <option key={r.id} value={r.id}>{r.displayName}</option>)}</Select>
+      <Select label="Role" error={fieldError(mutation.error, 'roleId')} value={form.roleId} required onChange={e => field('roleId', e.target.value)}><option value="">Select role</option>{roles.data?.filter(r => r.active && r.key !== 'super_user').map(r => <option key={r.id} value={r.id}>{r.displayName}</option>)}</Select>
       <div className="md:col-span-2"><Input label="Temporary password" error={fieldError(mutation.error, 'temporaryPassword')} helperText="12–128 characters." hint="The user must change this password on first sign-in." type="password" autoComplete="new-password" minLength={12} maxLength={128} value={form.temporaryPassword} onChange={e => field('temporaryPassword', e.target.value)} required /></div>
       <div className="md:col-span-2"><ErrorMessage error={mutation.error} /><div className="mt-3 flex gap-2"><Button onClick={() => navigate('/users')}>Cancel</Button><Button type="submit" variant="primary" loading={mutation.isPending}>Create user</Button></div></div>
     </form>
@@ -68,7 +68,7 @@ function ScopeEditor({ userId }: { userId: string }) {
 type Operation = 'change-role' | 'transfer-unit' | 'disable' | 'enable' | 'reset-password'
 function UserEditor({ user }: { user: Employee }) {
   const { profile } = useAuth()
-  const su = profile?.roleKey === 'SUPER_USER'
+  const su = profile?.roleKey === 'super_user'
   const cache = useQueryClient()
   const { units, roles } = useOptions()
   const [name, setName] = useState(user.displayName)
@@ -92,12 +92,12 @@ function UserEditor({ user }: { user: Employee }) {
         {manage && <div className="md:col-span-2"><ErrorMessage error={update.error} /></div>}</PanelBody>{manage && <PanelFooter><Button variant="primary" disabled={update.isPending || name === user.displayName || !name.trim() || editVersion !== user.version} onClick={() => update.mutate()}>Save profile</Button>{editVersion !== user.version && <Button className="ml-2" onClick={() => { setName(user.displayName); setEditVersion(user.version) }}>Reload profile</Button>}</PanelFooter>}
       </Panel>
       <Panel><PanelHeader title="Account actions" /><PanelBody><div className="flex flex-wrap gap-2">
-        {manage && user.roleKey !== 'SUPER_USER' && <Button onClick={() => start('change-role')}>Change role</Button>}
-        {transfer && !targetHr && user.roleKey !== 'SUPER_USER' && <Button onClick={() => start('transfer-unit')}>Transfer unit</Button>}
+        {manage && user.roleKey !== 'super_user' && <Button onClick={() => start('change-role')}>Change role</Button>}
+        {transfer && !targetHr && user.roleKey !== 'super_user' && <Button onClick={() => start('transfer-unit')}>Transfer unit</Button>}
         {manage && <Button onClick={() => start('reset-password')}>Reset password</Button>}
         {manage && user.id !== profile?.id && <Button variant={user.status === 'ACTIVE' ? 'danger' : 'secondary'} onClick={() => start(user.status === 'ACTIVE' ? 'disable' : 'enable')}>{user.status === 'ACTIVE' ? 'Disable account' : 'Enable account'}</Button>}
       </div>{!su && hasCapability(profile, 'access.historical_read_manage') && <div className="mt-4 border-t border-line pt-3"><h3 className="mb-2 font-medium">Individual historical reading</h3><div className="flex gap-2"><Button disabled={history.isPending} onClick={() => history.mutate(true)}>Enable</Button><Button disabled={history.isPending} onClick={() => history.mutate(false)}>Disable</Button></div><ErrorMessage error={history.error} />{history.isSuccess && <p className="text-success">Updated</p>}</div>}</PanelBody></Panel>
-      {su && user.roleKey !== 'SUPER_USER' && units.data && <GrantEditor user={user} isHr={targetHr} />}
+      {su && user.roleKey !== 'super_user' && units.data && <GrantEditor user={user} isHr={targetHr} />}
       {su && targetHr && <ScopeEditor userId={user.id} />}
     </div>
     {op && <ReasonDialog successMessage={op === 'reset-password' ? 'Password reset' : 'User updated'} title={labels[op]} danger={op === 'disable'} onClose={() => setOp(null)} onSubmit={async reason => {
@@ -109,7 +109,7 @@ function UserEditor({ user }: { user: Employee }) {
       await api.post('/users/' + user.id + '/' + op, body)
       await cache.invalidateQueries({ queryKey: ['users'] })
     }}>
-      {op === 'change-role' && <Select label="New role" value={value} onChange={e => setValue(e.target.value)}><option value="">Select role</option>{roles.data?.filter(r => r.active && r.id !== user.roleId && r.key !== 'SUPER_USER').map(r => <option key={r.id} value={r.id}>{r.displayName}</option>)}</Select>}
+      {op === 'change-role' && <Select label="New role" value={value} onChange={e => setValue(e.target.value)}><option value="">Select role</option>{roles.data?.filter(r => r.active && r.id !== user.roleId && r.key !== 'super_user').map(r => <option key={r.id} value={r.id}>{r.displayName}</option>)}</Select>}
       {op === 'transfer-unit' && <Select label="New unit" value={value} onChange={e => setValue(e.target.value)}><option value="">Select unit</option>{units.data?.filter(u => u.active && !u.isHr && u.id !== user.unitId).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
       {op === 'reset-password' && <Input label="Temporary password" type="password" autoComplete="new-password" value={value} onChange={e => setValue(e.target.value)} />}
       {op === 'disable' && <p className="text-sm text-danger">This revokes access and may block active workflow responsibilities.</p>}

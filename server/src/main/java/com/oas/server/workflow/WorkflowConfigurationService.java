@@ -59,7 +59,7 @@ public class WorkflowConfigurationService {
         status -> {
           guard.acquire(false);
           if (jdbc.queryForObject(
-                  "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
+                  "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='super_user'",
                   Integer.class,
                   actor)
               == 0) throw new com.oas.server.common.ForbiddenOperation();
@@ -110,7 +110,7 @@ public class WorkflowConfigurationService {
           SELECT o.id,o.name FROM users u JOIN organizational_units o ON o.id=u.unit_id
           JOIN roles r ON r.id=u.role_id
           WHERE u.id=? AND u.role_id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password
-            AND o.active AND NOT o.is_hr AND r.active AND r.role_key<>'SUPER_USER'
+            AND o.active AND NOT o.is_hr AND r.active AND r.role_key<>'super_user'
             AND 2=(SELECT count(*) FROM role_grants g JOIN permissions p ON p.id=g.permission_id
               WHERE g.role_id=r.id AND p.permission_key IN ('letter.review','letter.acknowledge'))
           """,
@@ -298,7 +298,7 @@ public class WorkflowConfigurationService {
         SELECT EXISTS(SELECT 1 FROM users u JOIN roles r ON r.id=u.role_id
         JOIN organizational_units o ON o.id=u.unit_id
         WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password
-          AND r.active AND o.active AND r.role_key='SUPER_USER')
+          AND r.active AND o.active AND r.role_key='super_user')
         """,
             Boolean.class,
             actor))) throw new com.oas.server.common.ForbiddenOperation();
@@ -379,7 +379,7 @@ public class WorkflowConfigurationService {
         status -> {
           guard.acquire(false);
           if (jdbc.queryForObject(
-                  "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
+                  "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='super_user'",
                   Integer.class,
                   actor)
               == 0) throw new com.oas.server.common.ForbiddenOperation();
@@ -439,7 +439,7 @@ public class WorkflowConfigurationService {
         status -> {
           guard.acquire(false);
           if (jdbc.queryForObject(
-                  "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
+                  "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='super_user'",
                   Integer.class,
                   actor)
               == 0) throw new com.oas.server.common.ForbiddenOperation();
@@ -503,7 +503,7 @@ public class WorkflowConfigurationService {
         status -> {
           guard.acquire(false);
           if (jdbc.queryForObject(
-                  "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
+                  "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='super_user'",
                   Integer.class,
                   actor)
               == 0) throw new com.oas.server.common.ForbiddenOperation();

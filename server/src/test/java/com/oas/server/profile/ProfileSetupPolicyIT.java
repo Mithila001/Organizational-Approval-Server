@@ -63,7 +63,7 @@ class ProfileSetupPolicyIT {
         """,
         system);
     jdbc.update(
-        "INSERT INTO roles(id,role_key,display_name) VALUES(?,'STAFF','Staff'),(?,'ADMIN','Admin')",
+        "INSERT INTO roles(id,role_key,display_name) VALUES(?,'staff','Staff'),(?,'admin','Admin')",
         staffRole,
         adminRole);
     jdbc.update(
@@ -72,7 +72,9 @@ class ProfileSetupPolicyIT {
         outside);
     jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
     UUID missingField = UUID.randomUUID();
-    var missing = assertThrows(ContractProblem.class, () -> tx.execute(s -> fields.get(system, 0, missingField)));
+    var missing =
+        assertThrows(
+            ContractProblem.class, () -> tx.execute(s -> fields.get(system, 0, missingField)));
     assertEquals("RESOURCE_NOT_FOUND", missing.code());
     jdbc.update(
         """
@@ -83,7 +85,8 @@ class ProfileSetupPolicyIT {
         adminRole,
         unit);
     grant(jdbc, adminRole, "user.create");
-    assertThrows(SecurityException.class, () -> tx.execute(s -> fields.get(admin, 0, missingField)));
+    assertThrows(
+        SecurityException.class, () -> tx.execute(s -> fields.get(admin, 0, missingField)));
     for (String operation : List.of("user.create.destination", "user.read", "user.profile_edit"))
       jdbc.update(
           "INSERT INTO role_operation_targets(role_id,operation_key,target_role_id) VALUES(?,?,?)",

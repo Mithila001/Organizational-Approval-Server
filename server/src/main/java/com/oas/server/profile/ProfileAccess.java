@@ -117,7 +117,7 @@ public class ProfileAccess {
             jdbc.queryForObject(
                 """
             SELECT EXISTS(SELECT 1 FROM roles r,organizational_units o
-            WHERE r.id=? AND o.id=? AND r.active AND r.role_key<>'SUPER_USER' AND o.active)
+            WHERE r.id=? AND o.id=? AND r.active AND r.role_key<>'super_user' AND o.active)
             """,
                 Boolean.class,
                 role,

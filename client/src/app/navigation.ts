@@ -11,7 +11,7 @@ export const navigationGroups:Group[]=[
 const systemItems:NavigationItem[]=[{label:'System overview',to:'/system/overview',icon:Activity},{label:'Organization setup',to:'/system/setup',icon:Building2},{label:'Profile fields',to:'/system/profile-fields',icon:UserRoundCog},{label:'Reason policies',to:'/system/policies',icon:ListChecks},{label:'Factory reset',to:'/system/factory-reset',icon:RotateCcw}]
 export function visibleNavigation(profile?:Profile):Group[]{
   if(!profile)return []
-  const system=profile.principalKind==='SUPER_USER'||profile.roleKey==='SUPER_USER'
+  const system=profile.principalKind==='SUPER_USER'||profile.roleKey==='super_user'
   if(system){
     if(profile.setupState==='RESETTING'||profile.setupState==='RESET_FAILED')return [{label:'Recovery',items:systemItems.filter(i=>i.to==='/system/factory-reset')}]
     const admin=navigationGroups[1].items.filter(i=>profile.setupState==='ACTIVE'||i.to==='/units'||i.to==='/roles')

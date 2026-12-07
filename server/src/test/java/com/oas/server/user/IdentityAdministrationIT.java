@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
 import com.oas.server.common.ContractProblem;
+import com.oas.server.common.ListQuery;
 import com.oas.server.policy.ReasonPolicyService;
 import com.oas.server.security.AccountAuthorityReader;
 import com.oas.server.workflow.WorkflowIntegrityValidator;
@@ -52,7 +53,7 @@ class IdentityAdministrationIT {
     var workflow = UUID.randomUUID();
     var node = UUID.randomUUID();
     jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?, 'Office')", unit);
-    jdbc.update("INSERT INTO roles(id,role_key,display_name) VALUES (?, 'STAFF', 'Staff')", role);
+    jdbc.update("INSERT INTO roles(id,role_key,display_name) VALUES (?, 'staff', 'Staff')", role);
     jdbc.update(
         """
         INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,
@@ -92,13 +93,42 @@ class IdentityAdministrationIT {
                             actor, target, 0, AccountLifecycleService.Action.SUSPEND, null, null)));
     assertEquals("SETUP_INCOMPLETE", setup.code());
     jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
-    var configuration = new IdentityConfigurationService(jdbc, new AuthorizationGuard(jdbc),
-        new AccountAuthorityReader(jdbc), new ReasonPolicyService(jdbc),
-        new WorkflowIntegrityValidator(jdbc), audit);
+    var configuration =
+        new IdentityConfigurationService(
+            jdbc,
+            new AuthorizationGuard(jdbc),
+            new AccountAuthorityReader(jdbc),
+            new ReasonPolicyService(jdbc),
+            new WorkflowIntegrityValidator(jdbc),
+            audit);
+    jdbc.update(
+        "INSERT INTO roles(id,role_key,display_name,active) VALUES (gen_random_uuid(),'a_inactive','A inactive',false),(gen_random_uuid(),'z_active','Z active',true)");
+    var firstPage =
+        tx.execute(
+            s ->
+                configuration.roles(
+                    actor, new ListQuery(0, 1, "", ListQuery.Direction.ASC), "key"));
+    var secondPage =
+        tx.execute(
+            s ->
+                configuration.roles(
+                    actor, new ListQuery(2, 1, "", ListQuery.Direction.ASC), "key"));
+    assertTrue(firstPage.items().getFirst().active());
+    assertFalse(secondPage.items().getFirst().active());
+    var descending =
+        tx.execute(
+            s ->
+                configuration.roles(
+                    actor, new ListQuery(0, 10, "", ListQuery.Direction.DESC), "key"));
+    assertEquals(
+        java.util.List.of("z_active", "staff", "a_inactive"),
+        descending.items().stream().map(IdentityConfigurationService.Role::key).toList());
     UUID missing = UUID.randomUUID();
-    assertThrows(IdentityAdminService.MissingIdentity.class,
+    assertThrows(
+        IdentityAdminService.MissingIdentity.class,
         () -> tx.execute(s -> configuration.rolePermissions(actor, missing)));
-    assertThrows(IdentityAdminService.MissingIdentity.class,
+    assertThrows(
+        IdentityAdminService.MissingIdentity.class,
         () -> tx.execute(s -> configuration.updateUnit(actor, missing, 0, "Missing", null)));
 
     tx.executeWithoutResult(

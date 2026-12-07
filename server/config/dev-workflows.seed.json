@@ -8,7 +8,7 @@
           "key": "entry",
           "label": "General correspondence",
           "type": "ENTRY",
-          "role": "OFFICER",
+          "role": "officer",
           "staff": [
             12,
             24
@@ -26,7 +26,7 @@
           "key": "review",
           "label": "Review correspondence",
           "type": "HUMAN",
-          "role": "REVIEWER",
+          "role": "reviewer",
           "staff": [
             14
           ],
@@ -44,7 +44,7 @@
           "key": "approval",
           "label": "Corporate approval",
           "type": "HUMAN",
-          "role": "APPROVER",
+          "role": "approver",
           "staff": [
             9
           ],
@@ -88,7 +88,7 @@
           "key": "records",
           "label": "Records acknowledgement",
           "type": "PASSIVE_DELIVERY",
-          "role": "RECIPIENT",
+          "role": "recipient",
           "staff": [
             6
           ],
@@ -148,7 +148,7 @@
           "key": "project",
           "label": "Project request",
           "type": "ENTRY",
-          "role": "OFFICER",
+          "role": "officer",
           "staff": [
             13,
             18,
@@ -171,7 +171,7 @@
           "key": "material",
           "label": "Material request",
           "type": "ENTRY",
-          "role": "COORDINATOR",
+          "role": "coordinator",
           "staff": [
             8,
             10,
@@ -193,7 +193,7 @@
           "key": "initial",
           "label": "Initial review",
           "type": "HUMAN",
-          "role": "REVIEWER",
+          "role": "reviewer",
           "staff": [
             14,
             15
@@ -212,7 +212,7 @@
           "key": "technical",
           "label": "Technical review",
           "type": "HUMAN",
-          "role": "REVIEWER",
+          "role": "reviewer",
           "staff": [
             16,
             30
@@ -231,7 +231,7 @@
           "key": "financial",
           "label": "Financial review",
           "type": "HUMAN",
-          "role": "REVIEWER",
+          "role": "reviewer",
           "staff": [
             39
           ],
@@ -249,7 +249,7 @@
           "key": "project_approval",
           "label": "Project approval",
           "type": "HUMAN",
-          "role": "APPROVER",
+          "role": "approver",
           "staff": [
             9,
             19
@@ -268,7 +268,7 @@
           "key": "final_approval",
           "label": "Final approval",
           "type": "HUMAN",
-          "role": "APPROVER",
+          "role": "approver",
           "staff": [
             37,
             40
@@ -313,7 +313,7 @@
           "key": "records",
           "label": "Records distribution",
           "type": "PASSIVE_DELIVERY",
-          "role": "RECIPIENT",
+          "role": "recipient",
           "staff": [
             6,
             21,
@@ -466,7 +466,7 @@
           "key": "engineering",
           "label": "Engineering change request",
           "type": "ENTRY",
-          "role": "OFFICER",
+          "role": "officer",
           "staff": [
             12,
             13,
@@ -486,7 +486,7 @@
           "key": "coordination",
           "label": "Coordination change request",
           "type": "ENTRY",
-          "role": "COORDINATOR",
+          "role": "coordinator",
           "staff": [
             11,
             26,
@@ -505,7 +505,7 @@
           "key": "assessment",
           "label": "Initial technical assessment",
           "type": "HUMAN",
-          "role": "REVIEWER",
+          "role": "reviewer",
           "staff": [
             14,
             17
@@ -524,7 +524,7 @@
           "key": "engineering_approval",
           "label": "Engineering approval",
           "type": "HUMAN",
-          "role": "APPROVER",
+          "role": "approver",
           "staff": [
             19
           ],
@@ -542,7 +542,7 @@
           "key": "safety",
           "label": "Safety review",
           "type": "HUMAN",
-          "role": "REVIEWER",
+          "role": "reviewer",
           "staff": [
             31
           ],
@@ -560,7 +560,7 @@
           "key": "safety_approval",
           "label": "Safety approval",
           "type": "HUMAN",
-          "role": "APPROVER",
+          "role": "approver",
           "staff": [
             32
           ],
@@ -578,7 +578,7 @@
           "key": "commercial",
           "label": "Commercial review",
           "type": "HUMAN",
-          "role": "REVIEWER",
+          "role": "reviewer",
           "staff": [
             39
           ],
@@ -596,7 +596,7 @@
           "key": "commercial_approval",
           "label": "Commercial approval",
           "type": "HUMAN",
-          "role": "APPROVER",
+          "role": "approver",
           "staff": [
             40
           ],
@@ -640,7 +640,7 @@
           "key": "records",
           "label": "Document controller snapshot",
           "type": "PASSIVE_DELIVERY",
-          "role": "RECIPIENT",
+          "role": "recipient",
           "staff": [
             7
           ],
@@ -655,7 +655,7 @@
           "key": "coord_delivery",
           "label": "Live coordination copy",
           "type": "PASSIVE_DELIVERY",
-          "role": "COORDINATOR",
+          "role": "coordinator",
           "staff": [
             11,
             26,
@@ -864,7 +864,7 @@
         "key": "project",
         "label": "Project request",
         "type": "ENTRY",
-        "role": "OFFICER",
+        "role": "officer",
         "staff": [
           13,
           18,
@@ -887,7 +887,7 @@
         "key": "material",
         "label": "Material request",
         "type": "ENTRY",
-        "role": "COORDINATOR",
+        "role": "coordinator",
         "staff": [
           8,
           10,
@@ -909,7 +909,7 @@
         "key": "initial",
         "label": "Initial review",
         "type": "HUMAN",
-        "role": "REVIEWER",
+        "role": "reviewer",
         "staff": [
           14,
           15
@@ -928,7 +928,7 @@
         "key": "technical",
         "label": "Technical review",
         "type": "HUMAN",
-        "role": "REVIEWER",
+        "role": "reviewer",
         "staff": [
           16,
           30
@@ -947,7 +947,7 @@
         "key": "financial",
         "label": "Financial review",
         "type": "HUMAN",
-        "role": "REVIEWER",
+        "role": "reviewer",
         "staff": [
           39
         ],
@@ -965,7 +965,7 @@
         "key": "project_approval",
         "label": "Project approval",
         "type": "HUMAN",
-        "role": "APPROVER",
+        "role": "approver",
         "staff": [
           9,
           19
@@ -984,7 +984,7 @@
         "key": "final_approval",
         "label": "Final approval",
         "type": "HUMAN",
-        "role": "APPROVER",
+        "role": "approver",
         "staff": [
           37,
           40
@@ -1029,7 +1029,7 @@
         "key": "records",
         "label": "Records distribution",
         "type": "PASSIVE_DELIVERY",
-        "role": "RECIPIENT",
+        "role": "recipient",
         "staff": [
           6,
           21,
@@ -1059,7 +1059,7 @@
         "key": "commercial",
         "label": "Commercial compliance review",
         "type": "HUMAN",
-        "role": "REVIEWER",
+        "role": "reviewer",
         "staff": [
           39
         ],

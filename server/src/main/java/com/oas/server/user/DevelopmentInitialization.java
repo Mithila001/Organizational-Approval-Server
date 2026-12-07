@@ -210,7 +210,7 @@ public class DevelopmentInitialization {
     if (!status.state().equals("INITIALIZING") || status.version() != config.expectedSetupVersion())
       throw invalid("Initialization requires the expected open setup version");
     if (jdbc.queryForObject(
-            "SELECT (SELECT count(*) FROM organizational_units)+(SELECT count(*) FROM roles WHERE role_key<>'SUPER_USER')",
+            "SELECT (SELECT count(*) FROM organizational_units)+(SELECT count(*) FROM roles WHERE role_key<>'super_user')",
             Long.class)
         != 0)
       throw invalid("Initialize an empty organization or finish existing setup through its APIs");
@@ -366,8 +366,8 @@ public class DevelopmentInitialization {
     }
     for (Role role : config.roles()) {
       if (role.key() == null
-          || !role.key().matches("[A-Z][A-Z0-9_]{0,99}")
-          || role.key().equals("SUPER_USER")
+          || !role.key().matches("[a-z][a-z0-9_]{0,99}")
+          || role.key().equals("super_user")
           || !roleKeys.add(role.key())) throw invalid("Invalid or duplicate role");
       text(role.name(), 250);
       bounded(role.capabilities(), 0, 100);
@@ -409,10 +409,9 @@ public class DevelopmentInitialization {
     }
     Map<String, String> passwords = new HashMap<>();
     for (Employee employee : config.employees()) {
-      text(employee.username(), 100);
+      text(employee.username(), 128);
       text(employee.displayName(), 250);
-      if (!employee.username().matches("[a-z0-9][a-z0-9._-]{0,99}")
-          || !usernames.add(employee.username())
+      if (!usernames.add(UsernameRules.canonical(employee.username()))
           || !roleKeys.contains(employee.role())
           || !unitKeys.contains(employee.unit())
           || employee.passwordEnvironment() == null

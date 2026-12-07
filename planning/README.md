@@ -8,7 +8,6 @@ On completion, consolidate approved behavior into [living specifications](../doc
 
 ## Active work
 
-- [Identity and notification-recipient refinement — Phase 1 implementation](identity-recipient-refinement/PHASE_1_IMPLEMENTATION.md) and [Phase 2 evaluation](identity-recipient-refinement/PHASE_2_EVALUATION.md). Scope B02–B05; keep the evaluation separate from implementation.
 - [UI refinement](ui-refinement/STATUS.md) and [workflow canvas](workflow-canvas/STATUS.md): retain the remaining acceptance records; source implementation alone is not integrated acceptance.
 
 ## Historical sources (read only for a specific unresolved detail)

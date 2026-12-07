@@ -24,7 +24,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const location = useLocation()
   const content = useRef<HTMLElement>(null)
-  const system = profile?.principalKind === 'SUPER_USER' || profile?.roleKey === 'SUPER_USER'
+  const system = profile?.principalKind === 'SUPER_USER' || profile?.roleKey === 'super_user'
   const recovery = profile?.setupState === 'RESETTING' || profile?.setupState === 'RESET_FAILED'
   const designer = /^\/workflows\/[^/]+\/versions\/[^/]+$/.test(location.pathname)
   const effectiveCollapsed = collapsed || designer

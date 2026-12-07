@@ -1079,7 +1079,7 @@ public class LetterService {
                   grants.contains("letter.submit"),
                   grants.contains("letter.edit_review"),
                   grants.contains("letter.read_history"),
-                  rs.getString(1).equals("SUPER_USER"));
+                  rs.getString(1).equals("super_user"));
             },
             actor.id(),
             actor.credentialVersion())

@@ -60,7 +60,7 @@ class OrganizationSetupIT {
             .code());
     jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,'Office')", UUID.randomUUID());
     jdbc.update(
-        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'EMPLOYEE','Employee')",
+        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'employee','Employee')",
         UUID.randomUUID());
     UUID draft = UUID.randomUUID();
     jdbc.update(
@@ -80,7 +80,7 @@ class OrganizationSetupIT {
     jdbc.update(
         """
         INSERT INTO role_grants(role_id,permission_id)
-        SELECT r.id,p.id FROM roles r,permissions p WHERE r.role_key='EMPLOYEE' AND p.permission_key='letter.approve'
+        SELECT r.id,p.id FROM roles r,permissions p WHERE r.role_key='employee' AND p.permission_key='letter.approve'
         """);
     assertTrue(
         tx.execute(s -> service.readiness(system, 0)).issues().stream()

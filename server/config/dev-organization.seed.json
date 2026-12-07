@@ -26,7 +26,7 @@
   ],
   "roles": [
     {
-      "key": "MANAGER",
+      "key": "manager",
       "name": "Manager",
       "capabilities": [
         "unit.read",
@@ -56,239 +56,239 @@
       "targets": [
         {
           "operation": "READ",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "READ",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "READ",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "READ",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "READ",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "CREATE",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "CREATE",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "CREATE",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "CREATE",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "CREATE",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "RESET",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "RESET",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "RESET",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "RESET",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "RESET",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "DISABLE",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "DISABLE",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "DISABLE",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "DISABLE",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "DISABLE",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "ENABLE",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "ENABLE",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "ENABLE",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "ENABLE",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "ENABLE",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "ROLE_TARGET",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "ROLE_TARGET",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "ROLE_TARGET",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "ROLE_TARGET",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "ROLE_TARGET",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "ROLE_DESTINATION",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "ROLE_DESTINATION",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "ROLE_DESTINATION",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "ROLE_DESTINATION",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "ROLE_DESTINATION",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "TRANSFER",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "TRANSFER",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "TRANSFER",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "TRANSFER",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "TRANSFER",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "OVERRIDE",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "OVERRIDE",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "OVERRIDE",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "OVERRIDE",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "OVERRIDE",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "SUSPEND",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "SUSPEND",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "SUSPEND",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "SUSPEND",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "SUSPEND",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "READ",
-          "role": "MANAGER"
+          "role": "manager"
         },
         {
           "operation": "READ",
-          "role": "HR"
+          "role": "hr"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "MANAGER"
+          "role": "manager"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "HR"
+          "role": "hr"
         }
       ],
       "delegableCapabilities": [
@@ -299,7 +299,7 @@
       ]
     },
     {
-      "key": "HR",
+      "key": "hr",
       "name": "HR Officer",
       "capabilities": [
         "unit.read",
@@ -315,145 +315,145 @@
       "targets": [
         {
           "operation": "READ",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "READ",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "READ",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "READ",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "READ",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "CREATE",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "CREATE",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "CREATE",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "CREATE",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "CREATE",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "RESET",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "RESET",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "RESET",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "RESET",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "RESET",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "DISABLE",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "DISABLE",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "DISABLE",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "DISABLE",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "DISABLE",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "ENABLE",
-          "role": "RECIPIENT"
+          "role": "recipient"
         },
         {
           "operation": "ENABLE",
-          "role": "COORDINATOR"
+          "role": "coordinator"
         },
         {
           "operation": "ENABLE",
-          "role": "OFFICER"
+          "role": "officer"
         },
         {
           "operation": "ENABLE",
-          "role": "REVIEWER"
+          "role": "reviewer"
         },
         {
           "operation": "ENABLE",
-          "role": "APPROVER"
+          "role": "approver"
         },
         {
           "operation": "READ",
-          "role": "MANAGER"
+          "role": "manager"
         },
         {
           "operation": "READ",
-          "role": "HR"
+          "role": "hr"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "MANAGER"
+          "role": "manager"
         },
         {
           "operation": "PROFILE_EDIT",
-          "role": "HR"
+          "role": "hr"
         }
       ],
       "delegableCapabilities": []
     },
     {
-      "key": "RECIPIENT",
+      "key": "recipient",
       "name": "Recipient",
       "capabilities": [
         "letter.read",
@@ -463,7 +463,7 @@
       "delegableCapabilities": []
     },
     {
-      "key": "COORDINATOR",
+      "key": "coordinator",
       "name": "Project Coordinator",
       "capabilities": [
         "letter.read",
@@ -478,7 +478,7 @@
       "delegableCapabilities": []
     },
     {
-      "key": "OFFICER",
+      "key": "officer",
       "name": "Project Officer",
       "capabilities": [
         "letter.read",
@@ -492,7 +492,7 @@
       "delegableCapabilities": []
     },
     {
-      "key": "REVIEWER",
+      "key": "reviewer",
       "name": "Reviewer",
       "capabilities": [
         "letter.read",
@@ -504,7 +504,7 @@
       "delegableCapabilities": []
     },
     {
-      "key": "APPROVER",
+      "key": "approver",
       "name": "Approver",
       "capabilities": [
         "letter.read",
@@ -681,8 +681,8 @@
       "required": true,
       "allRoles": false,
       "roles": [
-        "REVIEWER",
-        "APPROVER"
+        "reviewer",
+        "approver"
       ],
       "employeeVisible": true,
       "employeeEditable": false,
@@ -742,9 +742,9 @@
   },
   "employees": [
     {
-      "username": "dilshan.perera",
+      "username": "dilshanperera",
       "displayName": "Dilshan Perera",
-      "role": "MANAGER",
+      "role": "manager",
       "unit": "corporate",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -763,9 +763,9 @@
       "workflowScope": "ALL_WORKFLOWS"
     },
     {
-      "username": "chamari.senanayake",
+      "username": "chamarisenanayake",
       "displayName": "Chamari Senanayake",
-      "role": "MANAGER",
+      "role": "manager",
       "unit": "corporate",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -785,9 +785,9 @@
       "workflowScope": "ALL_WORKFLOWS"
     },
     {
-      "username": "nirmala.fernando",
+      "username": "nirmalafernando",
       "displayName": "Nirmala Fernando",
-      "role": "HR",
+      "role": "hr",
       "unit": "corporate",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -807,9 +807,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "fathima.shazna",
+      "username": "fathimashazna",
       "displayName": "Fathima Shazna",
-      "role": "HR",
+      "role": "hr",
       "unit": "corporate",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -830,9 +830,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "yalini.rajendran",
+      "username": "yalinirajendran",
       "displayName": "Yalini Rajendran",
-      "role": "HR",
+      "role": "hr",
       "unit": "corporate",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -853,9 +853,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "tharushi.bandara",
+      "username": "tharushibandara",
       "displayName": "Tharushi Bandara",
-      "role": "RECIPIENT",
+      "role": "recipient",
       "unit": "corporate",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -875,9 +875,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "mohamed.azeem",
+      "username": "mohamedazeem",
       "displayName": "Mohamed Azeem",
-      "role": "RECIPIENT",
+      "role": "recipient",
       "unit": "corporate",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -895,9 +895,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "nimali.jayasinghe",
+      "username": "nimalijayasinghe",
       "displayName": "Nimali Jayasinghe",
-      "role": "COORDINATOR",
+      "role": "coordinator",
       "unit": "corporate",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -917,9 +917,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "ruwan.de.silva",
+      "username": "ruwandesilva",
       "displayName": "Ruwan de Silva",
-      "role": "APPROVER",
+      "role": "approver",
       "unit": "corporate",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -941,9 +941,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "kasun.wijeratne",
+      "username": "kasunwijeratne",
       "displayName": "Kasun Wijeratne",
-      "role": "COORDINATOR",
+      "role": "coordinator",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -962,9 +962,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "anjali.sivakumar",
+      "username": "anjalisivakumar",
       "displayName": "Anjali Sivakumar",
-      "role": "COORDINATOR",
+      "role": "coordinator",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -984,9 +984,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "isuru.rathnayake",
+      "username": "isururathnayake",
       "displayName": "Isuru Rathnayake",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1006,9 +1006,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "ahamed.irfan",
+      "username": "ahamedirfan",
       "displayName": "Ahamed Irfan",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1027,9 +1027,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "suresh.tharmalingam",
+      "username": "sureshtharmalingam",
       "displayName": "Suresh Tharmalingam",
-      "role": "REVIEWER",
+      "role": "reviewer",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1050,9 +1050,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "shalini.wijesinghe",
+      "username": "shaliniwijesinghe",
       "displayName": "Shalini Wijesinghe",
-      "role": "REVIEWER",
+      "role": "reviewer",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1073,9 +1073,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "pradeep.dissanayake",
+      "username": "pradeepdissanayake",
       "displayName": "Pradeep Dissanayake",
-      "role": "REVIEWER",
+      "role": "reviewer",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1095,9 +1095,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "kavitha.nadarajah",
+      "username": "kavithanadarajah",
       "displayName": "Kavitha Nadarajah",
-      "role": "REVIEWER",
+      "role": "reviewer",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1119,9 +1119,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "malith.karunaratne",
+      "username": "malithkarunaratne",
       "displayName": "Malith Karunaratne",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1141,9 +1141,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "chandana.abeysekara",
+      "username": "chandanaabeysekara",
       "displayName": "Chandana Abeysekara",
-      "role": "APPROVER",
+      "role": "approver",
       "unit": "engineering",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1162,9 +1162,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "aruna.gunawardena",
+      "username": "arunagunawardena",
       "displayName": "Aruna Gunawardena",
-      "role": "MANAGER",
+      "role": "manager",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1186,9 +1186,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "rifka.nazeer",
+      "username": "rifkanazeer",
       "displayName": "Rifka Nazeer",
-      "role": "RECIPIENT",
+      "role": "recipient",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1209,9 +1209,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "dinesh.herath",
+      "username": "dineshherath",
       "displayName": "Dinesh Herath",
-      "role": "COORDINATOR",
+      "role": "coordinator",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1230,9 +1230,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "kajan.sivarajah",
+      "username": "kajansivarajah",
       "displayName": "Kajan Sivarajah",
-      "role": "COORDINATOR",
+      "role": "coordinator",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1252,9 +1252,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "lahiru.madushanka",
+      "username": "lahirumadushanka",
       "displayName": "Lahiru Madushanka",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1274,9 +1274,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "nuwan.ekanayake",
+      "username": "nuwanekanayake",
       "displayName": "Nuwan Ekanayake",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1295,9 +1295,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "fathima.rizna",
+      "username": "fathimarizna",
       "displayName": "Fathima Rizna",
-      "role": "COORDINATOR",
+      "role": "coordinator",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1317,9 +1317,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "vithushan.kanagaratnam",
+      "username": "vithushankanagaratnam",
       "displayName": "Vithushan Kanagaratnam",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1339,9 +1339,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "sanduni.pathirana",
+      "username": "sandunipathirana",
       "displayName": "Sanduni Pathirana",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1360,9 +1360,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "mohamed.fawzan",
+      "username": "mohamedfawzan",
       "displayName": "Mohamed Fawzan",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1383,9 +1383,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "ramesh.balasubramaniam",
+      "username": "rameshbalasubramaniam",
       "displayName": "Ramesh Balasubramaniam",
-      "role": "REVIEWER",
+      "role": "reviewer",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1406,9 +1406,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "amila.weerasinghe",
+      "username": "amilaweerasinghe",
       "displayName": "Amila Weerasinghe",
-      "role": "REVIEWER",
+      "role": "reviewer",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1427,9 +1427,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "saman.wickramasinghe",
+      "username": "samanwickramasinghe",
       "displayName": "Saman Wickramasinghe",
-      "role": "APPROVER",
+      "role": "approver",
       "unit": "construction",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1450,9 +1450,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "hiruni.samarasinghe",
+      "username": "hirunisamarasinghe",
       "displayName": "Hiruni Samarasinghe",
-      "role": "RECIPIENT",
+      "role": "recipient",
       "unit": "finance",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1473,9 +1473,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "abdul.rahman",
+      "username": "abdulrahman",
       "displayName": "Abdul Rahman",
-      "role": "COORDINATOR",
+      "role": "coordinator",
       "unit": "finance",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1494,9 +1494,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "janani.mahendran",
+      "username": "jananimahendran",
       "displayName": "Janani Mahendran",
-      "role": "COORDINATOR",
+      "role": "coordinator",
       "unit": "finance",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1516,9 +1516,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "kavindu.silva",
+      "username": "kavindusilva",
       "displayName": "Kavindu Silva",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "finance",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1538,9 +1538,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "nadeesha.wijesinghe",
+      "username": "nadeeshawijesinghe",
       "displayName": "Nadeesha Wijesinghe",
-      "role": "APPROVER",
+      "role": "approver",
       "unit": "finance",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1560,9 +1560,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "imran.niyas",
+      "username": "imranniyas",
       "displayName": "Imran Niyas",
-      "role": "OFFICER",
+      "role": "officer",
       "unit": "finance",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1582,9 +1582,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "deepika.ranasinghe",
+      "username": "deepikaranasinghe",
       "displayName": "Deepika Ranasinghe",
-      "role": "REVIEWER",
+      "role": "reviewer",
       "unit": "finance",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {
@@ -1605,9 +1605,9 @@
       "workflowScope": "SELECTED_WORKFLOWS"
     },
     {
-      "username": "roshan.jayawardena",
+      "username": "roshanjayawardena",
       "displayName": "Roshan Jayawardena",
-      "role": "APPROVER",
+      "role": "approver",
       "unit": "finance",
       "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD",
       "profileValues": {

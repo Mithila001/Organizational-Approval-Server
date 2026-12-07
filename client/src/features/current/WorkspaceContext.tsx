@@ -8,7 +8,7 @@ import type { DefaultWorkflowPreference, Paged, Workspace } from './contracts'
 
 export function useDefaultWorkflowPreference() {
   const {profile}=useAuth()
-  return useData<DefaultWorkflowPreference>('/me/workspaces/default',undefined,!!profile&&profile.principalKind!=='SUPER_USER'&&profile.roleKey!=='SUPER_USER'&&profile.setupState==='ACTIVE')
+  return useData<DefaultWorkflowPreference>('/me/workspaces/default',undefined,!!profile&&profile.principalKind!=='SUPER_USER'&&profile.roleKey!=='super_user'&&profile.setupState==='ACTIVE')
 }
 
 function useWorkspaceState() {
@@ -20,7 +20,7 @@ function useWorkspaceState() {
   const [selectedId, setSelectedId] = useState<string | null>(()=>{try{return sessionStorage.getItem(storageKey)}catch{return null}})
   useEffect(() => { if (urlId) setSelectedId(urlId) }, [urlId])
   const preference = useDefaultWorkflowPreference()
-  const enabled=!!profile&&profile.principalKind!=='SUPER_USER'&&profile.roleKey!=='SUPER_USER'&&profile.setupState==='ACTIVE'
+  const enabled=!!profile&&profile.principalKind!=='SUPER_USER'&&profile.roleKey!=='super_user'&&profile.setupState==='ACTIVE'
   const selected = useQuery({ queryKey: ['current', profile?.id, 'workspace-selection', urlId, selectedId, preference.data?.defaultWorkflowId, profile?.roleKey, profile?.capabilities, profile?.setupState], enabled: enabled&&(!!urlId||!preference.isPending&&!preference.error), staleTime: 0, refetchOnWindowFocus: true, queryFn: async ({signal}) => {
     const candidates=[...new Set([urlId,selectedId,preference.data?.defaultWorkflowId].filter((value):value is string=>!!value))]
     let limit=1, sole:Workspace|null=null, total=0

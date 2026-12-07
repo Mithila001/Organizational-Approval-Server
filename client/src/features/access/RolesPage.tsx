@@ -14,7 +14,7 @@ import { identityApi } from '../organization/api'
 
 export function RolesPage() {
   const { profile } = useAuth()
-  const su = profile?.roleKey === 'SUPER_USER'
+  const su = profile?.roleKey === 'super_user'
   const cache = useQueryClient()
   const [page, setPage] = useState(0)
   const [open, setOpen] = useState(false)
@@ -39,8 +39,8 @@ export function RolesPage() {
 
 function RoleEditor({ role }: { role: Role }) {
   const { profile } = useAuth()
-  const su = profile?.roleKey === 'SUPER_USER'
-  const protectedRole = role.key === 'SUPER_USER'
+  const su = profile?.roleKey === 'super_user'
+  const protectedRole = role.key === 'super_user'
   const cache = useQueryClient()
   const [displayName, setName] = useState(role.displayName)
   const [active, setActive] = useState(role.active)

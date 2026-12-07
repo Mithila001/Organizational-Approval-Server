@@ -49,9 +49,12 @@ class WorkflowDefinitionIT {
     UUID unit = UUID.randomUUID();
     UUID role = UUID.randomUUID();
     UUID actor = UUID.randomUUID();
+    UUID otherUnit = UUID.randomUUID();
+    UUID otherAccount = UUID.randomUUID();
     jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,'Office')", unit);
+    jdbc.update("INSERT INTO organizational_units(id,name) VALUES (?,'Other Office')", otherUnit);
     jdbc.update(
-        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'DESIGNER','Designer')", role);
+        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'designer','Designer')", role);
     jdbc.update(
         """
         INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,
@@ -61,6 +64,11 @@ class WorkflowDefinitionIT {
         actor,
         role,
         unit);
+    jdbc.update(
+        "INSERT INTO users(id,role_id,unit_id,username,display_name,password_hash,account_status,must_change_password) VALUES(?,?,?,'outside1','Outside','unused','ACTIVE',false)",
+        otherAccount,
+        role,
+        otherUnit);
     jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
     jdbc.update("INSERT INTO user_workflow_scopes VALUES (?,'ALL_WORKFLOWS')", actor);
     jdbc.update(
@@ -73,6 +81,19 @@ class WorkflowDefinitionIT {
     var created = tx.execute(status -> definitions.create(actor, "Review"));
     UUID workflow = created.workflowId();
     UUID first = created.versionId();
+    var recipients =
+        tx.execute(
+            status ->
+                definitions.recipientChoices(
+                    actor,
+                    workflow,
+                    first,
+                    Set.of(actor, otherAccount),
+                    new ListQuery(0, 10, "missing", ListQuery.Direction.ASC)));
+    assertEquals(
+        List.of(actor),
+        recipients.items().stream().map(WorkflowDefinitions.RecipientIdentity::id).toList());
+    assertEquals("designer", recipients.items().getFirst().username());
     var query = new ListQuery(0, 1, "Designer", ListQuery.Direction.ASC);
     assertTrue(
         tx
@@ -107,7 +128,7 @@ class WorkflowDefinitionIT {
                     Set.of(WorkflowGraph.Action.SUBMIT),
                     false,
                     query));
-    assertEquals(1, prospectiveRoles.items().getFirst().eligibleCount());
+    assertEquals(2, prospectiveRoles.items().getFirst().eligibleCount());
     var prospectiveChoices =
         tx.execute(
             status ->
@@ -304,7 +325,7 @@ class WorkflowDefinitionIT {
     UUID restrictedRole = UUID.randomUUID();
     UUID restricted = UUID.randomUUID();
     jdbc.update(
-        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'RESTRICTED_TEST','Restricted')",
+        "INSERT INTO roles(id,role_key,display_name) VALUES (?,'restricted_test','Restricted')",
         restrictedRole);
     jdbc.update(
         """
