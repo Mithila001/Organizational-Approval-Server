@@ -24,16 +24,19 @@ npm run lint
 npm run build
 ```
 
-With Node 22+, from the repository root run the isolated regression checks:
+With Node 22.12 or later, from the repository root run the standalone regression checks:
 
 ```powershell
 node --experimental-strip-types client/scripts/check-graph-routes.mjs
 node --experimental-strip-types client/scripts/check-workflow-recovery.mjs
 node --experimental-strip-types client/scripts/check-workflow-revision.mjs
 node --experimental-strip-types client/scripts/check-diagnostic-targets.mjs
-node --experimental-strip-types client/scripts/check-staffing-model.mjs
 node --experimental-strip-types client/scripts/check-canvas-model.mjs
+node --experimental-strip-types client/scripts/check-role-key.mjs
+node --experimental-strip-types client/scripts/check-profile-field-key.mjs
 ```
+
+The separate `client/scripts/check-staffing-model.mjs` is included in frontend CI but a previously recorded standalone run failed because the staffing model imports `../../api/client` without an extension under native Node TypeScript loading. That runtime import still exists. Recheck and resolve the test invocation before release; do not treat the other checks as evidence that staffing passed. See [release finalization](../planning/release-finalization/PLAN.md#2-focused-functional-and-visual-acceptance).
 
 The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; older tree/HR features remain unmounted during the transition. Shared UI, theme, authentication and secure token coordination are retained. See [API integration](docs/API_INTEGRATION.md) and [API reference](../server/docs/api/README.md).
 

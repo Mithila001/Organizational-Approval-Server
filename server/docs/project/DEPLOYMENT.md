@@ -23,7 +23,16 @@ For production, use the same commands with `-p oas-prod --env-file .env.prod --p
 
 Use PostgreSQL administration to create a non-superuser login with a privately supplied password and a separate application database owned by that user. Verify the authorized migration target and provide its credentials and signing-key paths to Compose. Never share a production database or volume with a demonstration deployment.
 
-Build the Java 25 server image from the intended revision and record its digest. Promote that image via `OAS_SERVER_IMAGE`; start the server with `up -d --no-build server` using the same project/env/file/profile arguments. Pin verified JDK/JRE and scanner image digests for repeatable production promotion. Production requires a real scanner; the application refuses a production configuration with scanning disabled and readiness remains down if the configured scanner is unavailable. Demo may leave scanning disabled and therefore cannot accept uploads until a real scanner is configured.
+Build the Java 25 server image from the intended revision and record its digest. For a first isolated demo, after database provisioning and valid signing-key configuration, use the same Compose arguments:
+
+```bash
+docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml --profile demo build server
+# First initialization only: set OAS_BOOTSTRAP_ENABLED=true and a unique
+# OAS_BOOTSTRAP_PASSWORD in .env.demo before starting a new organization.
+docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml --profile demo up -d --no-build server
+```
+
+The protected account must complete its initial password change and setup through the served frontend. After successful bootstrap, set OAS_BOOTSTRAP_ENABLED=false and remove the temporary password; recreate the server container with the same Compose command to apply those settings. Promote verified images via `OAS_SERVER_IMAGE`. Pin verified JDK/JRE and scanner image digests for repeatable production promotion. Production requires a real scanner; the application refuses a production configuration with scanning disabled and readiness remains down if the configured scanner is unavailable. Demo may leave scanning disabled and therefore cannot accept uploads until a real scanner is configured.
 
 Compose waits for PostgreSQL. For production, start ClamAV, set `OAS_SCANNER_ENABLED=true`, and wait for its health/definitions before allowing traffic. Provision adequate memory for PostgreSQL, the JVM and ClamAV and measure actual usage. The application runs as UID/GID 10001. Named volumes persist media and logs; provision private ownership/permissions before substituting host mounts. Keep signing keys, logs and backups outside the managed media areas.
 
@@ -37,7 +46,7 @@ The Compose deployment overlay does not include a frontend service. Build from t
 
 ## Migrations and initialization
 
-Flyway applies the current committed migrations on startup (through V12 in this baseline). V1–V5 are unchanged by the operations/profile completion: V6 adds employee fields/values/photo ownership, V7 adds durable reset authorizations/progress/technical events and the development initialization fingerprint, and V8 adds read-model indexes. Do not delete Flyway history or modify applied migrations. V5 deliberately retains legacy workflow definitions as non-admitting; it does not invent a conversion of active tree instances into DAG instances.
+Flyway applies the current committed migrations on startup (through V12 in this baseline). V1–V5 are unchanged by the operations/profile completion: V6 adds employee fields/values/photo ownership, V7 adds durable reset authorizations/progress/technical events and the development initialization fingerprint, and V8 adds read-model indexes. V9 records development fixture stages; V10 adds personal default-workflow preference; V11 permits incomplete draft checkpoint roles; V12 normalizes valid role keys and refuses invalid or colliding keys. Do not delete Flyway history or modify applied migrations. V5 deliberately retains legacy workflow definitions as non-admitting; it does not invent a conversion of active tree instances into DAG instances.
 
 A new organization remains `INITIALIZING` until protected setup readiness succeeds and finalization commits. Only the protected identity can use the necessary authentication/setup/configuration routes in that state. Ordinary provisioning, authentication and workflow business operations require `ACTIVE`. Units and roles/capability/delegation configuration must be valid, draft profile definitions must be published/retired, and the protected first-password change must be complete. Employees, workflows and tasks are not prerequisites for activation.
 

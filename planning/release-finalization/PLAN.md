@@ -4,19 +4,20 @@ Goal: publish a coherent, runnable showcase, not a production-certified system. 
 
 ## 1. Documentation Phase 2
 
-Phase 1 rewrites the developer README and user guide, consolidates local setup/troubleshooting, moves the shared glossary and client API integration guide, preserves root PRODUCT.md and DESIGN.md for Impeccable, consolidates historical evidence, and adopts PolyForm Noncommercial 1.0.0. Verify rather than assume completion:
+Repository/source evaluation completed; see [recorded Phase 2 evidence](../../server/docs/project/ACCEPTANCE.md#documentation-refinement--phase-2-2026-12-07). The Phase 1 documentation CI passed and the follow-up repairs the stale heading link, setup guidance, migration descriptions and third-party licensing notices. No business rules, application source, fixtures, login UI or working database changed.
 
-- Inventory the actual checkout and review the documentation diff. Check relative links, heading anchors, HTML screenshot placeholders and moved-document references, including skills and scripts. Run `python scripts/check-docs.py` and `git diff --check`; the checker does not cover HTML links or anchors.
-- Compare commands, environment keys, profiles, versions, seed counts, usernames, workflow scenarios, role/permission assumptions and setup requirements with source and runtime. Verify the root README installation sequence on a clean disposable setup.
-- Verify license text and project-owned Maven/npm metadata, remaining MIT references, dependency and vendored-tool notices, rights to relicense project-owned code and GitHub release license presentation. Preserve third-party terms; prior MIT grants are not revoked.
-- Confirm docs, AGENTS.md and skills remain usable; PRODUCT.md, DESIGN.md and tool sidecars retain their expected formats and root paths. Review against the Approachable Professional conventions in the engineering standards.
-- Do not modify domain behavior, reset the existing database or change login UI during documentation verification. Report discrepancies separately.
+Remaining release-local checks (not passed by this source review):
+- Run the documented clean setup and Full seed on an authorized disposable Windows/Docker environment; check sign-in, actual ports and application state. Do not reset the working database for documentation verification.
+- Run `python scripts/check-docs.py`, `git diff --check` and inspect final-candidate CI; confirm rendered README and headings after adding real screenshots.
+- Confirm the right to relicense project-owned code and any remaining dependency/distribution notices before publication. Check GitHub license presentation on main after merge; earlier MIT permissions remain valid.
+- Remove the pre-release `git switch feature-a` instruction when documenting the published tag/default branch.
 
 ## 2. Focused functional and visual acceptance
 
 Use the new Full fixture or an isolated disposable database for mutations. Sample protected setup, HR configuration, creation/review/decision, read-only delivery, independent derived work, correction/resubmission, notifications and default workspace behavior. Check light/dark themes at representative desktop sizes (1440x900 and 1280x720; narrower where practical), keyboard/focus, errors, authorization and navigation. Do not change correct backend contracts for UI convenience.
 
 Reconcile earlier frontend issues against current source:
+- Reproduce and resolve the documented standalone staffing-model regression import-resolution failure in frontend CI (native Node TypeScript loader); run the affected check and full frontend gate. Do not weaken or remove the assertion simply to make CI green.
 - Actual save/recovery/leave/conflict/staffing flows; lost responses, required/optional/off reason policy, stale validation, remote permission changes and cancellation. Never silently retry an uncertain write.
 - Scoped role/occupant and notification-recipient pickers; cross-unit discovery with a suitably authorized restricted account, selected-name retention, apply/reload and published inspection. Verify contextual breadcrumbs, deep links, personal receipts and protected/unauthorized access denial.
 - Actual UI error states: duplicate/reason conflict, 5xx/network/refresh/revocation, safe feedback and deliberate recovery. Prior identity/recipient follow-up corrections need current-code verification.

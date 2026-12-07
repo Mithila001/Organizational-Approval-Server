@@ -61,11 +61,12 @@ Install Java 25, Node.js 22.12+, Git for Windows (with OpenSSL), Docker Desktop 
 ```powershell
 git clone https://github.com/Mithila001/Organizational-Approval-Server.git
 cd Organizational-Approval-Server
-# Check out the intended release or development branch before setup.
+# Before the first release, use the current development branch.
+git switch feature-a
 .\scripts\setup.ps1
 ```
 
-Setup prepares the local environment file, database and signing keys, and installs frontend dependencies. It preserves existing database records.
+The branch command is needed while the first release is being prepared. Once a release is published, use its tag or the corresponding released branch instead. Setup prepares the local environment file, database and signing keys, and installs frontend dependencies. It preserves existing database records.
 
 For a first evaluation, initialize the sample organization:
 
@@ -97,7 +98,13 @@ See [installation and configuration](docs/GETTING_STARTED.md) for more details.
 
 Use [compose.yaml](compose.yaml) with [compose.deploy.yaml](compose.deploy.yaml) for an isolated `demo` or `prod` runtime. The deployment overlay configures the backend, database, persistent storage and production scanner; it does not contain a complete frontend-serving service.
 
-Prepare a separate environment file, database role/database, unique credentials and signing keys. Build the frontend for the target mode and serve it through a suitable web server or reverse proxy. Follow the [deployment guide](server/docs/project/DEPLOYMENT.md) instead of using local seed commands on deployment data. The runtime profile is a technical setting, not a claim of production readiness or a grant of commercial-use rights.
+Prepare a separate environment file, database role/database, unique credentials and signing keys. For example, after copying `.env.example` to `.env.demo` and configuring it, validate the isolated Compose project from the repository root:
+
+```powershell
+docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml --profile demo config --quiet
+```
+
+Follow the [deployment guide](server/docs/project/DEPLOYMENT.md) for provisioning PostgreSQL, building and starting the server, initial administrator setup and serving the separately built frontend through a web server or reverse proxy. Do not run local seed commands against deployment data. The runtime profile is a technical setting, not a claim of production readiness or a grant of commercial-use rights.
 
 ## Configuration
 
@@ -214,4 +221,4 @@ This is an alpha showcase. Automated verification and local seed acceptance are 
 
 Project-owned software in this revision is available under the [PolyForm Noncommercial License 1.0.0](LICENSE). It permits uses covered by its terms, including personal study and noncommercial experimentation; commercial use outside those terms requires separate permission from the rights holder. This is source-available software, not an OSI-approved open-source license.
 
-Third-party components and dependencies retain their respective licenses and notices. The license change does not revoke permissions already granted for earlier MIT-licensed copies.
+Third-party components and dependencies retain their respective licenses and notices. In particular, the bundled [Impeccable tool license](.agents/skills/impeccable/LICENSE) and [third-party notices](.agents/skills/impeccable/NOTICE.md) remain separate from the OAS license. The license change does not revoke permissions already granted for earlier MIT-licensed copies.

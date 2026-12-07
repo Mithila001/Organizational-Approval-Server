@@ -11,7 +11,7 @@ OAS has a local development runtime and a separate container-oriented deployment
 - PowerShell 5.1 or 7.
 - Docker Desktop in Linux-container mode, Compose v2 supporting `up --wait`.
 
-Start Docker Desktop. Clone the repository, check out the intended revision, and run commands from its root.
+Start Docker Desktop. Clone the repository and check out the intended revision (currently `feature-a` before the first release; use the published tag once available). Run commands from the repository root.
 
 ```powershell
 .\scripts\setup.ps1
