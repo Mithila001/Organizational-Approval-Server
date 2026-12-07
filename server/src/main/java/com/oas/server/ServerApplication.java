@@ -158,6 +158,12 @@ public class ServerApplication {
   }
 
   public static void main(String[] args) {
-    SpringApplication.run(ServerApplication.class, args);
+    var context = SpringApplication.run(ServerApplication.class, args);
+    if (context.getEnvironment().getProperty("OAS_DEMO_SEED_ONLY", Boolean.class, false)) {
+      Integer stage = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class)
+          .queryForObject("SELECT fixture_stage FROM development_initializations WHERE id=1", Integer.class);
+      if (stage == null || stage < 3) throw new IllegalStateException("Full demo initialization did not complete");
+      System.exit(SpringApplication.exit(context));
+    }
   }
 }

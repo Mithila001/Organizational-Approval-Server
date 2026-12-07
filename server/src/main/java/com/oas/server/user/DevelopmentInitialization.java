@@ -137,16 +137,21 @@ public class DevelopmentInitialization {
             .toList();
     if (profiles.size() != 1 || profiles.contains("prod"))
       throw invalid("Development profile required");
+    String expectedDatabase = profiles.contains("demo") ? "oas_demo" : "oas_dev";
+    if (!Boolean.TRUE.equals(jdbc.queryForObject(
+        "SELECT current_database()=? AND current_user=?",
+        Boolean.class,
+        expectedDatabase,
+        expectedDatabase)))
+      throw invalid("Initialization requires the matching isolated database and role");
     boolean sharedFixtureLogin =
         environment.getProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", Boolean.class, false);
-    if (sharedFixtureLogin
-        && (!profiles.contains("dev")
-            || !Boolean.TRUE.equals(
-                jdbc.queryForObject(
-                    "SELECT current_database()='oas_dev' AND current_user='oas_dev'",
-                    Boolean.class))))
-      throw invalid("Shared fixture logins require the local development database");
     Configuration config = parse(input);
+    if (profiles.contains("demo")
+        && (!Boolean.TRUE.equals(config.organization().demoDesignation())
+            || !"Ceylon Axis Engineering (Pvt) Ltd".equals(config.organization().name())
+            || config.employees().size() != 31))
+      throw invalid("Demo initialization requires the matching Ceylon Axis demo fixture");
     Map<String, String> fixturePasswords = validate(config);
     Identity actor = identity(username);
     String provided = currentPassword;

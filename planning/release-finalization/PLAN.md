@@ -30,7 +30,7 @@ Historical details: [UI refinement matrix](https://github.com/Mithila001/Organiz
 
 ## 3. Deployment and operational verification
 
-Complete the [containerized demo and Full seed plan](../containerized-demo/PLAN.md) before the final showcase walkthrough. The isolated Docker demo must support explicit Full initialization, normal data-preserving startup and an authorized demo-only reset; development and production databases/volumes remain untouched. Reuse its verified Compose, credential, login, readiness, serving and restart/reset results for release acceptance rather than repeating the same checks. Keep production seed-disabled and never run the development launcher against deployed data. Real scanner acceptance remains separate if not exercised; unscanned uploads must fail closed. A remotely accessible demo is optional; the initial seeded deployment is loopback-only.
+The isolated containerized demo is implemented and verified for Full initialization, normal restart, loopback serving, representative protected/ordinary logins, refresh/logout, fixture counts and an explicit demo-only reset. See [acceptance evidence](../../server/docs/project/ACCEPTANCE.md#containerized-demo-verification--2026-12-07). Remaining checks include browser business workflows, uploads/scanner failure behavior and exhaustive role queues. Keep production seed-disabled and never run the demo launcher against deployed data. A remotely accessible demo is optional; the seeded deployment is loopback-only.
 
 ## 4. Presentation and release
 

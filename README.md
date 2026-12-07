@@ -96,7 +96,9 @@ See [installation and configuration](docs/GETTING_STARTED.md) for more details.
 
 ### Containerized deployment
 
-Use [compose.yaml](compose.yaml) with [compose.deploy.yaml](compose.deploy.yaml) for an isolated `demo` or `prod` runtime. The deployment overlay configures the backend, database, persistent storage and production scanner; it does not contain a complete frontend-serving service.
+The local containerized demo uses Docker Desktop, Git for Windows with OpenSSL, and PowerShell 5.1 or 7. It serves the frontend at `http://127.0.0.1:5174`. Initialize once with ` .\scripts\start-demo.ps1 -Seed Full`, then use ` .\scripts\start-demo.ps1` for ordinary data-preserving startup. Stop with `docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml -f compose.demo.yaml --profile demo down`. The explicit reset command is ` .\scripts\start-demo.ps1 -Seed Full -Reset`. Configuration and fixture password are in ignored `.env.demo`. Named database, media and log volumes persist across stop. This seeded shared-password demo is for loopback use only.
+
+For production-oriented configuration, use [compose.yaml](compose.yaml) with [compose.deploy.yaml](compose.deploy.yaml) and follow the [deployment guide](server/docs/project/DEPLOYMENT.md). Do not use the demo credentials on public interfaces.
 
 Prepare a separate environment file, database role/database, unique credentials and signing keys. For example, after copying `.env.example` to `.env.demo` and configuring it, validate the isolated Compose project from the repository root:
 

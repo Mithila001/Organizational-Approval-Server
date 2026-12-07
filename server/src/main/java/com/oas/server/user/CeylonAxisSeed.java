@@ -46,7 +46,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Explicit local fixture orchestration. Domain services perform every business mutation. */
 @Component
-@Profile("dev")
+@Profile("dev | demo")
 @Order(210)
 public class CeylonAxisSeed implements ApplicationRunner {
   private static final String REASON = "Initialize Ceylon Axis development fixtures";
@@ -143,11 +143,11 @@ public class CeylonAxisSeed implements ApplicationRunner {
     if (!Set.of("Configured", "Full", "Extended").contains(mode)
         || !env.getProperty("OAS_DEV_INIT_ENABLED", Boolean.class, false)
         || !env.getProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", Boolean.class, false)
-        || Arrays.stream(env.getActiveProfiles())
-            .anyMatch(p -> p.equals("demo") || p.equals("prod"))
-        || !Boolean.TRUE.equals(
-            jdbc.queryForObject(
-                "SELECT current_database()='oas_dev' AND current_user='oas_dev'", Boolean.class)))
+        || Arrays.stream(env.getActiveProfiles()).anyMatch(p -> p.equals("prod"))
+        || !Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT current_database()=? AND current_user=?", Boolean.class,
+            Arrays.asList(env.getActiveProfiles()).contains("demo") ? "oas_demo" : "oas_dev",
+            Arrays.asList(env.getActiveProfiles()).contains("demo") ? "oas_demo" : "oas_dev")))
       throw new IllegalStateException(
           "Ceylon Axis activity requires explicit disposable local development initialization");
     Path config =

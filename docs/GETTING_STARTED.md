@@ -99,6 +99,17 @@ Set OAS_SCANNER_ENABLED=true in .env.dev, restart the intended backend and wait 
 
 ## Containerized deployment
 
+For the loopback seeded showcase, use the root PowerShell launcher:
+
+```powershell
+.\scripts\start-demo.ps1 -Seed Full
+.\scripts\start-demo.ps1
+docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml -f compose.demo.yaml --profile demo down
+.\scripts\start-demo.ps1 -Seed Full -Reset
+```
+
+The first command initializes the demo. The second preserves records and credentials. `down` stops the project while retaining named volumes. The final command explicitly replaces the demo database. The UI defaults to `http://127.0.0.1:5174`; `.env.demo` contains the fixture password. Use the demo only on loopback. Uploads fail closed while scanning is disabled.
+
 Use both root Compose files, a separate project name, matching environment file, distinct database/role and unique credentials and signing keys. The overlay runs the backend, PostgreSQL and production scanning; build and serve the frontend separately. Follow the [deployment guide](../server/docs/project/DEPLOYMENT.md) for provisioning, TLS and persistence. Do not run local Full seeding against deployed data. Complete deployment and scanner-backed operations still require acceptance.
 
 ## Troubleshooting

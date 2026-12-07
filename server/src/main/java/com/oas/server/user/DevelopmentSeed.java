@@ -34,6 +34,10 @@ public class DevelopmentSeed implements ApplicationRunner {
     if (profiles.size() != 1 || profiles.contains("prod"))
       throw new IllegalStateException(
           "Development initialization requires exactly one dev/demo profile");
+    if (profiles.contains("demo")
+        && (!"Full".equals(environment.getProperty("OAS_DEV_ACTIVITY_MODE"))
+            || !environment.getProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", Boolean.class, false)))
+      throw new IllegalStateException("Demo initialization requires the explicit Full fixture");
     Path config = Path.of(required("OAS_DEV_INIT_CONFIG")).toAbsolutePath().normalize();
     if (!Files.isRegularFile(config, LinkOption.NOFOLLOW_LINKS) || Files.size(config) > 262144)
       throw new IllegalArgumentException("Invalid initialization config");

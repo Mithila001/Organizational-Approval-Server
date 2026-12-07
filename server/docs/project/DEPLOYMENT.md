@@ -10,6 +10,8 @@ Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE.
 
 ## Isolated demo and production
 
+For the local seeded Ceylon Axis demo, run ` .\scripts\start-demo.ps1 -Seed Full` once from the repository root, then ` .\scripts\start-demo.ps1` on later sessions. The UI defaults to `http://127.0.0.1:5174`; the API diagnostic port is loopback at 8081. Stop without deleting data using `docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml -f compose.demo.yaml --profile demo down`. To intentionally replace only `oas_demo`, run ` .\scripts\start-demo.ps1 -Seed Full -Reset`. This reset retains the named database, media and log volumes and downloaded images. The shared fixture password is in ignored `.env.demo`. Scanning is off by default, so uploads fail closed. This shared-password demo is intended for local loopback use.
+
 Copy the single root `.env.example` template to `.env.demo` or `.env.prod`. Set `OAS_PROFILE` to match the filename, use a separate `OAS_DB_NAME` and `OAS_DB_USER` (for example oas_demo or oas_prod), unique database and bootstrap passwords, distinct JWT issuer/audience and the actual PEM paths. Production must set `OAS_SCANNER_ENABLED=true`. Use the two root Compose files with a distinct project name and the matching explicit `--env-file` argument. The deployment overlay removes host database/scanner bindings and uses an internal backend network. Choose exactly one actual runtime profile, `demo` or `prod`, and use the same value in `OAS_PROFILE` and the Compose `--profile` argument. An organization's editable demo designation never changes runtime protections or authorizes development initialization.
 
 Example validation/start commands for a deliberately isolated demo:
