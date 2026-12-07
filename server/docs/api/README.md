@@ -37,7 +37,7 @@ Known uniqueness conflicts use `DUPLICATE_USERNAME`, `DUPLICATE_UNIT_NAME`, `DUP
 
 ## Workflow definitions and staffing
 
-`GET /workflows/{workflowId}/versions/{versionId}/recipient-choices` is a paginated/searchable read for workflow draft editors. It requires `workflow.edit_draft`, a matching editable draft and workflow scope, and returns only ordinary accounts in the editor's authorized unit scope. The projection contains ID, username, display name and account status. `selectedIds` may contain at most 100 UUIDs; only authorized existing accounts are returned, allowing retained selections to resolve safely without exposing missing or out-of-scope identities.
+`GET /workflows/{workflowId}/versions/{versionId}/recipient-choices` is a paginated/searchable read for workflow draft editors. It requires `workflow.edit_draft`, a matching editable draft and workflow scope, and returns only ordinary accounts in the editor's authorized unit scope. The projection contains ID, username, display name and account status. `selectedIds` may contain at most 100 UUIDs. When nonempty, it selects exact-ID lookup mode (the search term is not applied): only requested, authorized existing accounts are returned, with normal pagination. Omit it for ordinary name/username search. Missing or out-of-scope identities are not exposed.
 
 These are management operations. Each ordinary manager needs the corresponding current capability and explicit workflow scope; creation requires all-workflows scope.
 

@@ -36,7 +36,7 @@ public class IdentityBootstrap implements ApplicationRunner {
   @Override
   public void run(ApplicationArguments args) {
     if (!Boolean.parseBoolean(env.getProperty("OAS_BOOTSTRAP_ENABLED", "false"))) return;
-    String username = UsernameRules.canonical(required("OAS_BOOTSTRAP_USERNAME"));
+    String username = required("OAS_BOOTSTRAP_USERNAME");
     String displayName = required("OAS_BOOTSTRAP_DISPLAY_NAME").trim();
     String password = required("OAS_BOOTSTRAP_PASSWORD");
     if (password.length() < 12 || password.length() > 128)
@@ -45,8 +45,6 @@ public class IdentityBootstrap implements ApplicationRunner {
   }
 
   void createInitialIdentity(String username, String displayName, String password) {
-    username = UsernameRules.canonical(username);
-    String canonicalUsername = username;
     tx.executeWithoutResult(
         status -> {
           new com.oas.server.common.AuthorizationGuard(jdbc).lock(true);
@@ -54,6 +52,7 @@ public class IdentityBootstrap implements ApplicationRunner {
               jdbc.queryForObject(
                   "SELECT EXISTS (SELECT 1 FROM users WHERE principal_kind='SUPER_USER')",
                   Boolean.class))) return;
+          String canonicalUsername = UsernameRules.canonical(username);
           UUID id = UUID.randomUUID();
           jdbc.update(
               """

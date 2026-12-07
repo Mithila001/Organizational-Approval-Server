@@ -34,11 +34,18 @@ class IdentityAdministrationIT {
     var manager = new DataSourceTransactionManager(source);
     var tx = new TransactionTemplate(manager);
     var audit = new AuditWriter(jdbc);
-    var bootstrap =
-        new IdentityBootstrap(
-            new org.springframework.mock.env.MockEnvironment(), jdbc, audit, manager);
+    var environment =
+        new org.springframework.mock.env.MockEnvironment()
+            .withProperty("OAS_BOOTSTRAP_ENABLED", "true")
+            .withProperty("OAS_BOOTSTRAP_USERNAME", "legacy.root")
+            .withProperty("OAS_BOOTSTRAP_DISPLAY_NAME", "Root")
+            .withProperty("OAS_BOOTSTRAP_PASSWORD", "temporary-password-123");
+    var bootstrap = new IdentityBootstrap(environment, jdbc, audit, manager);
+    assertThrows(ContractProblem.class, () -> bootstrap.run(null));
     bootstrap.createInitialIdentity("root", "Root", "temporary-password-123");
     bootstrap.createInitialIdentity("other", "Other", "different-password-123");
+    // Existing protected accounts remain startup-compatible with legacy configuration.
+    bootstrap.run(null);
     var actor = jdbc.queryForObject("SELECT id FROM users WHERE username='root'", UUID.class);
     assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM users", Integer.class));
     assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM roles", Integer.class));

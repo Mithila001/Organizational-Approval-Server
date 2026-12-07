@@ -853,11 +853,15 @@ public class WorkflowDefinitions {
           case OWN_UNIT -> " AND u.unit_id=?";
           case OWN_AND_SELECTED -> " AND u.unit_id=ANY(?::uuid[])";
         };
+    boolean resolvingSelection = selectedIds != null && !selectedIds.isEmpty();
+    if (resolvingSelection && selectedIds.size() > WorkflowGraph.MAX_SELECTOR_ACCOUNTS)
+      throw invalid("INVALID_SELECTOR", Map.of());
     String where =
         " FROM users u WHERE u.principal_kind='ORDINARY'"
             + unitClause
-            + " AND ((u.username ILIKE ? ESCAPE '!' OR u.display_name ILIKE ? ESCAPE '!')"
-            + (selectedIds == null || selectedIds.isEmpty() ? ")" : " OR u.id=ANY(?::uuid[]))");
+            + (resolvingSelection
+                ? " AND u.id=ANY(?::uuid[])"
+                : " AND (u.username ILIKE ? ESCAPE '!' OR u.display_name ILIKE ? ESCAPE '!')");
     var args = new ArrayList<Object>();
     if (scope.unitMode() == com.oas.server.security.AdministrativeScope.UnitMode.OWN_UNIT)
       args.add(actor.unitId());
@@ -867,11 +871,11 @@ public class WorkflowDefinitions {
                   java.util.stream.Stream.of(actor.unitId()), scope.units().stream())
               .map(UUID::toString)
               .collect(Collectors.joining(",", "{", "}")));
-    args.add(query.literalSubstring());
-    args.add(query.literalSubstring());
-    if (selectedIds != null && !selectedIds.isEmpty()) {
-      if (selectedIds.size() > 100) throw invalid("INVALID_SELECTOR", Map.of());
+    if (resolvingSelection) {
       args.add(selectedIds.stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}")));
+    } else {
+      args.add(query.literalSubstring());
+      args.add(query.literalSubstring());
     }
     long total = jdbc.queryForObject("SELECT count(*)" + where, Long.class, args.toArray());
     var pageArgs = new ArrayList<>(args);

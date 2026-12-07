@@ -94,6 +94,18 @@ class WorkflowDefinitionIT {
         List.of(actor),
         recipients.items().stream().map(WorkflowDefinitions.RecipientIdentity::id).toList());
     assertEquals("designer", recipients.items().getFirst().username());
+    // Blank search in selected-ID mode must not return unrelated in-scope accounts.
+    var unavailable =
+        tx.execute(
+            status ->
+                definitions.recipientChoices(
+                    actor,
+                    workflow,
+                    first,
+                    Set.of(otherAccount),
+                    new ListQuery(0, 1, "", ListQuery.Direction.ASC)));
+    assertTrue(unavailable.items().isEmpty());
+    assertEquals(0, unavailable.totalItems());
     var query = new ListQuery(0, 1, "Designer", ListQuery.Direction.ASC);
     assertTrue(
         tx
