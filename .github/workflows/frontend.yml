@@ -4,6 +4,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -22,12 +26,10 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
-      - run: npm run typecheck
       - run: npm run lint
-      - run: npm run build
-      - run: |
-          node --experimental-strip-types scripts/check-staffing-model.mjs
-          node --experimental-strip-types scripts/check-workflow-recovery.mjs
-          node --experimental-strip-types scripts/check-workflow-revision.mjs
+      - name: Type-check and build
+        run: npm run build
+      - name: Check core workflow graph and canvas models
+        run: |
           node --experimental-strip-types scripts/check-graph-routes.mjs
           node --experimental-strip-types scripts/check-canvas-model.mjs

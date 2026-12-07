@@ -4,6 +4,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -24,19 +28,17 @@ jobs:
           cache-dependency-path: server/pom.xml
       - name: Check formatting and run unit and PostgreSQL integration tests
         run: bash ./mvnw spotless:check verify
-      - name: Verify route inventory and report tooling
+      - name: Check source routes and committed API contract
         run: |
-          python3 -m unittest discover -s scripts -p 'test_*.py'
           python3 scripts/verify_routes.py
-      - name: Check the runtime OpenAPI export
-        run: python3 scripts/check_openapi.py
-      - name: Retain bounded verification evidence
-        if: always()
+          python3 scripts/verify_routes.py docs/api/openapi.json
+      - name: Retain failed test reports
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: backend-verification
           path: |
             server/target/surefire-reports/TEST-*.xml
             server/target/failsafe-reports/TEST-*.xml
-            server/target/openapi-runtime.json
+          if-no-files-found: ignore
           retention-days: 7

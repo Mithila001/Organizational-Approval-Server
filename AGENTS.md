@@ -37,7 +37,7 @@ Use these repository-local skills when applicable (load SKILL.md explicitly if t
 - [oas-verify](.agents/skills/oas-verify/SKILL.md): focused verification, API changes and acceptance.
 - [oas-maintain-harness](.agents/skills/oas-maintain-harness/SKILL.md): maintain project knowledge, skills, scripts and CI.
 
-Shared setup/start/seed/smoke scripts live in [scripts/](scripts/); backend contract and report tools in [server/scripts/](server/scripts/); automated checks in [.github/workflows/](.github/workflows/). Run `python scripts/check-docs.py` after knowledge/capability changes. The existing .codex/hooks.json configures Impeccable checks; preserve the local tool setup. Do not install additional hooks or skill frameworks merely to work here.
+Shared setup/start/seed/smoke scripts live in [scripts/](scripts/); backend contract and report tools in [server/scripts/](server/scripts/); automated checks in [.github/workflows/](.github/workflows/). CI is a bounded verification gate for pull requests targeting `main` only; do not add push-triggered or deployment automation without owner approval. Keep detailed checks available locally and run them according to the risk of the change (see the verification guides). Run `python scripts/check-docs.py` after knowledge/capability changes, and run its unit tests when the checker changes. The existing .codex/hooks.json configures Impeccable checks; preserve the local tool setup. Do not install additional hooks or skill frameworks merely to work here.
 
 ## Completion and maintenance
 

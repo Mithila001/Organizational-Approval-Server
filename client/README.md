@@ -19,10 +19,11 @@ The protected Super User has no ordinary Letter workspace. It configures the org
 From the client directory, install the locked dependencies if needed with `npm ci`, then run:
 
 ```powershell
-npm run typecheck
 npm run lint
 npm run build
 ```
+
+The build already runs `tsc -b`, so a separate `npm run typecheck` is useful for a focused type-only check, not necessary before a full build. Pull-request CI runs lint, the build, and the graph-route and canvas-model checks below. Use the other checks locally when their behavior changes or during focused release acceptance.
 
 With Node 22.12 or later, from the repository root run the standalone regression checks:
 
@@ -36,7 +37,7 @@ node --experimental-strip-types client/scripts/check-role-key.mjs
 node --experimental-strip-types client/scripts/check-profile-field-key.mjs
 ```
 
-The separate `client/scripts/check-staffing-model.mjs` is included in frontend CI but a previously recorded standalone run failed because the staffing model imports `../../api/client` without an extension under native Node TypeScript loading. That runtime import still exists. Recheck and resolve the test invocation before release; do not treat the other checks as evidence that staffing passed. See [release finalization](../planning/release-finalization/PLAN.md#2-focused-functional-and-visual-acceptance).
+The separate `client/scripts/check-staffing-model.mjs` remains a targeted local check, not part of the routine pull-request gate. A previously recorded standalone run failed because the staffing model imports `../../api/client` without an extension under native Node TypeScript loading. The runtime import still exists; its API module also expects Vite's `import.meta.env`. Recheck and resolve the test invocation before release; removing it from routine CI does not fix the harness or establish that staffing passed. See [release finalization](../planning/release-finalization/PLAN.md#2-focused-functional-and-visual-acceptance).
 
 The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; older tree/HR features remain unmounted during the transition. Shared UI, theme, authentication and secure token coordination are retained. See [API integration](docs/API_INTEGRATION.md) and [API reference](../server/docs/api/README.md).
 

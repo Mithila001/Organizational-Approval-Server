@@ -4,7 +4,13 @@ Verification establishes observed behavior on a named revision, independently of
 
 This is backend acceptance, with no frontend installation, browser walkthrough, load test, antivirus-definition download or repeated full-suite sweep. Inspect the first concrete failure and rerun only the affected class after a settled correction. Reuse a green CI result for identical source content instead of running the same suite again for reassurance.
 
-## One full gate
+## Pull-request gate
+
+For pull requests targeting `main`, backend CI runs `bash ./mvnw spotless:check verify` (unit and disposable PostgreSQL integration tests), `python3 scripts/verify_routes.py` and `python3 scripts/verify_routes.py docs/api/openapi.json`. Test reports are uploaded only on failure. The two static contract checks compare the source routes and committed OpenAPI against the independent inventory and validate the committed contract. They do not prove that a fresh runtime export matches the committed file.
+
+The separate runtime OpenAPI process and Python verification-tool tests are not repeated on every pull request. Run the runtime comparison for material API/controller/DTO/security changes and once for final release acceptance; run the Python tooling tests when the verification scripts change. Keep all existing tests and helpers available. Reuse equivalent successful CI results rather than repeating the full Maven gate solely for local evidence.
+
+## One full gate (local or release acceptance)
 
 From `server/` in Windows PowerShell 5.1:
 

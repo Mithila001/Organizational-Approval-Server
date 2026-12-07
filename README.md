@@ -200,7 +200,7 @@ npm run lint
 npm run build
 ```
 
-GitHub Actions verifies backend and frontend on pull requests targeting `main`, and checks documentation on branch pushes. See [backend verification](server/docs/project/VERIFICATION.md) and [client development](client/README.md) for further checks.
+GitHub Actions runs verification only for pull requests targeting `main`, including updates to an open pull request. Ordinary branch pushes without such a pull request do not start CI. The gate runs backend unit and PostgreSQL integration tests, static API contract checks, frontend lint/build and core graph/canvas checks, and documentation validation. Superseded runs are cancelled. Run additional checks locally when the affected code or release risk warrants them; see [backend verification](server/docs/project/VERIFICATION.md) and [client development](client/README.md). There is no automatic deployment pipeline.
 
 ## Documentation
 
