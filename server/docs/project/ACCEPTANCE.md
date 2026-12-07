@@ -17,7 +17,22 @@ On 2026-12-06, Phase 2 backend acceptance passed for the working tree based on `
 
 These checks cover typed error definitions, database write conflicts, scoped not-found behavior, profile atomicity, actual HTTP/filter behavior, workflow diagnostics, worker logging, transaction/recovery behavior and runtime API alignment through the documented backend acceptance scenarios. No frontend files or checks were in scope. Browser visual/role walkthroughs, deployment readiness, load/performance and multi-instance behavior remain outside this acceptance.
 
-The full gate omitted Maven `clean` because `server/target/diagnostics-tmp/hsperfdata_user` is held by an owner process, and deleting `target` would affect that process-owned directory. `spotless:check verify` and all remaining documented checks ran on the final source tree. Testcontainers and the runtime API helper used disposable PostgreSQL containers; existing owner containers and databases were left untouched. No migrations or dependencies changed.
+## Frontend error-management Phase 2 (sampled)
+
+On 2026-12-07, Phase 2 browser and build verification ran against the working tree based on `d8efa1b` plus the uncommitted dark-pagination foreground correction. It used the local M-1 accounts and existing `oas_dev` data. No database reset/reseed, business write, backend suite or dependency installation was performed. Existing Vite (Node PID 24540), Java backend (PID 24740) and `oas-postgres` services were reused; duplicate start attempts were refused by the repository scripts, and no user service was stopped.
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | Passed |
+| `npm run lint` | Passed with 0 errors and 23 warnings (Fast Refresh exports and one legacy `TreeEditor` hook dependency warning) |
+| `npm run build` | Passed; Vite reported chunks larger than 500 kB |
+| Graph route, workflow recovery/revision, profile key, role key and diagnostic target scripts | All passed |
+| M-1 login and `/auth/me` | `POST /auth/login` and `GET /auth/me` returned 200 in an isolated browser context |
+| Authorized missing Letter | Actual `application/problem+json` 404 with `RESOURCE_NOT_FOUND` rendered “Resource not found” and a Retry action; Retry repeated only the GET and returned 404 |
+| M-1 Letter/profile screens | Own empty draft stayed non-submittable; profile-field list and configuration dialog loaded. One M-1 HR account had no personal workflow |
+| Desktop/theme review | 1440×900 Letter draft and 1920×900 system overview reviewed; active pagination text measured 6.18:1 on dark surface and 6.14:1 on light after using the semantic theme foreground |
+
+No M-1 human task or workflow draft was available for diagnostic preview, decision, media, stale-version or authority-change checks. Duplicate/reason conflicts, ambiguous mutation outcomes, 5xx/network failures and refresh/revocation outages were not forced because they would require writes or disrupting the shared development service without a designated disposable database. These flows remain unverified; the browser sample is not full role-matrix acceptance. No application JavaScript errors occurred on the successful login/profile/Letter screens; the intentional 404 appeared as a failed network request in the browser console.
 
 ## Backend upgrade
 

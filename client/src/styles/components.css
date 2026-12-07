@@ -231,6 +231,7 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 
 /* Dark shell controls need a visible boundary without brightening every navigation divider. */
 :root[data-theme="dark"] .app-header .ui-button[data-variant="secondary"]:not(:disabled):not(.ant-btn-disabled) { border-color: var(--ui-control-border); }
+:root[data-theme="dark"] .ant-pagination .ant-pagination-item-active a { color: var(--ui-primary); }
 
 .notifications-dialog-body { max-height: 70dvh; overflow: auto; }
 
