@@ -4,7 +4,7 @@ This is an evidence index, not a live test report. Results apply to the named te
 
 ## Error-management Phase 2
 
-On 2026-12-06, Phase 2 backend acceptance passed for the working tree based on `d2c10ba` with the profile compatibility correction recorded in [the implementation handoff](../../../planning/error-management-completion/PLAN.md). The first full run found that a self-service write to a non-writable profile field returned `INVALID_PROFILE_VALUES`; the established HTTP contract expects `INVALID_REQUEST`. The correction restored that code for the concealed/non-writable case while preserving `INVALID_PROFILE_VALUES` for profile-value validation. The existing acceptance assertion was retained.
+On 2026-12-06, Phase 2 backend acceptance passed for the working tree based on `d2c10ba` with the profile compatibility correction recorded in [the implementation handoff](https://github.com/Mithila001/Organizational-Approval-Server/blob/64f227c7e33bd746b2c85873727322fbeb5337fa/planning/error-management-completion/PLAN.md). The first full run found that a self-service write to a non-writable profile field returned `INVALID_PROFILE_VALUES`; the established HTTP contract expects `INVALID_REQUEST`. The correction restored that code for the concealed/non-writable case while preserving `INVALID_PROFILE_VALUES` for profile-value validation. The existing acceptance assertion was retained.
 
 | Check | Result |
 | --- | --- |
@@ -53,7 +53,7 @@ Earlier release verification: [historical Phase 07 report](https://github.com/Mi
 ## Current boundaries
 
 - Legacy workflow/Letter data is retained/non-admitting; no automatic in-flight migration to DAG.
-- Full dev seed currently creates ACTIVE organization configuration and eight accounts, not workflows or Letter history. See [development](DEVELOPMENT.md).
+- The full local Ceylon Axis development fixture defines 40 ordinary employees across four units and seven roles, plus the protected account, workflows and 60 Letter scenarios. The sampled M-1 browser evaluation above used existing accounts, not a fresh full seed run. See [development](DEVELOPMENT.md).
 - New uploads fail closed when scanning is disabled/unavailable; live ClamAV/deployment and restart persistence acceptance remain open. Reset/media coordination is bounded to one application process and its own media root.
 - Frontend type/lint/build and authenticated end-to-end/visual verification are distinct. Full role and error-state browser acceptance is not established; see [client guide](../../../client/README.md).
 - Production readiness, performance/load and multi-instance behavior are not certified.
