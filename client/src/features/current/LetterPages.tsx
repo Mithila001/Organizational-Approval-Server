@@ -109,8 +109,8 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
       <div className="current-letter-side grid gap-4">
         <Panel><PanelHeader title="Actions"/><PanelBody className="grid gap-2">
           {draft&&actions.includes('SUBMIT')&&<><Button variant="primary" disabled={stale||dirty||!validContent||busy||!workflowId} onClick={()=>setCommand('submit')}>Submit</Button>{dirty&&<p className="text-xs text-muted">Save changes before submitting.</p>}{!validContent&&<p className="text-xs text-muted">Enter a title and body before submitting.</p>}{!workflowId&&<p className="text-xs text-muted">This draft has no workflow and cannot be submitted. Create a new Letter in the correct workflow.</p>}</>}
-          {draft&&actions.includes('DELETE')&&<Button variant="danger" disabled={busy} onClick={()=>setCommand('delete')}>Delete draft</Button>}
-          {reviewerActions.map(a=><Button key={a} variant={a==='REJECT'?'danger':'primary'} disabled={stale||busy||(editing&&dirty&&!canEdit&&a!=='REJECT')||(editing&&!validContent&&a!=='REJECT')} onClick={()=>setCommand(a)}>{humanize(a)}</Button>)}
+          {draft&&actions.includes('DELETE')&&<Button disabled={busy} onClick={()=>setCommand('delete')}>Delete draft</Button>}
+          {reviewerActions.map(a=><Button key={a} variant={a==='REJECT'||reviewerActions.length>1?'secondary':'primary'} disabled={stale||busy||(editing&&dirty&&!canEdit&&a!=='REJECT')||(editing&&!validContent&&a!=='REJECT')} onClick={()=>setCommand(a)}>{humanize(a)}</Button>)}
           {canResubmit&&<Button variant="primary" onClick={()=>setCommand('resubmit')}>New resubmission</Button>}
           {!draft&&!reviewerActions.length&&!canResubmit&&<p className="text-muted text-sm">Read only</p>}
           {!draft&&editing&&<p className="text-xs text-muted">Changes are submitted only with a decision.</p>}

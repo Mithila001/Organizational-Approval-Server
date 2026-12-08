@@ -103,7 +103,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
         </section>)}
       </nav>
       {onLogout && <div className="mt-2 shrink-0 border-t border-line pt-2">
-        <Button variant="danger" className="ui-sign-out w-full" aria-label="Sign out" title="Sign out" loading={signingOut} disabled={signingOut} onClick={async () => { setSigningOut(true); try { await onLogout() } catch { window.alert('Local sign-out completed, but server sign-out could not be confirmed.') } finally { setSigningOut(false) } }}><Power size={18} aria-hidden="true" /><span className="nav-label">Sign out</span></Button>
+        <Button variant="ghost" className="ui-sign-out w-full" aria-label="Sign out" title="Sign out" loading={signingOut} disabled={signingOut} onClick={async () => { setSigningOut(true); try { await onLogout() } catch { window.alert('Local sign-out completed, but server sign-out could not be confirmed.') } finally { setSigningOut(false) } }}><Power size={18} aria-hidden="true" /><span className="nav-label">Sign out</span></Button>
       </div>}
     </aside>
     <main ref={content} id="main-content" tabIndex={-1} className="app-content"><div key={location.pathname} className="ui-page-enter"><Breadcrumb aria-label="Breadcrumb" className="mb-2" items={crumbs}/><Outlet /></div></main>
