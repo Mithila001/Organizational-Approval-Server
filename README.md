@@ -23,16 +23,14 @@ This project is an alpha showcase of a modular backend and its corresponding web
 
 ## Application preview
 
-<!-- Replace the four placeholders with real screenshots from docs/images/ after the final UI walkthrough. Keep the 2-by-2 layout. -->
-
 <table>
   <tr>
-    <td width="50%" align="center"><strong>Personal dashboard</strong><br><em>Screenshot to be added</em></td>
-    <td width="50%" align="center"><strong>Workflow designer</strong><br><em>Screenshot to be added</em></td>
+    <td width="50%" align="center"><strong>Personal dashboard</strong><br><img src="docs/images/image1.png" alt="Personal dashboard showing the work queue and recent Letters"></td>
+    <td width="50%" align="center"><strong>Workflow designer</strong><br><img src="docs/images/image3.png" alt="Workflow designer showing checkpoints and routes"></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><strong>Letter workspace</strong><br><em>Screenshot to be added</em></td>
-    <td width="50%" align="center"><strong>Organization administration</strong><br><em>Screenshot to be added</em></td>
+    <td width="50%" align="center"><strong>Workflow staffing</strong><br><img src="docs/images/image4.png" alt="Workflow staffing dialog showing eligible employees"></td>
+    <td width="50%" align="center"><strong>System overview</strong><br><img src="docs/images/image2.png" alt="System overview showing readiness and organization records"></td>
   </tr>
 </table>
 
