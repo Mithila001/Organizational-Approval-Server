@@ -1,5 +1,5 @@
 import { EmptyState } from '../components/EmptyState'
-import { Breadcrumb, Dropdown } from 'antd'
+import { Dropdown } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, Check, ChevronRight, FileCheck2, Workflow, Power, Moon, PanelLeftClose, PanelLeftOpen, Sun, Type } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -9,7 +9,7 @@ import { Dialog } from '../components/Dialog'
 import { Badge, Loading, useData } from '../features/current/shared'
 import { NotificationsPage } from '../features/current/RecordsPages'
 import { useWorkspace } from '../features/current/WorkspaceContext'
-import type { DeliveryDetail, Employee, LetterDetail, Paged, VersionDefinition, Workspace } from '../features/current/contracts'
+import type { Paged, Workspace } from '../features/current/contracts'
 import type { Profile } from '../api/types'
 import type { ThemeControls } from '../styles/useTheme'
 
@@ -30,40 +30,8 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
   const workspace = useWorkspace()
   const activeWorkflow = workspace.selected.error ? undefined : workspace.selected.data?.id
   const workspaceTo = (path: string) => activeWorkflow && ['/', '/work-queue', '/letters'].includes(path) ? path + '?workflowId=' + encodeURIComponent(activeWorkflow) : path
-  const available = visibleNavigation(profile).flatMap(group => group.items)
-  const direct = available.find(item => item.to === location.pathname)
-  const employeeId=/^\/users\/([^/]+)$/.exec(location.pathname)?.[1]
-  const letterId=/^\/letters\/([^/]+)$/.exec(location.pathname)?.[1]
-  const receipt=/^\/letters\/([^/]+)\/deliveries\/([^/]+)$/.exec(location.pathname)
-  const version=/^\/workflows\/([^/]+)\/versions\/([^/]+)$/.exec(location.pathname)
   const active=profile?.setupState==='ACTIVE'
-  const mayReadEmployee=!!active&&(system||!!profile?.capabilities.includes('user.read'))
-  const mayReadVersion=!!active&&!system&&!!profile?.capabilities.includes('workflow.read_config')
-  // Identical actor-scoped query keys share the detail page's authorization and data.
-  const employee=useData<Employee>('/users/'+(employeeId||''),undefined,!!employeeId&&employeeId!=='new'&&mayReadEmployee)
-  const letter=useData<LetterDetail>('/letters/'+(letterId||''),undefined,!!letterId&&!!active&&!system)
-  const delivery=useData<DeliveryDetail>('/letters/'+(receipt?.[1]||'')+'/deliveries/'+(receipt?.[2]||''),undefined,!!receipt&&!!active&&!system)
-  const versionDetail=useData<VersionDefinition>('/workflows/'+(version?.[1]||'')+'/versions/'+(version?.[2]||''),undefined,!!version&&mayReadVersion)
-  const recordWorkflow=active&&!system?(receipt&&!delivery.error?delivery.data?.delivery.workflowId:letterId&&!letter.error?letter.data?.workflowId:undefined):undefined
-  const recordTo=(path:string)=>recordWorkflow&&['/','/work-queue','/letters'].includes(path)
-    ?path+'?workflowId='+encodeURIComponent(recordWorkflow)
-    :receipt||letterId?path:workspaceTo(path)
-  const detail=employeeId==='new'?{label:'New employee',parent:'/users'}
-    :employeeId?{label:(mayReadEmployee&&!employee.error&&employee.data?.displayName)||'Employee details',parent:'/users'}
-    :receipt?{label:'Receipt',parent:'/letters'}
-    :letterId?{label:(active&&!system&&!letter.error&&letter.data?.title)||'Letter details',parent:'/letters'}
-    :designer?{label:'Workflow designer',parent:'/workflows'}:undefined
-  const label=detail?.label||direct?.label||(location.pathname==='/account'?'Account':location.pathname==='/notifications'?'Notifications':location.pathname==='/'?(system?'System overview':'Dashboard'):'Page')
-  const parent=detail&&available.find(item=>item.to===detail.parent)
-  const root=system?(recovery?'/system/factory-reset':profile?.setupState==='INITIALIZING'?'/system/setup':'/system/overview'):'/'
-  const rootLabel=system?(recovery?'Factory reset':profile?.setupState==='INITIALIZING'?'Organization setup':'System overview'):'Dashboard'
-  const crumbs=location.pathname===root||location.pathname==='/'?[{title:<span aria-current="page">{label}</span>}]:[
-    ...(recovery?[]:[{title:<Link to={recordTo(root)}>{rootLabel}</Link>}]),
-    ...(parent?[{title:<Link to={recordTo(parent.to)}>{parent.label}</Link>}]:[]),
-    ...(receipt&&active&&!system&&!delivery.error&&delivery.data?.content.title?[{title:delivery.data.content.title}]:[]),
-    ...(version&&mayReadVersion&&!versionDetail.error&&versionDetail.data?.workflowName?[{title:versionDetail.data.workflowName}]:[]),
-    {title:<span aria-current="page">{label}</span>},
-  ]
+  /* Breadcrumbs belong to the pages that know their context. */
   const name = profile?.displayName || 'Account'
   const initials = name.trim().split(/\s+/).slice(0,2).map(part => part[0]?.toUpperCase()).join('') || 'U'
   useEffect(() => { try { localStorage.setItem('oas-sidebar-collapsed', String(collapsed)) } catch { /* optional */ } }, [collapsed])
@@ -104,7 +72,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
         <Button variant="ghost" className="ui-sign-out w-full" aria-label="Sign out" title="Sign out" loading={signingOut} disabled={signingOut} onClick={async () => { setSigningOut(true); try { await onLogout() } catch { window.alert('Local sign-out completed, but server sign-out could not be confirmed.') } finally { setSigningOut(false) } }}><Power size={18} aria-hidden="true" /><span className="nav-label">Sign out</span></Button>
       </div>}
     </aside>
-    <main ref={content} id="main-content" tabIndex={-1} className="app-content"><div key={location.pathname} className="ui-page-enter"><Breadcrumb aria-label="Breadcrumb" className="mb-2" items={crumbs}/><Outlet /></div></main>
+    <main ref={content} id="main-content" tabIndex={-1} className="app-content"><div key={location.pathname} className="ui-page-enter"><Outlet /></div></main>
   </div>
 }
 

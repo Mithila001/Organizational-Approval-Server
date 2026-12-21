@@ -1,4 +1,6 @@
-import { Spin, Switch, Tag } from 'antd'
+import { Breadcrumb, Spin, Switch, Tag } from 'antd'
+import { ChevronRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 export { Button, ButtonLink, IconButton } from './buttons'
 export { ChoiceField, Input, Select, Textarea } from './fields'
@@ -9,10 +11,14 @@ export function StatusBadge({children,tone='neutral'}:{children:ReactNode;tone?:
   return <Tag className="ui-status-badge" data-tone={tone}>{children}</Tag>
 }
 
-export function PageHeader({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
-  return <header className="ui-page-header">
-    <h1 className="min-w-0">{title}</h1>
+export function PageHeader({ title, actions, breadcrumbs, titleEditor }: { title: ReactNode; actions?: ReactNode; titleEditor?: ReactNode; breadcrumbs?: {label: ReactNode; to?: string; state?: unknown}[] }) {
+  return <header className="ui-page-heading">
+    {!!breadcrumbs?.length && <Breadcrumb aria-label="Breadcrumb" className="ui-breadcrumb" separator={<ChevronRight size={12} aria-hidden="true"/>} items={breadcrumbs.map(item=>({title:item.to?<Link to={item.to} state={item.state}>{item.label}</Link>:item.label}))}/>}
+    <div className="ui-page-header">
+    <h1 className={titleEditor?'sr-only':'min-w-0'}>{title}</h1>
+    {titleEditor && <div className="ui-page-title-editor">{titleEditor}</div>}
     {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
   </header>
 }
 

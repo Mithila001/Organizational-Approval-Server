@@ -259,3 +259,10 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 .ui-empty-state-title { color: var(--ui-text); font-size: var(--font-body); font-weight: 650; }
 .ui-empty-state-description, .ui-empty-state-extra { color: var(--ui-muted); font-size: var(--font-small); overflow-wrap: anywhere; }
 .ui-empty-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.ui-breadcrumb { margin-bottom: 8px; font-size: var(--font-secondary); overflow-wrap: anywhere; }
+.ui-breadcrumb .ant-breadcrumb-separator { display: flex; align-items: center; }
+.ui-page-title-editor { flex: 1 1 20rem; min-width: 0; }
+.ui-page-title-editor input { font-size: var(--font-title); font-weight: 650; }
+.letter-document-print-title { display: none; }
+@media print { .letter-document-print-title { display: block; } }

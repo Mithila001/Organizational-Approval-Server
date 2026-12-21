@@ -392,7 +392,7 @@ function Designer({server,workflowId}:{server:VersionDefinition;workflowId:strin
   const dialogError=canvasDialog?.kind==='signals'?connectionError(definition,canvasDialog.source,canvasDialog.destination,canvasDialog.chosen):''
 
   return <div className="current-designer">
-    <PageHeader title={server.workflowName||'Workflow designer'} actions={<div className="designer-header-actions">
+    <PageHeader breadcrumbs={[{label:"Workflows",to:"/workflows"},{label:"Designer"}]} title={server.workflowName||'Workflow designer'} actions={<div className="designer-header-actions">
       <Badge value={server.lifecycle}/>
       {(recoveryOpen||conflict||uncertain||saveError||pendingStaffing)&&<span className="text-xs text-muted" role="status">{recoveryOpen?'Recovery available':conflict?'Version conflict':uncertain?'Review server version':saveError?'Save failed':'Unsaved changes'}</span>}
       <div className="designer-header-commands">

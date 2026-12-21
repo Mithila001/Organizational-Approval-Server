@@ -13,9 +13,9 @@ import { hasBody } from '../letters/richText'
 import { Badge, CommandDialog, dateTime, downloadPrivate, ErrorLine, humanize, Loading, localLetterUrl, post, put, RecordLink, useAuthority, useData, useRefresh } from './shared'
 import type { Attachment, Delivery, DeliveryDetail, Draft, Entry, HistoryEvent, LetterDetail, Paged, Revision, RevisionRow } from './contracts'
 
-function LetterDocument({title, body}: {title: string; body: string}) {
+function LetterDocument({title, body, hideTitle = false}: {title: string; body: string; hideTitle?: boolean}) {
   return <>
-    <header className="letter-document-header"><h2>{title || 'Untitled Letter'}</h2></header>
+    <header className={hideTitle?"letter-document-header letter-document-print-title":"letter-document-header"}><h2>{title || 'Untitled Letter'}</h2></header>
     <div className="letter-document-body"><LetterBody body={body}/></div>
   </>
 }
@@ -105,7 +105,7 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
   const canStartEditing=!draft&&!!task&&!!detail.canEditForDecision&&!stale&&!editing
   const readOnly=!editing&&!canStartEditing&&!reviewerActions.length&&!canResubmit&&!(draft&&actions.includes('SUBMIT'))
   return <>
-    <PageHeader title={draft?'Letter draft':editing?detail.title||'Letter':'Letter details'} actions={<><Badge value={detail.state}/><Button onClick={()=>navigate(back,{state:backState})}>{back.startsWith('/letters')?'Letters':'Work Queue'}</Button></>}/>
+    <PageHeader title={(editing?title:detail.title).trim()||"Untitled Letter"} titleEditor={editing&&(draft||tab==='current')?<Input label="Title" hideLabel placeholder="Untitled Letter" maxLength={250} value={title} disabled={busy} readOnly={!canEdit} onChange={e=>setTitle(e.target.value)}/>:undefined} breadcrumbs={[{label:"Letters",to:workflowId?(back.startsWith("/letters")?back:"/letters?workflowId="+encodeURIComponent(workflowId)):undefined,state:back.startsWith("/letters")?backState:undefined}]} actions={<><Badge value={detail.state}/>{!back.startsWith("/letters")&&<Button onClick={()=>navigate(back,{state:backState})}>Work Queue</Button>}</>}/>
     {stale&&<div className="mb-3 rounded border border-line p-3"><p>This Letter changed. Copy any unsaved text before reloading.</p><Button onClick={()=>{setBaseline(detail);setTitle(detail.title);setBody(detail.body);setEditorEpoch(n=>n+1);setFiles(detail.attachments);setStaged([]);setEditing(detail.state==='DRAFT'&&detail.allowedActions.includes('SAVE'))}}>Reload Letter</Button></div>}
     {requestedTask&&!task&&<div className="mb-3 rounded border border-line bg-warning-soft p-3 text-warning">This responsibility is no longer available. Review the current Letter before taking any action.</div>}
     <ErrorLine error={error}/>
@@ -114,7 +114,7 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
     {!draft&&tab!=='current'&&<Panel><PanelBody><LetterRecords key={tab} path={path} tab={tab} workflowId={workflowId}/></PanelBody></Panel>}
     <div className="current-split" style={!draft&&tab!=='current'?{display:'none'}:undefined}>
       <Panel><PanelBody className={editing?'grid gap-4':'letter-document-panel'}>
-      {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} readOnly={!canEdit} onChange={e=>setTitle(e.target.value)}/><RichTextEditor key={editorEpoch} initialBody={body} disabled={busy||!canEdit} onChange={setBody}/></>:<LetterDocument title={detail.title} body={detail.body}/>}
+      {editing?<><RichTextEditor key={editorEpoch} initialBody={body} disabled={busy||!canEdit} onChange={setBody}/></>:<LetterDocument title={detail.title} body={detail.body} hideTitle/>}
       {editing&&!canEdit&&<p role="alert">Editing is no longer available. Review your changes before continuing.</p>}
       </PanelBody></Panel>
       <div className="current-letter-side grid gap-4">
@@ -181,7 +181,7 @@ export function ReceiptPage() {
   const workflowId=delivery.workflowId
   const origin=location.state?.returnTo
   const back=typeof origin==='string' && /^\/(letters|work-queue)(\?|$)/.test(origin) ? origin : '/work-queue'+(workflowId?'?workflowId='+workflowId:'')
-  return <><PageHeader title="Letter details" actions={<><Badge value={delivery.visibleState}/><Button onClick={()=>navigate(back,{state:location.state?.list?{list:location.state.list}:undefined})}>{back.startsWith('/letters')?'Letters':'Work Queue'}</Button></>}/>
-  <div className="current-split"><Panel><PanelBody className="letter-document-panel"><LetterDocument title={content.title} body={content.body}/></PanelBody></Panel><div className="current-letter-side grid gap-4"><Panel><PanelHeader title="Delivery"/><PanelBody className="grid gap-2"><p>{delivery.responsibilityLabel}</p><Badge value={delivery.referenceMode}/><p className="text-xs text-muted">{delivery.referenceMode==='SNAPSHOT'?'This is the version delivered to you.':'This shows the latest version available to you.'}</p><p className="text-xs text-muted">{dateTime(delivery.deliveredAt)} · {humanize(delivery.deliveredState)}</p>{delivery.acknowledgedAt?<Badge value="ACKNOWLEDGED"/>:delivery.acknowledgementId&&<Button variant="primary" onClick={()=>setConfirm(true)}>Acknowledge</Button>}</PanelBody></Panel><Panel><PanelHeader title="Attachments"/><PanelBody><Files files={content.attachments} download={id=>'/letters/'+letterId+'/revisions/'+content.id+'/attachments/'+id}/></PanelBody></Panel></div></div>
+  return <><PageHeader title="Receipt" breadcrumbs={[{label:"Letters",to:workflowId?(back.startsWith("/letters")?back:"/letters?workflowId="+encodeURIComponent(workflowId)):undefined,state:back.startsWith("/letters")&&location.state?.list?{list:location.state.list}:undefined},{label:content.title||"Untitled Letter"}]} actions={<><Badge value={delivery.visibleState}/>{!back.startsWith("/letters")&&<Button onClick={()=>navigate(back,{state:location.state?.list?{list:location.state.list}:undefined})}>Work Queue</Button>}</>}/>
+  <div className="current-split"><Panel><PanelBody className="letter-document-panel"><LetterDocument title={content.title} body={content.body} hideTitle/></PanelBody></Panel><div className="current-letter-side grid gap-4"><Panel><PanelHeader title="Delivery"/><PanelBody className="grid gap-2"><p>{delivery.responsibilityLabel}</p><Badge value={delivery.referenceMode}/><p className="text-xs text-muted">{delivery.referenceMode==='SNAPSHOT'?'This is the version delivered to you.':'This shows the latest version available to you.'}</p><p className="text-xs text-muted">{dateTime(delivery.deliveredAt)} · {humanize(delivery.deliveredState)}</p>{delivery.acknowledgedAt?<Badge value="ACKNOWLEDGED"/>:delivery.acknowledgementId&&<Button variant="primary" onClick={()=>setConfirm(true)}>Acknowledge</Button>}</PanelBody></Panel><Panel><PanelHeader title="Attachments"/><PanelBody><Files files={content.attachments} download={id=>'/letters/'+letterId+'/revisions/'+content.id+'/attachments/'+id}/></PanelBody></Panel></div></div>
   {confirm&&<CommandDialog title="Acknowledge delivery" operation="letter.acknowledge" onClose={()=>setConfirm(false)} perform={reason=>post('/delivery-acknowledgements/'+delivery.acknowledgementId+'/complete',{reason})}/>}</>
 }
