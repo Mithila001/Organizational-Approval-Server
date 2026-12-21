@@ -31,6 +31,11 @@ def main():
         command.add_argument("--env", required=True, choices=("dev", "demo", "prod"))
         if name in {"start", "stop", "restart", "status"}:
             command.add_argument("--service", choices=SERVICES, help="Select one service")
+        if name == "build":
+            command.add_argument("--service", choices=("backend", "frontend"),
+                                 help="Build just one deployment image")
+            command.add_argument("--refresh", action="store_true",
+                                 help="Check for newer base images and redownload locked dependencies")
         if name == "populate":
             command.add_argument("--scenario", choices=SCENARIOS, required=True)
         if name == "backup":

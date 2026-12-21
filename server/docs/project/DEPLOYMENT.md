@@ -45,6 +45,23 @@ The stopped stack should report an unknown current core state and no healthy bac
 
 On a disposable Prod verification deployment, you can defer live scanner acceptance by setting `$env:OAS_SCANNER_ENABLED = 'false'` in PowerShell or `export OAS_SCANNER_ENABLED=false` in Bash before starting the stack. Check that status reports disabled and there is no newly started ClamAV service. Check that `python oas.py populate --env prod --scenario Demo-CeylonAxisEngineering-Full` fails before population. Creation and upload checks need an organization and ordinary permissions configured through the UI.
 
+### Build one or both images
+
+Run these commands from the repository root. Use `python3` on Ubuntu if needed and substitute `--env prod` for Production.
+
+```text
+python oas.py build --env demo
+python oas.py build --env demo --service backend
+python oas.py build --env demo --service frontend
+python oas.py build --env demo --refresh
+```
+
+Routine builds use BuildKit's local layer and package caches. Source-only edits reuse downloaded Maven artifacts and the pinned Maven Wrapper, or the installed frontend dependencies when the npm lockfile is unchanged. A new or cleaned builder may need to download dependencies or base images again. Routine builds use Docker's normal base-image resolution.
+
+`--refresh` checks for newer base images, rebuilds the selected layers, and clears the selected OAS package caches before downloading dependencies again. Combine it with `--service backend` or `--service frontend` to refresh only one image. Dependency versions still come from the Maven configuration and npm lockfile. The refresh also respects any pinned base-image digests.
+
+Builds leave existing containers running on their previous images. To deploy a selective rebuild, run `python oas.py restart --env demo --service backend` or `python oas.py restart --env demo --service frontend`. The database, media and log volumes are preserved.
+
 ## Configuration and keys
 
 For an external configuration, mount a directory of one-value files named after the settings listed in the [configuration table](../../../docs/GETTING_STARTED.md#configuration-resolution). Include the two database credentials, exact HTTPS origin, absolute paths to both mounted PEM keys and the temporary password for initial bootstrap. Select this directory with `$env:OAS_CONFIG_DIR = 'C:\path\to\prod-config'` on Windows or `export OAS_CONFIG_DIR=/path/to/prod-config` on Ubuntu. Then run `python oas.py validate --env prod`. A valid external configuration works without `.env.prod`. The directory must be readable by the operator. PEM keys for Docker must also be readable by the container user (UID 10001 on Linux). Place them outside the repository build contexts. For locally managed deployment keys on Linux, the CLI uses an operator-only directory and read-only explicit mounts. For Windows, keep the private settings and keys under trusted user access controls.

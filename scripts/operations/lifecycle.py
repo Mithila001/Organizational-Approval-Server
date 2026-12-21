@@ -73,14 +73,15 @@ def npm(settings, *args, timeout=None):
     run([*command, *args], cwd=ROOT / "client", env=env, timeout=timeout)
 
 
-def image_build(docker, services, *, missing_only=False):
+def image_build(docker, services, *, missing_only=False, refresh=False):
     if missing_only:
         images = docker.docker("image", "ls", "--format", "{{.Repository}}:{{.Tag}}").splitlines()
         refs = {"server": docker.settings["OAS_SERVER_IMAGE"] or "oas-server:local",
                 "frontend": docker.settings["OAS_FRONTEND_IMAGE"] or "oas-frontend:local"}
         services = [service for service in services if refs[service] not in images]
     if services:
-        docker.compose("build", *services, timeout=1800)
+        flags = ("--pull", "--no-cache", "--build-arg", "OAS_REFRESH_DEPENDENCIES=true") if refresh else ()
+        docker.compose("build", *flags, *services, timeout=1800)
 
 
 def oneshot(docker, mode, scenario=None):
@@ -324,7 +325,7 @@ def execute(args):
                 oneshot(docker, command, scenario)
                 return
             if command == "build":
-                image_build(docker, ["server", "frontend"])
+                image_build(docker, [service] if service else ["server", "frontend"], refresh=args.refresh)
                 return
             if native:
                 native_tools(frontend=False)

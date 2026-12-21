@@ -6,7 +6,7 @@ Run commands from the repository root, where [oas.py](../oas.py) and [compose.ya
 
 - **Windows**. Install Python 3.10+, Docker Desktop in Linux-container mode, and Git for Windows with OpenSSL. Start Docker Desktop. For Dev, install a Java 25 JDK and Node.js 22.12+ with npm, and set `JAVA_HOME` to the JDK directory if Java 25 is not already first on PATH.
 - **Ubuntu**. Install Python 3.10+, OpenSSL, Docker Engine with the Compose v2 plugin, and Git. Use a terminal account authorized to access the local Docker daemon. For Dev, install a Java 25 JDK and Node.js 22.12+ with npm. The CLI runs the repository's Maven Wrapper through `sh`.
-- Compose 2.24.4+ is required. Demo and Prod use Java and Node inside the image builds. First-time setup and builds may need network access to npm, Maven Central and Docker registries.
+- Compose 2.24.4+ and BuildKit are required for deployment builds. Demo and Prod use Java and Node inside the image builds. First-time setup and builds may need network access to npm, Maven Central and Docker registries.
 
 ```text
 python --version
@@ -152,7 +152,7 @@ Every command requires `--env dev|demo|prod`. Run `python oas.py <command> --hel
 | `validate` | Checks configuration, ownership, ports and available dependencies. Starts nothing and generates no credentials. |
 | `initialize` | Requires healthy PostgreSQL and a stopped backend. Provisions a missing DB/login, runs Flyway and mandatory bootstrap as a bounded one-shot, then exits. |
 | `populate --scenario <name>` | Requires core state, stopped backend and current protected credentials. Accepts the exact Basic and Full Ceylon Axis scenario names above, in Dev/Demo only. |
-| `build` | Builds backend and frontend images in Demo/Prod. Running services remain on their existing images until recreated. |
+| `build` | Builds deployment images in Demo/Prod. Use `--service backend` or `--service frontend` for one image and `--refresh` for an intentional base-image and dependency refresh. [Build commands](../server/docs/project/DEPLOYMENT.md#build-one-or-both-images) |
 | `start`, `stop`, `restart` | Start/stop persistent services. Demo/Prod accept an optional `--service database\|backend\|frontend\|scanner`. Dev requires a service selection. Native Dev services run in the foreground, so use Ctrl+C before starting or restarting them in their terminals. |
 | `status` | Reports environment configuration, core state and service readiness. With an unavailable database, core status is unknown. `--service` narrows the service list. |
 
