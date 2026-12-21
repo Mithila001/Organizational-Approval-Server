@@ -59,6 +59,12 @@
 body { margin: 0; min-width: 320px; background: var(--ui-page); color: var(--ui-text); font-family: var(--font-sans); font-size: var(--font-body); line-height: 1.5; }
 button:not(:disabled), select:not(:disabled) { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="url"], [type="tel"]), textarea, [contenteditable="true"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M8 3h8M12 3v18M8 21h8' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M8 3h8M12 3v18M8 21h8' fill='none' stroke='%23172c40' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") 12 12, text;
+}
+@media (forced-colors: active) {
+  input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="url"], [type="tel"]), textarea, [contenteditable="true"] { cursor: text; }
+}
 :focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
 ::selection { background: var(--ui-primary-soft); color: var(--ui-text); }
 
@@ -90,6 +96,30 @@ button:disabled { cursor: not-allowed; }
 }
 
 .letter-prose { overflow-wrap: anywhere; line-height: 1.65; }
+.letter-prose .size-12 { font-size: 12px; }
+.letter-prose .size-14 { font-size: 14px; }
+.letter-prose .size-16 { font-size: 16px; }
+.letter-prose .size-18 { font-size: 18px; }
+.letter-prose .size-24 { font-size: 24px; }
+.letter-prose .color-blue { color: #1559b4; }
+.letter-prose .color-green { color: #17633b; }
+.letter-prose .color-red { color: #a22727; }
+.letter-prose .color-purple { color: #743da0; }
+:root[data-theme="dark"] .letter-prose .color-blue { color: #8dbdff; }
+:root[data-theme="dark"] .letter-prose .color-green { color: #91d8ae; }
+:root[data-theme="dark"] .letter-prose .color-red { color: #ffa9a9; }
+:root[data-theme="dark"] .letter-prose .color-purple { color: #d8b1ff; }
+.letter-prose .highlight-yellow { background: #ffe69a; color: inherit; }
+.letter-prose .highlight-green { background: #b8e8c7; color: inherit; }
+.letter-prose .highlight-blue { background: #bddcff; color: inherit; }
+:root[data-theme="dark"] .letter-prose .highlight-yellow { background: #4c3c0b; }
+:root[data-theme="dark"] .letter-prose .highlight-green { background: #16452a; }
+:root[data-theme="dark"] .letter-prose .highlight-blue { background: #1b375a; }
+.letter-prose ::selection, .letter-prose::selection { background: #2d65b4; color: #fff; }
+.letter-prose .align-left { text-align: left; }
+.letter-prose .align-center { text-align: center; }
+.letter-prose .align-right { text-align: right; }
+.letter-prose .align-justify { text-align: justify; }
 .letter-prose p { margin: 0 0 .65rem; }
 .letter-prose h2 { font-size: 1.25rem; font-weight: 650; margin: 1rem 0 .5rem; }
 .letter-prose h3 { font-size: 1.1rem; font-weight: 600; margin: .8rem 0 .4rem; }

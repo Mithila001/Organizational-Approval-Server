@@ -105,10 +105,28 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 .letter-workspace > * { min-width: 0; }
 .letter-side { display: grid; gap: var(--space-gap); align-content: start; min-width: 0; }
 .letter-document { max-width: 95ch; font-size: var(--font-body); }
-.letter-editor .tiptap { min-height: clamp(300px, 42vh, 560px); padding: 20px; background: var(--ui-field); }
+.letter-editor .tiptap { min-height: clamp(300px, 42vh, 560px); padding: 24px; background: var(--ui-field); caret-color: var(--ui-primary); }
 .letter-editor .tiptap:focus-visible { outline: none; }
 .letter-editor .tiptap > * { max-width: 100ch; }
-.letter-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; background: var(--ui-muted-surface); border-bottom: 1px solid var(--ui-border); }
+.letter-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; padding: 6px 8px; background: var(--ui-muted-surface); border-bottom: 1px solid var(--ui-border); }
+.letter-toolbar-group { display: flex; align-items: center; gap: 2px; padding: 0 7px; }
+.letter-toolbar-group + .letter-toolbar-group { border-left: 1px solid var(--ui-border); }
+.letter-toolbar-menu { display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 32px; min-width: 38px; padding: 0 4px; border: 0; border-radius: var(--radius-control); color: var(--ui-text); background: transparent; }
+.letter-toolbar-menu:hover:not(:disabled), .letter-toolbar-menu[aria-expanded="true"] { background: var(--ui-primary-soft); color: var(--ui-primary); }
+.letter-toolbar-menu:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
+.letter-toolbar-menu:disabled { opacity: .45; cursor: not-allowed; }
+.letter-format-icon { display: inline-flex; position: relative; }
+.letter-format-icon[class*="color-"]::after, .letter-format-icon[class*="highlight-"]::after { content: ''; position: absolute; left: 1px; right: 1px; bottom: -2px; height: 3px; border-radius: 2px; background: currentColor; }
+.letter-color-option { display: flex; align-items: center; gap: 9px; }
+.letter-color-swatch { display: inline-block; width: 15px; height: 15px; border: 1px solid rgba(0, 0, 0, .18); border-radius: 3px; }
+.letter-color-swatch.color-blue, .letter-format-icon.color-blue { color: #1559b4; background-color: #1559b4; }
+.letter-color-swatch.color-green, .letter-format-icon.color-green { color: #17633b; background-color: #17633b; }
+.letter-color-swatch.color-red, .letter-format-icon.color-red { color: #a22727; background-color: #a22727; }
+.letter-color-swatch.color-purple, .letter-format-icon.color-purple { color: #743da0; background-color: #743da0; }
+.letter-color-swatch.highlight-yellow, .letter-format-icon.highlight-yellow { color: #b98400; background-color: #ffe69a; }
+.letter-color-swatch.highlight-green, .letter-format-icon.highlight-green { color: #328b4d; background-color: #b8e8c7; }
+.letter-color-swatch.highlight-blue, .letter-format-icon.highlight-blue { color: #3679bd; background-color: #bddcff; }
+.letter-format-icon { background-color: transparent !important; }
 .letter-toolbar .ui-button[data-size="icon"] { width: 32px; height: 32px; min-height: 32px; flex-basis: 32px; }
 .letter-toolbar .ui-button[aria-pressed="true"] { background: var(--ui-primary-soft); color: var(--ui-primary); }
 @container (max-width: 920px) { .letter-workspace { grid-template-columns: minmax(0,1fr); } }

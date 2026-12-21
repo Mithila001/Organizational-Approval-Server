@@ -41,11 +41,15 @@ public class LetterService {
         throw new com.oas.server.common.InvalidInput(
             com.oas.server.letter.LetterErrorDefinitions.INVALID_CONTENT);
       title = title.strip();
+      body = LetterRichText.clean(body);
+      if (body.length() > 100_000)
+        throw new com.oas.server.common.InvalidInput(
+            com.oas.server.letter.LetterErrorDefinitions.INVALID_CONTENT);
       attachmentIds = List.copyOf(attachmentIds);
     }
 
     void requireReady() {
-      if (title.isBlank() || body.isBlank())
+      if (title.isBlank() || !LetterRichText.hasText(body))
         throw new MediaProblem(LetterErrorDefinitions.LETTER_NOT_READY);
     }
   }
@@ -454,7 +458,7 @@ public class LetterService {
           metadata.author(),
           "DRAFT",
           draft.title(),
-          draft.body(),
+          LetterRichText.clean(draft.body()),
           metadata.created(),
           draft.version(),
           attachments(letter, false),
@@ -1016,7 +1020,7 @@ public class LetterService {
       actions.add("COPY");
       if (draft) {
         actions.addAll(List.of("EDIT_DRAFT", "UPLOAD"));
-        if (access.canSubmit() && !row.title().isBlank() && !row.body().isBlank())
+        if (access.canSubmit() && !row.title().isBlank() && LetterRichText.hasText(row.body()))
           actions.add("SUBMIT");
       }
       if (row.correction()) actions.add("CORRECT");
@@ -1041,7 +1045,7 @@ public class LetterService {
         row.author(),
         row.state(),
         row.title(),
-        row.body(),
+        LetterRichText.clean(row.body()),
         row.createdAt(),
         row.version(),
         attachments(draft ? row.id() : row.revision(), !draft),

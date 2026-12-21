@@ -4,10 +4,11 @@ import { useBeforeUnload, useBlocker, useLocation, useNavigate, useParams, useSe
 import { Dialog } from '../../components/Dialog'
 import { api, getApiProblem } from '../../api/client'
 import { Tabs } from 'antd'
-import { ChoiceField, Button, Input, PageHeader, Panel, PanelBody, PanelHeader, Textarea } from '../../components/ui'
+import { ChoiceField, Button, Input, PageHeader, Panel, PanelBody, PanelHeader } from '../../components/ui'
 import { Pagination } from '../../components/Pagination'
 import { toast } from '../../components/toastStore'
-function LetterBody({body}:{body:string}) { return <div className="letter-prose max-w-[75ch] whitespace-pre-wrap">{body||'—'}</div> }
+import { LetterBody, RichTextEditor } from '../letters/RichTextEditor'
+import { hasBody } from '../letters/richText'
 import { Badge, CommandDialog, dateTime, downloadPrivate, ErrorLine, humanize, Loading, localLetterUrl, post, put, RecordLink, useAuthority, useData, useRefresh } from './shared'
 import type { Attachment, Delivery, DeliveryDetail, Draft, Entry, HistoryEvent, LetterDetail, Paged, Revision, RevisionRow } from './contracts'
 
@@ -41,6 +42,7 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
   const actions=detail.allowedActions
   const [title,setTitle]=useState(detail.title)
   const [body,setBody]=useState(detail.body)
+  const [editorEpoch,setEditorEpoch]=useState(0)
   const [files,setFiles]=useState(detail.attachments||[])
   const [staged,setStaged]=useState<string[]>([])
   const [editing,setEditing]=useState(draft&&actions.includes('SAVE'))
@@ -67,7 +69,7 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
   const blocker=useBlocker(() => (dirty || busy) && !confirmedNavigation.current)
   useBeforeUnload(event=>{if(dirty||busy){event.preventDefault();event.returnValue=''}})
   const content={title,body,attachmentIds:files.map(f=>f.id)}
-  const validContent=!!title.trim()&&!!body.trim()&&title.length<=250&&content.body.length<=100000
+  const validContent=!!title.trim()&&hasBody(body)&&title.length<=250&&content.body.length<=100000
   const mediaParams=task?{taskId:task,expectedRevisionId:detail.visibleRevisionId}:undefined
   const origin=location.state?.returnTo
   const back=typeof origin==='string' && /^\/(letters|work-queue)(\?|$)/.test(origin) ? origin : '/work-queue'+(workflowId?'?workflowId='+workflowId:'')
@@ -87,14 +89,14 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
   async function save() {
     if (!canEdit) return
     setBusy(true);setError(null)
-    try{await put(path+'/draft',{expectedVersion:baseline.draftVersion,...content});const saved=(await api.get<LetterDetail>(path)).data;setBaseline(saved);setStaged([]);await refresh();toast.success('Draft saved')}
+    try{await put(path+'/draft',{expectedVersion:baseline.draftVersion,...content});const saved=(await api.get<LetterDetail>(path)).data;setBaseline(saved);setTitle(saved.title);setBody(saved.body);setEditorEpoch(n=>n+1);setStaged([]);await refresh();toast.success('Draft saved')}
     catch(e){setError(e);const status=getApiProblem(e).status;if(!status||status>=500||status===408||status===409){setUncertain(true);await reviewCurrent()}}finally{setBusy(false)}
   }
   const reviewerActions=task?actions.filter(a=>['SUBMIT','VERIFY','APPROVE','REJECT'].includes(a)):[]
   const canResubmit=detail.state==='REJECTED'&&!!detail.visibleRevisionId&&can('letter.resubmit')&&can('letter.create')&&can('letter.submit')
   return <>
     <PageHeader title={draft?'Letter draft':detail.title||'Letter'} actions={<><Badge value={detail.state}/><Button onClick={()=>navigate(back,{state:backState})}>{back.startsWith('/letters')?'Letters':'Work Queue'}</Button>{!draft&&tab==='current'&&task&&detail.canEditForDecision&&!stale&&!editing&&<Button onClick={()=>setEditing(true)}>Edit for decision</Button>}</>}/>
-    {stale&&<div className="mb-3 rounded border border-line p-3"><p>This Letter changed. Copy any unsaved text before reloading.</p><Button onClick={()=>{setBaseline(detail);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments);setStaged([]);setEditing(detail.state==='DRAFT'&&detail.allowedActions.includes('SAVE'))}}>Reload Letter</Button></div>}
+    {stale&&<div className="mb-3 rounded border border-line p-3"><p>This Letter changed. Copy any unsaved text before reloading.</p><Button onClick={()=>{setBaseline(detail);setTitle(detail.title);setBody(detail.body);setEditorEpoch(n=>n+1);setFiles(detail.attachments);setStaged([]);setEditing(detail.state==='DRAFT'&&detail.allowedActions.includes('SAVE'))}}>Reload Letter</Button></div>}
     {requestedTask&&!task&&<div className="mb-3 rounded border border-line bg-warning-soft p-3 text-warning">This responsibility is no longer available. Review the current Letter before taking any action.</div>}
     <ErrorLine error={error}/>
     {uncertain&&<div role="alert" className="mb-3 grid gap-2 text-warning"><p>The result is uncertain. Review the current Letter before making another change.</p><ErrorLine error={reviewError}/><Button disabled={busy} onClick={()=>void reviewCurrent()}>Refresh current Letter</Button></div>}
@@ -102,7 +104,7 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
     {!draft&&tab!=='current'&&<Panel><PanelBody><LetterRecords key={tab} path={path} tab={tab} workflowId={workflowId}/></PanelBody></Panel>}
     <div className="current-split" style={!draft&&tab!=='current'?{display:'none'}:undefined}>
       <Panel><PanelBody className="grid gap-4">
-      {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} readOnly={!canEdit} onChange={e=>setTitle(e.target.value)}/><Textarea label="Body" value={body} rows={18} maxLength={100000} disabled={busy} readOnly={!canEdit} onChange={e=>setBody(e.target.value)}/></>:<LetterBody body={detail.body}/>}
+      {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} readOnly={!canEdit} onChange={e=>setTitle(e.target.value)}/><RichTextEditor key={editorEpoch} initialBody={body} disabled={busy||!canEdit} onChange={setBody}/></>:<LetterBody body={detail.body}/>}
       {editing&&!canEdit&&<p role="alert">Editing is no longer available. Review your changes before continuing.</p>}
       {editing&&<div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">{draft&&actions.includes('SAVE')&&<Button variant="primary" loading={busy} disabled={!canEdit||!dirty||title.length>250||content.body.length>100000} onClick={()=>void save()}>Save draft</Button>}{!draft&&<Button disabled={busy||staged.length>0} onClick={()=>{setEditing(false);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments)}}>Discard edits</Button>}</div>}
       </PanelBody></Panel>

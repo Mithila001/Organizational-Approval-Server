@@ -2,8 +2,7 @@ import { useCallback, useState } from 'react'
 import { ArrowLeft, Copy, FileText, Paperclip, RefreshCw, Save, Send, Check, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useBeforeUnload, useNavigate, useParams } from 'react-router-dom'
-import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, Select, StatusBadge, Textarea } from '../../components/ui'
-import { isMockMode } from '../../api/client'
+import { Button, ButtonLink, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, Select, StatusBadge } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
 import { useConfirm } from '../../components/useConfirm'
 import { toast } from '../../components/toastStore'
@@ -39,7 +38,7 @@ function Editor({ initial }: { initial: LetterDetail }) {
   const [letter, setLetter] = useState(initial)
   const [title, setTitle] = useState(initial.title)
   const [body, setBody] = useState(initial.body)
-  const [bodyHasContent, setBodyHasContent] = useState(() => isMockMode ? hasBody(initial.body) : !!initial.body.trim())
+  const [bodyHasContent, setBodyHasContent] = useState(() => hasBody(initial.body))
   const changeBody = useCallback((value: string, hasContent: boolean) => { setBody(value); setBodyHasContent(hasContent) }, [])
   const [files, setFiles] = useState<Attachment[]>(initial.attachments)
   const [staged, setStaged] = useState<string[]>([])
@@ -53,7 +52,7 @@ function Editor({ initial }: { initial: LetterDetail }) {
   const reviewEdit = allowed('EDIT_REVIEW')
   const editable = draftEdit || reviewEdit
   const ids = files.map(f => f.id)
-  function contentForSave(): LetterContent { return { title, body: isMockMode ? normalizeBodyForSave(body) : body, attachmentIds: ids } }
+  function contentForSave(): LetterContent { return { title, body: normalizeBodyForSave(body), attachmentIds: ids } }
   const dirty = title !== letter.title || body !== letter.body || ids.join(',') !== letter.attachments.map(f => f.id).join(',')
   useBeforeUnload(event => { if (dirty) { event.preventDefault(); event.returnValue = '' } })
   const ready = !!title.trim() && bodyHasContent && title.length <= 250 && body.length <= 100000
@@ -62,7 +61,7 @@ function Editor({ initial }: { initial: LetterDetail }) {
     void Promise.all([cache.invalidateQueries({ queryKey: ['letters', 'list'] }), cache.invalidateQueries({ queryKey: ['work-queue'] }), cache.invalidateQueries({ queryKey: ['acknowledgements'] }), cache.invalidateQueries({ queryKey: ['eligible-workflows'] })])
   }
   function apply(value: LetterDetail) {
-    setLetter(value); setTitle(value.title); setBody(value.body); setBodyHasContent(isMockMode ? hasBody(value.body) : !!value.body.trim()); setFiles(value.attachments); setStaged([]); setEditorEpoch(n => n + 1)
+    setLetter(value); setTitle(value.title); setBody(value.body); setBodyHasContent(hasBody(value.body)); setFiles(value.attachments); setStaged([]); setEditorEpoch(n => n + 1)
     cache.setQueryData(['letters', value.id], value)
   }
   async function run(task: () => Promise<void>) {
@@ -118,9 +117,7 @@ function Editor({ initial }: { initial: LetterDetail }) {
           {editable ? <>
             <Input label="Title" placeholder="Enter Letter title" value={title} maxLength={250} disabled={locked} onChange={e => setTitle(e.target.value)} />
             <div className="grid gap-1.5">
-              {isMockMode
-                ? <><span className="text-[13px] font-medium">Body</span><RichTextEditor key={editorEpoch} initialBody={letter.body} onChange={changeBody} disabled={locked} /></>
-                : <Textarea label="Body" rows={12} value={body} disabled={locked} onChange={event => changeBody(event.target.value, !!event.target.value.trim())} />}
+              <span className="text-[13px] font-medium">Body</span><RichTextEditor key={editorEpoch} initialBody={letter.body} onChange={changeBody} disabled={locked} />
               {body.length > 100000 && <p className="text-danger">Content exceeds 100,000 characters.</p>}
             </div>
           </> : <div className="letter-document"><LetterBody body={letter.body} /></div>}
