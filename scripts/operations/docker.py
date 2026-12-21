@@ -160,8 +160,12 @@ class Docker:
         if self.settings.env != "dev" and any(bindings.values()):
             raise Error("Deployment PostgreSQL must have no published host port.")
 
-    def sql(self, query, *, admin=False, credential=None, database=None):
+    def sql(self, query, *, admin=False, credential=None, database: str | None = None):
         name = self.settings.identity
+        if database is None:
+            database = "postgres" if admin else name
+        elif not isinstance(database, str) or not database:
+            raise Error("The PostgreSQL database argument must be a nonempty name.")
         password = self.settings["POSTGRES_ADMIN_PASSWORD" if admin else "OAS_DB_PASSWORD"]
         extra = {"PGPASSWORD": password, "PGCONNECT_TIMEOUT": "5"}
         flags = ["-e", "PGPASSWORD", "-e", "PGCONNECT_TIMEOUT"]
@@ -171,13 +175,13 @@ class Docker:
         return self.compose(
             "exec", "-T", *flags, "postgres", "psql", "-XwAtq", "-v", "ON_ERROR_STOP=1",
             "-h", "127.0.0.1", "-U", "postgres" if admin else name,
-            "-d", database or ("postgres" if admin else name), extra=extra, data=query, capture=True, timeout=20,
+            "-d", database, extra=extra, data=query, capture=True, timeout=20,
             error=("PostgreSQL rejected the administrative connection or provisioning command. Check the original "
                    "POSTGRES_ADMIN_PASSWORD and role/database ownership." if admin else
                    "Cannot read the configured application database. Check initialization and the original OAS_DB_PASSWORD."),
         )
 
-    def provision_role(self):
+    def provision_role(self) -> bool:
         self.require_db()
         name = self.settings.identity
         owner = self.sql(f"SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='{name}';", admin=True)

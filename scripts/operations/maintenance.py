@@ -287,11 +287,11 @@ def run_staging_validation(docker, stage, image):
     run_oneshot(docker, extra, image=image)
 
 
-def invalidate_sessions(docker, stage, current):
+def invalidate_sessions(docker, stage, current_database: str | None):
     prior = 0
-    if current and table(docker, current, "users"):
+    if current_database is not None and table(docker, current_database, "users"):
         prior = int(docker.sql("SELECT coalesce(max(credential_version),0) FROM users;",
-                               admin=True, database=current))
+                               admin=True, database=current_database))
     docker.sql(f"""
         BEGIN;
         UPDATE users SET credential_version=greatest(credential_version,{prior})+1;
@@ -302,19 +302,19 @@ def invalidate_sessions(docker, stage, current):
         """, database=stage)
 
 
-def swap(docker, media, token, stage, previous, current, *, empty=False, server=None):
+def swap(docker, media, token, stage, previous, has_current: bool, *, empty=False, server=None):
     name = docker.settings.identity
-    if current:
+    if has_current:
         no_clients(docker, name)
     no_clients(docker, stage)
     stage_oid = docker.sql(f"SELECT oid FROM pg_database WHERE datname='{stage}';", admin=True)
-    original_oid = docker.sql(f"SELECT oid FROM pg_database WHERE datname='{name}';", admin=True) if current else ""
+    original_oid = docker.sql(f"SELECT oid FROM pg_database WHERE datname='{name}';", admin=True) if has_current else ""
     path = write_journal(docker, operation="replace", token=token, database=name, staging=stage,
-                         previous=previous if current else None, staged_oid=stage_oid,
+                         previous=previous if has_current else None, staged_oid=stage_oid,
                          original_oid=original_oid, media_mount=media.mount)
     try:
         media.install(token)
-        renames = f"ALTER DATABASE {name} RENAME TO {previous};" if current else ""
+        renames = f"ALTER DATABASE {name} RENAME TO {previous};" if has_current else ""
         docker.sql(f"BEGIN; {renames} ALTER DATABASE {stage} RENAME TO {name}; COMMIT;", admin=True)
         docker.app_target()
         if not empty and not table(docker, name, "flyway_schema_history"):
@@ -327,7 +327,7 @@ def swap(docker, media, token, stage, previous, current, *, empty=False, server=
         if active_oid == stage_oid:
             if server and docker.running("server"):
                 docker.stop(["server"])
-            reverse = f"ALTER DATABASE {previous} RENAME TO {name};" if current else ""
+            reverse = f"ALTER DATABASE {previous} RENAME TO {name};" if has_current else ""
             docker.sql(f"BEGIN; ALTER DATABASE {name} RENAME TO {stage}; {reverse} COMMIT;", admin=True)
         media.rollback(token)
         path.unlink()
@@ -335,14 +335,14 @@ def swap(docker, media, token, stage, previous, current, *, empty=False, server=
     else:
         # The live pair has passed checks. Retained rollback resources can now be removed.
         path.unlink()
-        if current:
+        if has_current:
             docker.sql(f"DROP DATABASE {previous};", admin=True)
 
 
 def replace(docker, source, manifest, *, empty=False, server=None):
     name = docker.settings.identity
-    current = docker.provision_role()
-    media = Media(docker, create=True)
+    has_current = docker.provision_role()
+    media = None
     token, stage, previous = identifiers(docker)
     docker.sql(f"CREATE DATABASE {stage} OWNER {name} TEMPLATE template0;", admin=True)
     try:
@@ -364,15 +364,17 @@ def replace(docker, source, manifest, *, empty=False, server=None):
                 check_media(docker, stage, archived)
                 run_staging_validation(docker, stage, server["Image"] if server else None)
                 check_media(docker, stage, archived)
-                invalidate_sessions(docker, stage, current)
+                invalidate_sessions(docker, stage, name if has_current else None)
+            media = Media(docker, create=True)
             media.stage(archive, token, sum(size for size, _ in archived.values()))
-            swap(docker, media, token, stage, previous, current,
+            swap(docker, media, token, stage, previous, has_current,
                  empty=empty, server=server)
     finally:
         if not journal_path(docker).exists():
             if database_owner(docker, stage):
                 docker.sql(f"DROP DATABASE {stage};", admin=True)
-            media.discard(token)
+            if media is not None:
+                media.discard(token)
 
 
 def validate_removal_targets(docker):
