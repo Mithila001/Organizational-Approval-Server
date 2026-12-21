@@ -74,6 +74,57 @@
   background: transparent
 }
 
+.letter-actions {
+  display: flex;
+  flex-direction: column;
+  min-height: 240px;
+}
+
+.letter-actions-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.letter-actions-secondary,
+.letter-actions-footer {
+  display: grid;
+  gap: 8px;
+}
+
+.letter-actions-secondary > .ui-button,
+.letter-actions-footer > .ui-button {
+  width: 100%;
+}
+
+.letter-actions-feedback {
+  min-height: 2.8em;
+}
+
+.letter-actions-saved,
+.letter-actions-readonly {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.letter-actions-saved svg {
+  flex: none;
+  color: var(--ui-success);
+}
+
+.letter-actions-footer {
+  margin-top: auto;
+}
+
+.letter-actions-readonly {
+  flex: 1;
+  justify-content: center;
+  color: var(--ui-muted);
+  font-size: var(--font-small);
+}
+
 .current-form {
   display: grid;
   gap: 12px

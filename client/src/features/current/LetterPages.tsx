@@ -3,8 +3,9 @@ import { useRef, useState } from 'react'
 import { useBeforeUnload, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Dialog } from '../../components/Dialog'
 import { api, getApiProblem } from '../../api/client'
-import { Tabs } from 'antd'
-import { ChoiceField, Button, Input, PageHeader, Panel, PanelBody, PanelHeader } from '../../components/ui'
+import { Dropdown, Tabs } from 'antd'
+import { CheckCircle2, LockKeyhole, MoreHorizontal, Trash2 } from 'lucide-react'
+import { ChoiceField, Button, IconButton, Input, PageHeader, Panel, PanelBody, PanelHeader } from '../../components/ui'
 import { Pagination } from '../../components/Pagination'
 import { toast } from '../../components/toastStore'
 import { LetterBody, RichTextEditor } from '../letters/RichTextEditor'
@@ -94,8 +95,10 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
   }
   const reviewerActions=task?actions.filter(a=>['SUBMIT','VERIFY','APPROVE','REJECT'].includes(a)):[]
   const canResubmit=detail.state==='REJECTED'&&!!detail.visibleRevisionId&&can('letter.resubmit')&&can('letter.create')&&can('letter.submit')
+  const canStartEditing=!draft&&!!task&&!!detail.canEditForDecision&&!stale&&!editing
+  const readOnly=!editing&&!canStartEditing&&!reviewerActions.length&&!canResubmit&&!(draft&&actions.includes('SUBMIT'))
   return <>
-    <PageHeader title={draft?'Letter draft':detail.title||'Letter'} actions={<><Badge value={detail.state}/><Button onClick={()=>navigate(back,{state:backState})}>{back.startsWith('/letters')?'Letters':'Work Queue'}</Button>{!draft&&tab==='current'&&task&&detail.canEditForDecision&&!stale&&!editing&&<Button onClick={()=>setEditing(true)}>Edit for decision</Button>}</>}/>
+    <PageHeader title={draft?'Letter draft':detail.title||'Letter'} actions={<><Badge value={detail.state}/><Button onClick={()=>navigate(back,{state:backState})}>{back.startsWith('/letters')?'Letters':'Work Queue'}</Button></>}/>
     {stale&&<div className="mb-3 rounded border border-line p-3"><p>This Letter changed. Copy any unsaved text before reloading.</p><Button onClick={()=>{setBaseline(detail);setTitle(detail.title);setBody(detail.body);setEditorEpoch(n=>n+1);setFiles(detail.attachments);setStaged([]);setEditing(detail.state==='DRAFT'&&detail.allowedActions.includes('SAVE'))}}>Reload Letter</Button></div>}
     {requestedTask&&!task&&<div className="mb-3 rounded border border-line bg-warning-soft p-3 text-warning">This responsibility is no longer available. Review the current Letter before taking any action.</div>}
     <ErrorLine error={error}/>
@@ -106,17 +109,35 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
       <Panel><PanelBody className="grid gap-4">
       {editing?<><Input label="Title" maxLength={250} value={title} disabled={busy} readOnly={!canEdit} onChange={e=>setTitle(e.target.value)}/><RichTextEditor key={editorEpoch} initialBody={body} disabled={busy||!canEdit} onChange={setBody}/></>:<LetterBody body={detail.body}/>}
       {editing&&!canEdit&&<p role="alert">Editing is no longer available. Review your changes before continuing.</p>}
-      {editing&&<div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">{draft&&actions.includes('SAVE')&&<Button variant="primary" loading={busy} disabled={!canEdit||!dirty||title.length>250||content.body.length>100000} onClick={()=>void save()}>Save draft</Button>}{!draft&&<Button disabled={busy||staged.length>0} onClick={()=>{setEditing(false);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments)}}>Discard edits</Button>}</div>}
       </PanelBody></Panel>
       <div className="current-letter-side grid gap-4">
-        <Panel><PanelHeader title="Actions"/><PanelBody className="grid gap-2">
-          {draft&&actions.includes('SUBMIT')&&<><Button variant="primary" disabled={stale||dirty||!validContent||busy||!workflowId} onClick={()=>setCommand('submit')}>Submit</Button>{dirty&&<p className="text-xs text-muted">Save changes before submitting.</p>}{!validContent&&<p className="text-xs text-muted">Enter a title and body before submitting.</p>}{!workflowId&&<p className="text-xs text-muted">This draft has no workflow and cannot be submitted. Create a new Letter in the correct workflow.</p>}</>}
-          {draft&&actions.includes('DELETE')&&<Button disabled={busy} onClick={()=>setCommand('delete')}>Delete draft</Button>}
-          {reviewerActions.map(a=><Button key={a} variant={a==='REJECT'||reviewerActions.length>1?'secondary':'primary'} disabled={stale||busy||(editing&&dirty&&!canEdit&&a!=='REJECT')||(editing&&!validContent&&a!=='REJECT')} onClick={()=>setCommand(a)}>{humanize(a)}</Button>)}
-          {canResubmit&&<Button variant="primary" onClick={()=>setCommand('resubmit')}>New resubmission</Button>}
-          {!draft&&!reviewerActions.length&&!canResubmit&&<p className="text-muted text-sm">Read only</p>}
-          {!draft&&editing&&<p className="text-xs text-muted">Changes are submitted only with a decision.</p>}
-        </PanelBody></Panel>
+        <Panel className="letter-actions">
+          <PanelHeader title="Actions" actions={draft&&actions.includes('DELETE')&&<Dropdown trigger={['click']} menu={{items:[{key:'delete',label:'Delete draft',icon:<Trash2 size={16}/>,danger:true,disabled:busy}],onClick:()=>setCommand('delete')}}><IconButton label="More Letter actions" aria-haspopup="menu" disabled={busy}><MoreHorizontal size={18}/></IconButton></Dropdown>}/>
+          <PanelBody className="letter-actions-body">
+            {readOnly?<div className="letter-actions-readonly"><LockKeyhole size={17} aria-hidden="true"/><span>Read only</span></div>:<>
+              <div className="letter-actions-secondary">
+                {draft&&editing&&actions.includes('SAVE')&&<Button loading={busy} disabled={!canEdit||!dirty||title.length>250||content.body.length>100000} onClick={()=>void save()}>Save draft</Button>}
+                {canStartEditing&&<Button onClick={()=>setEditing(true)}>Edit for decision</Button>}
+                {!draft&&editing&&<Button disabled={busy||staged.length>0} onClick={()=>{setEditing(false);setTitle(detail.title);setBody(detail.body);setFiles(detail.attachments)}}>Discard edits</Button>}
+              </div>
+              <div className="letter-actions-feedback text-xs text-muted" aria-live="polite">
+                {draft&&actions.includes('SUBMIT')&&<>
+                  {dirty?<p>Save before submitting.</p>:validContent&&workflowId&&!stale&&!uncertain&&!busy?<p className="letter-actions-saved"><CheckCircle2 size={15} aria-hidden="true"/>All changes saved.</p>:null}
+                  {(!title.trim()||!hasBody(body))&&<p>Enter a title and body before submitting.</p>}
+                  {(title.length>250||body.length>100000)&&<p>The title or body exceeds the allowed length.</p>}
+                  {!workflowId&&<p>This draft has no workflow and cannot be submitted. Create a new Letter in the correct workflow.</p>}
+                </>}
+                {!draft&&editing&&<p>Changes are saved with your decision.</p>}
+                {canResubmit&&<p>Create a new draft from this Letter.</p>}
+              </div>
+              <div className="letter-actions-footer">
+                {draft&&actions.includes('SUBMIT')&&<Button variant="primary" disabled={stale||dirty||!validContent||busy||!workflowId} onClick={()=>setCommand('submit')}>Submit</Button>}
+                {reviewerActions.map(a=><Button key={a} variant={a==='REJECT'||reviewerActions.length>1?'secondary':'primary'} disabled={stale||busy||(editing&&dirty&&!canEdit&&a!=='REJECT')||(editing&&!validContent&&a!=='REJECT')} onClick={()=>setCommand(a)}>{humanize(a)}</Button>)}
+                {canResubmit&&<Button variant="primary" onClick={()=>setCommand('resubmit')}>New resubmission</Button>}
+              </div>
+            </>}
+          </PanelBody>
+        </Panel>
         <Panel><PanelHeader title="Attachments"/><PanelBody><Files files={files} busy={busy||stale} add={editing&&canEdit&&(draft?actions.includes('UPLOAD'):true)?file=>void upload(file):undefined} remove={editing&&canEdit?id=>void remove(id):undefined} download={id=>staged.includes(id)?path+'/uploads/'+id+(task?'?taskId='+task+'&expectedRevisionId='+detail.visibleRevisionId:''):detail.visibleRevisionId?path+'/revisions/'+detail.visibleRevisionId+'/attachments/'+id:path+'/attachments/'+id}/></PanelBody></Panel>
       </div>
     </div>
