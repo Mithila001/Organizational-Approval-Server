@@ -1,13 +1,12 @@
 import { EmptyState } from '../../components/EmptyState'
-import { Empty } from 'antd'
-import { TableSkeleton } from '../../components/DataTable'
-import { App, Checkbox, Input as AntInput, Modal, Select, Steps, Table, Tag, Tooltip } from 'antd'
+import { DataTable } from '../../components/UnifiedDataTable'
+import { TableSkeleton } from '../../components/UnifiedDataTable'
+import { App, Checkbox, Input as AntInput, Modal, Select, Steps, Tag, Tooltip } from 'antd'
 import { ArrowDown, ArrowUp, CircleHelp, RotateCcw, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, ChoiceField, IconButton, Input, StatusBadge } from '../../components/ui'
 import { RecipientFields } from './RecipientFields'
-import { Pagination } from '../../components/Pagination'
 import { SearchableSelect } from '../../components/SearchableSelect'
 import { Badge, ErrorLine, get, humanize, useAuthority } from './shared'
 import { checkedSelection, invalidSelectedIds, readStaffingChoices, readStaffingRoles, requiredPermissions, staffingLimit } from './staffingModel'
@@ -246,8 +245,8 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
       {!!(roles.error||selectedRole.error)&&<Button className="self-start" onClick={()=>{void roles.refetch();if(role)void selectedRole.refetch()}}>Retry</Button>}
       <div className="staffing-list">
         <div className="staffing-table-region" role="region" aria-label="Available roles" tabIndex={0}>
-          {roles.isFetching?<TableSkeleton/>:<Table<StaffingRole> className="staffing-table staffing-role-table" rowKey="id" size="small" dataSource={roles.error?[]:roles.data?.items||[]} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No matching roles"/>}}
-            pagination={false} tableLayout="fixed"
+          {roles.isFetching?<TableSkeleton/>:<DataTable<StaffingRole> label="Available roles" tableClassName="staffing-table staffing-role-table" rowKey="id" mode="server" pagination={{page:rolePage,pageSize:20,total:roles.data?.totalItems||0,onChange:setRolePage,disabled:roles.isFetching||!!roles.error}} rows={roles.error?[]:roles.data?.items||[]} emptyText="No matching roles"
+            tableLayout="fixed"
             onRow={r=>({className:locked||!r.active?'staffing-row-disabled':'staffing-row-selectable',onClick:e=>{if(!(e.target as HTMLElement).closest('input, button, label'))chooseRole(r)}})}
             rowSelection={{columnWidth:40,type:'radio',selectedRowKeys:role?[role]:[],getCheckboxProps:r=>({disabled:locked||!r.active}),onChange:(_,rows)=>{const next=rows[0];if(next&&next.id!==role)chooseRole(next)}}} columns={[
               {title:'Role',dataIndex:'displayName',width:'29%',render:(name:string)=><span className="staffing-row-name">{name}</span>},
@@ -255,7 +254,6 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
               {title:'Available units',render:(_,r)=>allowed?(r.units.length?<div className="staffing-unit-list">{r.units.map(unit=><span key={unit.id}>{unit.name} <span className="text-muted">({unit.count})</span></span>)}</div>:'—'):'—'},
             ]}/>}
         </div>
-        <Pagination page={rolePage} pageSize={20} totalPages={roles.data?.totalPages||0} totalItems={roles.data?.totalItems||0} onChange={setRolePage} disabled={roles.isFetching||!!roles.error}/>
       </div>
       <p className="staffing-footnote">Active roles may be selected without occupants in unfinished drafts.</p>
     </div>:<div className="staffing-step">
@@ -293,18 +291,18 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
       {!selectionChecking&&occupants.length>0&&!selectionValid&&<p role="alert" className="staffing-notice text-danger">Review unavailable selections before applying.</p>}
       {viewSelected?<div className="staffing-list">
         <div className="staffing-table-region staffing-selected-region" role="region" aria-label="All selected employees" tabIndex={0}>
-          {selectedDetails.length?<ul className="staffing-selected-list">{selectedDetails.map(item=><li key={item.id}>
-            <div className="staffing-selected-identity"><strong>{item.name}</strong>{item.current&&<span className="text-xs text-muted">{item.current.unitName}</span>}{item.invalid&&<p className="text-xs text-danger">{item.reason}</p>}</div>
-            <div className="staffing-selected-status">{item.invalid?<Badge value="INELIGIBLE"/>:selectionChecking?<span className="text-xs text-muted">Checking…</span>:selectedCheck.isSuccess&&item.current?.eligible?<Badge value="AVAILABLE"/>:<span className="text-xs text-muted">{selectedCheck.isError?'Check failed':'Not checked'}</span>}</div>
-            {!locked&&allowed&&<IconButton label={'Remove '+item.name} onClick={()=>removeOccupant(item.id)}><X size={16}/></IconButton>}
-          </li>)}</ul>:<EmptyState size="compact" title="No employees selected" action={<Button onClick={()=>setStep(1)}>Browse employees</Button>}/>}
+          {selectedDetails.length?<DataTable label="All selected employees" showHeader={false} rowKey="id" rows={selectedDetails} columns={[
+            {key:'identity',render:(_,item)=><div className="staffing-selected-identity"><strong>{item.name}</strong>{item.current&&<span className="text-xs text-muted">{item.current.unitName}</span>}{item.invalid&&<p className="text-xs text-danger">{item.reason}</p>}</div>},
+            {key:'status',render:(_,item)=>item.invalid?<Badge value="INELIGIBLE"/>:selectionChecking?<span className="text-xs text-muted">Checking…</span>:selectedCheck.isSuccess&&item.current?.eligible?<Badge value="AVAILABLE"/>:<span className="text-xs text-muted">{selectedCheck.isError?'Check failed':'Not checked'}</span>},
+            {key:'action',align:'right',render:(_,item)=>!locked&&allowed&&<IconButton label={'Remove '+item.name} onClick={()=>removeOccupant(item.id)}><X size={16}/></IconButton>}
+          ]}/>:<EmptyState size="compact" title="No employees selected" action={<Button onClick={()=>setStep(1)}>Browse employees</Button>}/>}
         </div>
       </div>:hasChoices?<div className="staffing-list">
         <ErrorLine error={users.error}/>
         {!!users.error&&<Button className="self-start" onClick={()=>void users.refetch()}>Retry</Button>}
         <div className="staffing-table-region" role="region" aria-label="Employee results" tabIndex={0}>
-          {users.isFetching?<TableSkeleton/>:<Table<StaffingChoice> className="staffing-table staffing-employee-table" rowKey="id" size="small" dataSource={users.error?[]:users.data?.items||[]} tableLayout="fixed" pagination={false}
-            locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search||unitSearch||eligibility!=='all'?'No matching visible employees':'No visible employees meet the current staffing criteria'}/>}}
+          {users.isFetching?<TableSkeleton/>:<DataTable<StaffingChoice> label="Employee results" tableClassName="staffing-table staffing-employee-table" rowKey="id" mode="server" pagination={{page,pageSize:20,total:users.data?.totalItems||0,onChange:setPage,disabled:users.isFetching||!!users.error}} rows={users.error?[]:users.data?.items||[]} tableLayout="fixed"
+            emptyText={search||unitSearch||eligibility!=='all'?'No matching visible employees':'No visible employees meet the current staffing criteria'}
             onRow={u=>({className:locked||!occupants.includes(u.id)&&(!u.eligible||occupants.length>=limit)?'staffing-row-disabled':'staffing-row-selectable',onClick:e=>{if(!(e.target as HTMLElement).closest('input, button, label'))selectOccupant(u,!occupants.includes(u.id))}})}
             rowSelection={{columnWidth:40,selectedRowKeys:occupants,preserveSelectedRowKeys:true,hideSelectAll:true,getCheckboxProps:u=>({disabled:locked||(!occupants.includes(u.id)&&(!u.eligible||occupants.length>=limit))}),onSelect:(u,selected)=>selectOccupant(u,selected)}} columns={[
               {title:'Employee',width:'27%',render:(_,u)=><div className="staffing-employee-name"><strong>{u.displayName}</strong><span>{u.username}</span></div>},
@@ -313,7 +311,6 @@ function StaffingDialog({node,workflowId,versionId,checkpointId,editable,locked,
               {title:'Letter permissions',render:(_,u)=><div className="staffing-capabilities">{u.capabilities.length?u.capabilities.map(readable).join(' · '):'None'}{!u.fullCapabilitiesVisible&&<div className="text-xs text-muted">Other permissions not disclosed</div>}</div>},
             ]}/>}
         </div>
-        <Pagination page={page} pageSize={20} totalPages={users.data?.totalPages||0} totalItems={users.data?.totalItems||0} onChange={setPage} disabled={users.isFetching||!!users.error}/>
       </div>:<div className="staffing-empty"><EmptyState size="compact" title={!allowed?'Staffing permission required':!role?'No role selected':'No actions selected'} description={!allowed?'You do not have permission to assign employees.':!role?'Choose a required role to list candidates.':'Configure the required actions to list candidates.'} action={editable&&allowed&&!role?<Button disabled={locked} onClick={()=>setStep(0)}>Select role</Button>:undefined}/></div>}
       {!viewSelected&&hasChoices&&<div className="staffing-footnote flex items-center gap-1">Results respect your staffing and directory permissions. <Tooltip title="If an employee is missing, check the role, actions and account availability with an authorized administrator." trigger={['hover','focus']}><button type="button" className="current-node-help" aria-label="Help with employee visibility"><CircleHelp size={14}/></button></Tooltip></div>}
     </div>}

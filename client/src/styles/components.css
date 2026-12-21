@@ -54,18 +54,6 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 .ant-tag.ui-status-badge[data-tone="success"] { color: var(--ui-success); background: var(--ui-success-soft); border-color: transparent; }
 .ant-tag.ui-status-badge[data-tone="warning"] { color: var(--ui-warning); background: var(--ui-warning-soft); border-color: transparent; }
 .ant-tag.ui-status-badge[data-tone="danger"] { color: var(--ui-danger); background: var(--ui-danger-soft); border-color: transparent; }
-.ui-table-wrap { min-width: 0; overflow-x: auto; }
-.ui-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: var(--font-body); }
-.ui-table thead { background: var(--ui-muted-surface); color: var(--ui-muted); }
-.ui-table th { padding: 10px 14px; font-size: var(--font-label); font-weight: 650; border-bottom: 1px solid var(--ui-border); white-space: nowrap; }
-.ui-table td { height: 44px; padding: 7px 14px; border-bottom: 1px solid color-mix(in srgb, var(--ui-divider) 72%, transparent); vertical-align: middle; overflow-wrap: anywhere; }
-.ui-table tbody tr:last-child td { border-bottom: 0; }
-.ui-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--ui-muted-surface) 20%, var(--ui-surface)); }
-.ui-table tbody tr:hover { background: var(--ui-hover); }
-.ui-table .ui-button:not([data-size="icon"]) { min-height: 30px; font-size: var(--font-secondary); padding-inline: 9px; }
-.ui-table th.text-right, .ui-table td.text-right { text-align: right; }
-.ui-table-wrap:first-child .ui-table th:first-child { border-top-left-radius: var(--radius-panel); }
-.ui-table-wrap:first-child .ui-table th:last-child { border-top-right-radius: var(--radius-panel); }
 .ui-filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: var(--space-panel); border-bottom: 1px solid var(--ui-border); }
 .ui-filter-bar > div { min-width: min(100%, 130px); max-width: 100%; }
 .ui-pagination { background: color-mix(in srgb, var(--ui-muted-surface) 40%, var(--ui-surface)); border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
@@ -162,7 +150,6 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 .ui-filter-advanced:not([hidden]) { animation: ui-enter 150ms ease-out; }
 .ui-filter-advanced .ui-filter-fields { max-width: 100%; }
 .ui-filter-advanced .ui-filter-fields > * { max-width: 300px; }
-.ui-table-wrap:focus-visible { outline-offset: -2px; }
 /* Toasts live outside the route tree and animate with transforms and opacity. */
 .ui-toast-viewport { position: fixed; z-index: 90; top: calc(var(--header-height) + 12px); right: 16px; width: min(340px,calc(100vw - 32px)); max-height: calc(100dvh - var(--header-height) - 28px); display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overflow-x: hidden; padding: 3px; pointer-events: none; }
 .ui-toast-slot { flex-shrink: 0; min-width: 0; }
@@ -234,8 +221,6 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 }
 :root[data-theme] .ui-stat-card:hover { border-color: var(--stat-accent); background: var(--stat-soft); }
 :root[data-theme] .ui-stat-card .ui-stat-icon { background: var(--ui-primary-action); color: var(--ui-on-primary); }
-:root[data-theme] .ui-dashboard-table thead { background: var(--ui-muted-surface); }
-:root[data-theme] .ui-dashboard-table tbody tr { border-color: var(--ui-divider); }
 
 /* Dark filled actions retain the chosen blue; a distinct boundary identifies controls.
    Foreground accents remain lighter for links, outlines, and keyboard focus. */
@@ -255,15 +240,14 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 
 /* Shared table hierarchy and compact record spacing. */
 .ant-table-wrapper .ant-table { font-size: var(--font-body); }
-.ant-table-wrapper .ant-table-thead > tr > th, .staffing-table .ant-table-thead > tr > th, .ui-table th { font-size: var(--font-body); font-weight: 650; color: var(--ui-text); }
+.ant-table-wrapper .ant-table-thead > tr > th, .staffing-table .ant-table-thead > tr > th { font-size: var(--font-body); font-weight: 650; color: var(--ui-text); }
 :root[data-theme] .ant-table-wrapper .ant-table .ant-table-thead > tr > th:first-child, :root[data-theme] .ant-table-wrapper .ant-table .ant-table-tbody > tr > td:first-child { padding-inline-start: 16px; }
 :root[data-theme] .ant-table-wrapper .ant-table .ant-table-thead > tr > th:last-child, :root[data-theme] .ant-table-wrapper .ant-table .ant-table-tbody > tr > td:last-child { padding-inline-end: 16px; }
-.ui-table-skeleton { padding: 16px; }
-:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge { color: var(--ui-text); background: var(--ui-muted-surface); border-color: var(--ui-border); font-weight: 600; }
-:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge[data-tone="info"] { color: var(--ui-primary); background: var(--ui-primary-soft); border-color: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-primary-soft)); }
-:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge[data-tone="success"] { color: var(--ui-success); background: var(--ui-success-soft); border-color: color-mix(in srgb, var(--ui-success) 45%, var(--ui-success-soft)); }
-:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge[data-tone="warning"] { color: var(--ui-warning); background: var(--ui-warning-soft); border-color: color-mix(in srgb, var(--ui-warning) 45%, var(--ui-warning-soft)); }
-:root[data-theme] :is(.ant-table-wrapper, .ui-table) .ant-tag.ui-status-badge[data-tone="danger"] { color: var(--ui-danger); background: var(--ui-danger-soft); border-color: color-mix(in srgb, var(--ui-danger) 45%, var(--ui-danger-soft)); }
+:root[data-theme] .ant-table-wrapper .ant-tag.ui-status-badge { color: var(--ui-text); background: var(--ui-muted-surface); border-color: var(--ui-border); font-weight: 600; }
+:root[data-theme] .ant-table-wrapper .ant-tag.ui-status-badge[data-tone="info"] { color: var(--ui-primary); background: var(--ui-primary-soft); border-color: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-primary-soft)); }
+:root[data-theme] .ant-table-wrapper .ant-tag.ui-status-badge[data-tone="success"] { color: var(--ui-success); background: var(--ui-success-soft); border-color: color-mix(in srgb, var(--ui-success) 45%, var(--ui-success-soft)); }
+:root[data-theme] .ant-table-wrapper .ant-tag.ui-status-badge[data-tone="warning"] { color: var(--ui-warning); background: var(--ui-warning-soft); border-color: color-mix(in srgb, var(--ui-warning) 45%, var(--ui-warning-soft)); }
+:root[data-theme] .ant-table-wrapper .ant-tag.ui-status-badge[data-tone="danger"] { color: var(--ui-danger); background: var(--ui-danger-soft); border-color: color-mix(in srgb, var(--ui-danger) 45%, var(--ui-danger-soft)); }
 @media (prefers-reduced-motion: reduce) { .ui-table-skeleton .ant-skeleton-content .ant-skeleton-paragraph > li { animation: none; } }
 
 /* Empty content uses the same hierarchy in pages, panels and dialogs. */

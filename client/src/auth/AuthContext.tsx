@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Profile } from '../api/types'
-import { isMockMode } from '../api/client'
 import { Button, State } from '../components/ui'
 import { clearToasts } from '../components/toastStore'
 import { queryClient } from '../api/queryClient'
@@ -21,18 +20,11 @@ function clearWorkflowRecovery(keepAccount?: string) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
-  const [previewError, setPreviewError] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
   const priorAccount = useRef<string | null>(null)
 
   useEffect(() => {
     let active = true
-    if (import.meta.env.DEV && isMockMode) {
-      void import('../dev/mockData').then(({ profile: previewProfile }) => {
-        if (active) { setProfile(previewProfile); setLoading(false) }
-      }).catch(() => { if (active) { setPreviewError(true); setLoading(false) } })
-      return () => { active = false }
-    }
     const unsubscribe = subscribeSession((value, temporary) => {
       if (value === null) { queryClient.clear(); clearToasts(); if (!temporary) clearWorkflowRecovery() }
       if (temporary && active) setUnavailable(true)
@@ -46,7 +38,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   async function signIn(username: string, password: string) {
-    if (isMockMode) return
     queryClient.clear(); clearToasts()
     const next = await login(username, password)
     if (priorAccount.current && priorAccount.current !== next.id) clearWorkflowRecovery()
@@ -56,9 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(next)
   }
   async function signOut() {
-    if (!isMockMode) await logout()
+    await logout()
   }
-  if (previewError) return <State title="Unable to load mock preview" action={<Button onClick={() => window.location.reload()}>Reload</Button>} />
   if (unavailable) return <State title="Session temporarily unavailable" description="Sign in again to continue, or retry if the session can be safely restored." action={<><Button onClick={()=>setUnavailable(false)}>Sign in</Button>{canRetrySession()&&<Button onClick={()=>{setLoading(true);void restoreSession().then(value=>{setProfile(value);setUnavailable(false)}).catch(()=>setUnavailable(true)).finally(()=>setLoading(false))}}>Retry</Button>}</>} />
   return <AuthContext.Provider value={{ profile, loading, signIn, signOut }}>{children}</AuthContext.Provider>
 }

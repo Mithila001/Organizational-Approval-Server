@@ -1,28 +1,4 @@
 .current-workspace-bar,
-.current-list-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 12px;
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-panel);
-  margin-bottom: 16px
-}
-
-.current-list-controls {
-  margin: 0;
-  border: 0;
-  border-bottom: 1px solid var(--ui-border);
-  border-radius: var(--radius-panel) var(--radius-panel) 0 0
-}
-
-.current-list-controls> :first-child {
-  flex: 1 1 180px;
-  max-width: 360px
-}
-
 .employee-table .ant-table {
   font-size: var(--font-body)
 }
@@ -1069,30 +1045,6 @@
 
 .staffing-dialog .ant-pagination-item-active a {
   color: var(--ui-primary)
-}
-
-.staffing-selected-list {
-  list-style: none;
-  padding: 0;
-  margin: 0
-}
-
-.staffing-selected-list>li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 8px 12px;
-  background: var(--ui-muted-surface)
-}
-
-.staffing-selected-list>li+li {
-  border-top: 1px solid var(--ui-divider)
-}
-
-.staffing-selected-list>li>.ui-button {
-  color: var(--ui-muted)
 }
 
 .staffing-empty {

@@ -3,7 +3,6 @@ import { Breadcrumb, Dropdown } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, Check, ChevronRight, FileCheck2, Workflow, Power, Moon, PanelLeftClose, PanelLeftOpen, Sun, Type } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { isMockMode } from '../api/client'
 import { visibleNavigation } from '../app/navigation'
 import { Button, IconButton, Input }  from '../components/ui'
 import { Dialog } from '../components/Dialog'
@@ -77,7 +76,6 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {!system && !recovery && profile?.setupState==='ACTIVE' && <WorkspaceSelector/>}
-        {isMockMode && <span className="mr-1 rounded bg-warning-soft px-2 py-1 text-[11px] font-semibold text-warning">Mock mode</span>}
         <Dropdown trigger={['click']} menu={{selectable:true,selectedKeys:[theme.textSize],items:[{key:'compact',label:'Compact'},{key:'balanced',label:'Balanced'},{key:'larger',label:'Larger'}],onClick:({key})=>{if(key==='compact'||key==='balanced'||key==='larger')theme.setTextSize(key)}}}><IconButton label="Text size" aria-haspopup="menu"><Type size={18}/></IconButton></Dropdown>
         <IconButton label={theme.theme === 'light' ? 'Use dark theme' : 'Use light theme'} onClick={theme.toggleTheme}>{theme.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</IconButton>
         {!system && active && <IconButton label="Notifications" aria-haspopup="dialog" onClick={()=>setNotificationsOpen(true)}><Bell size={18} /></IconButton>}

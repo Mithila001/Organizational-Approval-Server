@@ -1,8 +1,8 @@
+import { DataTable } from '../../components/UnifiedDataTable'
 import { LocalError } from '../../api/client'
 import { EmptyState } from '../../components/EmptyState'
-import { Empty } from 'antd'
-import { TableSkeleton } from '../../components/DataTable'
-import { App, Checkbox, Modal, Segmented, Table } from 'antd'
+import { TableSkeleton } from '../../components/UnifiedDataTable'
+import { App, Checkbox, Modal, Segmented } from 'antd'
 import { NodeFields } from './WorkflowNodeFields'
 import { recipientSelectorError } from './recipientSelectorModel'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -62,7 +62,7 @@ function WorkflowVersions({workflow:w,close}:{workflow:Workflow;close:()=>void})
       {!system&&can('workflow.suspend_resume')&&!w.terminated&&<Button onClick={()=>setCommand({title:w.suspended?'Resume workflow':'Suspend workflow',operation:'workflow.suspend_resume',perform:reason=>post(base+'/suspension',{expectedVersion:w.version,enabled:!w.suspended,reason})})}>{w.suspended?'Resume':'Suspend'}</Button>}
       {system&&!w.terminated&&<Button variant="danger" onClick={()=>setImpactOpen(true)}>Termination impact</Button>}
     </div>
-    {!system&&(versions.error?<Loading error={versions.error} retry={()=>void versions.refetch()}/>:versions.isPending?<TableSkeleton/>:<><Table<Version> size="small" rowKey="id" pagination={false} dataSource={versions.data||[]} scroll={{x:versions.data?.length?'max-content':true}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No versions found"/>}} columns={[
+    {!system&&(versions.error?<Loading error={versions.error} retry={()=>void versions.refetch()}/>:versions.isPending?<TableSkeleton/>:<><DataTable<Version> label="Workflow versions" rowKey="id" rows={versions.data||[]} scroll={{x:versions.data?.length?'max-content':true}} emptyText="No versions found" columns={[
       {title:'Version',key:'number',render:(_,v)=>`v${v.number}${v.id===w.currentVersionId?' · Current':''}`},
       {title:'Lifecycle',key:'lifecycle',render:(_,v)=><Badge value={v.lifecycle}/>},
       {title:'Source admission',key:'admission',render:(_,v)=>v.sourceAdmission?'Open':'Closed'},

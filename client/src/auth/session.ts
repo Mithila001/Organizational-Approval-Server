@@ -1,4 +1,4 @@
-import { api, authTransport, isMockMode, LocalError, getApiProblem } from '../api/client'
+import { api, authTransport, LocalError, getApiProblem } from '../api/client'
 import type { Profile } from '../api/types'
 
 interface TokenResponse { accessToken: string; expiresIn: number; mustChangePassword: boolean }
@@ -158,7 +158,6 @@ export async function changePassword(currentPassword: string, newPassword: strin
 }
 
 api.interceptors.request.use(async config => {
-  if (isMockMode) return config
   const epoch = sessionEpoch
   if (!accessToken) throw new LocalError('Sign in to continue.')
   if (!generationMatches()) { clearSession(); throw new LocalError('Session changed. Sign in again.') }

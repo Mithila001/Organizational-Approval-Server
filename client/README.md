@@ -12,7 +12,7 @@ Follow [installation and configuration](../docs/GETTING_STARTED.md) to prepare t
 
 Vite reads exactly one root mode file: .env.dev for npm run dev, .env.prod for npm run build, or .env.demo with npm run build -- --mode demo. The default API base is /api/v1 for a CI build without a mode file. Plain .env and client environment files are ignored. The optional OAS_API_PROXY_TARGET overrides the default local API address; OAS_API_PORT and OAS_FRONTEND_PORT configure the local ports. No client environment file is needed. Never expose credentials through VITE_ variables.
 
-The protected Super User has no ordinary Letter workspace. It configures the organization and roles, provisions ordinary accounts, and inspects protected system operations. Use a scoped ordinary workflow manager to create and publish a DAG. The old offline preview adapter is intentionally disabled because its tree/HR contracts do not match the new server.
+The protected Super User has no ordinary Letter workspace. It configures the organization and roles, provisions ordinary accounts, and inspects protected system operations. Use a scoped ordinary workflow manager to create and publish a DAG.
 
 ## Verification
 
@@ -39,7 +39,7 @@ node --experimental-strip-types client/scripts/check-profile-field-key.mjs
 
 The separate `client/scripts/check-staffing-model.mjs` remains a targeted local check, not part of the routine pull-request gate. A previously recorded standalone run failed because the staffing model imports `../../api/client` without an extension under native Node TypeScript loading. The runtime import still exists; its API module also expects Vite's `import.meta.env`. Recheck and resolve the test invocation before release; removing it from routine CI does not fix the harness or establish that staffing passed. See [release finalization](../planning/release-finalization/PLAN.md#2-focused-functional-and-visual-acceptance).
 
-The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; older tree/HR features remain unmounted during the transition. Shared UI, theme, authentication and secure token coordination are retained. See [API integration](docs/API_INTEGRATION.md) and [API reference](../server/docs/api/README.md).
+The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; the current DAG features implement the active routes. Shared UI, theme, authentication and secure token coordination are retained. See [API integration](docs/API_INTEGRATION.md) and [API reference](../server/docs/api/README.md).
 
 ## Current behavior and boundaries
 

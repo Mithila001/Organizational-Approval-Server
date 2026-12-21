@@ -6,7 +6,7 @@ import { api, getApiProblem } from '../../api/client'
 import { Dropdown, Tabs } from 'antd'
 import { CheckCircle2, LockKeyhole, MoreHorizontal, Trash2 } from 'lucide-react'
 import { ChoiceField, Button, IconButton, Input, PageHeader, Panel, PanelBody, PanelHeader } from '../../components/ui'
-import { Pagination } from '../../components/Pagination'
+import { DataTable } from '../../components/UnifiedDataTable'
 import { toast } from '../../components/toastStore'
 import { LetterBody, RichTextEditor } from '../letters/RichTextEditor'
 import { hasBody } from '../letters/richText'
@@ -163,8 +163,10 @@ function LetterRecords({path,tab,workflowId}:{path:string;tab:'history'|'revisio
   const [revision,setRevision]=useState('')
   const selected=useData<Revision>(path+'/revisions/'+revision,undefined,!!revision)
   if(data.isPending||data.error)return <Loading error={data.error} retry={()=>void data.refetch()}/>
-  return <div className="grid gap-3">{!revision&&<>{!data.data?.items.length&&<EmptyState size="compact" title={'No '+tab+' found'}/>}{data.data?.items.map(row=><div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2" key={row.id}>{'event' in row?<><div>{humanize(row.event)} <span className="text-muted text-xs">{dateTime(row.occurredAt)}</span></div>{row.state&&<Badge value={row.state}/>}</>:'revisionNumber' in row?<><div>Revision {row.revisionNumber} <span className="text-muted text-xs">{dateTime(row.createdAt)}</span></div><Button onClick={()=>setRevision(row.id)}>View</Button></>:<><div>{row.responsibilityLabel} <span className="text-muted text-xs">{dateTime(row.deliveredAt)} · {humanize(row.referenceMode)}</span></div><RecordLink url={localLetterUrl(row.detailUrl,workflowId)}>Open receipt</RecordLink></>}</div>)}
-  {data.data&&<Pagination page={data.data.page} totalPages={data.data.totalPages} totalItems={data.data.totalItems} onChange={setPage}/>}</>}
+  return <div className="grid gap-3">{!revision&&<DataTable<HistoryEvent|RevisionRow|Delivery> label={tab} mode="server" showHeader={false} rows={data.data?.items||[]} rowKey="id" emptyText={'No '+tab+' found'} pagination={data.data?{page:data.data.page,pageSize:data.data.size,total:data.data.totalItems,onChange:setPage}:undefined} columns={[
+    {key:'record',render:(_,row)=>'event' in row?<div>{humanize(row.event)} <span className="text-muted text-xs">{dateTime(row.occurredAt)}</span></div>:'revisionNumber' in row?<div>Revision {row.revisionNumber} <span className="text-muted text-xs">{dateTime(row.createdAt)}</span></div>:<div>{row.responsibilityLabel} <span className="text-muted text-xs">{dateTime(row.deliveredAt)} · {humanize(row.referenceMode)}</span></div>},
+    {key:'action',align:'right',render:(_,row)=>'event' in row?(row.state&&<Badge value={row.state}/>):'revisionNumber' in row?<Button onClick={()=>setRevision(row.id)}>View</Button>:<RecordLink url={localLetterUrl(row.detailUrl,workflowId)}>Open receipt</RecordLink>}
+  ]}/>}
   {revision&&(selected.isPending||selected.error?<Loading error={selected.error} retry={()=>void selected.refetch()}/>:selected.data&&<Panel><PanelHeader title={'Historical revision '+selected.data.revisionNumber} actions={<Button onClick={()=>setRevision('')}>Back to revisions</Button>}/><PanelBody className="letter-document-panel"><LetterDocument title={selected.data.title} body={selected.data.body}/><div className="letter-document-attachments"><Files files={selected.data.attachments} download={id=>path+'/revisions/'+revision+'/attachments/'+id}/></div></PanelBody></Panel>)}
   </div>
 }

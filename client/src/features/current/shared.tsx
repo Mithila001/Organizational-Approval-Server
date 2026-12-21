@@ -1,15 +1,13 @@
 import { useId, useRef, useState } from 'react'
-import { RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Empty, Select as AntSelect, Table } from 'antd'
+import { Alert } from 'antd'
 import { Link } from 'react-router-dom'
 import { api, errorMessage, fieldProblem, getApiProblem, LocalError } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
-import { Button, State, StatusBadge, Panel, Input, Textarea } from '../../components/ui'
+import { Button, State, StatusBadge, Textarea } from '../../components/ui'
 import { Dialog } from '../../components/Dialog'
-import { Pagination } from '../../components/Pagination'
-import { TableSkeleton } from '../../components/DataTable'
+import { DataTable } from '../../components/UnifiedDataTable'
 import { toast } from '../../components/toastStore'
 import type { Metadata, Paged } from './contracts'
 
@@ -68,29 +66,19 @@ export function useList(initial?: {search?: string; page?: number; size?: number
   const setDraft = (value: string) => { setDraftValue(value); if (!value.trim() && (draft.trim() || search)) { setSearch(''); setPage(0) } }
   return {draft, setDraft, search, page, setPage, size, setSize: (n: number) => {setSize(n);setPage(0)}, apply: () => {setSearch(draft.trim());setPage(0)}, clear: () => {setDraftValue('');setSearch('');setPage(0)}}
 }
-export function ListControls({list, children, onResetFilters}: {list: ReturnType<typeof useList>; children?: ReactNode; onResetFilters?: () => void}) {
-  const [expanded, setExpanded] = useState(false)
-  const filterId = useId()
-  return <form className="current-list-controls" onSubmit={e=>{e.preventDefault();list.apply()}}>
-    <Input label="Search records" hideLabel placeholder="Search" value={list.draft} maxLength={250} onChange={e=>list.setDraft(e.target.value)}/>
-    <Button type="submit">Search</Button>{children && (list.draft || list.search) && <Button onClick={list.clear}>Clear</Button>}
-    {children && <Button aria-expanded={expanded} aria-controls={filterId} onClick={()=>setExpanded(!expanded)}>Filters</Button>}
-    <Button variant="ghost" aria-label={children ? "Reset filters and search" : "Reset search"} onClick={()=>{list.clear();onResetFilters?.();setExpanded(false)}}><RotateCcw size={15}/>Reset</Button>
-    <div className="ml-auto flex items-center gap-2 text-xs text-muted"><span>Per page</span><AntSelect autoComplete="off" aria-label="Per page" style={{width:72}} value={list.size} onChange={list.setSize} options={[10,20,50,100].map(n=>({value:n,label:String(n)}))}/></div>
-    {children && <div id={filterId} className="current-filter-fields" hidden={!expanded}>{children}</div>}
-  </form>
-}
 export function PagedTable<T extends object>({list,data,columns,rowKey,error,pending,retry,filters,onResetFilters}: {
   list:ReturnType<typeof useList>;data?:Paged<T>;columns:{title:string;render:(row:T)=>ReactNode}[];
   rowKey:(row:T)=>string;error?:unknown;pending:boolean;retry:()=>void;filters?:ReactNode;onResetFilters?:()=>void
 }) {
-  return <Panel><ListControls list={list} onResetFilters={onResetFilters}>{filters}</ListControls>
-    {error?<Loading error={error} retry={retry}/>:pending?<TableSkeleton/>:<Table<T>
-      rowKey={rowKey} dataSource={data?.items || []} pagination={false} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No records found">{list.page>0&&<Button onClick={()=>list.setPage(0)}>First page</Button>}</Empty>}} size="small" scroll={{x:data?.items.length?'max-content':true}}
+  const [expanded, setExpanded] = useState(false)
+  const filterId = useId()
+  return <DataTable label="Records" mode="server" rows={data?.items || []} rowKey={rowKey} loading={pending} error={error ? errorMessage(error) : undefined} onRetry={retry}
+      toolbar={{ search:{value:list.draft,onChange:list.setDraft,onSearch:list.apply}, onReset:()=>{list.clear();onResetFilters?.();setExpanded(false)}, filters:filters&&<><Button aria-expanded={expanded} aria-controls={filterId} onClick={()=>setExpanded(!expanded)}>Filters</Button><div id={filterId} className="current-filter-fields" hidden={!expanded}>{filters}</div></> }}
       columns={columns.map((column,index)=>({title:column.title,key:String(index),render:(_value:unknown,row:T)=>column.render(row)}))}
-    />}
-    {data&&<Pagination page={data.page} pageSize={list.size} totalPages={data.totalPages} totalItems={data.totalItems} onChange={list.setPage}/>}
-  </Panel>
+      emptyText={list.page>0?<span>No records found. <Button onClick={()=>list.setPage(0)}>First page</Button></span>:'No records found'}
+      scroll={{x:data?.items.length?'max-content':true}}
+      pagination={data ? {page:data.page,pageSize:list.size,total:data.totalItems,showSizeChanger:true,pageSizeOptions:[10,20,50,100],onChange:(page,size)=>{if(size!==list.size)list.setSize(size);else list.setPage(page)}} : undefined}/>
+
 }
 export function CommandDialog({title, operation, onClose, perform, children, danger = false, valid = true, blockAmbiguous = false}: {title: string; operation?: string; onClose: () => void; perform: (reason?: string) => Promise<unknown>; children?: ReactNode | ((error: unknown) => ReactNode); danger?: boolean; valid?: boolean; blockAmbiguous?: boolean}) {
   const {system} = useAuthority()

@@ -11,7 +11,7 @@ The frontend is a desktop-first React application providing organization adminis
 | [src/features/current](../src/features/current/) | Current DAG integration: identity, system, workflow, Letter, workspace, profile and records pages; typed contracts and common query helpers |
 | [src/styles](../src/styles/) | Theme and shared styling |
 
-Start from [AuthenticatedApp.tsx](../src/app/AuthenticatedApp.tsx) and the mounted feature. Older tree/HR screens remain unmounted during the transition; do not use them as contract authority or restore the offline adapter. Reuse existing primitives and current contract/query helpers before extracting additional code.
+Start from [AuthenticatedApp.tsx](../src/app/AuthenticatedApp.tsx) and the mounted feature. The current DAG screens own the active routes and contracts. Reuse existing primitives and current contract/query helpers before extracting additional code.
 
 ## Integration rules
 

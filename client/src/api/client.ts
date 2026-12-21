@@ -3,10 +3,8 @@ import type { CreateAxiosDefaults } from 'axios'
 import type { Diagnostic } from '../features/current/contracts'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-// The former offline tree/HR preview is incompatible with the current API.
-export const isMockMode: boolean = false
 const config: CreateAxiosDefaults = {
-  baseURL, timeout: 30_000, withCredentials: !isMockMode,
+  baseURL, timeout: 30_000, withCredentials: true,
   // The auth flow sends Spring's masked JSON token explicitly.
   withXSRFToken: false,
   headers: { Accept: 'application/json, application/problem+json' },
