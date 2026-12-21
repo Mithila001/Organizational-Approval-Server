@@ -5,6 +5,7 @@
 
 # Runtime data
 runtime/
+backups/
 logs/
 
 # Local IDE configuration

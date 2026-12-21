@@ -44,4 +44,6 @@ The [client architecture](../client/docs/ARCHITECTURE.md) describes routing, sta
 
 Native development runs Vite and Spring Boot with Compose PostgreSQL. The lifecycle CLI resolves environment-specific files, mounted settings and runtime variables. See [getting started](GETTING_STARTED.md). Demo and Production use the shared deployment overlay and compiled React served through Nginx. Scanning is optional and enabled by default in Production. [Deployment guide](../server/docs/project/DEPLOYMENT.md) owns operator instructions.
 
+Operational snapshots quiesce the backend, pair PostgreSQL with private media, and stage both before cutover. The local maintenance lock coordinates lifecycle operations, and a journal fences application startup during interrupted cutover. [Maintenance guide](../server/docs/project/MAINTENANCE.md)
+
 [Architecture decision records](adr/README.md) explain significant trade-offs; [verification](../server/docs/project/VERIFICATION.md) describes how to establish evidence; consult actual test and CI results. Approved requirements are not automatic claims that all behavior has been independently verified.

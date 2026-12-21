@@ -42,6 +42,7 @@ def native_backend(settings, extra=None):
         "OAS_JWT_PUBLIC_KEY": str(public),
         "OAS_SCANNER_HOST": "127.0.0.1",
         "OAS_BOOTSTRAP_ENABLED": "false",
+        "OAS_BACKUP_ROOT": str((ROOT / (settings["OAS_BACKUP_ROOT"] or "backups")).resolve()),
     } | (extra or {})
     env.pop("POSTGRES_ADMIN_PASSWORD", None)
     wrapper = ["cmd.exe", "/d", "/c", "mvnw.cmd"] if os.name == "nt" else ["sh", "./mvnw"]
@@ -121,10 +122,18 @@ def oneshot(docker, mode, scenario=None):
         "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid();"
     ) != "0":
         raise Error("Application database has other sessions. Stop app instances and disconnect database clients.")
+    run_oneshot(docker, extra, mounts)
+    docker.require_core()
+    print(f"INFO: {scenario or 'Core initialization'} complete.")
+
+
+def run_oneshot(docker, extra, mounts=(), *, image=None):
+    settings = docker.settings
     if settings.env == "dev":
         native_backend(settings, extra)
     else:
-        image_build(docker, ["server"], missing_only=True)
+        if not image:
+            image_build(docker, ["server"], missing_only=True)
         name = f"{docker.project}-oneshot"
         existing = docker.docker("ps", "-a", "--format", "{{.Names}}").splitlines()
         if name in existing:
@@ -132,7 +141,7 @@ def oneshot(docker, mode, scenario=None):
         try:
             args = [flag for key in extra for flag in ("-e", key)]
             docker.compose("run", "--rm", "--no-deps", "-T", "--name", name, *mounts, *args,
-                           "server", extra=extra, timeout=480)
+                           "server", extra=extra | ({"OAS_SERVER_IMAGE": image} if image else {}), timeout=480)
         finally:
             ids = docker.docker("ps", "-aq", "--filter", f"name=^/{name}$",
                                 "--filter", f"label=com.docker.compose.project={docker.project}",
@@ -140,9 +149,6 @@ def oneshot(docker, mode, scenario=None):
                                 "--filter", "label=com.docker.compose.oneoff=True")
             if ids:
                 docker.docker("rm", "-f", ids)
-    docker.require_core()
-    print(f"INFO: {scenario or 'Core initialization'} complete.")
-
 
 def running_service(docker, service):
     settings = docker.settings
@@ -279,6 +285,10 @@ def execute(args):
         return
     with ExitStack() as native_lock:
         with lock(env):
+            pending = ROOT / "runtime" / env / "maintenance.json"
+            if (pending.exists() and command in {"setup", "start", "restart", "initialize", "populate"}
+                and not (command == "start" and selected == "database")):
+                raise Error("Interrupted maintenance. Inspect runtime/<env>/maintenance.json and follow the recovery guide.")
             # Recheck ownership after serializing lifecycle operations.
             docker = Docker(settings)
             service = SERVICES.get(selected)

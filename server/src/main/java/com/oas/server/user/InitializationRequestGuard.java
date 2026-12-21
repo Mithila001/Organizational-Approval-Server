@@ -36,30 +36,31 @@ public class InitializationRequestGuard implements ApplicationRunner {
     String scenario = environment.getProperty("OAS_POPULATION_SCENARIO", "");
     if (mode.isBlank() && scenario.isBlank()) return;
     boolean population = mode.equals("populate");
-    if ((!mode.equals("initialize") && !population)
+    if ((!Set.of("initialize", "restore-validate", "reset-application-data").contains(mode)
+            && !population)
         || (population && !Set.of(BASIC, FULL).contains(scenario))
         || (!population && !scenario.isBlank()))
       throw new IllegalStateException("Invalid one-shot initialization or population request");
 
-    var profiles =
-        Arrays.stream(environment.getActiveProfiles())
-            .filter(Set.of("dev", "demo", "prod")::contains)
-            .toList();
-    if (profiles.size() != 1 || (population && profiles.contains("prod")))
+    String expected = runtimeRole(environment);
+    if (population && expected.equals("oas_prod"))
       throw new IllegalStateException("Population requires a dev or demo runtime");
-    String expected = "oas_" + profiles.getFirst();
+    if (!mode.equals("initialize")
+        && environment.getProperty("OAS_BOOTSTRAP_ENABLED", Boolean.class, false))
+      throw new IllegalStateException(
+          "Run core initialization separately from maintenance or population");
+    String database =
+        mode.equals("restore-validate") ? stagingDatabase(environment, expected) : expected;
     if (!Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "SELECT current_database()=? AND current_user=?", Boolean.class, expected, expected)))
+            "SELECT current_database()=? AND current_user=?", Boolean.class, database, expected)))
       throw new IllegalStateException("One-shot operation requires the matching database and role");
     if (!population) return;
-    if (profiles.contains("demo")
+    if (expected.equals("oas_demo")
         && !environment.getProperty("OAS_DEMO_LOCAL_HTTP", Boolean.class, false))
       throw new IllegalStateException(
           "Demo fixtures require the isolated loopback demo configuration");
     requireCore(jdbc);
-    if (environment.getProperty("OAS_BOOTSTRAP_ENABLED", Boolean.class, false))
-      throw new IllegalStateException("Run core initialization separately before population");
 
     Path config = Path.of(required("OAS_DEV_INIT_CONFIG")).toAbsolutePath().normalize();
     if (!Files.isRegularFile(config, LinkOption.NOFOLLOW_LINKS) || Files.size(config) > 262144)
@@ -90,6 +91,23 @@ public class InitializationRequestGuard implements ApplicationRunner {
           throw new IllegalArgumentException("Invalid Full fixture file");
       }
     }
+  }
+
+  public static String runtimeRole(Environment environment) {
+    var profiles =
+        Arrays.stream(environment.getActiveProfiles())
+            .filter(Set.of("dev", "demo", "prod")::contains)
+            .toList();
+    if (profiles.size() != 1)
+      throw new IllegalStateException("Select a single OAS runtime profile");
+    return "oas_" + profiles.getFirst();
+  }
+
+  public static String stagingDatabase(Environment environment, String role) {
+    String stage = environment.getRequiredProperty("OAS_MAINTENANCE_DB");
+    if (!stage.matches(role + "_stage_[a-f0-9]{12}"))
+      throw new IllegalStateException("Restore validation requires the isolated staging database");
+    return stage;
   }
 
   public static void requireCore(JdbcTemplate jdbc) {

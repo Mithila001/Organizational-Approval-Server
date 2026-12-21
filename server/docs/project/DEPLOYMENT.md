@@ -82,9 +82,7 @@ Resume preparation accepts `password` and the existing `operationId`, reauthenti
 
 ## Backup and restoration
 
-Take a consistent database/media backup pair. Quiesce the application and scheduled cleanup, verify requests have drained, then export PostgreSQL and snapshot private media at the same recovery point. Record schema version, image digest and volume identity. Protect backup material and signing keys; keep backups outside managed media directories. Factory reset is not a backup mechanism.
-
-Restore first into isolated volumes and a separate database. Verify checksums and authorized historical attachment reads before switching traffic. For a media-root move, stop writes and cleanup during the copy, preserve relative storage keys/private permissions, configure the new root and verify referenced files/capacity before resuming. Do not change a media root during unfinished factory reset. Preserve deployment logs under the operator's separate retention policy.
+Use the [operational maintenance guide](MAINTENANCE.md) for backups, staged restores, external scheduling, retention and operational reset scopes. Keep signing keys, deployment credentials and technical logs on their own preservation policy.
 
 ## Verification commands
 

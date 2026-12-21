@@ -242,6 +242,10 @@ class BackendAcceptanceIT {
                       "Original body")),
               201);
       String letter = "/api/v1/letters/" + draft.get("id").asString();
+      var upload = expect(author.uploadPng(letter + "/uploads"), 201);
+      assertEquals("READY", upload.get("state").asString());
+      expect(
+          author.request("DELETE", letter + "/uploads/" + upload.get("id").asString(), null), 204);
       assertEquals(
           1,
           expect(author.request("GET", "/api/v1/me/work-queue/counts" + workspace, null), 200)
@@ -580,7 +584,7 @@ class BackendAcceptanceIT {
     problem(unrelated.request("GET", target, null), 404, "RESOURCE_NOT_FOUND");
     problem(employee.request("PATCH", profile, Map.of("expectedVersion", 1)), 409, "STALE_VERSION");
     problem(employee.request("GET", profile + "/photo", null), 404, "RESOURCE_NOT_FOUND");
-    expect(employee.photo(profile + "/photo?expectedVersion=2"), 200);
+    expect(employee.uploadPng(profile + "/photo?expectedVersion=2"), 200);
     assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM user_profile_photos", Integer.class));
     assertEquals(3, expect(employee.request("GET", profile, null), 200).get("version").asLong());
   }
@@ -679,8 +683,8 @@ class BackendAcceptanceIT {
           builder.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    HttpResponse<String> photo(String path) throws Exception {
-      String boundary = "acceptance-profile-boundary";
+    HttpResponse<String> uploadPng(String path) throws Exception {
+      String boundary = "acceptance-media-boundary";
       var body = new java.io.ByteArrayOutputStream();
       body.write(
           ("--"

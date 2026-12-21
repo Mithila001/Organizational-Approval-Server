@@ -21,6 +21,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class MediaStaging {
+  private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(MediaStaging.class);
+
   private final MediaFiles files;
   private final FoundationProperties.Limits limits;
   private final ScannerConnection scanner;
@@ -88,7 +90,11 @@ public class MediaStaging {
           files.root(),
           profile ? limits.imageBytes() : Math.max(limits.imageBytes(), limits.pdfBytes()));
       MultipartFile part = request.get();
-      if (part == null || part.getSize() == 0) throw MediaProblem.invalid();
+      long expectedSize = part == null ? 0 : part.getSize();
+      if (expectedSize <= 0) {
+        LOG.info("Media validation rejected [reason=EMPTY_MULTIPART_FILE]");
+        throw MediaProblem.invalid();
+      }
       Path temp = files.temp(id);
       var digest = sha256();
       MediaValidation.Kind kind;
@@ -103,7 +109,7 @@ public class MediaStaging {
         }
         if (profile && kind == MediaValidation.Kind.PDF) throw unsupportedPhoto();
         long max = kind == MediaValidation.Kind.PDF ? limits.pdfBytes() : limits.imageBytes();
-        if (part.getSize() > max || header.length > max) throw MediaProblem.tooLarge();
+        if (expectedSize > max || header.length > max) throw MediaProblem.tooLarge();
         String name = displayName(part.getOriginalFilename(), kind);
         transactions.executeWithoutResult(
             status -> {
@@ -132,6 +138,10 @@ public class MediaStaging {
             total += size;
           }
         }
+      }
+      if (total != expectedSize) {
+        LOG.info("Media validation rejected [reason=MULTIPART_SIZE_MISMATCH]");
+        throw MediaProblem.invalid();
       }
       try (var channel =
           java.nio.channels.FileChannel.open(

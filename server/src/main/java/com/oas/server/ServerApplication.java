@@ -1,8 +1,11 @@
 package com.oas.server;
 
+import com.oas.server.user.InitializationRequestGuard;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @io.swagger.v3.oas.annotations.OpenAPIDefinition(
@@ -17,8 +20,38 @@ import org.springframework.scheduling.annotation.EnableScheduling;
     bearerFormat = "JWT")
 @SpringBootApplication
 @ConfigurationPropertiesScan
-@EnableScheduling
 public class ServerApplication {
+
+  @Configuration(proxyBeanMethods = false)
+  @EnableScheduling
+  @ConditionalOnProperty(
+      name = "oas.scheduling.enabled",
+      havingValue = "true",
+      matchIfMissing = true)
+  static class BackgroundJobs {}
+
+  @org.springframework.context.annotation.Bean
+  @ConditionalOnProperty(name = "OAS_ONESHOT", havingValue = "restore-validate")
+  org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy stagedRestoreMigration(
+      org.springframework.core.env.Environment environment) {
+    String role = InitializationRequestGuard.runtimeRole(environment);
+    String stage = InitializationRequestGuard.stagingDatabase(environment, role);
+    return flyway -> {
+      try (var connection = flyway.getConfiguration().getDataSource().getConnection();
+          var statement = connection.createStatement();
+          var identity = statement.executeQuery("SELECT current_database(),current_user")) {
+        if (!identity.next()
+            || !stage.equals(identity.getString(1))
+            || !role.equals(identity.getString(2)))
+          throw new IllegalStateException(
+              "Refusing migrations outside the requested staging database");
+      } catch (java.sql.SQLException failure) {
+        throw new IllegalStateException(
+            "Cannot verify the staging database before migration", failure);
+      }
+      flyway.migrate();
+    };
+  }
 
   @org.springframework.context.annotation.Bean
   org.springdoc.core.customizers.OpenApiCustomizer problemResponses() {
@@ -168,17 +201,25 @@ public class ServerApplication {
                 .addFirst(
                     new org.springframework.core.env.MapPropertySource(
                         "isolatedOneShot",
-                        java.util.Map.of("server.port", "0", "server.address", "127.0.0.1")));
+                        java.util.Map.of(
+                            "server.port",
+                            "0",
+                            "server.address",
+                            "127.0.0.1",
+                            "oas.scheduling.enabled",
+                            "false")));
         });
     var context = application.run(args);
     String mode = context.getEnvironment().getProperty("OAS_ONESHOT", "");
     if (!mode.isBlank()) {
       try {
         var jdbc = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
-        com.oas.server.user.InitializationRequestGuard.requireCore(jdbc);
+        if (!mode.equals("restore-validate")) InitializationRequestGuard.requireCore(jdbc);
+        if (mode.equals("reset-application-data"))
+          context.getBean(com.oas.server.system.FactoryResetService.class).resetForOperator();
         if (mode.equals("populate")) {
           boolean full =
-              com.oas.server.user.InitializationRequestGuard.FULL.equals(
+              InitializationRequestGuard.FULL.equals(
                   context.getEnvironment().getProperty("OAS_POPULATION_SCENARIO"));
           var stages =
               jdbc.queryForList(

@@ -37,4 +37,15 @@ class InitializationRequestGuardTest {
     assertThrows(IllegalStateException.class, () -> guard.run(new DefaultApplicationArguments()));
     verifyNoInteractions(jdbc);
   }
+
+  @Test
+  void restoreValidationRefusesTheLiveDatabaseName() {
+    var environment = new MockEnvironment().withProperty("OAS_MAINTENANCE_DB", "oas_demo");
+    environment.setActiveProfiles("demo");
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            InitializationRequestGuard.stagingDatabase(
+                environment, InitializationRequestGuard.runtimeRole(environment)));
+  }
 }

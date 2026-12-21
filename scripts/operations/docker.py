@@ -13,7 +13,7 @@ CORE = """SELECT EXISTS (SELECT 1 FROM users WHERE principal_kind='SUPER_USER' A
 
 
 class Docker:
-    def __init__(self, settings):
+    def __init__(self, settings, *, project_override=None):
         self.settings = settings
         env = settings.env
         tool("docker")
@@ -36,8 +36,13 @@ class Docker:
                 raise Error("Both old and new development volumes exist. Verify which holds your data before operating either.")
             self.project = "oas"
             print("INFO: Using legacy Dev project oas to preserve its PostgreSQL volume.")
+        if project_override:
+            if project_override not in ({f"oas-{env}", "oas"} if env == "dev" else {f"oas-{env}"}):
+                raise Error("The journal does not name a supported project for this environment.")
+            self.project = project_override
         self.volume = f"{self.project}_postgres_data"
         self.persistent = self.volume in names
+        self.volumes = set()
         for suffix in ("postgres_data", "clamav_data", "media_data", "log_data"):
             name = f"{self.project}_{suffix}"
             if name not in names:
@@ -45,10 +50,12 @@ class Docker:
             labels = json.loads(self.docker("volume", "inspect", name, "--format", "{{json .Labels}}")) or {}
             if labels.get("com.docker.compose.project") != self.project or labels.get("com.docker.compose.volume") != suffix:
                 raise Error(f"Volume {name} lacks the expected OAS Compose ownership labels.")
+            self.volumes.add(name)
         networks = self.docker("network", "ls", "--format", "{{.Name}}").splitlines()
         expected = ("default",) if env == "dev" else ("backend", "edge", "definitions")
         present = [f"{self.project}_{network}" for network in expected
                    if f"{self.project}_{network}" in networks]
+        self.networks = present
         if present:
             for network in json.loads(self.docker("network", "inspect", *present)):
                 key = network["Name"].removeprefix(f"{self.project}_")
@@ -57,6 +64,12 @@ class Docker:
                     or labels.get("com.docker.compose.network") != key
                     or network["Internal"] != (key == "backend")):
                     raise Error(f"Network {network['Name']} does not have the expected OAS ownership or isolation.")
+                endpoints = network.get("Containers") or {}
+                for container_id in endpoints:
+                    owner = self.docker("inspect", container_id, "--format",
+                                        '{{index .Config.Labels "com.docker.compose.project"}}')
+                    if owner != self.project:
+                        raise Error(f"A foreign container uses network {network['Name']}.")
         self.containers()
 
     @staticmethod
@@ -164,7 +177,7 @@ class Docker:
                    "Cannot read the configured application database. Check initialization and the original OAS_DB_PASSWORD."),
         )
 
-    def provision(self):
+    def provision_role(self):
         self.require_db()
         name = self.settings.identity
         owner = self.sql(f"SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='{name}';", admin=True)
@@ -183,6 +196,11 @@ class Docker:
                      admin=True, credential=self.settings["OAS_DB_PASSWORD"])
         if not owner:
             self.sql("SELECT 1;", database="postgres")
+        return bool(owner)
+
+    def provision(self):
+        if not self.provision_role():
+            name = self.settings.identity
             self.sql(f"CREATE DATABASE {name} OWNER {name};", admin=True)
         self.app_target()
 

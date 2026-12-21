@@ -204,11 +204,10 @@ class Settings:
         self.check_identity()
         if self.env == "prod" and not self["OAS_ALLOWED_ORIGINS"]:
             raise Error("Set OAS_ALLOWED_ORIGINS to the public HTTPS frontend origin for Prod.")
-        for key in ("OAS_DB_PASSWORD", "POSTGRES_ADMIN_PASSWORD", "OAS_JWT_ISSUER", "OAS_JWT_AUDIENCE"):
+        self.check_database_credentials()
+        for key in ("OAS_JWT_ISSUER", "OAS_JWT_AUDIENCE"):
             if not self[key].strip():
                 raise Error(f"{key} is required. Restore its original value or run setup for a new environment.")
-        if self["OAS_DB_PASSWORD"] == self["POSTGRES_ADMIN_PASSWORD"]:
-            raise Error("OAS_DB_PASSWORD must differ from POSTGRES_ADMIN_PASSWORD.")
         for key in ("OAS_BOOTSTRAP_PASSWORD", "OAS_DEV_SEED_PASSWORD", "OAS_DEMO_SEED_PASSWORD"):
             if self[key] and not 12 <= len(self[key]) <= 128:
                 raise Error(f"{key} must have 12 to 128 characters.")
@@ -223,6 +222,13 @@ class Settings:
                     raise Error(f"{key} needs at least 100 MiB of available storage.")
         if not self.scanner:
             print("WARN: Malware scanning is disabled. Valid uploads will be stored unscanned.")
+
+    def check_database_credentials(self):
+        for key in ("OAS_DB_PASSWORD", "POSTGRES_ADMIN_PASSWORD"):
+            if not self[key].strip():
+                raise Error(f"{key} is required. Restore its original value or run setup for a new environment.")
+        if self["OAS_DB_PASSWORD"] == self["POSTGRES_ADMIN_PASSWORD"]:
+            raise Error("OAS_DB_PASSWORD must differ from POSTGRES_ADMIN_PASSWORD.")
 
     def check_keys(self):
         private, public = self.paths()
@@ -290,5 +296,5 @@ class Settings:
                      if not k.startswith(("COMPOSE_", "OAS_", "SPRING_"))}
         private, public = self.paths()
         return inherited | {k: v for k, v in self.values.items() if not (
-            "BOOTSTRAP" in k or "SEED" in k or "POPULATION" in k or k.startswith("SPRING_")
+            "BOOTSTRAP" in k or "SEED" in k or "POPULATION" in k or k.startswith(("SPRING_", "OAS_BACKUP_"))
         )} | {"OAS_JWT_PRIVATE_KEY_FILE": str(private), "OAS_JWT_PUBLIC_KEY_FILE": str(public)}

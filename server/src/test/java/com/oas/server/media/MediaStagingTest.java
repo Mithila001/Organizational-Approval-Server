@@ -3,6 +3,7 @@ package com.oas.server.media;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,6 +15,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
 import javax.imageio.ImageIO;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
@@ -22,7 +25,7 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 
 class MediaStagingTest {
   @Test
-  void disabledScanningPermitsValidLetterAndProfileImages(@TempDir Path root) throws Exception {
+  void disabledScanningPermitsValidLetterAndProfileMedia(@TempDir Path root) throws Exception {
     var properties =
         new FoundationProperties(
             new FoundationProperties.Scanner(
@@ -42,11 +45,19 @@ class MediaStagingTest {
     var png = new MockMultipartFile("file", "image.png", "image/png", output.toByteArray());
     var actor = UUID.randomUUID();
     var letter = UUID.randomUUID();
+    output.reset();
+    try (var document = new PDDocument()) {
+      document.addPage(new PDPage());
+      document.save(output);
+    }
+    var pdf = new MockMultipartFile("file", "note.pdf", "application/pdf", output.toByteArray());
 
     staging.upload(actor, letter, () -> png, () -> {});
+    staging.upload(actor, letter, () -> png, () -> {});
+    staging.upload(actor, letter, () -> pdf, () -> {});
     staging.uploadProfile(actor, actor, () -> png, () -> {}, id -> {});
 
-    verify(files).promote(any(), eq(actor), eq(letter), any());
+    verify(files, times(3)).promote(any(), eq(actor), eq(letter), any());
     verify(files).promoteProfile(any(), eq(actor), eq(actor), any());
   }
 }

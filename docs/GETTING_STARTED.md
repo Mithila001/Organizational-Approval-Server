@@ -138,6 +138,10 @@ For operational settings, explicit process environment variables override files 
 | `VITE_API_BASE_URL`, `OAS_API_PROXY_TARGET` | Optional loopback Dev overrides. Deployment bundles always use relative `/api/v1`. |
 | `OAS_SERVER_IMAGE`, `OAS_FRONTEND_IMAGE`, `OAS_JDK_IMAGE`, `OAS_JRE_IMAGE`, `OAS_CLAMAV_IMAGE` | Optional deployment image or build base overrides. Defaults are in the template and Compose files. |
 
+## Backup and recovery
+
+The [operational maintenance guide](../server/docs/project/MAINTENANCE.md) covers snapshots, restores, the three explicit reset scopes, and the Phase 2 acceptance procedure. All destructive operations require explicit environment confirmation.
+
 ## Command reference and troubleshooting
 
 Every command requires `--env dev|demo|prod`. Run `python oas.py <command> --help` for argument details.

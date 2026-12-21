@@ -269,6 +269,54 @@ public class FactoryResetService {
     return tx.execute(ignored -> statusOf(started.operation()));
   }
 
+  /** Local one-shot entry point. There is no HTTP route for this operation. */
+  public void resetForOperator() {
+    if (!"reset-application-data".equals(environment.getProperty("OAS_ONESHOT")))
+      throw new IllegalStateException("Operator reset requires the explicit one-shot mode");
+
+    Started started =
+        tx.execute(
+            ignored -> {
+              guard.lock(true);
+              Organization organization = organization();
+              requireState(organization, "ACTIVE", "INITIALIZING");
+              UUID actor =
+                  jdbc.queryForObject(
+                      "SELECT id FROM users WHERE principal_kind='SUPER_USER' AND account_status='ACTIVE'",
+                      UUID.class);
+              String fingerprint;
+              try {
+                fingerprint = media.fingerprint();
+              } catch (IOException unsafe) {
+                throw problem(RESET_MEDIA_UNSAFE);
+              }
+              UUID operation = UUID.randomUUID();
+              UUID lease = UUID.randomUUID();
+              jdbc.update(
+                  """
+          INSERT INTO system_reset_operations(id,actor_id,organization_version,environment,
+            organization_name,reason,media_root_fingerprint,state,lease_id,lease_expires_at)
+          VALUES (?,?,?,?,?,'Operator application-data reset',?,'RESETTING',?,
+            clock_timestamp()+interval '90 seconds')
+          """,
+                  operation,
+                  actor,
+                  organization.version(),
+                  runtimeEnvironment(),
+                  organization.name(),
+                  fingerprint,
+                  lease);
+              jdbc.update(
+                  "UPDATE organization_settings SET setup_state='RESETTING',version=version+1 WHERE id=1");
+              event(operation, "OPERATOR_AUTHORIZED", null);
+              return new Started(operation, lease);
+            });
+    continueReset(started);
+    if (!tx.execute(ignored -> statusOf(started.operation())).state().equals("COMPLETED"))
+      throw new IllegalStateException(
+          "Application-data reset is incomplete; use protected reset recovery");
+  }
+
   public Status status(UUID actor, int credential) {
     return tx.execute(
         ignored -> {

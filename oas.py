@@ -17,6 +17,9 @@ COMMANDS = {
     "stop": "Stop services while preserving data",
     "restart": "Stop and start services using the latest built artifacts",
     "status": "Report configuration, core initialization and service health",
+    "backup": "Create, list, verify or prune complete database and media snapshots",
+    "restore": "Stage and restore a snapshot to its original environment",
+    "reset": "Explicitly reset application data, its database or the environment",
 }
 
 
@@ -30,8 +33,35 @@ def main():
             command.add_argument("--service", choices=SERVICES, help="Select one service")
         if name == "populate":
             command.add_argument("--scenario", choices=SCENARIOS, required=True)
+        if name == "backup":
+            operation = command.add_mutually_exclusive_group()
+            operation.add_argument("--list", dest="list_snapshots", action="store_true")
+            operation.add_argument("--verify", action="store_true")
+            operation.add_argument("--prune", action="store_true")
+            operation.add_argument("--automatic", action="store_true", help="Create a scheduled snapshot")
+            command.add_argument("--snapshot", help="Snapshot ID, required with --verify")
+        if name in {"restore", "reset"}:
+            command.add_argument("--confirm", required=True, metavar="ENV",
+                                 help="Type the target environment again to authorize replacement")
+        if name == "restore":
+            operation = command.add_mutually_exclusive_group(required=True)
+            operation.add_argument("--snapshot")
+            operation.add_argument("--recover", action="store_true",
+                                   help="Recover a journaled backup, restore or environment reset")
+        if name == "reset":
+            command.add_argument("--scope", required=True, choices=("application-data", "database", "environment"))
+            command.add_argument("--skip-backup", action="store_true", help="Only for disposable Dev or Demo")
     args = parser.parse_args()
+    if args.command == "backup" and args.verify != bool(args.snapshot):
+        parser.error("--verify and --snapshot must be supplied together")
+    if args.command in {"restore", "reset"} and args.confirm != args.env:
+        parser.error("--confirm must match --env")
+    if args.command == "reset" and args.skip_backup and args.env == "prod":
+        parser.error("--skip-backup is limited to Dev and Demo")
     try:
+        if args.command in {"backup", "restore", "reset"}:
+            from scripts.operations.maintenance import execute_maintenance
+            return execute_maintenance(args)
         return execute(args)
     except (Error, OSError) as error:
         message = str(error) if isinstance(error, Error) else (

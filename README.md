@@ -59,6 +59,8 @@ In separate terminals, run `python oas.py start --env dev --service backend` and
 
 For a fully containerized local showcase, use `--env demo` for setup, database startup, initialization and optional population. Start both application services with `python oas.py start --env demo` and open **http://127.0.0.1:5174**. The deployment guide covers Production, exact HTTPS origins and private configuration. [Deployment](server/docs/project/DEPLOYMENT.md)
 
+For scheduled snapshots, recovery and maintenance, see [Backup, restoration and operational resets](server/docs/project/MAINTENANCE.md).
+
 ## System design
 
 OAS is a modular monolith with a separate React client. Spring Boot owns business rules, authorization and workflow execution. PostgreSQL stores organization and workflow data, Letters, revisions and audit events. Validated file bytes are stored on a private filesystem.
