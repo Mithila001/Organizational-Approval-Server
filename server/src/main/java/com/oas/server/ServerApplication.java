@@ -158,12 +158,38 @@ public class ServerApplication {
   }
 
   public static void main(String[] args) {
-    var context = SpringApplication.run(ServerApplication.class, args);
-    if (context.getEnvironment().getProperty("OAS_DEMO_SEED_ONLY", Boolean.class, false)) {
-      Integer stage = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class)
-          .queryForObject("SELECT fixture_stage FROM development_initializations WHERE id=1", Integer.class);
-      if (stage == null || stage < 3) throw new IllegalStateException("Full demo initialization did not complete");
-      System.exit(SpringApplication.exit(context));
+    var application = new SpringApplication(ServerApplication.class);
+    application.addInitializers(
+        context -> {
+          if (!context.getEnvironment().getProperty("OAS_ONESHOT", "").isBlank())
+            context
+                .getEnvironment()
+                .getPropertySources()
+                .addFirst(
+                    new org.springframework.core.env.MapPropertySource(
+                        "isolatedOneShot",
+                        java.util.Map.of("server.port", "0", "server.address", "127.0.0.1")));
+        });
+    var context = application.run(args);
+    String mode = context.getEnvironment().getProperty("OAS_ONESHOT", "");
+    if (!mode.isBlank()) {
+      try {
+        var jdbc = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
+        com.oas.server.user.InitializationRequestGuard.requireCore(jdbc);
+        if (mode.equals("populate")) {
+          boolean full =
+              com.oas.server.user.InitializationRequestGuard.FULL.equals(
+                  context.getEnvironment().getProperty("OAS_POPULATION_SCENARIO"));
+          var stages =
+              jdbc.queryForList(
+                  "SELECT fixture_stage FROM development_initializations WHERE id=1",
+                  Integer.class);
+          if (stages.isEmpty() || (full && stages.getFirst() < 3))
+            throw new IllegalStateException("Requested population did not complete");
+        }
+      } finally {
+        SpringApplication.exit(context);
+      }
     }
   }
 }

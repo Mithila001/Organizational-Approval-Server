@@ -71,8 +71,6 @@ class BackendAcceptanceIT {
             "--OAS_BOOTSTRAP_USERNAME=httpoperator",
             "--OAS_BOOTSTRAP_DISPLAY_NAME=HTTP operator",
             "--OAS_BOOTSTRAP_PASSWORD=" + PASSWORD,
-            "--OAS_DEV_INIT_ENABLED=false",
-            "--OAS_DEV_SEED_ENABLED=false",
             "--oas.workflow.delivery-delay=PT24H",
             "--oas.media.cleanup-delay=PT24H")) {
       port = app.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
@@ -582,9 +580,9 @@ class BackendAcceptanceIT {
     problem(unrelated.request("GET", target, null), 404, "RESOURCE_NOT_FOUND");
     problem(employee.request("PATCH", profile, Map.of("expectedVersion", 1)), 409, "STALE_VERSION");
     problem(employee.request("GET", profile + "/photo", null), 404, "RESOURCE_NOT_FOUND");
-    problem(employee.photo(profile + "/photo?expectedVersion=2"), 503, "SCANNER_UNAVAILABLE");
-    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM user_profile_photos", Integer.class));
-    assertEquals(2, expect(employee.request("GET", profile, null), 200).get("version").asLong());
+    expect(employee.photo(profile + "/photo?expectedVersion=2"), 200);
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM user_profile_photos", Integer.class));
+    assertEquals(3, expect(employee.request("GET", profile, null), 200).get("version").asLong());
   }
 
   private static UUID account(JdbcTemplate jdbc, UUID role, UUID unit, String username) {

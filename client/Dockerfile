@@ -3,8 +3,8 @@ WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build -- --mode demo
+RUN npm run build -- --mode prod
 
 FROM nginx:alpine
-COPY nginx.demo.conf /etc/nginx/conf.d/default.conf
+COPY nginx.oas.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /build/dist /usr/share/nginx/html

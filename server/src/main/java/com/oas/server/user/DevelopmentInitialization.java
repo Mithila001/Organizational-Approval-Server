@@ -138,14 +138,14 @@ public class DevelopmentInitialization {
     if (profiles.size() != 1 || profiles.contains("prod"))
       throw invalid("Development profile required");
     String expectedDatabase = profiles.contains("demo") ? "oas_demo" : "oas_dev";
-    if (!Boolean.TRUE.equals(jdbc.queryForObject(
-        "SELECT current_database()=? AND current_user=?",
-        Boolean.class,
-        expectedDatabase,
-        expectedDatabase)))
+    if (!Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT current_database()=? AND current_user=?",
+            Boolean.class,
+            expectedDatabase,
+            expectedDatabase)))
       throw invalid("Initialization requires the matching isolated database and role");
-    boolean sharedFixtureLogin =
-        environment.getProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", Boolean.class, false);
+    boolean sharedFixtureLogin = !environment.getProperty("OAS_POPULATION_SCENARIO", "").isBlank();
     Configuration config = parse(input);
     if (profiles.contains("demo")
         && (!Boolean.TRUE.equals(config.organization().demoDesignation())
@@ -153,24 +153,26 @@ public class DevelopmentInitialization {
             || config.employees().size() != 31))
       throw invalid("Demo initialization requires the matching Ceylon Axis demo fixture");
     Map<String, String> fixturePasswords = validate(config);
-    Identity actor = identity(username);
-    String provided = currentPassword;
-    if (!passwords.matches(provided, actor.hash())) {
-      // An exact retry may already have changed the one-use bootstrap credential.
-      if (newPassword == null || !passwords.matches(newPassword, actor.hash()))
-        throw new SecurityException("Development Super User authentication failed");
-      provided = newPassword;
-    }
-    if (actor.mustChange()) {
-      if (newPassword == null || newPassword.equals(provided))
-        throw invalid("OAS_DEV_SUPER_USER_NEW_PASSWORD is required for initial password change");
-      authentication.changePassword(actor.id(), provided, newPassword);
-      actor = identity(username);
-    }
-    Identity authorized = actor;
     String fingerprint = fingerprint(JSON.writeValueAsString(config));
     tx.executeWithoutResult(
-        ignored -> apply(authorized, config, fixturePasswords, fingerprint, sharedFixtureLogin));
+        ignored -> {
+          guard.acquire(true);
+          Identity actor = identity(username);
+          String provided = currentPassword;
+          if (!passwords.matches(provided, actor.hash())) {
+            // A matching completed fixture may already have changed the bootstrap credential.
+            if (newPassword == null || !passwords.matches(newPassword, actor.hash()))
+              throw new SecurityException("Development Super User authentication failed");
+            provided = newPassword;
+          }
+          if (actor.mustChange()) {
+            if (newPassword == null || newPassword.equals(provided))
+              throw invalid("A distinct fixture password is required for initial password change");
+            authentication.changePassword(actor.id(), provided, newPassword);
+            actor = identity(username);
+          }
+          apply(actor, config, fixturePasswords, fingerprint, sharedFixtureLogin);
+        });
   }
 
   static Configuration parse(byte[] input) {

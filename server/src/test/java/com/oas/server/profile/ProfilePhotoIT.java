@@ -136,12 +136,12 @@ class ProfilePhotoIT {
         assertThrows(MediaProblem.class, () -> photos.replace(user, 0, user, 1, () -> part(bytes)))
             .code);
     assertEquals(first, current(jdbc, user));
-    when(scanner.enabled()).thenReturn(false);
+    when(scanner.scan(any()))
+        .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.UNAVAILABLE, null));
     assertEquals(
         "SCANNER_UNAVAILABLE",
         assertThrows(MediaProblem.class, () -> photos.replace(user, 0, user, 1, () -> part(bytes)))
             .code);
-    when(scanner.enabled()).thenReturn(true);
     // Credentials revoked during scanning are rechecked before publication.
     when(scanner.scan(any()))
         .thenAnswer(

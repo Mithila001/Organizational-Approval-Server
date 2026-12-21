@@ -55,7 +55,7 @@ public class MediaStaging {
     return process(actor, letterId, false, request, recheckLockedEditor, afterReserve, id -> {});
   }
 
-  /** Scans and publishes a private profile image through the same validated storage pipeline. */
+  /** Publishes a private profile image through the same validated storage pipeline. */
   public MediaFiles.Upload uploadProfile(
       UUID actor,
       UUID profileUser,
@@ -75,7 +75,6 @@ public class MediaStaging {
       java.util.function.Consumer<UUID> afterPromote) {
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Upload must run outside a transaction");
-    if (!scanner.enabled()) throw MediaProblem.unavailable();
     admit(actor);
     UUID id = UUID.randomUUID();
     boolean reserved = false;
@@ -140,17 +139,15 @@ public class MediaStaging {
         channel.force(true);
       }
       var dimensions = MediaValidation.validate(temp, kind);
-      {
-        var scan = scanner.scan(temp);
-        switch (scan.verdict()) {
-          case UNAVAILABLE ->
-              throw scan.failure() == null
-                  ? MediaProblem.unavailable()
-                  : MediaProblem.unavailable(scan.failure());
-          case STORAGE_UNAVAILABLE -> throw MediaProblem.storageUnavailable(scan.failure());
-          case INFECTED -> throw new MediaProblem(MediaErrorDefinitions.MALWARE_DETECTED);
-          case CLEAN -> {}
-        }
+      var scan = scanner.scan(temp);
+      switch (scan.verdict()) {
+        case UNAVAILABLE ->
+            throw scan.failure() == null
+                ? MediaProblem.unavailable()
+                : MediaProblem.unavailable(scan.failure());
+        case STORAGE_UNAVAILABLE -> throw MediaProblem.storageUnavailable(scan.failure());
+        case INFECTED -> throw new MediaProblem(MediaErrorDefinitions.MALWARE_DETECTED);
+        case DISABLED, CLEAN -> {}
       }
       var bytes =
           new MediaFiles.Stored(total, HexFormat.of().formatHex(digest.digest()), dimensions);

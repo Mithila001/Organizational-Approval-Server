@@ -11,33 +11,30 @@ import org.springframework.mock.env.MockEnvironment;
 
 class InitializationRequestGuardTest {
   @Test
-  void demoRequiresExplicitFullBeforeDatabaseAccess() {
+  void demoRejectsUnknownScenarioBeforeDatabaseAccess() {
     var environment =
         new MockEnvironment()
-            .withProperty("OAS_DEV_INIT_ENABLED", "true")
-            .withProperty("OAS_DEV_ACTIVITY_MODE", "Organization")
-            .withProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", "true");
+            .withProperty("OAS_ONESHOT", "populate")
+            .withProperty("OAS_POPULATION_SCENARIO", "Organization");
     environment.setActiveProfiles("demo");
     var jdbc = mock(JdbcTemplate.class);
     var guard = new InitializationRequestGuard(environment, jdbc);
 
-    assertThrows(
-        IllegalStateException.class, () -> guard.run(new DefaultApplicationArguments()));
+    assertThrows(IllegalStateException.class, () -> guard.run(new DefaultApplicationArguments()));
     verifyNoInteractions(jdbc);
   }
 
   @Test
-  void productionRejectsAnExplicitInitializationBeforeDatabaseAccess() {
+  void productionRejectsPopulationBeforeDatabaseAccess() {
     var environment =
         new MockEnvironment()
-            .withProperty("OAS_DEV_INIT_ENABLED", "true")
-            .withProperty("OAS_DEV_ACTIVITY_MODE", "Full");
+            .withProperty("OAS_ONESHOT", "populate")
+            .withProperty("OAS_POPULATION_SCENARIO", InitializationRequestGuard.FULL);
     environment.setActiveProfiles("prod");
     var jdbc = mock(JdbcTemplate.class);
     var guard = new InitializationRequestGuard(environment, jdbc);
 
-    assertThrows(
-        IllegalStateException.class, () -> guard.run(new DefaultApplicationArguments()));
+    assertThrows(IllegalStateException.class, () -> guard.run(new DefaultApplicationArguments()));
     verifyNoInteractions(jdbc);
   }
 }

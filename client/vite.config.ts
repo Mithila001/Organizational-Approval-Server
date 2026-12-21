@@ -11,15 +11,17 @@ export default defineConfig(({ mode, command }) => {
     throw new Error('Select Vite mode dev, demo or prod.')
   }
   const envPath = fileURLToPath(new URL('../.env.' + profile, import.meta.url))
-  // Read exactly one file. Never merge a plain .env, .env.local or client config.
   const exists = existsSync(envPath)
-  if (!exists && command === 'serve') {
-    throw new Error('Missing root .env.' + profile + '. Copy .env.example or run scripts/setup.ps1 for development.')
-  }
-  // CI can build the public client without a deployment secret file.
   const env = exists ? parseEnv(readFileSync(envPath, 'utf8')) : {}
-  if (exists && env.OAS_PROFILE !== profile) {
-    throw new Error('OAS_PROFILE must match .env.' + profile)
+  // Deployment builds use the relative API path. Only native Dev reads runtime client settings.
+  if (command === 'serve' && profile === 'dev') {
+    for (const key of ['OAS_PROFILE', 'OAS_API_PORT', 'OAS_FRONTEND_PORT', 'OAS_API_PROXY_TARGET',
+      'VITE_API_BASE_URL', 'OAS_DEV_SEED_PASSWORD', 'OAS_BOOTSTRAP_USERNAME', 'OAS_BOOTSTRAP_DISPLAY_NAME']) {
+      if (process.env[key] !== undefined) env[key] = process.env[key]
+    }
+    if (env.OAS_PROFILE && env.OAS_PROFILE !== profile) {
+      throw new Error('OAS_PROFILE must match the Vite runtime profile.')
+    }
   }
   // The account picker is compiled only into the loopback development server.
   // Never expose a runtime account list or embed shared credentials in a deployment build.
@@ -54,7 +56,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     envDir: false,
     define: {
-      'import.meta.env.VITE_API_BASE_URL': JSON.stringify(env.VITE_API_BASE_URL || '/api/v1'),
+      'import.meta.env.VITE_API_BASE_URL': JSON.stringify(command === 'serve' && profile === 'dev' ? env.VITE_API_BASE_URL || '/api/v1' : '/api/v1'),
       'import.meta.env.VITE_DEV_LOGIN': JSON.stringify(quickLogin),
     },
     plugins: [react(), tailwindcss()],

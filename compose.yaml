@@ -1,9 +1,8 @@
-name: oas
+name: oas-${OAS_PROFILE:?Select an OAS profile}
 
 services:
   postgres:
     image: postgres:18.4
-    container_name: oas-postgres
     labels:
       com.oas.profile: "${OAS_PROFILE:?Select an environment file with --env-file}"
     environment:
@@ -14,20 +13,25 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   clamav:
     image: clamav/clamav:stable
-    container_name: oas-clamav
     profiles:
       - scanning
     ports:
-      - "127.0.0.1:3310:3310"
+      - "127.0.0.1:${OAS_SCANNER_PORT:-3310}:3310"
     volumes:
       - clamav_data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
 
 volumes:
   postgres_data:

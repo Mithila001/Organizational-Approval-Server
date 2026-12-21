@@ -25,7 +25,14 @@ ImageIO checks dimensions before decoding. JPEG and PNG are limited to 8,192 pix
 
 ## Scanning and storage
 
-`OAS_SCANNER_ENABLED=false` permits a development server to start, but **both Letter and profile uploads reject the request with `503 SCANNER_UNAVAILABLE`**. There is no validation-only upload bypass. Enable scanning to exercise upload and replacement. The adapter sends the entire staged file to ClamAV over its TCP INSTREAM protocol at `OAS_SCANNER_HOST:OAS_SCANNER_PORT` (default `127.0.0.1:3310`). Only an exact clean reply advances the upload; detection, connection errors, timeouts and unrecognized replies fail closed. Production requires scanning and refuses to start with it disabled. A live ClamAV acceptance check is part of environment verification; mocked scanner tests do not establish that a deployed scanner works.
+`OAS_SCANNER_ENABLED=false` allows otherwise valid Letter attachments and profile photos without a malware scan.
+The backend logs a warning and reports the scanner as disabled. Files still pass structural validation, authorization,
+private storage and cleanup controls. They carry residual malware risk, especially on a public deployment.
+
+With scanning enabled, ClamAV receives the staged file over TCP INSTREAM at `OAS_SCANNER_HOST:OAS_SCANNER_PORT`
+(default `127.0.0.1:3310`). An exact clean verdict is required for promotion. Malware, connection errors, timeouts
+and unrecognized replies reject the upload. Scanner availability is required for readiness while it is enabled.
+Prod enables scanning by default. Real scanner acceptance requires a deployed ClamAV instance.
 
 Media roots default to `server/storage/media` for native runs from `server/`. Set `OAS_MEDIA_ROOT` to a private absolute mount in deployment. `incoming/<UUID>.part` and `ready/images/<UUID>` or `ready/documents/<UUID>` are on the same filesystem. Secure the mount and temporary storage with service-account-only permissions or ACLs and use a non-executable mount where available. New POSIX directories use mode 0700. The server checks directory identity and rejects symlink redirection. Keep the volume outside static-serving roots, and restrict other processes from writing to it.
 
@@ -47,7 +54,7 @@ Use `/api/v1/me/profile/photo` for the authenticated ordinary account and `/api/
 
 Self access is inherent for an active ordinary account that has completed its password change. Administrative reading requires `user.read`; replacement/removal requires `user.profile_edit`. Both administrative operations apply their own target-role restriction and unit scope. Letter access, a visible image URL, a known storage UUID and workflow participation do not grant profile access. Protected identity, credentials, roles and scope cannot be changed through this API.
 
-Replacement commits the new association, account version increment and metadata-only audit event together after a clean scan. It then schedules the prior image for cleanup if unreferenced. A malformed file, PDF, scanner error, credential/scope change, stale account version or transaction failure leaves the previous photograph and account version intact. The database enforces one current image per account and binds the image's media ownership to that same account. There is no profile endpoint for reading a guessed file ID or attaching a previously uploaded Letter file.
+Replacement commits the new association, account version increment and metadata-only audit event together after validation and a clean verdict when scanning is enabled. It then schedules the prior image for cleanup if unreferenced. A malformed file, PDF, scanner error, credential/scope change, stale account version or transaction failure leaves the previous photograph and account version intact. The database enforces one current image per account and binds the image's media ownership to that same account. There is no profile endpoint for reading a guessed file ID or attaching a previously uploaded Letter file.
 
 Back up PostgreSQL and the media volume from a consistent point, for example by quiescing writes and cleanup while capturing both snapshots. Restore them together. A metadata rollback can leave inaccessible bytes that the scheduler reconciles. Files copied outside the application's reservation protocol require operational reconciliation during restore.
 

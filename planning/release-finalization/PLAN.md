@@ -30,7 +30,9 @@ Historical details: [UI refinement matrix](https://github.com/Mithila001/Organiz
 
 ## 3. Deployment and operational verification
 
-The isolated containerized demo is implemented and verified for Full initialization, normal restart, loopback serving, representative protected/ordinary logins, refresh/logout, fixture counts and an explicit demo-only reset. See [acceptance evidence](../../server/docs/project/ACCEPTANCE.md#containerized-demo-verification--2026-12-07). Remaining checks include browser business workflows, uploads/scanner failure behavior and exhaustive role queues. Keep production seed-disabled and never run the demo launcher against deployed data. A remotely accessible demo is optional; the seeded deployment is loopback-only.
+The previous isolated containerized demo launcher was verified for Full initialization, routine restart, loopback serving, representative logins, refresh/logout, fixture counts and demo-only reset. [Historical acceptance evidence](../../server/docs/project/ACCEPTANCE.md#containerized-demo-verification--2026-12-07)
+
+The Phase 1 lifecycle CLI supersedes that launcher. Verify fresh core-only and Full Demo deployments with the [current handover](../../docs/GETTING_STARTED.md#demo-and-prod). Browser workflows, live scanner behavior and role queues still need owner acceptance. Keep seeded Demo loopback-only and keep Prod free of fixture population.
 
 ## 4. Presentation and release
 

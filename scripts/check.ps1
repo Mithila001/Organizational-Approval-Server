@@ -1,18 +1,28 @@
 param([switch]$Frontend,[switch]$SeedAccounts,[string]$BaseUrl)
-. "$PSScriptRoot/common.ps1"
-Invoke-OasTask {
-    $config = Get-OasConfig
-    if (-not $BaseUrl) { $BaseUrl = "http://127.0.0.1:$($config.OAS_API_PORT)/api/v1" }
-    $urls = @("$($BaseUrl.TrimEnd('/'))/health")
-    if ($Frontend) { $urls += "http://127.0.0.1:$($config.OAS_FRONTEND_PORT)/api/v1/health" }
-    foreach ($url in $urls) {
-        try { $result = Invoke-RestMethod -Uri $url -TimeoutSec 10 }
-        catch { throw "Cannot reach $url. Confirm the corresponding server is running." }
-        if ($result.status -ne 'UP') { throw "API readiness check failed at $url." }
-        Write-Host "UP $url" -ForegroundColor Green
+$ErrorActionPreference = 'Stop'
+$settings = @{}
+$path = Join-Path $PSScriptRoot '../.env.dev'
+if (Test-Path -LiteralPath $path) {
+    Get-Content -LiteralPath $path | ForEach-Object {
+        if ($_ -match '^([A-Z][A-Z0-9_]*)=(.*)$') { $settings[$Matches[1]] = $Matches[2] }
     }
-    if ($SeedAccounts) {
-        $secret = ConvertTo-SecureString $config.OAS_DEV_SEED_PASSWORD -AsPlainText -Force
-        & "$PSScriptRoot/../server/scripts/check-dev-seed.ps1" -BaseUrl $BaseUrl -Username $config.OAS_BOOTSTRAP_USERNAME -Password $secret
-    }
+}
+if (-not $BaseUrl) {
+    $port = if ($env:OAS_API_PORT) { $env:OAS_API_PORT } elseif ($settings.OAS_API_PORT) { $settings.OAS_API_PORT } else { 8080 }
+    $BaseUrl = "http://127.0.0.1:$port/api/v1"
+}
+$urls = @("$($BaseUrl.TrimEnd('/'))/health")
+if ($Frontend) {
+    $port = if ($env:OAS_FRONTEND_PORT) { $env:OAS_FRONTEND_PORT } elseif ($settings.OAS_FRONTEND_PORT) { $settings.OAS_FRONTEND_PORT } else { 5173 }
+    $urls += "http://127.0.0.1:$port/api/v1/health"
+}
+foreach ($url in $urls) {
+    $result = Invoke-RestMethod -Uri $url -TimeoutSec 10
+    if ($result.status -ne 'UP') { throw "API readiness check failed at $url." }
+    Write-Host "UP $url"
+}
+if ($SeedAccounts) {
+    $username = if ($settings.OAS_BOOTSTRAP_USERNAME) { $settings.OAS_BOOTSTRAP_USERNAME } else { 'system' }
+    $secret = Read-Host "Current protected fixture password for $username" -AsSecureString
+    & "$PSScriptRoot/../server/scripts/check-dev-seed.ps1" -BaseUrl $BaseUrl -Username $username -Password $secret
 }

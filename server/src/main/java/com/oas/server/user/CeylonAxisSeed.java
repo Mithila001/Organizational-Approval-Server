@@ -23,7 +23,6 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -108,7 +107,6 @@ public class CeylonAxisSeed implements ApplicationRunner {
   private final WorkflowDefinitions definitions;
   private final GraphLetterActions letters;
   private final LetterService letterService;
-  private final AccountLifecycleService accounts;
   private final GraphDelivery delivery;
   private final WorkspaceReader workspaces;
 
@@ -120,7 +118,6 @@ public class CeylonAxisSeed implements ApplicationRunner {
       WorkflowDefinitions definitions,
       GraphLetterActions letters,
       LetterService letterService,
-      AccountLifecycleService accounts,
       GraphDelivery delivery,
       WorkspaceReader workspaces) {
     this.env = env;
@@ -131,25 +128,13 @@ public class CeylonAxisSeed implements ApplicationRunner {
     this.definitions = definitions;
     this.letters = letters;
     this.letterService = letterService;
-    this.accounts = accounts;
     this.delivery = delivery;
     this.workspaces = workspaces;
   }
 
   @Override
   public void run(ApplicationArguments args) throws Exception {
-    String mode = env.getProperty("OAS_DEV_ACTIVITY_MODE", "");
-    if (mode.isBlank() || mode.equals("Organization")) return;
-    if (!Set.of("Configured", "Full", "Extended").contains(mode)
-        || !env.getProperty("OAS_DEV_INIT_ENABLED", Boolean.class, false)
-        || !env.getProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", Boolean.class, false)
-        || Arrays.stream(env.getActiveProfiles()).anyMatch(p -> p.equals("prod"))
-        || !Boolean.TRUE.equals(jdbc.queryForObject(
-            "SELECT current_database()=? AND current_user=?", Boolean.class,
-            Arrays.asList(env.getActiveProfiles()).contains("demo") ? "oas_demo" : "oas_dev",
-            Arrays.asList(env.getActiveProfiles()).contains("demo") ? "oas_demo" : "oas_dev")))
-      throw new IllegalStateException(
-          "Ceylon Axis activity requires explicit disposable local development initialization");
+    if (!InitializationRequestGuard.FULL.equals(env.getProperty("OAS_POPULATION_SCENARIO"))) return;
     Path config =
         Path.of(env.getRequiredProperty("OAS_DEV_INIT_CONFIG")).toAbsolutePath().normalize();
     var organization = DevelopmentInitialization.parse(read(config));
@@ -161,6 +146,7 @@ public class CeylonAxisSeed implements ApplicationRunner {
         JSON.readValue(read(config.resolveSibling("dev-workflows.seed.json")), FlowPlan.class);
     var activity =
         JSON.readValue(read(config.resolveSibling("dev-activity.seed.json")), ActivityPlan.class);
+    if (stage() >= 3) return;
     var context = new Context(organization, plan);
     tx.executeWithoutResult(
         s -> {
@@ -170,50 +156,31 @@ public class CeylonAxisSeed implements ApplicationRunner {
               || count("SELECT count(*) FROM letters") != 0)
             throw new IllegalStateException(
                 "Activity initialization requires an empty operational fixture");
-          context.configure(mode.equals("Configured"));
+          context.configure();
           mark(1);
         });
-    if (!mode.equals("Configured")) {
+    tx.executeWithoutResult(
+        s -> {
+          guard.acquire(true);
+          if (stage() >= 2) return;
+          context.activity(activity);
+          mark(2);
+        });
+    if (stage() < 3) {
+      // Dispatch processing uses its normal independent transactions, after the Letter commits.
+      for (int i = 0; i < 50 && pendingDeliveries() > 0; i++) delivery.deliverPending();
+      if (pendingDeliveries() != 0)
+        throw new IllegalStateException(
+            "Fixture deliveries remain pending; inspect server diagnostics and retry explicit initialization");
       tx.executeWithoutResult(
           s -> {
             guard.acquire(true);
-            if (stage() >= 2) return;
-            context.activity(activity);
-            mark(2);
-          });
-      if (stage() < 3) {
-        // Dispatch processing uses its normal independent transactions, after the Letter commits.
-        for (int i = 0; i < 50 && pendingDeliveries() > 0; i++) delivery.deliverPending();
-        if (pendingDeliveries() != 0)
-          throw new IllegalStateException(
-              "Fixture deliveries remain pending; inspect server diagnostics and retry explicit initialization");
-        tx.executeWithoutResult(
-            s -> {
-              guard.acquire(true);
-              if (stage() >= 3) return;
-              context.completeSomeReceipts(activity);
-              mark(3);
-            });
-      }
-    }
-    if (mode.equals("Extended")) {
-      tx.executeWithoutResult(
-          s -> {
-            guard.acquire(true);
-            if (Boolean.TRUE.equals(
-                jdbc.queryForObject(
-                    "SELECT fixture_extended FROM development_initializations WHERE id=1",
-                    Boolean.class))) return;
-            context.stress();
-            context.changeStatus(
-                26,
-                AccountLifecycleService.Action.SUSPEND,
-                "Controlled shared-reviewer suspension exercise");
-            jdbc.update("UPDATE development_initializations SET fixture_extended=true WHERE id=1");
+            if (stage() >= 3) return;
+            context.completeSomeReceipts(activity);
+            mark(3);
           });
     }
-    org.slf4j.LoggerFactory.getLogger(getClass())
-        .info("Ceylon Axis development fixture initialized: {}", mode);
+    org.slf4j.LoggerFactory.getLogger(getClass()).info("Ceylon Axis Full population completed");
   }
 
   private static byte[] read(Path path) throws Exception {
@@ -246,10 +213,6 @@ public class CeylonAxisSeed implements ApplicationRunner {
 
   private UUID uuid(String sql, Object... args) {
     return jdbc.queryForObject(sql, UUID.class, args);
-  }
-
-  private long version(UUID user) {
-    return jdbc.queryForObject("SELECT version FROM users WHERE id=?", Long.class, user);
   }
 
   private Actor actor(UUID user) {
@@ -286,12 +249,11 @@ public class CeylonAxisSeed implements ApplicationRunner {
       return uuid("SELECT id FROM workflows WHERE name=?", flows.get(key).name());
     }
 
-    void configure(boolean publishOrionV2) {
+    void configure() {
       for (var flow : flows.values()) {
         var created = definitions.create(manager, flow.name());
         save(created.workflowId(), created.versionId(), flow, true);
       }
-      if (publishOrionV2) publishOrionVariationV2();
       var defaults =
           Map.of(
               "management_circular", List.of(1, 2, 5, 8, 12, 16, 19),
@@ -313,11 +275,6 @@ public class CeylonAxisSeed implements ApplicationRunner {
       UUID current = uuid("SELECT current_version_id FROM workflows WHERE id=?", workflow);
       UUID draft = definitions.createDraft(manager, workflow, current, null);
       save(workflow, draft, orionVariationV2, true);
-    }
-
-    void changeStatus(int number, AccountLifecycleService.Action action, String reason) {
-      UUID target = user(number);
-      accounts.change(manager, target, version(target), action, reason, null);
     }
 
     Definition definition(FlowSpec flow) {
@@ -714,107 +671,6 @@ public class CeylonAxisSeed implements ApplicationRunner {
               != 27)
         throw new IllegalStateException(
             "Expected 27 completed and 27 outstanding personal receipts");
-    }
-
-    void stress() {
-      List<NodeSpec> nodes = new ArrayList<>();
-      List<EdgeSpec> edges = new ArrayList<>();
-      nodes.add(
-          new NodeSpec(
-              "entry_a",
-              "Major project request",
-              Type.ENTRY,
-              "officer",
-              List.of(3, 6, 7, 11, 15, 18),
-              Set.of(Action.SUBMIT),
-              false,
-              null,
-              null,
-              null,
-              0));
-      nodes.add(
-          new NodeSpec(
-              "entry_b",
-              "Commercial submission",
-              Type.ENTRY,
-              "officer",
-              List.of(21, 23, 24, 28, 29, 3),
-              Set.of(Action.SUBMIT),
-              false,
-              null,
-              null,
-              null,
-              0));
-      edges.add(new EdgeSpec("entry_a", "stage_1", Action.SUBMIT, true));
-      edges.add(new EdgeSpec("entry_b", "stage_1", Action.SUBMIT, true));
-      String[] labels = {
-        "Scope verification",
-        "Design coordination",
-        "Safety assessment",
-        "Financial review",
-        "Quality review",
-        "Procurement review",
-        "Programme review",
-        "Contract assessment"
-      };
-      List<Integer> reviewers = List.of(9, 10, 13, 14, 17, 20, 25, 26, 30, 31);
-      for (int i = 1; i <= 96; i++) {
-        String key = "stage_" + i;
-        boolean last = i == 96;
-        Action action = last ? Action.APPROVE : Action.VERIFY;
-        nodes.add(
-            new NodeSpec(
-                key,
-                last ? "Executive authorization" : labels[(i - 1) % labels.length] + " " + i,
-                Type.HUMAN,
-                last ? "executive" : "reviewer",
-                last ? List.of(1, 2) : List.of(reviewers.get((i - 1) % reviewers.size())),
-                Set.of(action, Action.REJECT),
-                !last,
-                null,
-                null,
-                null,
-                0));
-        edges.add(new EdgeSpec(key, last ? "approved" : "stage_" + (i + 1), action, true));
-        edges.add(new EdgeSpec(key, "rejected", Action.REJECT, true));
-      }
-      for (int i = 2; i <= 8; i++)
-        edges.add(new EdgeSpec("stage_1", "stage_" + (i + 1), Action.VERIFY, false));
-      nodes.add(
-          new NodeSpec(
-              "approved",
-              "Approved",
-              Type.END,
-              null,
-              List.of(),
-              Set.of(),
-              false,
-              null,
-              null,
-              null,
-              0));
-      nodes.add(
-          new NodeSpec(
-              "rejected",
-              "Rejected",
-              Type.END,
-              null,
-              List.of(),
-              Set.of(),
-              false,
-              null,
-              null,
-              null,
-              0));
-      var flow =
-          new FlowSpec(
-              "stress",
-              "Major Project Authorization",
-              nodes,
-              edges,
-              HistoryPolicy.FULL_COMMITTED_HISTORY);
-      var created = definitions.create(manager, flow.name());
-      save(created.workflowId(), created.versionId(), flow, false);
     }
   }
 }

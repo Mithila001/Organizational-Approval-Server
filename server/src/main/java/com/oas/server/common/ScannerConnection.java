@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ScannerConnection {
   public enum Verdict {
+    DISABLED,
     CLEAN,
     INFECTED,
     STORAGE_UNAVAILABLE,
@@ -54,7 +55,7 @@ public class ScannerConnection {
   }
 
   public ScanResult scan(Path path) {
-    if (!enabled()) return new ScanResult(Verdict.UNAVAILABLE, null);
+    if (!enabled()) return new ScanResult(Verdict.DISABLED, null);
     try (Socket socket = new Socket()) {
       long millis = settings.scanTimeout().toMillis();
       var deadline = DEADLINES.schedule(() -> close(socket), millis, TimeUnit.MILLISECONDS);

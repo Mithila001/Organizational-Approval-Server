@@ -90,9 +90,12 @@ class FoundationTest {
             .getStatus()
             .getCode());
     environment.setActiveProfiles("prod");
-    assertThrows(
-        IllegalStateException.class,
-        () -> new FoundationHealth(db, environment, config, new ScannerConnection(config)));
+    assertEquals(
+        "UP",
+        new FoundationHealth(db, environment, config, new ScannerConnection(config))
+            .health()
+            .getStatus()
+            .getCode());
     environment.setActiveProfiles("dev", "prod");
     assertThrows(
         IllegalStateException.class,

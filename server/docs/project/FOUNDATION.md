@@ -54,7 +54,7 @@ Select exactly one `dev`, `demo` or `prod` Spring profile. Organization demo des
 
 JWT authentication uses RSA PEM keys (PKCS#8 private and X.509 public), configured issuer/audience and live credential checks. Defaults are ten-minute access tokens, seven-day refresh idle and thirty-day absolute session lifetime. Cookies carry refresh tokens only; business requests require bearer tokens. Exact configured CORS origins are permitted; wildcard origins are rejected.
 
-Dev scanning remains disabled by default. With the implemented fail-closed upload pipeline, disabled or unavailable scanning rejects new uploads with `SCANNER_UNAVAILABLE`; it does not silently accept unscanned files. Existing authorized downloads remain available. Production requires enabled scanning. Pure protocol/validation tests use fixtures and do not download antivirus definitions. See [Media](MEDIA.md).
+Dev and Demo disable scanning by default. Prod enables it by default and permits deliberate disabling. With scanning enabled, availability failures reject uploads with `SCANNER_UNAVAILABLE`. With scanning disabled, otherwise valid uploads are accepted unscanned. Existing authorized downloads remain available. [Media](MEDIA.md)
 
 Private media and technical log roots are configured with `OAS_MEDIA_ROOT` and `OAS_LOG_ROOT`. Media subdirectories must share one filesystem. Health requires writable storage and the configured free-space floor. Logs rotate with bounded retention. Bootstrap is explicitly enabled with an initial username, display name and temporary password; it creates the protected identity if absent and never resets an existing account. The initial password must be changed before setup administration.
 

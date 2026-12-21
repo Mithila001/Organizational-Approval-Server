@@ -92,6 +92,29 @@ class WorkflowGraphTest {
         .containsExactly("primaryRoutes", "primaryRoutes");
   }
 
+  @Test
+  void acceptsAWorkflowAtTheCheckpointLimit() {
+    var checkpoints = new java.util.ArrayList<Checkpoint>();
+    var routes = new java.util.ArrayList<Edge>();
+    var primary = new java.util.HashMap<RouteKey, String>();
+    checkpoints.add(new Checkpoint("n0", Type.ENTRY, Set.of(Action.SUBMIT), 0));
+    for (int i = 1; i < 99; i++)
+      checkpoints.add(new Checkpoint("n" + i, Type.HUMAN, Set.of(Action.VERIFY), 0));
+    checkpoints.add(new Checkpoint("n99", Type.END, Set.of(), 0));
+    for (int i = 0; i < 99; i++) {
+      var signal = i == 0 ? Signal.SUBMITTED : Signal.VERIFIED;
+      var source = "n" + i;
+      var edge = "e" + i;
+      routes.add(new Edge(edge, source, "n" + (i + 1), Set.of(signal)));
+      primary.put(new RouteKey(source, signal), edge);
+    }
+    assertThat(
+            new WorkflowGraph(checkpoints, routes, primary)
+                .transition("n98", Signal.VERIFIED)
+                .continuing())
+        .isEqualTo(routes.getLast());
+  }
+
   private final RouteKey entry = new RouteKey("entry", Signal.SUBMITTED);
   private final RouteKey review = new RouteKey("review", Signal.APPROVED);
   private final List<Checkpoint> nodes =

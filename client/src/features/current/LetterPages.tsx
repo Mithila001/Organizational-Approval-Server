@@ -66,12 +66,12 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
   const dirty=title!==baseline.title||body!==baseline.body||files.map(f=>f.id).join(',')!==baseline.attachments.map(f=>f.id).join(',')
   const stale=detail.draftVersion!==baseline.draftVersion || detail.visibleRevisionId!==baseline.visibleRevisionId || detail.taskId!==baseline.taskId
   const canEdit= !uncertain && !stale && (draft ? actions.includes('SAVE') : !!task && !!detail.canEditForDecision)
-  async function reviewCurrent(){
+  async function reviewCurrent(clearError=true){
     setReviewError(null)
     try {
       const result=await refreshDetail()
       if(result.error)setReviewError(result.error)
-      else {setUncertain(false);setError(null)}
+      else {setUncertain(false);if(clearError)setError(null)}
     } catch(e) { setReviewError(e) }
   }
   const blocker=useBlocker(() => (dirty || busy) && !confirmedNavigation.current)
@@ -86,7 +86,14 @@ function LetterEditor({detail,workflowId,requestedTask,refreshDetail}: {detail:L
     if (!canEdit || (draft && !actions.includes('UPLOAD'))) return
     setBusy(true);setError(null)
     try {const form=new FormData();form.append('file',file);const item=(await api.post<Attachment>(path+'/uploads',form,{params:mediaParams,timeout:90000})).data;setFiles(old=>[...old,item]);setStaged(old=>[...old,item.id])}
-    catch(e){setError(e);const status=getApiProblem(e).status;if(!status||status>=500||status===408||status===409){setUncertain(true);await reviewCurrent()}}finally{setBusy(false)}
+    catch(e){
+      setError(e)
+      const {code,status}=getApiProblem(e)
+      if(code!=='SCANNER_UNAVAILABLE'&&(!status||status>=500||status===408||status===409)){
+        setUncertain(true)
+        await reviewCurrent(false)
+      }
+    }finally{setBusy(false)}
   }
   async function remove(id:string) {
     if (!canEdit) return

@@ -134,7 +134,7 @@ class DevelopmentInitializationIT {
   @Test
   void mockRosterSharesReusableCredentialsAndCanBeSeededTwice() throws Exception {
     environment
-        .withProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", "true")
+        .withProperty("OAS_POPULATION_SCENARIO", InitializationRequestGuard.BASIC)
         .withProperty("OAS_DEV_EMPLOYEE_PASSWORD", CURRENT);
     byte[] config = Files.readAllBytes(Path.of("config/dev-organization.seed.json"));
     initialization.initialize(config, "system", BOOTSTRAP, CURRENT);
@@ -163,11 +163,9 @@ class DevelopmentInitializationIT {
   }
 
   @Test
-  void extendedCeylonAxisFixtureCreatesRealActivityAndIsRepeatable() throws Exception {
+  void fullCeylonAxisFixtureCreatesRealActivityAndIsRepeatable() throws Exception {
     environment
-        .withProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", "true")
-        .withProperty("OAS_DEV_INIT_ENABLED", "true")
-        .withProperty("OAS_DEV_ACTIVITY_MODE", "Extended")
+        .withProperty("OAS_POPULATION_SCENARIO", InitializationRequestGuard.FULL)
         .withProperty(
             "OAS_DEV_INIT_CONFIG",
             Path.of("config/dev-organization.seed.json").toAbsolutePath().toString())
@@ -184,7 +182,6 @@ class DevelopmentInitializationIT {
     var authority = new AccountAuthorityReader(jdbc);
     var reason = new ReasonPolicyService(jdbc);
     var audit = new AuditWriter(jdbc);
-    var integrity = new WorkflowIntegrityValidator(jdbc);
     var definitions =
         new com.oas.server.workflow.definition.WorkflowDefinitions(
             jdbc, guard, authority, reason, audit);
@@ -206,10 +203,6 @@ class DevelopmentInitializationIT {
     var graphActions =
         new com.oas.server.orchestration.GraphLetterActions(
             jdbc, guard, authority, reason, letterService, execution, audit);
-    var identities =
-        new IdentityConfigurationService(jdbc, guard, authority, reason, integrity, audit);
-    var accounts =
-        new AccountLifecycleService(jdbc, guard, authority, reason, integrity, audit, event -> {});
     var delivery =
         new com.oas.server.workflow.execution.GraphDelivery(
             jdbc, guard, execution, authority, manager);
@@ -222,7 +215,6 @@ class DevelopmentInitializationIT {
             definitions,
             graphActions,
             letterService,
-            accounts,
             delivery,
             new com.oas.server.workspace.WorkspaceReader(jdbc, guard, letterService));
     seed.run(null);
@@ -231,26 +223,15 @@ class DevelopmentInitializationIT {
         3,
         jdbc.queryForObject(
             "SELECT fixture_stage FROM development_initializations", Integer.class));
-    assertTrue(
-        jdbc.queryForObject(
-            "SELECT fixture_extended FROM development_initializations", Boolean.class));
     assertEquals(
         31,
         jdbc.queryForObject(
             "SELECT count(*) FROM users WHERE principal_kind='ORDINARY'", Integer.class));
-    assertEquals(7, jdbc.queryForObject("SELECT count(*) FROM workflows", Integer.class));
+    assertEquals(6, jdbc.queryForObject("SELECT count(*) FROM workflows", Integer.class));
     assertEquals(
         7,
         jdbc.queryForObject(
             "SELECT count(*) FROM workflow_versions WHERE lifecycle='PUBLISHED'", Integer.class));
-    assertEquals(
-        100,
-        jdbc.queryForObject(
-            """
-        SELECT count(*) FROM workflow_checkpoints c JOIN workflow_versions v ON v.id=c.version_id
-        JOIN workflows w ON w.id=v.workflow_id WHERE w.name='Major Project Authorization'
-        """,
-            Integer.class));
     assertEquals(
         60,
         jdbc.queryForObject(
@@ -296,7 +277,7 @@ class DevelopmentInitializationIT {
     assertEquals(
         1,
         jdbc.queryForObject(
-            "SELECT count(*) FROM users WHERE username='riyasa' AND account_status='SUSPENDED'",
+            "SELECT count(*) FROM users WHERE username='riyasa' AND account_status='ACTIVE'",
             Integer.class));
 
     // A staffing-only HR actor may change published staffing, but cannot modify a draft.
@@ -369,96 +350,6 @@ class DevelopmentInitializationIT {
                         draftVersion,
                         java.util.Set.of(reviewer))),
                 "Configure draft workflow staffing"));
-  }
-
-  @Test
-  void configuredCeylonFixturePublishesCurrentVersionsWithoutLetters() throws Exception {
-    environment
-        .withProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", "true")
-        .withProperty("OAS_DEV_INIT_ENABLED", "true")
-        .withProperty("OAS_DEV_ACTIVITY_MODE", "Configured")
-        .withProperty(
-            "OAS_DEV_INIT_CONFIG",
-            Path.of("config/dev-organization.seed.json").toAbsolutePath().toString())
-        .withProperty("OAS_DEV_EMPLOYEE_PASSWORD", CURRENT);
-    initialization.initialize(
-        Files.readAllBytes(Path.of("config/dev-organization.seed.json")),
-        "system",
-        BOOTSTRAP,
-        CURRENT);
-
-    var source = new DriverManagerDataSource(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword());
-    var manager = new DataSourceTransactionManager(source);
-    var guard = new AuthorizationGuard(jdbc);
-    var authority = new AccountAuthorityReader(jdbc);
-    var reason = new ReasonPolicyService(jdbc);
-    var audit = new AuditWriter(jdbc);
-    var integrity = new WorkflowIntegrityValidator(jdbc);
-    var definitions =
-        new com.oas.server.workflow.definition.WorkflowDefinitions(
-            jdbc, guard, authority, reason, audit);
-    var execution = new com.oas.server.workflow.execution.GraphExecution(jdbc);
-    var properties =
-        new com.oas.server.common.FoundationProperties(
-            null,
-            null,
-            new com.oas.server.common.FoundationProperties.Limits(1024, 4096, 10, 52428800),
-            null,
-            java.util.List.of());
-    var letterService =
-        new com.oas.server.letter.LetterService(
-            jdbc,
-            guard,
-            org.mockito.Mockito.mock(com.oas.server.media.MediaFiles.class),
-            properties,
-            manager);
-    var graphActions =
-        new com.oas.server.orchestration.GraphLetterActions(
-            jdbc, guard, authority, reason, letterService, execution, audit);
-    var accounts =
-        new AccountLifecycleService(jdbc, guard, authority, reason, integrity, audit, event -> {});
-    var delivery =
-        new com.oas.server.workflow.execution.GraphDelivery(
-            jdbc, guard, execution, authority, manager);
-    var seed =
-        new CeylonAxisSeed(
-            environment,
-            jdbc,
-            guard,
-            manager,
-            definitions,
-            graphActions,
-            letterService,
-            accounts,
-            delivery,
-            new com.oas.server.workspace.WorkspaceReader(jdbc, guard, letterService));
-    seed.run(null);
-
-    assertEquals(
-        1,
-        jdbc.queryForObject(
-            "SELECT fixture_stage FROM development_initializations", Integer.class));
-    assertEquals(6, jdbc.queryForObject("SELECT count(*) FROM workflows", Integer.class));
-    assertEquals(
-        7,
-        jdbc.queryForObject(
-            "SELECT count(*) FROM workflow_versions WHERE lifecycle='PUBLISHED'", Integer.class));
-    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM letters", Integer.class));
-    assertEquals(
-        30,
-        jdbc.queryForObject(
-            "SELECT count(*) FROM users WHERE default_workflow_id IS NOT NULL", Integer.class));
-    assertEquals(
-        0,
-        jdbc.queryForObject(
-            "SELECT count(*) FROM users WHERE username='dilinif' AND default_workflow_id IS NOT NULL",
-            Integer.class));
-    assertEquals(
-        1,
-        jdbc.queryForObject(
-            "SELECT count(*) FROM workflows w JOIN workflow_versions v ON v.id=w.current_version_id WHERE w.name=? AND v.version_number=2",
-            Integer.class,
-            "Orion Project – Engineering Variation"));
   }
 
   @Test

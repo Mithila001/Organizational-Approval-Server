@@ -27,10 +27,11 @@ public class FoundationHealth implements HealthIndicator {
     boolean dev = env.matchesProfiles("dev"),
         demo = env.matchesProfiles("demo"),
         prod = env.matchesProfiles("prod");
-    if ((dev ? 1 : 0) + (demo ? 1 : 0) + (prod ? 1 : 0) != 1
-        || (prod && !properties.scanner().enabled()))
-      throw new IllegalStateException(
-          "Select exactly one supported profile and enable production scanning");
+    if ((dev ? 1 : 0) + (demo ? 1 : 0) + (prod ? 1 : 0) != 1)
+      throw new IllegalStateException("Select exactly one supported profile");
+    if (!properties.scanner().enabled())
+      org.slf4j.LoggerFactory.getLogger(getClass())
+          .warn("Malware scanning is disabled. Valid uploads are stored without a malware scan.");
     Path root = properties.storage().mediaRoot().toAbsolutePath().normalize();
     if (!dev
         && (!properties.storage().mediaRoot().isAbsolute()

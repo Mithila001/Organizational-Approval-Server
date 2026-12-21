@@ -45,100 +45,19 @@ This project is an alpha showcase of a modular backend and its corresponding web
 
 ## Installation
 
-| Approach | Best for | Runtime |
-| --- | --- | --- |
-| Local development | Exploring the showcase or changing source | Spring Boot and Vite on the host; PostgreSQL in Docker |
-| Containerized deployment | Isolated demo or deployment evaluation | Backend and PostgreSQL in Docker; frontend built and served separately |
+OAS uses Python and Docker Compose for environment setup and lifecycle commands. Dev runs Java and Vite on the host. Demo and Prod run PostgreSQL, Spring Boot and the compiled React frontend in Docker. All environments have separate data and credentials. [Prerequisites and configuration](docs/GETTING_STARTED.md)
 
-The local Windows setup is the recommended starting point. Full container deployment acceptance is not yet established.
+From the repository root, prepare a local Dev environment:
 
-### Local development (Windows)
-
-Install Java 25, Node.js 22.12+, Git for Windows (with OpenSSL), Docker Desktop in Linux-container mode, and PowerShell 5.1 or 7. Start Docker Desktop.
-
-```powershell
-git clone https://github.com/Mithila001/Organizational-Approval-Server.git
-cd Organizational-Approval-Server
-# Before the first release, use the current development branch.
-git switch feature-a
-.\scripts\setup.ps1
+```text
+python oas.py setup --env dev
+python oas.py start --env dev --service database
+python oas.py initialize --env dev
 ```
 
-The branch command is needed while the first release is being prepared. Once a release is published, use its tag or the corresponding released branch instead. Setup prepares the local environment file, database and signing keys, and installs frontend dependencies. It preserves existing database records.
+In separate terminals, run `python oas.py start --env dev --service backend` and `python oas.py start --env dev --service frontend`. Open **http://127.0.0.1:5173**. For a prepopulated local showcase, run `python oas.py populate --env dev --scenario Demo-CeylonAxisEngineering-Full` before starting the backend.
 
-For a first evaluation, initialize the sample organization:
-
-```powershell
-.\scripts\seed-dev.ps1 -Mode Full
-```
-
-**Warning:** Explicit seeding replaces the local `oas_dev` database. Stop the backend and disconnect database clients before reseeding. Do not run a seed just to start the application again.
-
-The seed starts the backend. Open a second terminal at the repository root:
-
-```powershell
-.\scripts\start-frontend.ps1
-```
-
-Open **http://127.0.0.1:5173**. The Full seed provides a fictional engineering company, Ceylon Axis Engineering, with 32 accounts (including the protected administrator), eight units, six workflows and 68 Letters including follow-ups and resubmissions.
-
-Use a showcase account such as `maliths` (site engineer) or `dilinif` (HR manager) with the value of `OAS_DEV_SEED_PASSWORD` in root `.env.dev`. The disposable default is `CaeDemo2026A`. The local development login helper currently offers fixture accounts. Never use these credentials for public deployment.
-
-For later starts, use the non-destructive command below and start the frontend separately:
-
-```powershell
-.\scripts\start-backend.ps1
-```
-
-See [installation and configuration](docs/GETTING_STARTED.md) for more details.
-
-### Containerized deployment
-
-The local containerized demo uses Docker Desktop, Git for Windows with OpenSSL, and PowerShell 5.1 or 7. It serves the frontend at `http://127.0.0.1:5174`. Initialize once with ` .\scripts\start-demo.ps1 -Seed Full`, then use ` .\scripts\start-demo.ps1` for ordinary data-preserving startup. Stop with `docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml -f compose.demo.yaml --profile demo down`. The explicit reset command is ` .\scripts\start-demo.ps1 -Seed Full -Reset`. Configuration and fixture password are in ignored `.env.demo`. Named database, media and log volumes persist across stop. This seeded shared-password demo is for loopback use only.
-
-For production-oriented configuration, use [compose.yaml](compose.yaml) with [compose.deploy.yaml](compose.deploy.yaml) and follow the [deployment guide](server/docs/project/DEPLOYMENT.md). Do not use the demo credentials on public interfaces.
-
-Prepare a separate environment file, database role/database, unique credentials and signing keys. For example, after copying `.env.example` to `.env.demo` and configuring it, validate the isolated Compose project from the repository root:
-
-```powershell
-docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml --profile demo config --quiet
-```
-
-Follow the [deployment guide](server/docs/project/DEPLOYMENT.md) for provisioning PostgreSQL, building and starting the server, initial administrator setup and serving the separately built frontend through a web server or reverse proxy. Do not run local seed commands against deployment data. The runtime profile is a technical setting, not a claim of production readiness or a grant of commercial-use rights.
-
-## Configuration
-
-The single [environment template](.env.example) defines the common settings. Each environment has a private root configuration file; do not commit it.
-
-| Profile | File | Purpose |
-| --- | --- | --- |
-| dev | .env.dev | Local development and seeded showcase |
-| demo | .env.demo | Isolated demonstration runtime |
-| prod | .env.prod | Production-oriented settings; not certified production-ready |
-
-| Setting | Purpose | Local default |
-| --- | --- | --- |
-| OAS_API_PORT | Backend HTTP port | 8080 |
-| OAS_FRONTEND_PORT | Vite development port | 5173 |
-| OAS_DB_PORT | PostgreSQL host port | 5433 |
-| OAS_DEV_SEED_PASSWORD | Shared disposable fixture credential | CaeDemo2026A |
-| OAS_BOOTSTRAP_USERNAME | Protected administrator username | system |
-| OAS_SCANNER_ENABLED | Enable malware scanning | false |
-| VITE_API_BASE_URL | Frontend API base | /api/v1 |
-
-Uploads are rejected when scanning is disabled or unavailable. See [file scanning](docs/GETTING_STARTED.md#file-scanning) before testing attachments. Deployment requires separate database credentials, signing keys and browser access configuration.
-
-### Seed options
-
-All local seed modes use the same database. Choose one based on the part of the application you want to explore.
-
-| Mode | Data created |
-| --- | --- |
-| Initialization | Protected account only; complete setup through the UI |
-| Organization | Active organization, roles, units and employees |
-| Configured | Organization plus published, staffed workflows |
-| Full | Complete Ceylon Axis showcase with operational history |
-| Extended | Full plus a large draft and controlled suspension scenario |
+For a fully containerized local showcase, use `--env demo` for setup, database startup, initialization and optional population. Start both application services with `python oas.py start --env demo` and open **http://127.0.0.1:5174**. The deployment guide covers Production, exact HTTPS origins and private configuration. [Deployment](server/docs/project/DEPLOYMENT.md)
 
 ## System design
 
@@ -174,7 +93,7 @@ The [application user guide](docs/USER_GUIDE.md) explains initial setup, ordinar
 | --- | --- |
 | [server/](server/) | Java backend, Flyway migrations, seed fixtures, integration tests |
 | [client/](client/) | React application and frontend verification |
-| [scripts/](scripts/) | Setup, startup, seed, smoke and documentation checks |
+| [oas.py](oas.py) / [scripts/](scripts/) | Environment lifecycle and development verification |
 | [docs/](docs/) | Shared documentation, business rules and architecture decisions |
 
 The backend is authoritative for business behavior and API contracts. Use disposable databases for destructive tests.

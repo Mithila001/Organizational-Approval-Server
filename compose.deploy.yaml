@@ -2,7 +2,6 @@
 name: oas-${OAS_PROFILE:?Set demo or prod}
 services:
   postgres:
-    container_name: !reset null
     ports: !reset []
     mem_limit: 512m
     cpus: 2
@@ -10,18 +9,11 @@ services:
 
   clamav:
     image: ${OAS_CLAMAV_IMAGE:-clamav/clamav:stable}
-    container_name: !reset null
-    profiles: !override [prod]
     ports: !reset []
     mem_limit: 3g
     cpus: 2
     networks: [backend, definitions]
-    healthcheck:
-      test: ["CMD-SHELL", "clamdcheck.sh"]
-      interval: 20s
-      timeout: 10s
-      retries: 10
-      start_period: 180s
+    profiles: !override [scanning]
 
   server:
     profiles: [demo, prod]
@@ -42,6 +34,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${OAS_DB_PASSWORD:?Set application database password}
       OAS_SCANNER_ENABLED: ${OAS_SCANNER_ENABLED:-false}
       OAS_SCANNER_HOST: clamav
+      OAS_SCANNER_PORT: "3310"
       OAS_MEDIA_ROOT: /app/storage/media
       OAS_LOG_ROOT: /app/storage/logs
       OAS_JWT_ENABLED: "true"
@@ -51,12 +44,6 @@ services:
       OAS_JWT_PUBLIC_KEY: /run/secrets/oas-jwt-public.pem
       OAS_ALLOWED_ORIGINS: ${OAS_ALLOWED_ORIGINS:-}
       OAS_DEMO_LOCAL_HTTP: ${OAS_DEMO_LOCAL_HTTP:-false}
-      OAS_BOOTSTRAP_ENABLED: ${OAS_BOOTSTRAP_ENABLED:-false}
-      OAS_BOOTSTRAP_USERNAME: ${OAS_BOOTSTRAP_USERNAME:-}
-      OAS_BOOTSTRAP_DISPLAY_NAME: ${OAS_BOOTSTRAP_DISPLAY_NAME:-}
-      OAS_BOOTSTRAP_PASSWORD: ${OAS_BOOTSTRAP_PASSWORD:-}
-    ports:
-      - "127.0.0.1:${OAS_API_PORT:-8080}:8080"
     networks: [backend, edge]
     volumes:
       - media_data:/app/storage/media
@@ -84,7 +71,8 @@ services:
       start_period: 45s
 
   frontend:
-    profiles: [demo]
+    profiles: [demo, prod]
+    image: ${OAS_FRONTEND_IMAGE:-oas-frontend:local}
     build:
       context: ./client
       dockerfile: Dockerfile

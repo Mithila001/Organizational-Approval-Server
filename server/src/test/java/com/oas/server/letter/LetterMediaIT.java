@@ -191,11 +191,11 @@ class LetterMediaIT {
             fixture.files,
             new MediaStaging(fixture.files, fixture.properties, disabled, fixture.manager),
             fixture.manager);
+    assertNotNull(dev.upload(fixture.author, draft.id(), () -> part(bytes)));
     assertEquals(
-        "SCANNER_UNAVAILABLE",
-        assertThrows(
-                MediaProblem.class, () -> dev.upload(fixture.author, draft.id(), () -> part(bytes)))
-            .code);
+        1,
+        fixture.jdbc.queryForObject(
+            "SELECT count(*) FROM media_files WHERE state='READY'", Integer.class));
 
     when(fixture.scanner.scan(any()))
         .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.UNAVAILABLE, null));

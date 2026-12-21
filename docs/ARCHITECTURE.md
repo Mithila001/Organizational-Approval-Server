@@ -38,10 +38,10 @@ The [client architecture](../client/docs/ARCHITECTURE.md) describes routing, sta
 - Respect operator responsibility for valid business decisions. Explain rejected operations without automatically optimizing or repairing legitimate configuration.
 - Separate disruptive operations (training, cleanup, suspension, termination) from ordinary configuration, with explicit authority, retention and recovery.
 - Guarded writes follow shared/exclusive authorization and stable row-lock order. Keep network calls outside held business locks. Revision visibility applies before search/count/sort; never infer content access from administration.
-- Technical logs and business audit have separate purposes. Media access is contextual, and uploads fail closed when scanning is disabled or unavailable. See [media](../server/docs/project/MEDIA.md) and [authorization](specs/identity-and-authorization.md).
+- Technical logs and business audit have separate purposes. Media access is contextual, and uploads fail closed when enabled scanning is unavailable. See [media](../server/docs/project/MEDIA.md) and [authorization](specs/identity-and-authorization.md).
 
 ## Runtime and delivery
 
-Native development runs Vite and Spring Boot with Compose PostgreSQL. One root environment template and separate profile files select configuration; see [getting started](GETTING_STARTED.md). Demo/production use the deployment overlay and persistent private data. Production scanning is required. [Deployment guide](../server/docs/project/DEPLOYMENT.md) owns operator instructions.
+Native development runs Vite and Spring Boot with Compose PostgreSQL. The lifecycle CLI resolves environment-specific files, mounted settings and runtime variables. See [getting started](GETTING_STARTED.md). Demo and Production use the shared deployment overlay and compiled React served through Nginx. Scanning is optional and enabled by default in Production. [Deployment guide](../server/docs/project/DEPLOYMENT.md) owns operator instructions.
 
 [Architecture decision records](adr/README.md) explain significant trade-offs; [verification](../server/docs/project/VERIFICATION.md) describes how to establish evidence; consult actual test and CI results. Approved requirements are not automatic claims that all behavior has been independently verified.

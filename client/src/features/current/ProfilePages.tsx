@@ -56,7 +56,23 @@ function ProfileEditor({path,profile,self,saveTarget}:{path:string;profile:Emplo
   const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null)
   const [uncertain,setUncertain]=useState(false)
   async function save(){if(stale||busy||uncertain)return;setBusy(true);setError(null);try{const values:Record<string,Scalar>={};for(const f of profile.fields)if(f.editable&&Object.hasOwn(changes,f.field.id))values[f.field.id]=fieldValue(f.field.definition,changes[f.field.id]);const saved=await patch<EmployeeProfile>(path,{expectedVersion:baseVersion,...(name!==profile.displayName?{displayName:name}:{}),profileValues:values});setBaseVersion(saved.version);setChanges({});setName(saved.displayName);await refresh();toast.success('Profile saved')}catch(e){setError(e);const problem=getApiProblem(e);if(!(e instanceof LocalError)&&(!problem.status||problem.status>=500||problem.status===408))setUncertain(true);if(problem.code==='STALE_VERSION')await refresh()}finally{setBusy(false)}}
-  async function photo(file:File|null){if(busy||uncertain)return;setBusy(true);setError(null);try{if(file){const form=new FormData();form.append('file',file);await api.post(path+'/photo',form,{params:{expectedVersion:profile.version},timeout:90000})}else await api.delete(path+'/photo',{params:{expectedVersion:profile.version}});await refresh();toast.success(file?'Photo saved':'Photo removed')}catch(e){setError(e);const status=getApiProblem(e).status;if(!status||status>=500||status===408)setUncertain(true)}finally{setBusy(false)}}
+  async function photo(file:File|null){
+    if(busy||uncertain)return
+    setBusy(true);setError(null)
+    try{
+      if(file){
+        const form=new FormData()
+        form.append('file',file)
+        await api.post(path+'/photo',form,{params:{expectedVersion:profile.version},timeout:90000})
+      }else await api.delete(path+'/photo',{params:{expectedVersion:profile.version}})
+      await refresh()
+      toast.success(file?'Photo saved':'Photo removed')
+    }catch(e){
+      setError(e)
+      const {code,status}=getApiProblem(e)
+      if(code!=='SCANNER_UNAVAILABLE'&&(!status||status>=500||status===408))setUncertain(true)
+    }finally{setBusy(false)}
+  }
   return <Panel><PanelHeader title="Employee profile"/><PanelBody className="grid gap-4">
     {stale&&<div role="alert" className="rounded bg-warning-soft p-3 text-warning">The profile changed. Review your entries against the current profile. <Button onClick={()=>setBaseVersion(profile.version)}>Keep entries and review</Button></div>}
     {uncertain&&<p role="alert" className="text-warning">The result is uncertain. Review the current profile before saving again.</p>}

@@ -36,6 +36,10 @@ public class IdentityBootstrap implements ApplicationRunner {
   @Override
   public void run(ApplicationArguments args) {
     if (!Boolean.parseBoolean(env.getProperty("OAS_BOOTSTRAP_ENABLED", "false"))) return;
+    if (Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM users WHERE principal_kind='SUPER_USER')",
+            Boolean.class))) return;
     String username = required("OAS_BOOTSTRAP_USERNAME");
     String displayName = required("OAS_BOOTSTRAP_DISPLAY_NAME").trim();
     String password = required("OAS_BOOTSTRAP_PASSWORD");

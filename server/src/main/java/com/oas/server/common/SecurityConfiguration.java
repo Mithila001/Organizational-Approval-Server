@@ -42,7 +42,8 @@ public class SecurityConfiguration {
   SecurityFilterChain security(
       HttpSecurity http,
       LiveAccountFilter liveAccountFilter,
-      tools.jackson.databind.json.JsonMapper json)
+      tools.jackson.databind.json.JsonMapper json,
+      org.springframework.core.env.Environment environment)
       throws Exception {
     var bearer =
         new org.springframework.security.oauth2.server.resource.web
@@ -58,10 +59,13 @@ public class SecurityConfiguration {
               "AUTH_REQUIRED",
               "Authentication is required.");
         };
+    var csrfCookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    if (environment.matchesProfiles("prod"))
+      csrfCookies.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Lax"));
     return http.cors(org.springframework.security.config.Customizer.withDefaults())
         .csrf(
             csrf ->
-                csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                csrf.csrfTokenRepository(csrfCookies)
                     .requireCsrfProtectionMatcher(
                         request ->
                             "POST".equals(request.getMethod())

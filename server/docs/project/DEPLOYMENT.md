@@ -1,66 +1,62 @@
-# Deployment, maintenance and verification
+# OAS deployment
 
-This guide describes an isolated demo or production-oriented runtime for the alpha backend. Project-owned software is licensed under PolyForm Noncommercial 1.0.0; a runtime profile does not grant additional usage rights. Complete deployment acceptance remains outstanding. Use Java 25 and PostgreSQL 18, one application process, and its own private media filesystem. The database authorization fence coordinates business writes and maintenance; media upload quiescence is tracked in the single writer process. Multiple JVMs sharing one media root are not supported by this reset/upload coordination.
+Demo and Prod use the same Spring Boot and Nginx images. Nginx serves compiled React, supports history navigation and proxies the entire `/api/v1` URI on the same origin. The backend and PostgreSQL have no host port. Only the frontend is published, on host loopback. Compose isolates projects, networks, database identity and named database, media and log volumes by environment. See the [lifecycle guide](../../../docs/GETTING_STARTED.md) for prerequisites, the Demo walkthrough and command help.
 
-## Native development
+## Production setup and update
 
-Use the root setup, startup and seed scripts in [Development](DEVELOPMENT.md). Local development uses only oas_dev and root .env.dev; the launchers configure Spring Boot automatically. Normal startup preserves records; either explicit seed replaces the local development database.
+Use a private configuration on a host with a trusted HTTPS reverse proxy and a certificate for the frontend hostname. Forward all paths to **http://127.0.0.1:5175** and preserve the public Host header. Keep the direct Compose listener private and size the external proxy's request limit for the configured multipart limit (26 MiB by default). Set the exact public HTTPS origin, with no final slash. The browser must use the HTTPS entry point for login and cookie checks. Nginx forwards the complete API path and overwrites untrusted forwarding headers. Spring issues Secure refresh and CSRF cookies in Prod.
 
-Development scanning defaults off. Uploads fail closed with SCANNER_UNAVAILABLE. Start docker compose --env-file .env.dev --profile scanning up -d clamav and set OAS_SCANNER_ENABLED=true in root .env.dev when needed.
+To set an origin for the current shell (replace the example hostname with yours):
 
-## Isolated demo and production
-
-For the local seeded Ceylon Axis demo, run ` .\scripts\start-demo.ps1 -Seed Full` once from the repository root, then ` .\scripts\start-demo.ps1` on later sessions. The UI defaults to `http://127.0.0.1:5174`; the API diagnostic port is loopback at 8081. Stop without deleting data using `docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml -f compose.demo.yaml --profile demo down`. To intentionally replace only `oas_demo`, run ` .\scripts\start-demo.ps1 -Seed Full -Reset`. This reset retains the named database, media and log volumes and downloaded images. The shared fixture password is in ignored `.env.demo`. Scanning is off by default, so uploads fail closed. This shared-password demo is intended for local loopback use.
-
-Copy the single root `.env.example` template to `.env.demo` or `.env.prod`. Set `OAS_PROFILE` to match the filename, use a separate `OAS_DB_NAME` and `OAS_DB_USER` (for example oas_demo or oas_prod), unique database and bootstrap passwords, distinct JWT issuer/audience and the actual PEM paths. Production must set `OAS_SCANNER_ENABLED=true`. Use the two root Compose files with a distinct project name and the matching explicit `--env-file` argument. The deployment overlay removes host database/scanner bindings and uses an internal backend network. Choose exactly one actual runtime profile, `demo` or `prod`, and use the same value in `OAS_PROFILE` and the Compose `--profile` argument. An organization's editable demo designation never changes runtime protections or authorizes development initialization.
-
-Example validation/start commands for a deliberately isolated demo:
-
-```bash
-docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml --profile demo config --quiet
-docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml --profile demo up -d postgres
+```powershell
+$env:OAS_ALLOWED_ORIGINS = 'https://oas.example.com'
 ```
 
-For production, use the same commands with `-p oas-prod --env-file .env.prod --profile prod` in place of the corresponding demo arguments. Never use the dev Compose project or `.env.dev` for deployment.
-
-Use PostgreSQL administration to create a non-superuser login with a privately supplied password and a separate application database owned by that user. Verify the authorized migration target and provide its credentials and signing-key paths to Compose. Never share a production database or volume with a demonstration deployment.
-
-Build the Java 25 server image from the intended revision and record its digest. For a first isolated demo, after database provisioning and valid signing-key configuration, use the same Compose arguments:
-
 ```bash
-docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml --profile demo build server
-# First initialization only: set OAS_BOOTSTRAP_ENABLED=true and a unique
-# OAS_BOOTSTRAP_PASSWORD in .env.demo before starting a new organization.
-docker compose -p oas-demo --env-file .env.demo -f compose.yaml -f compose.deploy.yaml --profile demo up -d --no-build server
+export OAS_ALLOWED_ORIGINS=https://oas.example.com
 ```
 
-The protected account must complete its initial password change and setup through the served frontend. After successful bootstrap, set OAS_BOOTSTRAP_ENABLED=false and remove the temporary password; recreate the server container with the same Compose command to apply those settings. Promote verified images via `OAS_SERVER_IMAGE`. Pin verified JDK/JRE and scanner image digests for repeatable production promotion. Production requires a real scanner; the application refuses a production configuration with scanning disabled and readiness remains down if the configured scanner is unavailable. Demo may leave scanning disabled and therefore cannot accept uploads until a real scanner is configured.
+Put the same setting in `.env.prod` or the mounted configuration for future shells. Ensure the selected configuration supplies distinct Prod credentials and keys. Then run these commands from the root. On Ubuntu, substitute `python3`.
 
-Compose waits for PostgreSQL. For production, start ClamAV, set `OAS_SCANNER_ENABLED=true`, and wait for its health/definitions before allowing traffic. Provision adequate memory for PostgreSQL, the JVM and ClamAV and measure actual usage. The application runs as UID/GID 10001. Named volumes persist media and logs; provision private ownership/permissions before substituting host mounts. Keep signing keys, logs and backups outside the managed media areas.
+```text
+python oas.py setup --env prod
+python oas.py validate --env prod
+python oas.py build --env prod
+python oas.py start --env prod --service database
+python oas.py initialize --env prod
+python oas.py start --env prod
+python oas.py status --env prod
+```
 
-Use a reverse proxy to terminate TLS and keep the application port private. Route the browser and API through the same site when possible, otherwise configure exact allowed origins. Forward sanitized client/HTTPS metadata only from the trusted edge. The default forwarded-header strategy is `none`. If enabling native forwarding, restrict network access to the proxy, configure Tomcat's trusted proxy pattern, and overwrite incoming forwarding headers at the edge. Keep authenticated responses/cookies out of caches. Use `OAS_DEMO_LOCAL_HTTP=true` only for an explicitly isolated loopback HTTP demo. Production always uses secure refresh cookies and disables Springdoc endpoints.
+After a healthy start, use `curl.exe --fail https://oas.example.com/api/v1/health` (Ubuntu `curl --fail`). Open your HTTPS site, sign in with the temporary protected password, change it, then sign in again. Confirm the organization starts in initial setup and no demo accounts are present. Reload a direct application route and verify sign-out and sign-in. The temporary bootstrap password only goes to the one-shot initializer. Remove it from the private configuration once the first password change has succeeded.
 
-Inject secrets through the process environment or deployment secret store. The PEM private key stays outside Git and readable only by the intended runtime identity. Bootstrap creates a single protected Super User with a mandatory first-password change; it never replaces an existing protected identity. Disable bootstrap and remove its temporary password after first setup. Rotate the signing pair together; old access JWTs then fail signature validation, while valid refresh families can mint new access tokens unless separately revoked. Keep issuer/audience stable for ordinary key rotation.
+To confirm independent status and persistent restart:
 
-### Serve the frontend
+```text
+python oas.py stop --env prod
+python oas.py status --env prod
+python oas.py start --env prod
+python oas.py restart --env prod --service backend
+python oas.py status --env prod
+python oas.py stop --env prod
+```
 
-The Compose deployment overlay does not include a frontend service. Build from the client directory after preparing the matching root environment file and public VITE_API_BASE_URL. Use `npm ci` followed by `npm run build -- --mode demo` for demo, or `npm run build` for production. Serve the generated client/dist assets with an appropriate web server, configure SPA history fallback, and proxy /api/v1 to the private backend (or configure the authorized API origin). Vite's development or preview server is not the deployment web server. Configure TLS and cookie behavior as described above; verify the deployed login and authenticated API requests before claiming readiness.
+The stopped stack should report an unknown current core state and no healthy backend. A subsequent start reuses the database, media and log volumes, including the changed password. Stop also leaves built images available. For a new application revision, run `python oas.py build --env prod` and `python oas.py restart --env prod`. Compose recreates affected containers from the current images; starting with existing artifacts does not rebuild them. The same commands with `--env demo` serve the isolated demo. Expect the backend to validate and apply compatible Flyway migrations. An incompatibility requires operator review. Preserve applied migrations and storage.
 
-## Migrations and initialization
+On a disposable Prod verification deployment, you can defer live scanner acceptance by setting `$env:OAS_SCANNER_ENABLED = 'false'` in PowerShell or `export OAS_SCANNER_ENABLED=false` in Bash before starting the stack. Check that status reports disabled and there is no newly started ClamAV service. Check that `python oas.py populate --env prod --scenario Demo-CeylonAxisEngineering-Full` fails before population. Creation and upload checks need an organization and ordinary permissions configured through the UI.
 
-Flyway applies the current committed migrations on startup (through V12 in this baseline). V1–V5 are unchanged by the operations/profile completion: V6 adds employee fields/values/photo ownership, V7 adds durable reset authorizations/progress/technical events and the development initialization fingerprint, and V8 adds read-model indexes. V9 records development fixture stages; V10 adds personal default-workflow preference; V11 permits incomplete draft checkpoint roles; V12 normalizes valid role keys and refuses invalid or colliding keys. Do not delete Flyway history or modify applied migrations. V5 deliberately retains legacy workflow definitions as non-admitting; it does not invent a conversion of active tree instances into DAG instances.
+## Configuration and keys
 
-A new organization remains `INITIALIZING` until protected setup readiness succeeds and finalization commits. Only the protected identity can use the necessary authentication/setup/configuration routes in that state. Ordinary provisioning, authentication and workflow business operations require `ACTIVE`. Units and roles/capability/delegation configuration must be valid, draft profile definitions must be published/retired, and the protected first-password change must be complete. Employees, workflows and tasks are not prerequisites for activation.
+For an external configuration, mount a directory of one-value files named after the settings listed in the [configuration table](../../../docs/GETTING_STARTED.md#configuration-resolution). Include the two database credentials, exact HTTPS origin, absolute paths to both mounted PEM keys and the temporary password for initial bootstrap. Select this directory with `$env:OAS_CONFIG_DIR = 'C:\path\to\prod-config'` on Windows or `export OAS_CONFIG_DIR=/path/to/prod-config` on Ubuntu. Then run `python oas.py validate --env prod`. A valid external configuration works without `.env.prod`. The directory must be readable by the operator. PEM keys for Docker must also be readable by the container user (UID 10001 on Linux). Place them outside the repository build contexts. For locally managed deployment keys on Linux, the CLI uses an operator-only directory and read-only explicit mounts. For Windows, keep the private settings and keys under trusted user access controls.
 
-The JSON development runner is explicitly enabled, refuses production, and calls the same setup/configuration/provisioning services. It does not contain SQL or credential material in its example. An identical completed configuration is idempotent; a changed configuration does not reset or rewrite an active organization. Disable the runner after local initialization.
+A direct Spring launch can use `SPRING_PROFILES_ACTIVE`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `OAS_JWT_ENABLED=true`, the issuer/audience and `OAS_JWT_PRIVATE_KEY` / `OAS_JWT_PUBLIC_KEY` (paths on the server). For mounted Spring configuration use `SPRING_CONFIG_IMPORT=configtree:/absolute/config-directory/` and name files after the corresponding canonical Spring properties, such as `spring.datasource.password` and `oas.jwt.private-key`. The uppercase `OAS_*` placeholders in application.yaml can also be supplied as config-tree filenames. Spring's environment variables have higher precedence than config data for the same setting. Choose either the canonical name or its documented alias for a given setting. The CLI explicitly translates its PostgreSQL and PEM settings to their runtime counterparts. Public frontend settings never carry backend credentials into deployment bundles.
 
-## Protected overview and ordinary readiness
+Rotate credentials only during authorized maintenance. Stop backend writers. For PostgreSQL, connect to the verified environment's PostgreSQL container as the administrator using interactive `psql -h 127.0.0.1 -U postgres -d postgres -W`. Use the interactive `\password oas_prod` command for the Prod application role and update the external or private database password to match before restarting. For JWT rotation, generate a fresh separate private/public RSA pair with OpenSSL, validate the paths, deploy both keys together and require users to sign in again. Preserve the old keys securely under the operator's recovery policy. Normal setup never rotates retained storage credentials.
 
-Public `GET /api/v1/health` remains an aggregate 200/UP or 503/DOWN response with no dependency details. Use process/container probes separately for liveness. Protected `GET /api/v1/system/overview` reports actual deployment profile, setup state/demo designation, process start time, available build version, individual database/media/scanner readiness, effective limits and authorized aggregate counts.
+## Scanner
 
-The overview caches diagnostics for up to 30 seconds, rechecks current protected authority on every request, uses fixed timeout-bound database queries and filesystem capacity checks, and does not walk the media tree. Missing metrics are null with a status/reason code. Backup time is unavailable unless a trustworthy provider is implemented; no successful-backup claim is fabricated. The overview returns no absolute private paths, signing keys, credentials, tokens, employee private values or Letter content.
+With `OAS_SCANNER_ENABLED=true`, start the scanner with `python oas.py start --env dev --service scanner` before the native backend. Docker backend startup through the CLI starts ClamAV when enabled. Allow time and memory to load virus definitions. With scanning enabled and unavailable, uploads requiring a verdict fail closed and readiness becomes degraded. Deliberately disabling scanning removes that readiness requirement and accepts otherwise valid uploads without a malware verdict. Consider the residual risk of storing unscanned content before allowing public uploads. [Media validation and storage](MEDIA.md#scanning-and-storage)
 
-Read private structured logs/container health to diagnose dependency failures. Do not reopen traffic while required dependencies are down. Keep ClamAV definitions current. Logback rotates files at 10 MB with 14-day history and a 200 MB cap; apply a separate host/runtime policy to console logs.
 
 ## Factory reset and recovery
 

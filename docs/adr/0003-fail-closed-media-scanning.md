@@ -1,6 +1,6 @@
 # 0003 — Fail-closed private media
 
-Status: Accepted (current backend security contract)
+Status: Superseded by [0004](0004-configurable-malware-scanning.md).
 
 ## Context
 

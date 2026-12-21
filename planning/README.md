@@ -4,11 +4,11 @@ Keep this directory for active work, not permanent product specifications. Creat
 
 ## Active work
 
-- [Containerized demo and Full seed](containerized-demo/PLAN.md): implement and verify the Docker-hosted seeded demo before final showcase acceptance.
-
 - [First alpha release finalization](release-finalization/PLAN.md): outstanding documentation verification, focused UI/browser checks, deployment evaluation, screenshots and release preparation.
 
 ## Historical references
+
+- [Original containerized demo plan](https://github.com/Mithila001/Organizational-Approval-Server/blob/268a49f/planning/containerized-demo/PLAN.md). The [current lifecycle guide](../docs/GETTING_STARTED.md) supersedes its launcher instructions.
 
 Previous development files remain available through Git history. These are evidence or historical proposals, not active instructions.
 

@@ -3,8 +3,6 @@ package com.oas.server.user;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.Set;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -26,18 +24,7 @@ public class DevelopmentSeed implements ApplicationRunner {
 
   @Override
   public void run(ApplicationArguments args) throws Exception {
-    if (!Boolean.parseBoolean(environment.getProperty("OAS_DEV_INIT_ENABLED", "false"))) return;
-    var profiles =
-        Arrays.stream(environment.getActiveProfiles())
-            .filter(Set.of("dev", "demo", "prod")::contains)
-            .toList();
-    if (profiles.size() != 1 || profiles.contains("prod"))
-      throw new IllegalStateException(
-          "Development initialization requires exactly one dev/demo profile");
-    if (profiles.contains("demo")
-        && (!"Full".equals(environment.getProperty("OAS_DEV_ACTIVITY_MODE"))
-            || !environment.getProperty("OAS_DEV_SHARED_FIXTURE_LOGIN", Boolean.class, false)))
-      throw new IllegalStateException("Demo initialization requires the explicit Full fixture");
+    if (environment.getProperty("OAS_POPULATION_SCENARIO", "").isBlank()) return;
     Path config = Path.of(required("OAS_DEV_INIT_CONFIG")).toAbsolutePath().normalize();
     if (!Files.isRegularFile(config, LinkOption.NOFOLLOW_LINKS) || Files.size(config) > 262144)
       throw new IllegalArgumentException("Invalid initialization config");

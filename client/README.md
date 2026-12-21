@@ -7,7 +7,7 @@ React 19, TypeScript, Vite, Tailwind CSS 4, TanStack React Query, Axios, Ant Des
 Follow [installation and configuration](../docs/GETTING_STARTED.md) to prepare the local database and backend. From the repository root:
 
 ```powershell
-.\scripts\start-frontend.ps1
+python oas.py start --env dev --service frontend
 ```
 
 Vite reads exactly one root mode file: .env.dev for npm run dev, .env.prod for npm run build, or .env.demo with npm run build -- --mode demo. The default API base is /api/v1 for a CI build without a mode file. Plain .env and client environment files are ignored. The optional OAS_API_PROXY_TARGET overrides the default local API address; OAS_API_PORT and OAS_FRONTEND_PORT configure the local ports. No client environment file is needed. Never expose credentials through VITE_ variables.
