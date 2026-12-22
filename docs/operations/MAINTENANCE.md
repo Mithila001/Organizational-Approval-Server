@@ -1,6 +1,6 @@
 # Backup, restoration and operational resets
 
-Use these commands from the repository root. Windows examples use PowerShell and `python`. On Ubuntu use `python3` in the same commands. Prerequisites are a working [OAS installation](../GETTING_STARTED.md#prerequisites), a local Docker daemon with the PostgreSQL 18 image, and a private backup destination with room for the database and media. Restore and application-data reset also need the current backend code. For Demo and Prod, build and deploy the Phase 2 images before taking an acceptance run.
+Use these commands from the repository root. Windows examples use PowerShell and `python`. On Ubuntu use `python3` in the same commands. Prerequisites are a working [OAS installation](../GETTING_STARTED.md#prerequisites), a local Docker daemon with the PostgreSQL 18 image, and a private backup destination with room for the database and media. Restore and application-data reset also need the current backend code.
 
 ## Configuration and ownership
 
@@ -47,118 +47,7 @@ During cutover, the database names switch transactionally. The prior media and d
 
 Every reset defaults to taking a recovery snapshot if recoverable application data exists. If a required backup fails, the reset stops. Database and environment resets require core initialization again. No reset automatically starts the backend or populates demo data. The user-facing [Super User factory reset](DEPLOYMENT.md#factory-reset-and-recovery) remains separately protected by password reauthentication, confirmation and the application lease. The operator application-data reset uses the same deletion, media cleanup and reset state machine through a local one-shot. There is no new reset HTTP route.
 
-## Manual acceptance on disposable Demo
-
-Use a disposable Demo. These steps intentionally replace data. If your current Demo contains work you need, use an isolated test host or Docker installation. Leave Dev and Prod untouched. Use a known-good small PNG for the media checks.
-
-### Prepare and take a complete backup
-
-From the repository root:
-
-```powershell
-New-Item -ItemType Directory -Force backups/phase2-acceptance
-$env:OAS_BACKUP_ROOT = (Resolve-Path backups/phase2-acceptance).Path
-python oas.py setup --env demo
-python oas.py build --env demo
-python oas.py start --env demo --service database
-python oas.py initialize --env demo
-python oas.py populate --env demo --scenario Demo-CeylonAxisEngineering-Full
-python oas.py start --env demo
-```
-
-On Ubuntu, use `mkdir -p backups/phase2-acceptance` and `export OAS_BACKUP_ROOT="$(pwd)/backups/phase2-acceptance"`. Enter the protected bootstrap password when population asks for the current password. Open **http://127.0.0.1:5174**. Sign in as an ordinary user such as `maliths`, upload the PNG as a profile photo and download it once. Create a recognizable Letter draft if that user has creation authority.
-
-```powershell
-python oas.py backup --env demo
-python oas.py backup --env demo --list
-$original = Read-Host 'Enter the manual snapshot ID printed above'
-python oas.py backup --env demo --verify --snapshot $original
-python oas.py status --env demo
-```
-
-On Ubuntu set the variable with `read -r original` and use `"$original"`. Expect one completed manual snapshot, a verified dump and media archive, and the backend running again. If it was stopped before the backup it should remain stopped.
-
-### Restore and verify real media
-
-In the UI, replace or remove the photograph and change the draft title. Then run:
-
-```powershell
-python oas.py restore --env demo --snapshot $original --confirm demo
-python oas.py status --env demo
-python oas.py backup --env demo --list
-```
-
-Expect the manual snapshot and a new recovery snapshot. Sign in again and confirm the pre-change draft title and photograph. Download the photograph and compare it with the original. On Windows use `Get-FileHash -Algorithm SHA256 <path>` for each file. Ubuntu uses `sha256sum <path>`. The two hashes should match. This step demonstrates actual recoverability beyond artifact verification.
-
-### Reject invalid or inaccessible backups
-
-Use a copy under a separate backup root and leave the initial snapshot alone.
-
-```powershell
-$savedRoot = $env:OAS_BACKUP_ROOT
-New-Item -ItemType Directory -Force backups/phase2-corrupt/demo
-Copy-Item -LiteralPath (Join-Path $savedRoot "demo/$original") -Destination backups/phase2-corrupt/demo -Recurse
-$env:OAS_BACKUP_ROOT = (Resolve-Path backups/phase2-corrupt).Path
-Add-Content -LiteralPath "backups/phase2-corrupt/demo/$original/database.dump" -Value 'corrupt copy'
-python oas.py backup --env demo --verify --snapshot $original
-python oas.py restore --env demo --snapshot $original --confirm demo
-$env:OAS_BACKUP_ROOT = Join-Path $savedRoot 'missing-test-directory'
-python oas.py backup --env demo
-$env:OAS_BACKUP_ROOT = $savedRoot
-python oas.py status --env demo
-```
-
-On Ubuntu use `saved_root=$OAS_BACKUP_ROOT`, `mkdir -p backups/phase2-corrupt/demo`, `cp -a "$saved_root/demo/$original" backups/phase2-corrupt/demo/`, and `printf 'corrupt copy\n' >> "backups/phase2-corrupt/demo/$original/database.dump"`. Set the root using `export OAS_BACKUP_ROOT=...` and restore it with `export OAS_BACKUP_ROOT="$saved_root"`. Both operations on the corrupt copy should fail before stopping the backend. A missing destination should fail before creating a snapshot. To test access denial, select an existing private test directory on which your scheduled OS account cannot create a file and repeat the backup. Expect a permissions error. Use the same account you will schedule and keep its ordinary permissions.
-
-### Verify retention
-
-```powershell
-$env:OAS_BACKUP_RETENTION = '1'
-python oas.py backup --env demo --automatic
-python oas.py backup --env demo --automatic
-python oas.py backup --env demo --prune
-python oas.py backup --env demo --list
-Remove-Item Env:OAS_BACKUP_RETENTION
-```
-
-On Ubuntu use `export OAS_BACKUP_RETENTION=1` and `unset OAS_BACKUP_RETENTION`. Expect the newest valid automatic snapshot and all valid manual and recovery snapshots. The prune operation leaves invalid and unrelated files undisturbed. It keeps at least one valid automatic snapshot when any exist.
-
-### Verify all three reset scopes
-
-**Each command below is destructive to the named disposable Demo.** The first default reset takes a recovery snapshot. Subsequent resets also take one whenever a recoverable database exists.
-
-```text
-python oas.py reset --env demo --scope application-data --confirm demo
-python oas.py start --env demo
-```
-
-Confirm the existing protected password still works, a new sign-in is required, the organization is back in initial setup, and ordinary accounts, Letters and prior private media are gone. Stop the backend, restore the original snapshot, then check the database reset:
-
-```text
-python oas.py stop --env demo --service backend
-python oas.py restore --env demo --snapshot <original-id> --confirm demo
-python oas.py reset --env demo --scope database --confirm demo
-python oas.py status --env demo
-python oas.py initialize --env demo
-python oas.py start --env demo
-```
-
-Replace `<original-id>` with the printed snapshot ID. Expect an incomplete core before initialization. Use the configured or prompted temporary bootstrap password on first login after the new database is initialized. Then check environment reset:
-
-```text
-python oas.py reset --env demo --scope environment --confirm demo
-python oas.py backup --env demo --list
-python oas.py setup --env demo
-python oas.py start --env demo --service database
-python oas.py restore --env demo --snapshot <original-id> --confirm demo
-python oas.py start --env demo
-```
-
-The reset removes Demo-owned Docker containers, networks and volumes. The backup list, environment file and deployment signing keys should remain. The final restore proves recovery into newly provisioned infrastructure. Confirm representative media access again.
-
-For the separate business feature, perform the existing **Factory reset** action in the protected System Overview on disposable Demo. Confirm its password prompt and typed organization confirmation, then verify a fresh login with the same protected password, preserved infrastructure and an initializing organization. The operator command is not involved in this UI test. [Factory reset protocol and recovery](DEPLOYMENT.md#factory-reset-and-recovery)
-
-When finished, stop Demo using `python oas.py stop --env demo`. Retain the acceptance snapshots under the test root until you are done with recovery testing.
+For a disposable recovery exercise, see [manual maintenance acceptance](../verification/VERIFICATION.md#manual-acceptance-on-disposable-demo).
 
 ## Schedule automatic snapshots
 

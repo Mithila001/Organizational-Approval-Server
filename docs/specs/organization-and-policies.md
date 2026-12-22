@@ -1,6 +1,6 @@
 # Organization and operational policies specification
 
-Status: approved current product requirements. See [administration API](../api/ADMINISTRATION.md), [development](../development/BACKEND_DEVELOPMENT_PHASE2.md) and [deployment](../operations/DEPLOYMENT.md) for current contracts and operations.
+Status: approved current product requirements. See [administration API](../api/ADMINISTRATION.md), [development](../development/BACKEND.md) and [deployment](../operations/DEPLOYMENT.md) for current contracts and operations.
 
 ## Setup and operational integrity
 

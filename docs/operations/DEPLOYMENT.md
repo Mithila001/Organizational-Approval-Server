@@ -43,8 +43,6 @@ python oas.py stop --env prod
 
 The stopped stack should report an unknown current core state and no healthy backend. A subsequent start reuses the database, media and log volumes, including the changed password. Stop also leaves built images available. For a new application revision, run `python oas.py build --env prod` and `python oas.py restart --env prod`. Compose recreates affected containers from the current images; starting with existing artifacts does not rebuild them. The same commands with `--env demo` serve the isolated demo. Expect the backend to validate and apply compatible Flyway migrations. An incompatibility requires operator review. Preserve applied migrations and storage.
 
-On a disposable Prod verification deployment, you can defer live scanner acceptance by setting `$env:OAS_SCANNER_ENABLED = 'false'` in PowerShell or `export OAS_SCANNER_ENABLED=false` in Bash before starting the stack. Check that status reports disabled and there is no newly started ClamAV service. Check that `python oas.py populate --env prod --scenario Demo-CeylonAxisEngineering-Full` fails before population. Creation and upload checks need an organization and ordinary permissions configured through the UI.
-
 ### Build one or both images
 
 Run these commands from the repository root. Use `python3` on Ubuntu if needed and substitute `--env prod` for Production.
@@ -107,32 +105,8 @@ The protected System Overview presents the current process's API counts, warning
 
 The CLI writes `runtime/<env>/status/backup.json` and the deployment container reads that environment-specific directory through a read-only mount. A direct Spring launch can set `OAS_BACKUP_STATUS_FILE` to the corresponding file path. If the file is missing, unreadable, invalid or belongs to another environment, backup status is unavailable. The status directory must be readable by the backend user. It contains operation state and timestamps, not backup contents or credentials. A status-write failure produces a CLI warning and the backup continues.
 
-To verify the overview on an initialized Demo, run `python oas.py build --env demo`, `python oas.py restart --env demo` and `python oas.py status --env demo`, then open `http://127.0.0.1:5174/api/v1/health` and expect an UP response. Sign in as the protected Super User, open System Overview, and refresh it after navigating the application. API request counts should increase. A disabled scanner is displayed as DISABLED. Use `python oas.py backup --env demo`, return to the overview, and refresh to see the completed backup. A failed backup operation appears as failed while retaining the prior successful timestamp. Restart the backend with `python oas.py restart --env demo --service backend` and confirm that in-process counters begin again. Stop the backend with `python oas.py stop --env demo --service backend` and run `python oas.py status --env demo` to check independent service status. Restart it when finished.
-
-Test controlled failures on disposable data. Run `curl.exe -i http://127.0.0.1:5174/api/v1/observability-check` in PowerShell, or `curl -i http://127.0.0.1:5174/api/v1/observability-check` on Ubuntu. Expect a 4xx response. Refresh System Overview and confirm the client-error count increased without increasing the server-error count. Review private logs for diagnosis rather than adding secrets or file contents to the overview. Check the interface in both light and dark themes. On Ubuntu use `python3` for the Python commands.
-
-For a controlled 5xx check, use a disposable Demo with an ordinary account allowed to upload a Letter attachment. Set `$env:OAS_SCANNER_ENABLED = 'true'` in PowerShell, or `export OAS_SCANNER_ENABLED=true` in Bash, then run `python oas.py restart --env demo`. Allow ClamAV to finish starting. Confirm a valid PNG upload succeeds, then run `python oas.py stop --env demo --service scanner` and retry an upload. Expect a visible scanner-unavailable error and an increased 5xx count in the protected overview. Restore the previous scanner setting in the same terminal and run `python oas.py restart --env demo`. The enabled scanner check downloads definitions and uses significant memory.
-
-For a controlled failed-backup check, set `$env:OAS_BACKUP_ROOT = (Join-Path (Get-Location) 'missing-observability-test')` in PowerShell, or `export OAS_BACKUP_ROOT="$PWD/missing-observability-test"` in Bash, then run `python oas.py backup --env demo`. Expect an error and a FAILED backup status while the previous successful timestamp remains visible. Restore the original environment setting with `Remove-Item Env:OAS_BACKUP_ROOT` or `unset OAS_BACKUP_ROOT` if the value came from the private profile file.
+For disposable observability and scanner checks, see [verification](../verification/VERIFICATION.md#observability-and-scanner-checks).
 
 ## Verification commands
 
-From `server/`, use `./mvnw -B -ntp -DskipTests test-compile` and `./mvnw -B -ntp spotless:check` for an implementation checkpoint (`.\mvnw.cmd` on Windows). From the repository root, `python3 server/scripts/verify_routes.py` checks controller mappings against the permanent route manifest. Compose `config --quiet` validates configuration without starting containers.
-
-The acceptance run is `./mvnw -B -ntp spotless:check verify` from `server/`. Surefire discovers `*Test`; Failsafe discovers `*IT` with Testcontainers PostgreSQL. Run the report verifier to detect missing/skipped required integration classes. Keep databases, media and credentials isolated; passing compilation is not acceptance.
-
-The durable runtime OpenAPI interface is `python3 server/scripts/check_openapi.py` (compare only) or `python3 server/scripts/check_openapi.py --refresh` (refresh a reviewed intentional API change). Windows uses `python`. It creates a unique disposable Docker PostgreSQL target, ephemeral media/keys/credentials, waits for startup with a deadline, exports once, verifies the independent route/schema contract, then compares or writes the same validated export. It cleans up its own resources and never reads the working `helper.txt` or accepts a credential-bearing working database URL. `bash server/scripts/check-openapi-ci.sh` is a wrapper for the same interface. CI runs validation without deploying the application.
-
-For an intentional overview contract change, from the repository root in PowerShell run:
-
-```powershell
-Push-Location server
-.\mvnw.cmd -DskipTests package
-if ($LASTEXITCODE -ne 0) { throw 'Backend package failed.' }
-Pop-Location
-python server/scripts/check_openapi.py --refresh
-if ($LASTEXITCODE -ne 0) { throw 'OpenAPI refresh failed.' }
-python server/scripts/verify_routes.py docs/api/openapi.json
-```
-
-On Ubuntu, run `cd server && sh ./mvnw -DskipTests package && cd ..`, followed by `python3 server/scripts/check_openapi.py --refresh` and `python3 server/scripts/verify_routes.py docs/api/openapi.json`. Review the generated contract diff. Packaging with skipped tests prepares the runtime export and does not establish backend acceptance.
+Use the [verification guide](../verification/VERIFICATION.md) for local gates, runtime OpenAPI comparison and intentional contract refresh.

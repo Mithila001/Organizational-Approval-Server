@@ -38,8 +38,7 @@ The Java 25 / Spring Boot backend owns the REST API, business rules, authorizati
 
 | Guide | Scope |
 | --- | --- |
-| [Foundation](development/BACKEND.md) | Module structure, schema, transactions, security and runtime configuration |
-| [Development](development/BACKEND_DEVELOPMENT_PHASE2.md) | Native runtime, seed fixture internals and initialization |
+| [Backend development](development/BACKEND.md) | Module structure, security, runtime configuration and initialization |
 | [Deployment](operations/DEPLOYMENT.md) | Operator configuration, Compose, TLS, backup and recovery |
 | [Media](development/MEDIA.md) | Private files, scanner behavior, limits and reconciliation |
 | [Verification](verification/VERIFICATION.md) | Automated checks and test coverage |
@@ -54,5 +53,3 @@ The Java 25 / Spring Boot backend owns the REST API, business rules, authorizati
 - [Client API integration](api/CLIENT_INTEGRATION.md): request sequencing, navigation and consumer preconditions.
 
 The committed [OpenAPI export](api/openapi.json) and independent [route manifest](api/route-manifest.json) are checked against actual runtime behavior. The [shared business specifications](README.md#product-specifications) describe intended rules.
-
-Phase 2 consolidation is pending for [backend development](development/BACKEND_DEVELOPMENT_PHASE2.md) and the [client README content](development/CLIENT_README_PHASE2.md).

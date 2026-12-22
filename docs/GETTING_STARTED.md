@@ -1,6 +1,16 @@
-# OAS lifecycle and Phase 1 verification
+# Getting started
 
-Run commands from the repository root, where [oas.py](../oas.py) and [compose.yaml](../compose.yaml) are located. Open a terminal in that folder. The examples use Windows PowerShell. On Ubuntu, use `python3` wherever the examples say `python`.
+OAS provides a lifecycle CLI for preparing and running isolated environments. Run commands from the repository root, where [oas.py](../oas.py) and [compose.yaml](../compose.yaml) live. Examples use `python` on Windows; use `python3` on Ubuntu.
+
+## Choose an environment
+
+| Environment | Use | Runtime |
+| --- | --- | --- |
+| Dev | Local application development | PostgreSQL in Docker; backend and frontend run on the host. |
+| Demo | A disposable showcase or evaluation | Database, backend and frontend in containers; optional sample organization. |
+| Prod | An operator-managed deployment | Containerized services, HTTPS and private configuration; no demo population. |
+
+Setup prepares configuration and keys. Start the database and initialize the core before starting the application. Core initialization applies migrations and establishes the protected administrator; it does not create a sample organization. The administrator can complete organization setup in the application, or an operator can explicitly populate Basic or Full Ceylon Axis data in a disposable Dev or Demo environment. Population is unavailable in Prod.
 
 ## Prerequisites
 
@@ -17,77 +27,29 @@ python oas.py --help
 
 For Dev, also run `java --version`, `node --version` and `npm --version` (use `npm.cmd --version` if PowerShell blocks npm's script shim). All commands should print versions or help. A daemon permission error means the terminal cannot access the selected local Docker daemon.
 
-## Transition from the previous Dev launcher
+## Run Dev
 
-1. Stop the old native Spring Boot and Vite sessions with Ctrl+C in their respective terminals. Keep your current `.env.dev` and JWT files. The new CLI ignores a plain `.env`.
-2. Run `docker volume ls --filter label=com.docker.compose.volume=postgres_data`. If `oas_postgres_data` exists, the CLI validates the legacy `oas` project and keeps using that volume. If both `oas_postgres_data` and `oas-dev_postgres_data` exist, it stops and reports ambiguity. Inspect which belongs to your intended data before making a migration decision. The CLI never copies, drops or silently switches these volumes. For a new installation it uses `oas-dev`.
-3. Run the Dev commands below. The PostgreSQL container can be recreated to match the current Compose definition while its data volume stays attached. On existing Dev installations setup requires the original PostgreSQL administrator and application role passwords. It also recognizes the legacy `runtime/jwt-private.pem` and `runtime/jwt-public.pem` pair. Restore missing original values or paths before retrying. An existing custom password is preserved.
-
-The steps on this page preserve databases, volumes, signing keys and existing account passwords. Initialization and population add state, and routine starts may apply pending compatible migrations. No lifecycle command drops a database or erases a volume. Run first-time UI and fixture steps on a disposable installation. If your Dev organization is already populated, use a clean Demo for first-run UI checks, or use a separate local Docker installation on a test host to exercise fresh Dev.
-
-## Dev database and core initialization
-
-In terminal A, run:
+In a terminal at the repository root:
 
 ```text
 python oas.py setup --env dev
 python oas.py validate --env dev
 python oas.py start --env dev --service database
-python oas.py status --env dev
 python oas.py initialize --env dev
-python oas.py initialize --env dev
-python oas.py status --env dev
 ```
 
-Setup creates missing private settings and keys for a new environment and installs client dependencies if absent. This does not populate the organization. Validate is read-only. After database startup, PostgreSQL should report healthy with both application services stopped. Core state should be incomplete before the application database exists. After initialization, the CLI reports core complete. The second initialization exercises repeatability. Both application services should still be stopped.
-
-In terminal B, run `python oas.py start --env dev --service backend`. In terminal C, run `python oas.py start --env dev --service frontend`. Leave both terminals open. In A, run:
+Setup creates missing private settings and keys and installs client dependencies if absent. Validate starts nothing. Initialization needs healthy PostgreSQL and a stopped backend; it preserves an existing protected account. Start the backend and frontend in separate terminals, leaving both open:
 
 ```text
-python oas.py status --env dev
-curl.exe --fail http://127.0.0.1:5173/api/v1/health
+python oas.py start --env dev --service backend
+python oas.py start --env dev --service frontend
 ```
 
-On Ubuntu use `curl` instead of `curl.exe`. Look for an UP health response. Open **http://127.0.0.1:5173**. On a fresh core-only environment, enter the protected username (default `system`) and temporary password from `.env.dev` or the provisioned secret source. Complete the mandatory password change, sign in with the new password and confirm the organization setup screen is open. Leave setup untouched if you plan to populate next. The pending setup screen is expected after core initialization.
-
-## Basic and Full population
-
-Stop the backend with Ctrl+C in terminal B. Keep the database running. In A:
-
-```text
-python oas.py populate --env dev --scenario Demo-CeylonAxisEngineering-Basic
-```
-
-Enter the protected account's **current** password at the prompt. For automation, inject `OAS_POPULATION_ADMIN_PASSWORD` through the private runtime environment or a mounted file. If the protected account still has its temporary bootstrap password, population changes it to the fixture password through the authenticated password change service. If you already completed the password change in the previous step, keep using the new protected password.
-
-Start the backend again in B. Reload the frontend and sign in. Confirm there are 31 ordinary employees and one protected identity, eight units, six ordinary roles, and no workflows or Letters. Sign in as `dilinif` using the Dev fixture password at `OAS_DEV_SEED_PASSWORD` (default `CaeDemo2026A`). Keep these fixture accounts on local, disposable installations.
-
-Stop B again, then run from A:
-
-```text
-python oas.py populate --env dev --scenario Demo-CeylonAxisEngineering-Full
-python oas.py populate --env dev --scenario Demo-CeylonAxisEngineering-Full
-```
-
-Both should complete. Repeat Full with the current protected password. Start the backend again in B. With `dilinif`, inspect published workflows and staffing. Expect six workflows and seven published versions, including Orion V2. Sign in as `maliths` and view the work queue and Letters. The full baseline includes 68 Letters across all accounts, including two resubmissions and six derived Letters. Ordinary accounts see only their authorized records. The [user guide](USER_GUIDE.md) provides example workflows to inspect.
-
-With a matching Basic fixture, Full can continue while the workflow and Letter tables are still empty. A real or unrelated organization, changed input or incompatible existing workflow data should cause a refusal. Do not finalize the organization by hand before testing population. For a refused run, inspect the one-shot error, restore the verified fixture/configuration if necessary, and rerun the same explicit command. Existing records are retained.
-
-## Stop and restart Dev
-
-To check persistence, make a recognizable authorized change in the populated environment, such as changing an ordinary user's own password. Stop terminals B and C with Ctrl+C. In A:
-
-```text
-python oas.py stop --env dev --service database
-python oas.py status --env dev
-python oas.py start --env dev --service database
-```
-
-With the database stopped, status should report core state unknown. Start the backend again in B and frontend in C using the prior commands. Sign in with the changed password to confirm it persisted. Stop the native services in their own terminals again when finished. The CLI refuses to kill an occupied port or take over a manually started native service.
+Open **http://127.0.0.1:5173**. Sign in with the protected username (default `system`) and temporary password from `.env.dev` or your provisioned secret source. Change the password when prompted, then complete organization setup. Stop each native service with Ctrl+C in its own terminal. The CLI does not take over an occupied port or a manually started service.
 
 ## Demo and Prod
 
-On a clean Demo, run these commands in A:
+For a fresh Demo:
 
 ```text
 python oas.py setup --env demo
@@ -98,26 +60,18 @@ python oas.py start --env demo
 python oas.py status --env demo
 ```
 
-The first initialization may build the backend image, and the first start may build the frontend image. Open **http://127.0.0.1:5174**. Sign in as the protected user with its temporary password. It should require a password change and then show initial organization setup, even without population. Dev records should be absent. Refresh an internal page and check that the browser serves the React app through Nginx. For a Full Demo, leave organization setup untouched, stop the backend, explicitly populate and start normally:
+The first initialization or start may build images. Open **http://127.0.0.1:5174**, sign in with the protected bootstrap credentials and change the password. Stop or restart the deployment with `python oas.py stop --env demo` or `python oas.py restart --env demo`. For production HTTPS, configuration and image management, follow [deployment](operations/DEPLOYMENT.md#production-setup-and-update).
+
+## Optional sample data
+
+Basic creates the Ceylon Axis organization and employees; Full adds staffed workflows and Letter activity. Use only disposable Dev or Demo data. Leave the organization unconfigured, stop the backend and keep the database running, then choose one scenario:
 
 ```text
-python oas.py stop --env demo --service backend
+python oas.py populate --env demo --scenario Demo-CeylonAxisEngineering-Basic
 python oas.py populate --env demo --scenario Demo-CeylonAxisEngineering-Full
-python oas.py start --env demo
-python oas.py restart --env demo
-python oas.py status --env demo
-python oas.py stop --env demo
 ```
 
-Confirm the workflows and authorized work queue are preserved after the deployment restart. Browser sign-in uses the current protected password or the disposable fixture password for an employee. Use `OAS_DEMO_SEED_PASSWORD` (default `CaeDemo2026A`). The deployed frontend should show the standard login screen and no fixture picker.
-
-For Prod, configure HTTPS and distinct private settings, then follow [Production setup and update](operations/DEPLOYMENT.md#production-setup-and-update). That section includes exact build and start commands, and a scanner-disabled test option for a disposable verification deployment.
-
-## Verify explicitly disabled scanning
-
-In a disposable **populated** Dev or Demo, leave scanning disabled and confirm `python oas.py status --env demo --service scanner` reports disabled (use `--env dev` for Dev). Sign in as an ordinary account. In the profile UI, upload a small, known-good JPEG or PNG. The photo should appear and persist after reload. Try a text file renamed to `invalid.png`. The upload should be rejected and the prior photo should remain. In a workflow where the account can create a draft, attach a small valid PNG and verify the attachment is visible to the draft editor. An unauthenticated session should be unable to open the private attachment. Check the backend logs for the startup warning about unscanned uploads.
-
-This checks the intentional disabled state. For the separate enabled-state check, follow [scanner configuration](operations/DEPLOYMENT.md#scanner) when ready to run ClamAV acceptance.
+Use `--env dev` for Dev. The commands above are alternatives: Full may also extend a matching Basic fixture while workflows and Letters are empty. The CLI requests the protected account's current password; for unattended runs, supply `OAS_POPULATION_ADMIN_PASSWORD` privately. Existing protected passwords are retained unless population consumes the temporary bootstrap password through the authenticated password change service. Fixture employee credentials are disposable; see `OAS_DEV_SEED_PASSWORD` or `OAS_DEMO_SEED_PASSWORD` in your private configuration. Restart the backend afterwards. The [backend guide](development/BACKEND.md#core-initialization-and-ceylon-axis) describes fixture constraints and the [user guide](USER_GUIDE.md) describes the sample workflows.
 
 ## Configuration resolution
 
@@ -140,7 +94,7 @@ For operational settings, explicit process environment variables override files 
 
 ## Backup and recovery
 
-The [operational maintenance guide](operations/MAINTENANCE.md) covers snapshots, restores, the three explicit reset scopes, and the Phase 2 acceptance procedure. All destructive operations require explicit environment confirmation.
+The [operational maintenance guide](operations/MAINTENANCE.md) covers snapshots, restores, the three explicit reset scopes, and disposable recovery verification. All destructive operations require explicit environment confirmation.
 
 ## Command reference and troubleshooting
 
@@ -162,4 +116,12 @@ Every command requires `--env dev|demo|prod`. Run `python oas.py <command> --hel
 - **Proxy responds 502 or API not ready**. Check the CLI status and backend logs. In Dev, check the Vite proxy target and backend terminal. For Demo/Prod, use the frontend origin. If a backend image has changed, use `restart` to recreate its container.
 - **Production rejects configuration**. Set the exact HTTPS frontend origin before setup. See the deployment guide for reverse proxy and secure cookies. Keep logs private and avoid sharing output from commands that render complete environment variables.
 
-The focused Java checks can be run from `server/` using `.mvnw.cmd -Dtest=InitializationRequestGuardTest,FoundationTest,WorkflowGraphTest test` on Windows or `sh ./mvnw -Dtest=InitializationRequestGuardTest,FoundationTest,WorkflowGraphTest test` on Ubuntu. For deferred integration tests and full builds, see [backend verification](verification/VERIFICATION.md) and [client verification](../client/README.md#verification).
+For application checks and acceptance procedures, see [verification](verification/VERIFICATION.md).
+
+## Transition from the previous Dev launcher
+
+1. Stop the old native Spring Boot and Vite sessions with Ctrl+C in their respective terminals. Keep your current `.env.dev` and JWT files. The new CLI ignores a plain `.env`.
+2. Run `docker volume ls --filter label=com.docker.compose.volume=postgres_data`. If `oas_postgres_data` exists, the CLI validates the legacy `oas` project and keeps using that volume. If both `oas_postgres_data` and `oas-dev_postgres_data` exist, it stops and reports ambiguity. Inspect which belongs to your intended data before making a migration decision. The CLI never copies, drops or silently switches these volumes. For a new installation it uses `oas-dev`.
+3. Run the [Dev setup commands](#run-dev). The PostgreSQL container can be recreated to match the current Compose definition while its data volume stays attached. On existing Dev installations setup requires the original PostgreSQL administrator and application role passwords. It also recognizes the legacy `runtime/jwt-private.pem` and `runtime/jwt-public.pem` pair. Restore missing original values or paths before retrying. An existing custom password is preserved.
+
+The steps on this page preserve databases, volumes, signing keys and existing account passwords. Initialization and population add state, and routine starts may apply pending compatible migrations. The routine setup, initialization and start commands do not drop databases or erase volumes; explicit operational resets can do so. Run first-time UI and fixture steps on a disposable installation. If your Dev organization is already populated, use a clean Demo for first-run UI checks, or use a separate local Docker installation on a test host to exercise fresh Dev.

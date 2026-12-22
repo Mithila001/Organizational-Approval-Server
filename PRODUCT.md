@@ -31,7 +31,7 @@ Employees work with drafts, shared review tasks, decisions, deliveries and perso
 
 ## Evidence on Hand
 
-The repository contains product specifications, an application usage guide and a fictional Ceylon Axis showcase with six workflows and 68 Letters. The README identifies this as an alpha demonstration release and lists screenshots as not yet available. Do not invent customer evidence or production adoption claims.
+The repository contains product specifications, an application usage guide and a fictional Ceylon Axis showcase with six workflows and 68 Letters. The README identifies this as an alpha demonstration release; its preview refers to image files that are not present at those paths. Do not invent customer evidence or production adoption claims.
 
 ## Product Principles
 

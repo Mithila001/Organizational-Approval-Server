@@ -18,7 +18,7 @@ The demo-seeding Phase 2 run used disposable PostgreSQL Testcontainers and the a
 | Browser sample | Local fixture picker and Imran's authenticated Safety Audit dashboard/queue worked without application console errors. This was not full role-matrix acceptance. |
 | Local restart | Non-destructive backend restart retained counts, titles and credentials; local health checks passed. |
 
-See [development](../development/BACKEND_DEVELOPMENT_PHASE2.md) for current fixture behavior and the [archived seed specification](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/demo-seeding/PLAN.md) for exact planned scenarios.
+See [development](../development/BACKEND.md) for current fixture behavior and the [archived seed specification](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/demo-seeding/PLAN.md) for exact planned scenarios.
 
 ## Earlier evidence
 
@@ -49,12 +49,10 @@ PowerShell parser validation, `python scripts/check-docs.py` (97 Markdown files,
 
 ## Current boundaries
 
-## Containerized demo implementation attempt — 2026-12-07
+An earlier unsuccessful launcher attempt is historical and is superseded by the containerized demo evidence above; it is retained in Git history.
 
-Baseline checkout revision: `bbad444`. Added a demo seed profile allowance, seed-only process exit check, client Nginx image, demo API port overlay, launcher draft and startup guidance. No demo database was reset. Docker Desktop and Compose were reachable, but the configuration check could not run because `.env.demo` did not exist. `python scripts/check-docs.py` could not enumerate the checkout because Git rejected the directory as dubious ownership. `git diff --check` did not run after the chained documentation command failed. Clean start, role provisioning, initializer completion, dataset counts, login, workflow, restart, reset, scanner and browser checks remain unverified. The launcher currently stops with an explicit error for `-Reset`, and it does not yet provision `oas_demo` role/database. Do not treat the containerized demo as accepted or run this launcher against the existing project until those defects are corrected.
-
-- Local development seed/restart evidence exists; full container deployment, restart persistence across deployed containers and live ClamAV operations are unverified.
-- Uploads fail closed when scanning is disabled/unavailable. Reset/media coordination supports one backend writer process and its private media root.
+- Local development seed/restart evidence exists; the recorded containerized Demo evidence above covers its historical deployment and restart; current-revision deployment and live ClamAV operations remain unverified.
+- When scanning is disabled, otherwise valid uploads are accepted unscanned; enabled but unavailable scanning rejects uploads. Reset/media coordination supports one backend writer process and its private media root.
 - Full role and failure-state browser acceptance is not established. Automated gates do not prove every interaction.
 - Legacy workflow data is retained as non-admitting; automatic migration of in-flight tree instances into DAGs is not supported.
 - Production readiness, load, multi-instance behavior and operational recovery at scale are not certified.

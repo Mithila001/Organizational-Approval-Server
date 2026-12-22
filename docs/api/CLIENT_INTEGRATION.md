@@ -1,6 +1,6 @@
 # Client API integration
 
-The frontend consumes the backend's versioned REST API at `/api/v1`. This guide explains request ordering and navigation behavior that cannot be inferred from an endpoint list alone. The backend is authoritative for every business action and visibility decision. See [Development](../development/BACKEND_DEVELOPMENT_PHASE2.md) for Java 25/PostgreSQL 18 startup, explicit organization initialization and development fixtures. The client uses the current graph backend; former tree/HR APIs are not a compatibility contract. See [client architecture](../development/FRONTEND.md) for mounted source paths.
+The frontend consumes the backend's versioned REST API at `/api/v1`. This guide explains request ordering and navigation behavior that cannot be inferred from an endpoint list alone. The backend is authoritative for every business action and visibility decision. See [Development](../development/BACKEND.md) for Java 25/PostgreSQL 18 startup, explicit organization initialization and development fixtures. The client uses the current graph backend; former tree/HR APIs are not a compatibility contract. See [client architecture](../development/FRONTEND.md) for mounted source paths.
 
 ## Authenticate and establish organization state
 

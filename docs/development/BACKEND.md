@@ -1,4 +1,4 @@
-# Backend foundation
+# Backend development
 
 The backend owns domain integrity and transactional business operations. It is a Java 25 / Spring MVC modular monolith under `com.oas.server`. Controllers validate transport inputs and call services. Services own SQL persistence and business invariants; orchestration joins Letter, workflow, media and audit writes. Flyway owns PostgreSQL schema changes. JPA schema validation remains enabled, open-in-view and SQL logging remain disabled, and stored timestamps use UTC.
 
@@ -58,9 +58,24 @@ Dev and Demo disable scanning by default. Prod enables it by default and permits
 
 Private media and technical log roots are configured with `OAS_MEDIA_ROOT` and `OAS_LOG_ROOT`. Media subdirectories must share one filesystem. Health requires writable storage and the configured free-space floor. Logs rotate with bounded retention. Bootstrap is explicitly enabled with an initial username, display name and temporary password; it creates the protected identity if absent and never resets an existing account. The initial password must be changed before setup administration.
 
-Permanent entry points: [API](../api/README.md), [Development](BACKEND_DEVELOPMENT_PHASE2.md), [Deployment](../operations/DEPLOYMENT.md), [Verification](../verification/VERIFICATION.md), [Client API integration](../api/CLIENT_INTEGRATION.md). Build, migration, runtime and verification tooling do not read temporary planning records.
-### HTTP errors and diagnostics
+Permanent entry points: [API](../api/README.md), [Deployment](../operations/DEPLOYMENT.md), [Verification](../verification/VERIFICATION.md), [Client API integration](../api/CLIENT_INTEGRATION.md). Build, migration, runtime and verification tooling do not read temporary planning records.
 
-Application errors use the shared `ContractProblem` and `ProblemResponses` path. Define stable code, HTTP status, expected/technical classification, and safe default detail in a reusable common or domain-owned definition. Do not construct public detail from exception text, rejected values, SQL parameters, paths, or private business content. Add field issues using submitted API paths and preserve optional extension keys only when their values are safe and authorized. Translate a missing user-selected resource to the existing concealed 404 at the owning boundary. An unclassified missing required row is an internal failure. Database constraint errors become client conflicts only at the operation that knows the expected constraint. Technical logs retain bounded cause class, SQLSTATE, stack frames, and real request or operation correlation without exception messages or private data. Do not automatically replay failed mutations.
+## Core initialization and Ceylon Axis
 
-\r\n
+Core initialization applies migrations, verifies system reference data and establishes the protected account if it is absent. The organization stays `INITIALIZING` until the protected administrator finishes setup or an authorized operator explicitly populates Ceylon Axis.
+
+The three existing JSON fixtures in [server/config](../../server/config) supply the organization, staffed workflows and activity. Basic and Full share the same organization transaction. Full adds six workflow identities, seven published versions, 60 initial Letters, two resubmissions and six derived Letters. It commits workflow setup, Letter activity and delivery/acknowledgement stages separately for resumability. A matching completed population can be rerun safely. Full can extend Basic while workflows and Letters are still empty. Once operators add their own workflows or Letters, resolve that conflict through normal administration.
+
+The runner requires the matching isolated Dev or Demo database and role, a protected credential and an untouched organization or a matching initialization fingerprint. An existing protected password persists unless the fixture run consumes its temporary first-login password. Fixture employees use the disposable shared credential. Both scenarios are blocked in Prod. The normal application does not execute either scenario.
+
+For source-level tests, [dev-organization.example.json](../../server/config/dev-organization.example.json) remains a small example of the organization initializer's input contract. The public CLI accepts only the two fixed Ceylon Axis scenarios.
+
+## Predictable fixture scenario
+
+The example creates `creator`, `reviewer1`, `reviewer2`, `recipient` and `manager`, plus the separately bootstrapped protected identity. The two reviewers have the same role. The manager has explicit ordinary administration targets, Main Office plus Records Office unit scope, and workflow configuration scope. The recipient belongs to Records Office. All fixture accounts inherit the role defaults through normal provisioning.
+
+After each employee completes their first-password change, use the workflow APIs in [Administration](../api/ADMINISTRATION.md) and [Letters](../api/LETTERS.md) to create a small published DAG: a creator ENTRY, a reviewer checkpoint staffed by both reviewers, a forward correction checkpoint, a later review checkpoint and END. Configure explicit primary routes for every supported signal. A correction goes forward to a new checkpoint, never back around a cycle. Add a passive recipient delivery branch with personal acknowledgement to demonstrate the independent notification task.
+
+Submit one Letter on version 1, then publish a compatible version 2. Keep version 1's instance draining while admitting new Letters through version 2; both should appear in the appropriate workspace with their distinct responsibilities. Competing same-role reviewer actions use task versions and permit only one commit. The dedicated workflow/runtime/acceptance tests construct these execution cases in disposable databases; the low-level JSON initializer intentionally does not manufacture completed Letter history or bypass forced password changes.
+
+The [protected sign-in smoke helper](../../server/scripts/check-dev-seed.ps1) can verify fixture accounts through HTTP. Run the public lifecycle commands through [oas.py](../../oas.py).

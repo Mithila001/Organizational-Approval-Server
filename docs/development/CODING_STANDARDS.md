@@ -18,9 +18,9 @@ For verification choose the smallest check covering the risk; use full gates whe
 Write for developers in natural, professional language. Start with what the subject does, why it exists and how it fits into the system. Explain the concept, component relationships, practical usage and important limitations. Adapt the order to the subject rather than imposing a template.
 
 - Use plain, internationally understandable English and technical terminology where it improves precision. Assume readers know common programming concepts; explain advanced or non-obvious behavior in context.
-- Use meaningful headings, readable paragraphs, compact tables, examples and diagrams when useful. Avoid filler and academic language.
+- Use meaningful headings, readable paragraphs, compact tables, examples and diagrams when useful. Avoid filler, corporate phrasing and academic language. Keep API references, specifications, ADRs and verification records precise and easy to scan.
 - Explain the purpose and consequences of setup commands before listing them; distinguish required, optional, destructive and environment-specific steps.
 - Explain significant design decisions and trade-offs. Link to authoritative details rather than repeating them.
-- Ground documentation in current code, configuration and evidence. Distinguish requirements, verified behavior and limitations.
+- Describe the current system rather than narrating implementation phases. Keep historical context for decisions, migrations and evidence. Ground documentation in current code, configuration and evidence; distinguish requirements, verified behavior and limitations.
 
 The root README is a technical introduction and runnable quick start, not an exhaustive manual. The user guide covers practical operation; shared specifications define business rules. AI-only instructions belong in AGENTS.md or the relevant skill. Keep temporary plans separate and consolidate enduring information at completion. Review links, anchors and factual accuracy after changes.

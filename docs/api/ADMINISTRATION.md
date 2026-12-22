@@ -85,7 +85,7 @@ Protected setup routes are `GET /system/setup`, `PATCH /system/setup/organizatio
 
 `GET /me/runtime-metadata` returns `policyRevision`, `supportedModes`, current capabilities and applicable reason operations. Protected `GET /system/reason-policies` returns the catalogue; PUT supplies `{expectedPolicyRevision,operations,reason?}` and replaces the complete known operation map. `REQUIRED` rejects blank, `OPTIONAL` normalizes blank away, and `OFF` rejects unexpected nonblank text. Policy conflicts include current metadata; the client should refresh and obtain intent instead of replaying a business action.
 
-Contract owners: [SetupController](../../server/src/main/java/com/oas/server/user/SetupController.java) and [PolicyMetadataController](../../server/src/main/java/com/oas/server/policy/PolicyMetadataController.java). Operator initialization is documented in [Development](../development/BACKEND_DEVELOPMENT_PHASE2.md).
+Contract owners: [SetupController](../../server/src/main/java/com/oas/server/user/SetupController.java) and [PolicyMetadataController](../../server/src/main/java/com/oas/server/policy/PolicyMetadataController.java). Operator initialization is documented in [Development](../development/BACKEND.md).
 
 ## Protected overview and factory reset
 

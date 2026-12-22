@@ -39,17 +39,4 @@ node --experimental-strip-types client/scripts/check-profile-field-key.mjs
 
 The separate `client/scripts/check-staffing-model.mjs` remains a targeted local check, not part of the routine pull-request gate. A previously recorded standalone run failed because the staffing model imports `../../api/client` without an extension under native Node TypeScript loading. The runtime import still exists; its API module also expects Vite's `import.meta.env`. Recheck and resolve the test invocation before release; removing it from routine CI does not fix the harness or establish that staffing passed. See [release finalization](../planning/release-finalization/PLAN.md#2-focused-functional-and-visual-acceptance).
 
-The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; the current DAG features implement the active routes. Shared UI, theme, authentication and secure token coordination are retained. See [API integration](../docs/api/CLIENT_INTEGRATION.md) and [API reference](../docs/api/README.md).
-
-## Current behavior and boundaries
-
-- Workspaces use stable workflow IDs and the server's unified paged responsibilities. Received Letters open in their exact delivery context. Acknowledgements are independent of notification read state.
-- Draft saves and review decisions use expected versions/task and revision IDs. Review changes are sent only as part of a decision. Letter detail exposes current task editability, which the UI checks alongside server authorization. Real Letter bodies remain plain text per the existing API contract.
-- The DAG canvas uses SVG and React/CSS, with local node positions, zoom, auto-layout, node/edge configuration and server validation. Validation returns diagnostics and workload, not an execution trace; no simulated traversal is fabricated. Layout changes are presentation only and are not persisted to the backend.
-- Role/occupant choices depend on the caller's discovery permissions. Some administrative configuration routes expose only replacement writes; the UI requires an explicit replacement confirmation rather than presenting an invented current configuration. Numeric profile edits are bounded to browser-safe precision.
-- All real resource requests remain authorized by the server; mutations are not automatically replayed. Factory reset uses server preparation and exact confirmation. Never use it merely to test a working development organization.
-- Problem Details use the shared API parser and safe field feedback. After stale or uncertain mutations, review refreshed server state before deliberate resubmission. Keep invalid workflow previews and technical validation failures distinct.
-
-Visual review and real authenticated end-to-end acceptance remain necessary before treating the alpha as complete.
-
-For implementation conventions see [client architecture](../docs/development/FRONTEND.md) and [UI guidelines](../docs/development/UI_GUIDELINES.md).
+For architecture, current behavior and implementation conventions see [frontend development](../docs/development/FRONTEND.md), [API integration](../docs/api/CLIENT_INTEGRATION.md) and [UI guidelines](../docs/development/UI_GUIDELINES.md). Visual review and authenticated end-to-end acceptance remain necessary; a build alone does not establish behavioral acceptance.

@@ -12,7 +12,7 @@ Inspect the change and existing evidence before running commands. Do not repeat 
 | Backend policy/domain/SQL | [Backend verification](../../../docs/verification/VERIFICATION.md) |
 | HTTP routes or DTOs | Same guide: independent manifest and runtime OpenAPI comparison |
 | Frontend | [Client checks](../../../client/README.md#verification), [visual guidance](../../../docs/development/UI_GUIDELINES.md) |
-| Setup/launch/seed | [Getting started](../../../docs/GETTING_STARTED.md), [development](../../../docs/development/BACKEND_DEVELOPMENT_PHASE2.md) |
+| Setup/launch/seed | [Getting started](../../../docs/GETTING_STARTED.md), [development](../../../docs/development/BACKEND.md) |
 | Deployment/scanner/reset | [Deployment](../../../docs/operations/DEPLOYMENT.md), [media](../../../docs/development/MEDIA.md) |
 | Documentation, skills or CI references | From root: python scripts/check-docs.py; review git diff --check |
 
