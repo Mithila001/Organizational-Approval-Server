@@ -24,7 +24,6 @@ colors:
   dark-primary-action: "#285DA8"
   dark-primary-accent: "#B3D4FF"
   on-primary: "#FFFFFF"
-  signout: "#BA2F41"
 typography:
   body:
     fontFamily: "Segoe UI, system-ui, sans-serif"

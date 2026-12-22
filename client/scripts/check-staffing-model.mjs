@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { LocalError } from '../src/api/localError.ts'
 import { readStaffingRoles, readStaffingChoices, checkedSelection, invalidSelectedIds, requiredPermissions, staffingLimit } from '../src/features/current/staffingModel.ts'
 const page=items=>({items,page:0,size:20,totalItems:items.length,totalPages:items.length?1:0})
 const oldRole={id:'r',displayName:'Reviewer'}
-assert.throws(()=>readStaffingRoles(page([oldRole])),/incompatible/)
+assert.throws(()=>readStaffingRoles(page([oldRole])), error => error instanceof LocalError && /incompatible/.test(error.message))
 const role={...oldRole,active:true,eligibleCount:0}
 assert.deepEqual(readStaffingRoles(page([role])).items[0].units,[])
 assert.throws(()=>readStaffingRoles(page([{...role,eligibleCount:2}])),/incompatible/)

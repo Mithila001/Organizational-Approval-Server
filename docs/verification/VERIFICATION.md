@@ -1,10 +1,12 @@
-# Bounded backend verification
+# Verification
 
 Verification establishes observed behavior on a named revision, independently of what the specifications intend. Choose checks according to the risk of the change. Use Java 25, Python 3.10+ and a running Docker engine. The Maven wrapper pins the build tool. PostgreSQL integration tests use disposable `postgres:18.4` containers; reset tests never target the normal application database. Keep local passwords and `helper.txt` private. None of these acceptance commands need that file or a working database password.
 
 The backend gate below does not include frontend installation, browser walkthroughs, load testing or antivirus-definition downloads. Separate disposable environment procedures appear later in this guide. Inspect the first concrete failure and rerun only the affected class after a settled correction. Reuse a green CI result for identical source content instead of running the same suite again for reassurance.
 
-## Pull-request gate
+## Backend verification
+
+### Pull-request gate
 
 For pull requests targeting `main`, backend CI runs `bash ./mvnw spotless:check verify` (unit and disposable PostgreSQL integration tests), `python3 scripts/verify_routes.py` and `python3 scripts/verify_routes.py ../docs/api/openapi.json`. Test reports are uploaded only on failure. The two static contract checks compare the source routes and committed OpenAPI against the independent inventory and validate the committed contract. They do not prove that a fresh runtime export matches the committed file.
 
@@ -102,6 +104,25 @@ The classes below combine connected assertions. Separate classes named for every
 After identical-content CI is green, verify the platform-specific PowerShell startup/configuration path once if it has changed. Use the documented development setup and its explicitly selected local database. Confirm the application reaches minimal health and the existing protected account can read setup/overview after authenticating. New sample initialization is opt-in and must not be pointed at an occupied working database to overwrite it. Never exercise factory reset against the developer's working database as a smoke test.
 
 Report actual command exits and current test counts, failures/errors/skips, the runtime contract result and remaining environment limitations. Keep temporary implementation progress only in the active handoff record; these permanent instructions do not depend on planning directories.
+
+## Frontend verification
+
+Use Node 22.12 or later. From `client/`, install locked dependencies with `npm ci` if needed, then run `npm run lint` and `npm run build`. The build includes `tsc -b`; `npm run typecheck` is useful as a focused type-only check. Pull-request CI runs lint, build, graph-route and canvas-model checks. Run other checks when their behavior changes or for focused release acceptance.
+
+From the repository root:
+
+```text
+node --experimental-strip-types client/scripts/check-graph-routes.mjs
+node --experimental-strip-types client/scripts/check-workflow-recovery.mjs
+node --experimental-strip-types client/scripts/check-workflow-revision.mjs
+node --experimental-strip-types client/scripts/check-diagnostic-targets.mjs
+node --experimental-strip-types client/scripts/check-canvas-model.mjs
+node --experimental-strip-types client/scripts/check-role-key.mjs
+node --experimental-strip-types client/scripts/check-profile-field-key.mjs
+node --experimental-strip-types client/scripts/check-staffing-model.mjs
+```
+
+The staffing check is a targeted local check, not part of routine CI. A build or these model checks do not establish authenticated browser acceptance. See [recorded evidence](ACCEPTANCE.md).
 
 ## Manual acceptance on disposable Demo
 

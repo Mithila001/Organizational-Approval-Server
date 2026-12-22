@@ -10,7 +10,7 @@ Use these judgment-based rules with the actual code and [architecture](../archit
 - Comments should explain non-obvious constraints or trade-offs, not restate code. Preserve durable decisions in a selective ADR, and keep current business behavior in the relevant specification.
 - Keep public contracts, documentation and development commands synchronized with intentional changes. Do not expand scope into unrelated refactoring or convert each ordinary mistake into a permanent rule.
 
-For verification choose the smallest check covering the risk; use full gates when warranted. See [backend verification](../verification/VERIFICATION.md) and [frontend checks](../../client/README.md#verification).
+For verification choose the smallest check covering the risk; use full gates when warranted. See [backend verification](../verification/VERIFICATION.md) and [frontend checks](../verification/VERIFICATION.md#frontend-verification).
 
 
 ## Documentation style — Approachable Professional

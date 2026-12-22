@@ -121,7 +121,7 @@ npm run lint
 npm run build
 ```
 
-GitHub Actions runs verification only for pull requests targeting `main`, including updates to an open pull request. Ordinary branch pushes without such a pull request do not start CI. The gate runs backend unit and PostgreSQL integration tests, static API contract checks, frontend lint/build and core graph/canvas checks, and documentation validation. Superseded runs are cancelled. Run additional checks locally when the affected code or release risk warrants them; see [backend verification](docs/verification/VERIFICATION.md) and [client development](client/README.md). There is no automatic deployment pipeline.
+GitHub Actions runs verification only for pull requests targeting `main`, including updates to an open pull request. Ordinary branch pushes without such a pull request do not start CI. The gate runs backend unit and PostgreSQL integration tests, static API contract checks, frontend lint/build and core graph/canvas checks, and documentation validation. Superseded runs are cancelled. Run additional checks locally when the affected code or release risk warrants them; see [backend verification](docs/verification/VERIFICATION.md) and [frontend development](docs/development/FRONTEND.md). There is no automatic deployment pipeline.
 
 ## Documentation
 
@@ -131,7 +131,7 @@ GitHub Actions runs verification only for pull requests targeting `main`, includ
 | [User guide](docs/USER_GUIDE.md) | Practical application walkthrough |
 | [Architecture](docs/architecture/OVERVIEW.md) | System design and responsibilities |
 | [Backend and API](docs/README.md) | Implementation and HTTP contracts |
-| [Frontend](client/README.md) | Client development |
+| [Frontend](docs/development/FRONTEND.md) | Client development |
 | [Documentation index](docs/README.md) | All shared references |
 
 ## Project status

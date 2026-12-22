@@ -1,4 +1,4 @@
-import { LocalError } from '../../api/client'
+import { LocalError } from '../../api/localError.ts'
 import type { Action, CheckpointType, Paged, StaffingChoice, StaffingRole } from './contracts'
 
 const incompatible = 'The staffing API response is incompatible with this frontend. Restart the backend from the current project version, then retry.'

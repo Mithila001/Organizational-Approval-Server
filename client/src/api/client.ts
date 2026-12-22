@@ -1,6 +1,9 @@
 import axios from 'axios'
 import type { CreateAxiosDefaults } from 'axios'
 import type { Diagnostic } from '../features/current/contracts'
+import { LocalError } from './localError.ts'
+
+export { LocalError } from './localError.ts'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 const config: CreateAxiosDefaults = {
@@ -69,8 +72,6 @@ export function getApiProblem(error: unknown): ApiProblem {
   }
   return { detail: error instanceof LocalError ? error.message : 'An unexpected error occurred.' }
 }
-
-export class LocalError extends Error {}
 
 export function errorMessage(error: unknown): string {
   const problem = getApiProblem(error)

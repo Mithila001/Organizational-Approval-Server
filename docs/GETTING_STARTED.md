@@ -38,14 +38,16 @@ python oas.py start --env dev --service database
 python oas.py initialize --env dev
 ```
 
-Setup creates missing private settings and keys and installs client dependencies if absent. Validate starts nothing. Initialization needs healthy PostgreSQL and a stopped backend; it preserves an existing protected account. Start the backend and frontend in separate terminals, leaving both open:
+Setup creates missing private settings and keys and installs client dependencies if absent. Validate starts nothing. Initialization needs healthy PostgreSQL and a stopped backend; it preserves an existing protected account. Before starting the backend or completing manual organization setup, choose either manual setup or [Basic or Full sample population](#optional-sample-data). For sample data, run the chosen population command now while the database is running and the backend is stopped.
+
+Start the backend and frontend in separate terminals, leaving both open:
 
 ```text
 python oas.py start --env dev --service backend
 python oas.py start --env dev --service frontend
 ```
 
-Open **http://127.0.0.1:5173**. Sign in with the protected username (default `system`) and temporary password from `.env.dev` or your provisioned secret source. Change the password when prompted, then complete organization setup. Stop each native service with Ctrl+C in its own terminal. The CLI does not take over an occupied port or a manually started service.
+Open **http://127.0.0.1:5173**. For manual setup, sign in with the protected username (default `system`) and temporary password from `.env.dev` or your provisioned secret source, change it when prompted, and complete organization setup. After sample population, sign in with the current protected password or a disposable fixture employee credential; population may have changed the temporary protected password. Stop each native service with Ctrl+C in its own terminal. The CLI does not take over an occupied port or a manually started service.
 
 ## Demo and Prod
 
@@ -56,11 +58,12 @@ python oas.py setup --env demo
 python oas.py validate --env demo
 python oas.py start --env demo --service database
 python oas.py initialize --env demo
+# Optional: populate Basic or Full here, before starting the backend.
 python oas.py start --env demo
 python oas.py status --env demo
 ```
 
-The first initialization or start may build images. Open **http://127.0.0.1:5174**, sign in with the protected bootstrap credentials and change the password. Stop or restart the deployment with `python oas.py stop --env demo` or `python oas.py restart --env demo`. For production HTTPS, configuration and image management, follow [deployment](operations/DEPLOYMENT.md#production-setup-and-update).
+After initialization choose manual setup or [sample population](#optional-sample-data); run the chosen population command before starting the backend. The first initialization or start may build images. Open **http://127.0.0.1:5174**. For manual setup, sign in with the protected bootstrap credentials and change the password. After sample population, use the current protected password or a disposable fixture employee credential. Stop or restart the deployment with `python oas.py stop --env demo` or `python oas.py restart --env demo`. For production HTTPS, configuration and image management, follow [deployment](operations/DEPLOYMENT.md#production-setup-and-update).
 
 ## Optional sample data
 
@@ -75,7 +78,7 @@ Use `--env dev` for Dev. The commands above are alternatives: Full may also exte
 
 ## Configuration resolution
 
-For operational settings, explicit process environment variables override files named for the setting in `OAS_CONFIG_DIR`. These mounted files override the selected private `.env.dev`, `.env.demo` or `.env.prod`, followed by the CLI defaults. Blank explicit values override lower sources. Use literal `KEY=value` lines, without quoting or interpolation, in local files. Use one value per mounted file, with an optional final newline. The CLI ignores the plain root `.env`. A complete external configuration needs no local environment file. [Environment template](../.env.example)
+For operational settings, explicit process environment variables override files named for the setting in `OAS_CONFIG_DIR`. These mounted files override the selected private `.env.dev`, `.env.demo` or `.env.prod`, followed by the CLI defaults. Blank explicit values override lower sources. Use literal `KEY=value` lines, without quoting or interpolation, in local files. Use one value per mounted file, with an optional final newline. The CLI ignores the plain root `.env`. A complete external configuration needs no local environment file. Vite uses the selected root mode file, defaults to `/api/v1`, and ignores client environment files; never expose credentials in `VITE_` variables. [Environment template](../.env.example)
 
 | Setting | Contract |
 | --- | --- |
@@ -94,7 +97,7 @@ For operational settings, explicit process environment variables override files 
 
 ## Backup and recovery
 
-The [operational maintenance guide](operations/MAINTENANCE.md) covers snapshots, restores, the three explicit reset scopes, and disposable recovery verification. All destructive operations require explicit environment confirmation.
+Backup location, retention, scheduling, restore and reset options are described in the [maintenance configuration](operations/MAINTENANCE.md#configuration-and-ownership) and [commands](operations/MAINTENANCE.md#commands). The [operational maintenance guide](operations/MAINTENANCE.md) covers snapshots, restores, the three explicit reset scopes, and disposable recovery verification. All destructive operations require explicit environment confirmation.
 
 ## Command reference and troubleshooting
 

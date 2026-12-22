@@ -14,8 +14,8 @@
 ### Limitations
 
 - Alpha maturity: representative backend and local showcase verification is recorded; not all authenticated browser paths, failure states and canvas interactions have been independently exercised on the final revision.
-- Full container deployment, container-restart persistence and live scanner acceptance remain open. Local development restart persistence has been exercised.
-- Uploads fail closed when scanning is disabled or unavailable. Production-oriented settings require scanning.
+- Historical containerized Demo deployment and restart evidence exists; current-candidate deployment, restart persistence and live scanner acceptance remain open.
+- Scanning defaults off in Dev/Demo and on in Prod. Explicitly disabling it permits otherwise valid unscanned uploads; enabled but unavailable scanning rejects uploads. File validation remains active.
 - One backend writer process owns its private media root; load, multi-instance and production readiness are not certified.
 - The client is desktop-first; larger usability and performance refinements are deferred.
 
