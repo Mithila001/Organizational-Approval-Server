@@ -13,7 +13,7 @@ Read only the references relevant to the assigned task. Start with the current c
 | Backend/API | [Server guide](docs/README.md), [foundation](docs/development/BACKEND.md), [API](docs/api/README.md) |
 | Frontend | [Client architecture](docs/development/FRONTEND.md), [UI guidelines](docs/development/UI_GUIDELINES.md), [API integration](docs/api/CLIENT_INTEGRATION.md) |
 | Setup/configuration | [Getting started](docs/GETTING_STARTED.md), [development](docs/development/BACKEND.md), [deployment](docs/operations/DEPLOYMENT.md), root environment template and scripts |
-| Verification | [Backend verification](docs/verification/VERIFICATION.md), [client verification](client/README.md#verification) |
+| Verification | [Backend verification](docs/verification/VERIFICATION.md), [client verification](docs/verification/VERIFICATION.md#frontend-verification) |
 | Larger proposed changes | [Planning conventions](planning/README.md) |
 
 ## Authority and boundaries
