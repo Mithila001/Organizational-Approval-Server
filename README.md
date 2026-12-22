@@ -1,145 +1,164 @@
-# Organizational Approval System
+﻿# Organizational Approval System
+
+<img src="docs/images/OAS-logo-blue-banner.svg" alt="Organizational Approval System banner" width="100%">
 
 ![Version](https://img.shields.io/badge/version-0.1.0--alpha.1-blue)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
 [![Backend verification](https://github.com/Mithila001/Organizational-Approval-Server/actions/workflows/backend.yml/badge.svg)](https://github.com/Mithila001/Organizational-Approval-Server/actions/workflows/backend.yml)
 
-The Organizational Approval System (OAS) is a configurable workflow-based communication platform for internal correspondence. Organizations define specific processes, assign employees to responsibilities, and route documents called **Letters** through those processes.
+The Organizational Approval System (OAS) is a configurable workflow-based application for official correspondence, document circulation and approvals. It is suited to government institutions, public-sector organizations and other organizations with formal communication across departments and locations.
 
-It is intended for communication that needs clear responsibilities, formal decisions, controlled access and a traceable history. An organization can establish a recurring workflow or a temporary project-specific workflow without moving all its daily operations into OAS. The application is not an ERP or a replacement for general communication tools.
+Workflows can be established whenever they are needed, not just for permanent processes. For example, a government organization can bring employees from different departments or locations together for a project lasting a few weeks, create a dedicated workflow, assign responsibilities and exchange official correspondence for its duration. The same system can support administrative processes that continue for years.
 
-This project is an alpha showcase of a modular backend and its corresponding web application.
-
-## Technology stack
-
-| Area | Technologies |
-| --- | --- |
-| Backend | Java 25, Spring Boot 4.2, Spring MVC, Spring Security, Maven |
-| Frontend | React 19, TypeScript, Vite, Ant Design 6, Tailwind CSS 4, TanStack Query |
-| Database | PostgreSQL 18, Flyway |
-| Authentication | Argon2id, RS256 JWT access tokens, rotating refresh cookies, CSRF protection |
-| Infrastructure | Docker Compose, private file storage, ClamAV |
-| Verification | JUnit, Testcontainers, GitHub Actions |
+Organizations can configure units, roles and permissions, design workflows on an interactive canvas, and exchange digital Letters with PDF and image attachments while maintaining a history of correspondence and decisions. OAS is an independently developed project exploring configurable workflows and structured organizational communication.
 
 ## Application preview
 
 <table>
   <tr>
-    <td width="50%" align="center"><strong>Personal dashboard</strong><br><img src="docs/images/image1.png" alt="Personal dashboard showing the work queue and recent Letters"></td>
-    <td width="50%" align="center"><strong>Workflow designer</strong><br><img src="docs/images/image3.png" alt="Workflow designer showing checkpoints and routes"></td>
+    <td width="50%" align="center"><strong>Personal dashboard</strong><br><a href="docs/images/application-ss/img-dashboard.png"><img src="docs/images/application-ss/img-dashboard.png" alt="Personal dashboard with employee workspace" width="100%"></a></td>
+    <td width="50%" align="center"><strong>Workflow designer</strong><br><a href="docs/images/application-ss/img-workflow-1.png"><img src="docs/images/application-ss/img-workflow-1.png" alt="Workflow designer canvas" width="100%"></a></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><strong>Workflow staffing</strong><br><img src="docs/images/image4.png" alt="Workflow staffing dialog showing eligible employees"></td>
-    <td width="50%" align="center"><strong>System overview</strong><br><img src="docs/images/image2.png" alt="System overview showing readiness and organization records"></td>
+    <td width="50%" align="center"><strong>Letter workspace</strong><br><a href="docs/images/application-ss/img-letter.png"><img src="docs/images/application-ss/img-letter.png" alt="Letter workspace" width="100%"></a></td>
+    <td width="50%" align="center"><strong>Staff configuration</strong><br><a href="docs/images/application-ss/img-workflow-2.png"><img src="docs/images/application-ss/img-workflow-2.png" alt="Workflow staff configuration" width="100%"></a></td>
   </tr>
 </table>
 
-## What it can do
+## Key features
 
-- **Organization administration:** configure units, roles, individual permissions, profiles and administrative scope.
-- **Workflow design:** create versioned workflow graphs, define routes and assign eligible participants to checkpoints.
-- **Letter processing:** draft, submit, verify, approve and reject Letters, with revision history and linked resubmissions.
-- **Communication:** distribute read-only references, create independent follow-up Letters, send notifications and request personal acknowledgements.
-- **Personal workspaces:** view pending tasks, drafts, acknowledgements and authorized correspondence.
-- **Operational controls:** retain business audit events, protect private attachments and inspect system readiness.
+- **Flexible workflow creation** — Bring employees from different units together, design processes on a canvas, define decision routes and assign eligible employees to responsibilities.
+- **Workflow lifecycle and versioning** — Publish new versions while existing Letters remain associated with their original version. Earlier versions can drain, and exceptional termination preserves historical records.
+- **Organizational administration** — Configure units, roles, employee accounts, permissions and administrative responsibilities through the protected Super User environment and delegated administration.
+- **Digital correspondence** — Select an available workflow, compose and submit Letters with PDF or image attachments, and participate in structured review, verification and approval.
+- **Personal workspaces** — Find assigned tasks, drafts, available workflows, received correspondence, notifications and acknowledgement requests; select a workflow and save a default preference.
+- **Controlled access and traceability** — Retain Letter revisions, workflow version associations and recorded decisions, with correspondence access based on responsibility and context.
 
-## Installation
+## Technology stack
 
-OAS uses Python and Docker Compose for environment setup and lifecycle commands. Dev runs Java and Vite on the host. Demo and Prod run PostgreSQL, Spring Boot and the compiled React frontend in Docker. All environments have separate data and credentials. [Prerequisites and configuration](docs/GETTING_STARTED.md)
+| Area | Technologies |
+| --- | --- |
+| Backend | Java 25, Spring Boot 4.2, Spring Security, Maven |
+| Frontend | React 19, TypeScript, Vite, Ant Design 6, Tailwind CSS 4, TanStack Query |
+| Database | PostgreSQL 18, Flyway |
+| Authentication and security | Argon2id, RS256 JWT, refresh-token rotation, CSRF protection |
+| Infrastructure | Python lifecycle CLI, Docker Compose, Nginx, optional ClamAV |
+| Verification | JUnit, Testcontainers, GitHub Actions |
 
-From the repository root, prepare a local Dev environment:
+## Quick start: Demo environment
+
+Demo runs the application services in Docker and can be populated with optional sample data. You do not need Java, Maven, Node.js or PostgreSQL installed on the host.
+
+### Prerequisites
+
+Install Git, Python 3.10 or later, Docker with Compose v2 (2.24.4 or later) and BuildKit, and OpenSSL. On Windows, use Docker Desktop in Linux-container mode and Git for Windows with OpenSSL. On Ubuntu, use Docker Engine with the Compose v2 plugin and an account authorized to access the Docker daemon. Initial dependency and container image downloads require internet access.
+
+Start Docker, then check the tools:
 
 ```text
-python oas.py setup --env dev
-python oas.py start --env dev --service database
-python oas.py initialize --env dev
+git --version
+python --version
+openssl version
+docker --version
+docker compose version
+docker info
 ```
 
-In separate terminals, run `python oas.py start --env dev --service backend` and `python oas.py start --env dev --service frontend`. Open **http://127.0.0.1:5173**. For a prepopulated local showcase, run `python oas.py populate --env dev --scenario Demo-CeylonAxisEngineering-Full` before starting the backend.
+Use `python3` in place of `python` where appropriate, such as on Ubuntu. Run the following commands from the repository root:
 
-For a fully containerized local showcase, use `--env demo` for setup, database startup, initialization and optional population. Start both application services with `python oas.py start --env demo` and open **http://127.0.0.1:5174**. The deployment guide covers Production, exact HTTPS origins and private configuration. [Deployment](docs/operations/DEPLOYMENT.md)
+```text
+git clone https://github.com/Mithila001/Organizational-Approval-Server.git
+cd Organizational-Approval-Server
+```
 
-For scheduled snapshots, recovery and maintenance, see [Backup, restoration and operational resets](docs/operations/MAINTENANCE.md).
+### Prepare and initialize
 
-## System design
+Setup creates missing private configuration and keys; validation checks the environment without starting services. Initialization applies migrations and establishes the protected administrator in the running database.
 
-OAS is a modular monolith with a separate React client. Spring Boot owns business rules, authorization and workflow execution. PostgreSQL stores organization and workflow data, Letters, revisions and audit events. Validated file bytes are stored on a private filesystem.
+```text
+python oas.py setup --env demo
+python oas.py validate --env demo
+python oas.py start --env demo --service database
+python oas.py initialize --env demo
+```
+
+### Choose a population option
+
+Before starting the backend or completing manual organization configuration, choose one option. The sample scenarios use Ceylon Axis Engineering, a fictional organization.
+
+| Option | Description |
+| --- | --- |
+| Core initialization only | Start with an unconfigured organization and configure it manually. |
+| Basic demonstration | Add a sample organization with employees, units and roles. |
+| Full demonstration | Add the sample organization, staffed workflows and Letter activity. Recommended for exploring OAS immediately. |
+
+For Basic, run:
+
+```text
+python oas.py populate --env demo --scenario Demo-CeylonAxisEngineering-Basic
+```
+
+For Full, run this instead:
+
+```text
+python oas.py populate --env demo --scenario Demo-CeylonAxisEngineering-Full
+```
+
+Population prompts for the protected account's current password. For a new local setup, the default username and generated temporary password are in the private `.env.demo` file as `OAS_BOOTSTRAP_USERNAME` and `OAS_BOOTSTRAP_PASSWORD`, unless you supplied them through another private configuration source. Population may consume that temporary password through a password change; use the current protected password afterward.
+
+### Launch
+
+```text
+python oas.py start --env demo
+```
+
+Open **http://127.0.0.1:5174**. For manual setup, sign in with the protected bootstrap credentials and change the temporary password when prompted. After population, sign in with the current protected credentials or a disposable employee account such as `maliths`; the employee password is `OAS_DEMO_SEED_PASSWORD` in your private configuration. The [user guide](docs/USER_GUIDE.md) introduces the sample accounts and workflows. Keep credentials private.
+
+Inspect the services or stop Demo with:
+
+```text
+python oas.py status --env demo
+python oas.py stop --env demo
+```
+
+Stopping preserves application data. For host-based development and configuration, see [getting started](docs/GETTING_STARTED.md); for production deployment, see the [deployment guide](docs/operations/DEPLOYMENT.md).
+
+## System architecture
+
+OAS has a separate React frontend and a modular Spring Boot backend. The backend owns business rules, authorization and workflow execution; the frontend provides the corresponding interface. PostgreSQL stores relational data, while attachments are kept on a private filesystem. Docker Compose runs the containerized services, with Nginx serving the frontend and proxying API requests. ClamAV scanning is optional.
 
 ```mermaid
 flowchart LR
-    UI["React / Vite"] -->|REST API| API["Spring Boot"]
-    API --> DB[("PostgreSQL")]
-    API --> MEDIA["Private file storage"]
-    API --> SCAN["ClamAV"]
+    Browser[Browser] --> Nginx[Nginx / React frontend]
+    Nginx -->|API| Backend[Spring Boot backend]
+    Backend --> Database[(PostgreSQL)]
+    Backend --> Files[Private attachment storage]
+    Backend -.->|Optional scanning| Scanner[ClamAV]
 ```
 
-Workflows are directed acyclic graphs (DAGs). Each published version defines checkpoint responsibilities and routes; a Letter stays pinned to its submitted version. For example:
-
-```text
-Site engineer -> Site review -> Engineering review -> Project decision -> End
-                                                          |
-                                               Notify participants
-```
-
-A continuing route keeps the original Letter. Additional actionable branches create independent derived Letters; passive delivery distributes read-only references. Acknowledgement does not block finality, and administration does not automatically grant Letter-content access.
-
-See [system architecture](docs/architecture/OVERVIEW.md) and [business specifications](docs/README.md#product-specifications).
-
-## Using the application
-
-The [application user guide](docs/USER_GUIDE.md) explains initial setup, ordinary administration, workflow creation and the Letter lifecycle with Ceylon Axis examples.
-
-## Development
-
-| Location | Responsibility |
-| --- | --- |
-| [server/](server/) | Java backend, Flyway migrations, seed fixtures, integration tests |
-| [client/](client/) | React application and frontend verification |
-| [oas.py](oas.py) / [scripts/](scripts/) | Environment lifecycle and development verification |
-| [docs/](docs/) | Shared documentation, business rules and architecture decisions |
-
-The backend is authoritative for business behavior and API contracts. Use disposable databases for destructive tests.
-
-From the repository root:
-
-```powershell
-.\scripts\check.ps1 -Frontend
-python scripts/check-docs.py
-```
-
-Backend tests (from `server/`, Docker running):
-
-```powershell
-.\mvnw.cmd spotless:check verify
-```
-
-Frontend checks (from `client/`):
-
-```powershell
-npm run typecheck
-npm run lint
-npm run build
-```
-
-GitHub Actions runs verification only for pull requests targeting `main`, including updates to an open pull request. Ordinary branch pushes without such a pull request do not start CI. The gate runs backend unit and PostgreSQL integration tests, static API contract checks, frontend lint/build and core graph/canvas checks, and documentation validation. Superseded runs are cancelled. Run additional checks locally when the affected code or release risk warrants them; see [backend verification](docs/verification/VERIFICATION.md) and [frontend development](docs/development/FRONTEND.md). There is no automatic deployment pipeline.
+Workflow definitions are versioned directed acyclic graphs. Submitted Letters remain pinned to their published version as workflows evolve. See the [architecture overview](docs/architecture/OVERVIEW.md) for the system's boundaries and design.
 
 ## Documentation
 
-| Guide | Purpose |
+| Guide | Contents |
 | --- | --- |
-| [Installation](docs/GETTING_STARTED.md) | Setup, configuration and troubleshooting |
-| [User guide](docs/USER_GUIDE.md) | Practical application walkthrough |
-| [Architecture](docs/architecture/OVERVIEW.md) | System design and responsibilities |
-| [Backend and API](docs/README.md) | Implementation and HTTP contracts |
-| [Frontend](docs/development/FRONTEND.md) | Client development |
-| [Documentation index](docs/README.md) | All shared references |
+| [Getting started](docs/GETTING_STARTED.md) | Installation and configuration |
+| [Application user guide](docs/USER_GUIDE.md) | Using OAS and the sample workflows |
+| [System architecture](docs/architecture/OVERVIEW.md) | Components and responsibilities |
+| [Backend development](docs/development/BACKEND.md) | Server implementation and workflows |
+| [Frontend development](docs/development/FRONTEND.md) | Client architecture and development |
+| [API reference](docs/api/README.md) | HTTP contracts |
+| [Deployment](docs/operations/DEPLOYMENT.md) | Container deployment and production setup |
+| [Backup and maintenance](docs/operations/MAINTENANCE.md) | Backup, recovery and operations |
+| [Verification](docs/verification/VERIFICATION.md) | Checks and acceptance procedures |
+| [Documentation index](docs/README.md) | Complete documentation navigation |
 
 ## Project status
 
-This is an alpha showcase. Automated verification and local seed acceptance are recorded in the [acceptance evidence](docs/verification/ACCEPTANCE.md). Complete browser role coverage, deployment and scanner-backed operations remain unverified. See the [changelog and limitations](CHANGELOG.md).
+OAS **0.1.0-alpha.1** is an independently developed showcase with implemented core functionality; it is not production-certified. The backend verification badge reports the GitHub Actions workflow for pull requests targeting `main`, not verification of this revision. See the [changelog](CHANGELOG.md) and [recorded acceptance evidence](docs/verification/ACCEPTANCE.md) for results and limitations.
 
 ## License
 
-Project-owned software in this revision is available under the [PolyForm Noncommercial License 1.0.0](LICENSE). It permits uses covered by its terms, including personal study and noncommercial experimentation; commercial use outside those terms requires separate permission from the rights holder. This is source-available software, not an OSI-approved open-source license.
+OAS is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). The license permits uses covered by its terms, including personal study and noncommercial experimentation. Commercial use outside those terms requires separate permission from the rights holder.
 
-Third-party components and dependencies retain their respective licenses and notices. In particular, the bundled [Impeccable tool license](.agents/skills/impeccable/LICENSE) and [third-party notices](.agents/skills/impeccable/NOTICE.md) remain separate from the OAS license. The license change does not revoke permissions already granted for earlier MIT-licensed copies.
+Third-party components retain their respective licenses and notices, including the bundled [Impeccable license](.agents/skills/impeccable/LICENSE) and [third-party notices](.agents/skills/impeccable/NOTICE.md). The license change does not revoke permissions already granted for earlier MIT-licensed copies.
