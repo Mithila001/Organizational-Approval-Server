@@ -10,7 +10,7 @@ The backend gate below does not include frontend installation, browser walkthrou
 
 For pull requests targeting `main`, backend CI runs `bash ./mvnw spotless:check verify` (unit and disposable PostgreSQL integration tests), `python3 scripts/verify_routes.py` and `python3 scripts/verify_routes.py ../docs/api/openapi.json`. Test reports are uploaded only on failure. The two static contract checks compare the source routes and committed OpenAPI against the independent inventory and validate the committed contract. They do not prove that a fresh runtime export matches the committed file.
 
-The separate runtime OpenAPI process and Python verification-tool tests are not repeated on every pull request. Run the runtime comparison for material API/controller/DTO/security changes and once for final release acceptance; run the Python tooling tests when the verification scripts change. Keep all existing tests and helpers available. Reuse equivalent successful CI results rather than repeating the full Maven gate solely for local evidence.
+The separate runtime OpenAPI process is not repeated on every pull request. Backend CI also runs the Python verification-tool unit tests. Documentation CI validates links and runs the documentation checker and operational script unit tests. Run the runtime comparison for material API/controller/DTO/security changes and once for final release acceptance; run the Python tooling tests locally when the verification scripts change. Keep all existing tests and helpers available. Reuse equivalent successful CI results rather than repeating the full Maven gate solely for local evidence.
 
 ## One full gate (local or release acceptance)
 
@@ -107,7 +107,7 @@ Report actual command exits and current test counts, failures/errors/skips, the 
 
 ## Frontend verification
 
-Use Node 22.12 or later. From `client/`, install locked dependencies with `npm ci` if needed, then run `npm run lint` and `npm run build`. The build includes `tsc -b`; `npm run typecheck` is useful as a focused type-only check. Pull-request CI runs lint, build, graph-route and canvas-model checks. Run other checks when their behavior changes or for focused release acceptance.
+Use Node 22.12 or later. From `client/`, install locked dependencies with `npm ci` if needed, then run `npm run lint` and `npm run build`. The build includes `tsc -b`; `npm run typecheck` is useful as a focused type-only check. Pull-request CI runs lint, build and the model checks listed below.
 
 From the repository root:
 
@@ -122,7 +122,7 @@ node --experimental-strip-types client/scripts/check-profile-field-key.mjs
 node --experimental-strip-types client/scripts/check-staffing-model.mjs
 ```
 
-The staffing check is a targeted local check, not part of routine CI. A build or these model checks do not establish authenticated browser acceptance. See [recorded evidence](ACCEPTANCE.md).
+A build or these model checks do not establish authenticated browser acceptance. See [recorded evidence](ACCEPTANCE.md).
 
 ## Manual acceptance on disposable Demo
 

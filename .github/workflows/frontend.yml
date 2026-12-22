@@ -19,8 +19,8 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -29,7 +29,13 @@ jobs:
       - run: npm run lint
       - name: Type-check and build
         run: npm run build
-      - name: Check core workflow graph and canvas models
+      - name: Check frontend models
         run: |
           node --experimental-strip-types scripts/check-graph-routes.mjs
           node --experimental-strip-types scripts/check-canvas-model.mjs
+          node --experimental-strip-types scripts/check-workflow-recovery.mjs
+          node --experimental-strip-types scripts/check-workflow-revision.mjs
+          node --experimental-strip-types scripts/check-diagnostic-targets.mjs
+          node --experimental-strip-types scripts/check-role-key.mjs
+          node --experimental-strip-types scripts/check-profile-field-key.mjs
+          node --experimental-strip-types scripts/check-staffing-model.mjs

@@ -19,8 +19,8 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
@@ -32,9 +32,11 @@ jobs:
         run: |
           python3 scripts/verify_routes.py
           python3 scripts/verify_routes.py ../docs/api/openapi.json
+      - name: Test backend verification scripts
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Retain failed test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: backend-verification
           path: |
