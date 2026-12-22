@@ -1,7 +1,9 @@
+import logoLight from '../assets/05-symbol-blue-transparent.svg'
+import logoDark from '../assets/05-symbol-deep-blue-transparent.svg'
 import { EmptyState } from '../components/EmptyState'
 import { Dropdown } from 'antd'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Check, ChevronRight, FileCheck2, Workflow, Power, Moon, PanelLeftClose, PanelLeftOpen, Sun, Type } from 'lucide-react'
+import { Bell, Check, ChevronRight, Workflow, Power, Moon, PanelLeftClose, PanelLeftOpen, Sun, Type } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { visibleNavigation } from '../app/navigation'
 import { Button, IconButton, Input }  from '../components/ui'
@@ -40,7 +42,7 @@ export function AppLayout({ theme, profile, onLogout }: { theme: ThemeControls; 
     <a className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface focus:p-2" href="#main-content">Skip to content</a>
     <header className="app-header flex items-center justify-between gap-3 border-b border-line px-3">
       <div className="flex min-w-0 items-center gap-2.5">
-        <Link to={workspaceTo("/")} className="flex min-w-0 items-center gap-2 font-semibold"><span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-on-primary"><FileCheck2 size={18} /></span><span className="truncate">Organizational Approval</span></Link>
+        <Link to={workspaceTo("/")} aria-label="Organizational Approval System" className="grid min-w-0 grid-cols-[32px_minmax(0,1fr)] items-center gap-2 py-1"><img src={theme.theme === "dark" ? logoDark : logoLight} alt="" className="relative top-0.5 block size-8 self-center" /><span className="flex min-w-0 flex-col justify-center gap-0.5"><span className="text-xl leading-5 font-bold tracking-wide">OAS</span><span className="whitespace-nowrap text-[9px] leading-3">Organizational Approval System</span></span></Link>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {!system && !recovery && profile?.setupState==='ACTIVE' && <WorkspaceSelector/>}
@@ -80,7 +82,7 @@ function WorkspaceSelector() {
   const {id,selected,choose}=useWorkspace()
   const [open,setOpen]=useState(false),[search,setSearch]=useState(''),[page,setPage]=useState(0)
   const data=useData<Paged<Workspace>>('/me/workspaces',{search:search.trim()||undefined,page,size:20},open)
-  const label=selected.error ? 'Workflow unavailable' : selected.data?.name || (id ? selected.isPending?'Resolving workflow…':'Workflow unavailable' : 'Select workflow')
+  const label=selected.error ? 'Workflow unavailable' : selected.data?.name || (id ? selected.isPending?'Resolving workflowâ€¦':'Workflow unavailable' : 'Select workflow')
   return <><Button title={label} onClick={()=>{setSearch('');setPage(0);setOpen(true)}}><Workflow size={16}/><span className="max-w-44 truncate">{label}</span></Button>
     {open&&<Dialog open title="Select workflow" width={640} onClose={()=>setOpen(false)}><div className="grid gap-3"><Input label="Search workflows" hideLabel placeholder="Search workflows" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
       {data.isPending||data.error?<Loading error={data.error} retry={()=>void data.refetch()}/>:data.data?.items.length?<div className="grid max-h-96 overflow-auto">{data.data.items.map(w=><button type="button" key={w.id} className="flex items-center justify-between gap-3 border-b border-line px-2 py-3 text-left hover:bg-hover" onClick={()=>{choose(w);setOpen(false)}}><span>{w.name}{w.historyOnly&&<span className="ml-2 text-xs text-muted">History only</span>}</span><span className="flex items-center gap-2"><Badge value={w.availability}/>{id===w.id&&<Check size={16} className="shrink-0 text-primary" aria-label="Selected"/>}</span></button>)}</div>:<EmptyState size="compact" title={search?'No matching workflows':'No workflows available'}/>}

@@ -266,3 +266,11 @@ input[type="checkbox"]:not(.sr-only):not(.ant-checkbox-input) { width: 15px; hei
 .ui-page-title-editor input { font-size: var(--font-title); font-weight: 650; }
 .letter-document-print-title { display: none; }
 @media print { .letter-document-print-title { display: block; } }
+:root[data-theme="dark"] .login-panel { background: #16447D; }
+:root[data-theme="dark"] .login-page { background: #1D2B3A; }
+:root[data-theme="dark"] .login-sidebar { background: #1D2B3A; }
+
+.login-panel { background: #fff; }
+.brand-dark { display: none; }
+:root[data-theme="dark"] .brand-light { display: none; }
+:root[data-theme="dark"] .brand-dark { display: block; }

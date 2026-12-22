@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
+import loginLight from '../assets/02-stacked-white-transparent.svg'
+import loginDark from '../assets/02-stacked-deep-blue-transparent.svg'
 import type { FormEvent } from 'react'
-import { FileCheck2, LogIn, UserRound } from 'lucide-react'
+import { LogIn, UserRound } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Dialog } from '../components/Dialog'
 import { Button, Input, Panel } from '../components/ui'
@@ -44,20 +46,20 @@ export function LoginPage() {
     void authenticate(username, password)
   }
 
-  const form = <Panel className="w-full max-w-sm p-5">
-    <div className="mb-5 flex items-center gap-2"><FileCheck2 size={24} className="shrink-0 text-primary" /><h1 className="text-lg font-semibold">Organizational Approval</h1></div>
+  const form = <Panel className="login-panel w-full max-w-sm p-5">
+    <h1 className="mb-5 flex justify-center"><span className="sr-only">Organizational Approval System</span><img src={loginLight} alt="" className="brand-light h-32 max-w-full" /><img src={loginDark} alt="" className="brand-dark h-32 max-w-full" /></h1>
     <form onSubmit={submit} className="grid gap-4">
       <Input label="Username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required />
       <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
+      <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Signing inÃ¢â‚¬Â¦' : 'Sign in'}</Button>
     </form>
   </Panel>
 
-  if (!quickLogin) return <main className="grid min-h-screen place-items-center p-4">{form}</main>
+  if (!quickLogin) return <main className="login-page grid min-h-screen place-items-center p-4">{form}</main>
   const picker = accountSet === 'manual' && quickLogin.manual ? quickLogin.manual : quickLogin
-  return <main className="min-h-screen lg:grid lg:grid-cols-[300px_minmax(0,1fr)]">
-    <aside className="border-b border-line bg-sidebar p-4 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
+  return <main className="login-page min-h-screen lg:grid lg:grid-cols-[300px_minmax(0,1fr)]">
+    <aside className="login-sidebar border-b border-line bg-sidebar p-4 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
       {form}
       <fieldset className="mt-4 grid grid-cols-2 gap-2 text-sm" aria-label="Development account set" disabled={busy}>
         {([['seeded', 'Seeded'], ['manual', 'M 1']] as const).map(([value, label]) => <label key={value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md border-2 bg-surface px-3 text-ink ${accountSet === value ? 'border-primary font-semibold' : 'border-line'}`}>
@@ -81,9 +83,9 @@ export function LoginPage() {
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary"><UserRound size={16} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-sm font-semibold">{account.displayName}</span>
-                <span className="mt-1 block break-words text-xs text-muted">{group.role} · {account.unit}</span>
+                <span className="mt-1 block break-words text-xs text-muted">{group.role} Ã‚Â· {account.unit}</span>
               </span>
-              <span className="shrink-0 text-muted group-hover:text-primary">{busy && selected === account.username ? <span className="text-xs">…</span> : <LogIn size={15} />}</span>
+              <span className="shrink-0 text-muted group-hover:text-primary">{busy && selected === account.username ? <span className="text-xs">Ã¢â‚¬Â¦</span> : <LogIn size={15} />}</span>
             </button>)}
           </div>
         </section>)}
