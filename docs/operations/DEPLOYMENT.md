@@ -1,6 +1,6 @@
 # OAS deployment
 
-Demo and Prod use the same Spring Boot and Nginx images. Nginx serves compiled React, supports history navigation and proxies the entire `/api/v1` URI on the same origin. The backend and PostgreSQL have no host port. Only the frontend is published, on host loopback. Compose isolates projects, networks, database identity and named database, media and log volumes by environment. See the [lifecycle guide](../../../docs/GETTING_STARTED.md) for prerequisites, the Demo walkthrough and command help.
+Demo and Prod use the same Spring Boot and Nginx images. Nginx serves compiled React, supports history navigation and proxies the entire `/api/v1` URI on the same origin. The backend and PostgreSQL have no host port. Only the frontend is published, on host loopback. Compose isolates projects, networks, database identity and named database, media and log volumes by environment. See the [lifecycle guide](../GETTING_STARTED.md) for prerequisites, the Demo walkthrough and command help.
 
 ## Production setup and update
 
@@ -64,7 +64,7 @@ Builds leave existing containers running on their previous images. To deploy a s
 
 ## Configuration and keys
 
-For an external configuration, mount a directory of one-value files named after the settings listed in the [configuration table](../../../docs/GETTING_STARTED.md#configuration-resolution). Include the two database credentials, exact HTTPS origin, absolute paths to both mounted PEM keys and the temporary password for initial bootstrap. Select this directory with `$env:OAS_CONFIG_DIR = 'C:\path\to\prod-config'` on Windows or `export OAS_CONFIG_DIR=/path/to/prod-config` on Ubuntu. Then run `python oas.py validate --env prod`. A valid external configuration works without `.env.prod`. The directory must be readable by the operator. PEM keys for Docker must also be readable by the container user (UID 10001 on Linux). Place them outside the repository build contexts. For locally managed deployment keys on Linux, the CLI uses an operator-only directory and read-only explicit mounts. For Windows, keep the private settings and keys under trusted user access controls.
+For an external configuration, mount a directory of one-value files named after the settings listed in the [configuration table](../GETTING_STARTED.md#configuration-resolution). Include the two database credentials, exact HTTPS origin, absolute paths to both mounted PEM keys and the temporary password for initial bootstrap. Select this directory with `$env:OAS_CONFIG_DIR = 'C:\path\to\prod-config'` on Windows or `export OAS_CONFIG_DIR=/path/to/prod-config` on Ubuntu. Then run `python oas.py validate --env prod`. A valid external configuration works without `.env.prod`. The directory must be readable by the operator. PEM keys for Docker must also be readable by the container user (UID 10001 on Linux). Place them outside the repository build contexts. For locally managed deployment keys on Linux, the CLI uses an operator-only directory and read-only explicit mounts. For Windows, keep the private settings and keys under trusted user access controls.
 
 A direct Spring launch can use `SPRING_PROFILES_ACTIVE`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `OAS_JWT_ENABLED=true`, the issuer/audience and `OAS_JWT_PRIVATE_KEY` / `OAS_JWT_PUBLIC_KEY` (paths on the server). For mounted Spring configuration use `SPRING_CONFIG_IMPORT=configtree:/absolute/config-directory/` and name files after the corresponding canonical Spring properties, such as `spring.datasource.password` and `oas.jwt.private-key`. The uppercase `OAS_*` placeholders in application.yaml can also be supplied as config-tree filenames. Spring's environment variables have higher precedence than config data for the same setting. Choose either the canonical name or its documented alias for a given setting. The CLI explicitly translates its PostgreSQL and PEM settings to their runtime counterparts. Public frontend settings never carry backend credentials into deployment bundles.
 
@@ -72,7 +72,7 @@ Rotate credentials only during authorized maintenance. Stop backend writers. For
 
 ## Scanner
 
-With `OAS_SCANNER_ENABLED=true`, start the scanner with `python oas.py start --env dev --service scanner` before the native backend. Docker backend startup through the CLI starts ClamAV when enabled. Allow time and memory to load virus definitions. With scanning enabled and unavailable, uploads requiring a verdict fail closed and readiness becomes degraded. Deliberately disabling scanning removes that readiness requirement and accepts otherwise valid uploads without a malware verdict. Consider the residual risk of storing unscanned content before allowing public uploads. [Media validation and storage](MEDIA.md#scanning-and-storage)
+With `OAS_SCANNER_ENABLED=true`, start the scanner with `python oas.py start --env dev --service scanner` before the native backend. Docker backend startup through the CLI starts ClamAV when enabled. Allow time and memory to load virus definitions. With scanning enabled and unavailable, uploads requiring a verdict fail closed and readiness becomes degraded. Deliberately disabling scanning removes that readiness requirement and accepts otherwise valid uploads without a malware verdict. Consider the residual risk of storing unscanned content before allowing public uploads. [Media validation and storage](../development/MEDIA.md#scanning-and-storage)
 
 
 ## Factory reset and recovery
@@ -132,7 +132,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Backend package failed.' }
 Pop-Location
 python server/scripts/check_openapi.py --refresh
 if ($LASTEXITCODE -ne 0) { throw 'OpenAPI refresh failed.' }
-python server/scripts/verify_routes.py server/docs/api/openapi.json
+python server/scripts/verify_routes.py docs/api/openapi.json
 ```
 
-On Ubuntu, run `cd server && sh ./mvnw -DskipTests package && cd ..`, followed by `python3 server/scripts/check_openapi.py --refresh` and `python3 server/scripts/verify_routes.py server/docs/api/openapi.json`. Review the generated contract diff. Packaging with skipped tests prepares the runtime export and does not establish backend acceptance.
+On Ubuntu, run `cd server && sh ./mvnw -DskipTests package && cd ..`, followed by `python3 server/scripts/check_openapi.py --refresh` and `python3 server/scripts/verify_routes.py docs/api/openapi.json`. Review the generated contract diff. Packaging with skipped tests prepares the runtime export and does not establish backend acceptance.

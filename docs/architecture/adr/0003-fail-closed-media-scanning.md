@@ -12,4 +12,4 @@ Keep scanner enablement configurable in development and demo, but reject new upl
 
 ## Consequences
 
-Development can run without ClamAV for non-upload work; upload acceptance requires a live scanner. A mocked scan is not deployment evidence. Revalidate authority at promotion after file I/O. See [media handling](../../server/docs/project/MEDIA.md).
+Development can run without ClamAV for non-upload work; upload acceptance requires a live scanner. A mocked scan is not deployment evidence. Revalidate authority at promotion after file I/O. See [media handling](../../development/MEDIA.md).

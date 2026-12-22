@@ -7,7 +7,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "server/docs/api/route-manifest.json"
+MANIFEST = ROOT / "docs/api/route-manifest.json"
 VERBS = "GET|POST|PUT|DELETE|PATCH"
 
 

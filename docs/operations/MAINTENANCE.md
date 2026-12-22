@@ -1,6 +1,6 @@
 # Backup, restoration and operational resets
 
-Use these commands from the repository root. Windows examples use PowerShell and `python`. On Ubuntu use `python3` in the same commands. Prerequisites are a working [OAS installation](../../../docs/GETTING_STARTED.md#prerequisites), a local Docker daemon with the PostgreSQL 18 image, and a private backup destination with room for the database and media. Restore and application-data reset also need the current backend code. For Demo and Prod, build and deploy the Phase 2 images before taking an acceptance run.
+Use these commands from the repository root. Windows examples use PowerShell and `python`. On Ubuntu use `python3` in the same commands. Prerequisites are a working [OAS installation](../GETTING_STARTED.md#prerequisites), a local Docker daemon with the PostgreSQL 18 image, and a private backup destination with room for the database and media. Restore and application-data reset also need the current backend code. For Demo and Prod, build and deploy the Phase 2 images before taking an acceptance run.
 
 ## Configuration and ownership
 
@@ -12,7 +12,7 @@ Use these commands from the repository root. Windows examples use PowerShell and
 | `--confirm <env>` | Required for restore and all reset scopes. Type the exact target environment again. |
 | `--skip-backup` | Waives the recovery backup for a reset of verified disposable Dev or Demo data. Unavailable in Prod. |
 
-Set values through the environment, mounted configuration or the private profile file as described in [configuration resolution](../../../docs/GETTING_STARTED.md#configuration-resolution). Use an account that already has access to Docker and the destination. The CLI tests actual file creation and cleanup before taking a snapshot. It refuses symlinks, junctions and overlapping paths. Pre-mount remote storage before scheduled invocation.
+Set values through the environment, mounted configuration or the private profile file as described in [configuration resolution](../GETTING_STARTED.md#configuration-resolution). Use an account that already has access to Docker and the destination. The CLI tests actual file creation and cleanup before taking a snapshot. It refuses symlinks, junctions and overlapping paths. Pre-mount remote storage before scheduled invocation.
 
 Each completed snapshot under `<root>/<env>/<id>/` contains `database.dump` (compressed PostgreSQL custom format), `media.tar.gz` (lossless private media), `manifest.json` and `checksums.sha256`. The manifest identifies the source, timestamps, revision, available server image ID, PostgreSQL major version, Flyway history and artifact sizes. Incomplete work directories are hidden from snapshot listing and retention.
 

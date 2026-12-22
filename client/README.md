@@ -39,7 +39,7 @@ node --experimental-strip-types client/scripts/check-profile-field-key.mjs
 
 The separate `client/scripts/check-staffing-model.mjs` remains a targeted local check, not part of the routine pull-request gate. A previously recorded standalone run failed because the staffing model imports `../../api/client` without an extension under native Node TypeScript loading. The runtime import still exists; its API module also expects Vite's `import.meta.env`. Recheck and resolve the test invocation before release; removing it from routine CI does not fix the harness or establish that staffing passed. See [release finalization](../planning/release-finalization/PLAN.md#2-focused-functional-and-visual-acceptance).
 
-The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; the current DAG features implement the active routes. Shared UI, theme, authentication and secure token coordination are retained. See [API integration](docs/API_INTEGRATION.md) and [API reference](../server/docs/api/README.md).
+The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapters and screens are in src/features/current; the current DAG features implement the active routes. Shared UI, theme, authentication and secure token coordination are retained. See [API integration](../docs/api/CLIENT_INTEGRATION.md) and [API reference](../docs/api/README.md).
 
 ## Current behavior and boundaries
 
@@ -52,4 +52,4 @@ The current routes are in src/app/AuthenticatedApp.tsx. Current contract adapter
 
 Visual review and real authenticated end-to-end acceptance remain necessary before treating the alpha as complete.
 
-For implementation conventions see [client architecture](docs/ARCHITECTURE.md) and [UI guidelines](docs/UI_GUIDELINES.md).
+For implementation conventions see [client architecture](../docs/development/FRONTEND.md) and [UI guidelines](../docs/development/UI_GUIDELINES.md).

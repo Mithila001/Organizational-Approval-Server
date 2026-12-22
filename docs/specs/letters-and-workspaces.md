@@ -1,6 +1,6 @@
 # Letters and personal workspace specification
 
-Status: approved current product requirements. The [Letters API](../../server/docs/api/LETTERS.md) owns route and projection details. The [media guide](../../server/docs/project/MEDIA.md) owns format, scanning and storage limits. See [workflows](workflows.md) for routing and version rules.
+Status: approved current product requirements. The [Letters API](../api/LETTERS.md) owns route and projection details. The [media guide](../development/MEDIA.md) owns format, scanning and storage limits. See [workflows](workflows.md) for routing and version rules.
 
 ## Letter lifecycle and decisions
 
@@ -29,7 +29,7 @@ Letter bodies support plain text and restricted rich text. Formatting is retaine
 - **WA-15, WA-38, WS-01–06:** Ordinary users select stable workflow identity, not versions. Include relevant current/draining relationships and authorized history-only workspaces, including review-only users. Management scope alone grants no personal workspace.
 - Unified Work Queue represents outstanding DRAFT, HUMAN_TASK and ACKNOWLEDGEMENT responsibilities with stable IDs and separate kind/availability. Optional kind filter; preserve distinct tasks/receipts referring to one Letter. Display authorized blocked/unavailable responsibilities and reasons; loss of authorization is distinct from operational unavailability. Informational receipts are not unfinished work. Do not invent content for metadata-only obligations.
 - One authorized Letter collection supports relationship filters (created/reviewed/received), preserves distinct delivery references and is separate from outstanding responsibilities. Work Queue and its count endpoint use identical authorized filters. Never concatenate independently paged categories to manufacture a global queue.
-- **List convention (round 15):** Use one search input over meaningful authorized fields; resource-specific filters and allowlisted global sorts, deterministic tie-breaker, zero-based page and bounded size. Apply authorization before filtering/search/sort/count/pagination. No arbitrary query language, all-column search or client-side global sort over a page. Bounded catalogues/graph arrays are justified exceptions. Exact parameter and response shapes live in the [API reference](../../server/docs/api/README.md).
+- **List convention (round 15):** Use one search input over meaningful authorized fields; resource-specific filters and allowlisted global sorts, deterministic tie-breaker, zero-based page and bounded size. Apply authorization before filtering/search/sort/count/pagination. No arbitrary query language, all-column search or client-side global sort over a page. Bounded catalogues/graph arrays are justified exceptions. Exact parameter and response shapes live in the [API reference](../api/README.md).
 
 ### Future consideration: personal Letter context
 
@@ -37,7 +37,7 @@ The owner raised a concern that the overall `ACTIVE` Letter state does not expla
 
 For a future design, consider exposing personal context alongside the overall state, such as “Submitted by you”, “Pending your action” and a factual record of an action the user performed. Define the meanings and precedence before implementation; more than one fact may apply to the same person. Derive these facts from authorized creator, task, participation and delivery records, and provide a consistent backend contract if they must appear or be filtered across lists. Avoid inferring a personal decision from completion of a shared task by someone else. Distinguish pending but unavailable work, final outcomes, active corrections, separate derived Letters and personal acknowledgements. Preserve access controls and fixed-delivery snapshot semantics; do not reveal other users' hidden activity. Assess pagination, filtering, concurrency and staffing or permission changes, and verify these cases before adoption.
 
-Verification priorities: shared-task concurrency, atomic action/dispatch, correction/finality, independent forks, version-pinned resubmission, fixed/live privacy and hidden-title search/count, notification-only acknowledgement, former participant history, blocked work and private media. See [verification](../../server/docs/project/VERIFICATION.md).
+Verification priorities: shared-task concurrency, atomic action/dispatch, correction/finality, independent forks, version-pinned resubmission, fixed/live privacy and hidden-title search/count, notification-only acknowledgement, former participant history, blocked work and private media. See [verification](../verification/VERIFICATION.md).
 
 Historical references: [workflow decisions](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/workflow-architecture.md), [workspace closure](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/workflow-workspace.md), [list conventions](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/backend-list-conventions.md).
 

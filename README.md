@@ -57,9 +57,9 @@ python oas.py initialize --env dev
 
 In separate terminals, run `python oas.py start --env dev --service backend` and `python oas.py start --env dev --service frontend`. Open **http://127.0.0.1:5173**. For a prepopulated local showcase, run `python oas.py populate --env dev --scenario Demo-CeylonAxisEngineering-Full` before starting the backend.
 
-For a fully containerized local showcase, use `--env demo` for setup, database startup, initialization and optional population. Start both application services with `python oas.py start --env demo` and open **http://127.0.0.1:5174**. The deployment guide covers Production, exact HTTPS origins and private configuration. [Deployment](server/docs/project/DEPLOYMENT.md)
+For a fully containerized local showcase, use `--env demo` for setup, database startup, initialization and optional population. Start both application services with `python oas.py start --env demo` and open **http://127.0.0.1:5174**. The deployment guide covers Production, exact HTTPS origins and private configuration. [Deployment](docs/operations/DEPLOYMENT.md)
 
-For scheduled snapshots, recovery and maintenance, see [Backup, restoration and operational resets](server/docs/project/MAINTENANCE.md).
+For scheduled snapshots, recovery and maintenance, see [Backup, restoration and operational resets](docs/operations/MAINTENANCE.md).
 
 ## System design
 
@@ -83,7 +83,7 @@ Site engineer -> Site review -> Engineering review -> Project decision -> End
 
 A continuing route keeps the original Letter. Additional actionable branches create independent derived Letters; passive delivery distributes read-only references. Acknowledgement does not block finality, and administration does not automatically grant Letter-content access.
 
-See [system architecture](docs/ARCHITECTURE.md) and [business specifications](docs/README.md#product-specifications).
+See [system architecture](docs/architecture/OVERVIEW.md) and [business specifications](docs/README.md#product-specifications).
 
 ## Using the application
 
@@ -121,7 +121,7 @@ npm run lint
 npm run build
 ```
 
-GitHub Actions runs verification only for pull requests targeting `main`, including updates to an open pull request. Ordinary branch pushes without such a pull request do not start CI. The gate runs backend unit and PostgreSQL integration tests, static API contract checks, frontend lint/build and core graph/canvas checks, and documentation validation. Superseded runs are cancelled. Run additional checks locally when the affected code or release risk warrants them; see [backend verification](server/docs/project/VERIFICATION.md) and [client development](client/README.md). There is no automatic deployment pipeline.
+GitHub Actions runs verification only for pull requests targeting `main`, including updates to an open pull request. Ordinary branch pushes without such a pull request do not start CI. The gate runs backend unit and PostgreSQL integration tests, static API contract checks, frontend lint/build and core graph/canvas checks, and documentation validation. Superseded runs are cancelled. Run additional checks locally when the affected code or release risk warrants them; see [backend verification](docs/verification/VERIFICATION.md) and [client development](client/README.md). There is no automatic deployment pipeline.
 
 ## Documentation
 
@@ -129,14 +129,14 @@ GitHub Actions runs verification only for pull requests targeting `main`, includ
 | --- | --- |
 | [Installation](docs/GETTING_STARTED.md) | Setup, configuration and troubleshooting |
 | [User guide](docs/USER_GUIDE.md) | Practical application walkthrough |
-| [Architecture](docs/ARCHITECTURE.md) | System design and responsibilities |
-| [Backend and API](server/docs/README.md) | Implementation and HTTP contracts |
+| [Architecture](docs/architecture/OVERVIEW.md) | System design and responsibilities |
+| [Backend and API](docs/README.md) | Implementation and HTTP contracts |
 | [Frontend](client/README.md) | Client development |
 | [Documentation index](docs/README.md) | All shared references |
 
 ## Project status
 
-This is an alpha showcase. Automated verification and local seed acceptance are recorded in the [acceptance evidence](server/docs/project/ACCEPTANCE.md). Complete browser role coverage, deployment and scanner-backed operations remain unverified. See the [changelog and limitations](CHANGELOG.md).
+This is an alpha showcase. Automated verification and local seed acceptance are recorded in the [acceptance evidence](docs/verification/ACCEPTANCE.md). Complete browser role coverage, deployment and scanner-backed operations remain unverified. See the [changelog and limitations](CHANGELOG.md).
 
 ## License
 

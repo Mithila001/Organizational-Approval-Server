@@ -9,7 +9,7 @@ Design for the hundredth use, not just the first. Make a professional, comfortab
 
 ## Always apply
 
-- Identify the user's primary task and the existing product's visual identity. Read the relevant page, shared components, theme tokens, and [OAS UI guidelines](../../../client/docs/UI_GUIDELINES.md) before changing code. Do not scan unrelated application modules.
+- Identify the user's primary task and the existing product's visual identity. Read the relevant page, shared components, theme tokens, and [OAS UI guidelines](../../../docs/development/UI_GUIDELINES.md) before changing code. Do not scan unrelated application modules.
 - In refinement mode, preserve recognizable layout, theme, and behavior; fix actual shortcomings. In explicit redesign or new-design mode, explore a coherent alternative. Respect the user's requested scope in either mode.
 - Prioritize task efficiency, readable hierarchy, shared alignment, appropriate density, and consistent interaction. Keep independent working regions recognizable through surface contrast, spacing and thin boundaries; keep content more prominent than chrome. Use desktop space well by default for working software; adapt to smaller screens without imposing a desktop-first constraint on mobile-first products.
 - Remove redundant UI text, unnecessary containers, and extra steps. Keep content, decision-critical information, warnings, and accessible names. Do not replace deleted filler with decoration.

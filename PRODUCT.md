@@ -27,7 +27,7 @@ Employees work with drafts, shared review tasks, decisions, deliveries and perso
 - Workflows support review, approval, rejection, branching and read-only delivery. Published definitions are immutable; staffing is managed separately.
 - Letter and media access is contextual. Organizational management scope alone does not grant Letter access; the server owns authorization and business rules.
 - Frontend features follow the server's implemented behavior and contracts. Typically, backend logic is implemented first and the frontend aligned with it.
-- The interface is a compact, desktop-first working environment with a related dark theme; see [UI guidelines](client/docs/UI_GUIDELINES.md).
+- The interface is a compact, desktop-first working environment with a related dark theme; see [UI guidelines](docs/development/UI_GUIDELINES.md).
 
 ## Evidence on Hand
 

@@ -1,6 +1,6 @@
 # Organization and operational policies specification
 
-Status: approved current product requirements. See [administration API](../../server/docs/api/ADMINISTRATION.md), [development](../../server/docs/project/DEVELOPMENT.md) and [deployment](../../server/docs/project/DEPLOYMENT.md) for current contracts and operations.
+Status: approved current product requirements. See [administration API](../api/ADMINISTRATION.md), [development](../development/BACKEND_DEVELOPMENT_PHASE2.md) and [deployment](../operations/DEPLOYMENT.md) for current contracts and operations.
 
 ## Setup and operational integrity
 
@@ -18,7 +18,7 @@ Status: approved current product requirements. See [administration API](../../se
 - Fixed account identity, credentials and authority are independent of configurable profile metadata. Custom fields apply to all ordinary employees or selected roles; no generic fields elsewhere. Stable definitions and typed validated values, bounded types/options and independent employee visibility/editability (edit implies visible). No executable field rules.
 - New required fields and role changes may produce temporary gaps, not block login, Letter activity or unrelated security changes. Enforce relevant applicable required values on account creation and authorized profile edits; do not force an employee to supply inaccessible administrative fields. Report authorized completeness gaps.
 - Retire definitions instead of deleting populated values or changing established key/type/meaning; ordinary forms exclude retired/nonapplicable fields. Preserve prior values on role changes and allow compatible reactivation. Do not remove used option identities or invalidate retained values by narrowing constraints. Authorized administrative retained history is read-only. Private-by-default field projections follow current capability and unit/target scope.
-- One optional current profile photograph per ordinary account, with authorized replacement/removal. Reuse validated image pipeline with separate ownership and access from Letter attachments; failed replacement retains prior photo. See [media guide](../../server/docs/project/MEDIA.md).
+- One optional current profile photograph per ordinary account, with authorized replacement/removal. Reuse validated image pipeline with separate ownership and access from Letter attachments; failed replacement retains prior photo. See [media guide](../development/MEDIA.md).
 
 ## Reset, overview and audit
 
@@ -26,6 +26,6 @@ Status: approved current product requirements. See [administration API](../../se
 - **OS-07:** System Overview is read-only Super User business/operations metadata: actual runtime mode, version/startup, setup state, effective policies, trustworthy infrastructure readiness, bounded counts and storage metrics. Report unavailable telemetry honestly; no secrets, paths, Letter bodies or fabricated measurements. Public health exposes only general state.
 - **IA-29:** Business audit is durable, attributed database history, written transactionally with business operations; ordinary operations cannot write arbitrary events or delete them. Read access is assignable only with full applicable contextual scope and typed/redacted projection. Counts/search must respect event scope. Audit access does not grant Letter/private profile content. Technical logs are separate; exclude credentials, tokens, private content and file bytes from audit context.
 
-Verification priorities: setup gating/finalization, all reason modes, profile requiredness and privacy/retirement/photo behavior, protected overview, contextual audit, reset authorization and recovery using isolated fixtures. See [backend verification](../../server/docs/project/VERIFICATION.md).
+Verification priorities: setup gating/finalization, all reason modes, profile requiredness and privacy/retirement/photo behavior, protected overview, contextual audit, reset authorization and recovery using isolated fixtures. See [backend verification](../verification/VERIFICATION.md).
 
 Historical references: [reason policies](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/operational-policies.md), [profiles](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/employee-profiles.md), [setup and overview](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/organization-setup-and-system-overview.md), [final authorization contract](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/capability-and-authorization-matrix.md).

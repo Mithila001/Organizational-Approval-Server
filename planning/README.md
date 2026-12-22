@@ -18,4 +18,4 @@ Previous development files remain available through Git history. These are evide
 - [Backend error-management handoff](https://github.com/Mithila001/Organizational-Approval-Server/blob/64f227c7e33bd746b2c85873727322fbeb5337fa/planning/error-management-completion/PLAN.md).
 - [Earlier architecture and implementation history](https://github.com/Mithila001/Organizational-Approval-Server/blob/0a2d14a7644e487f8b5f1714959035d2465a6b04/planning/README.md).
 
-Use the [shared business specifications](../docs/README.md#product-specifications) for intended behavior and [acceptance evidence](../server/docs/project/ACCEPTANCE.md) for test history.
+Use the [shared business specifications](../docs/README.md#product-specifications) for intended behavior and [acceptance evidence](../docs/verification/ACCEPTANCE.md) for test history.

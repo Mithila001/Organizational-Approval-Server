@@ -66,7 +66,7 @@ components:
 
 OAS is a compact desktop-first working environment. Its visual language is calm, practical and blue-led: a strong navigation shell frames a quieter working area, with clear regions, restrained decoration and task-focused content. These words describe the existing direction, not a new visual identity.
 
-This is a reference to the current implementation and approved visual goals, not a promise that every screen conforms. [UI guidelines](client/docs/UI_GUIDELINES.md) own broader interaction guidance; [palette.ts](client/src/styles/palette.ts), [global styles](client/src/styles/index.css), [shared styles](client/src/styles/components.css), and [App.tsx](client/src/app/App.tsx) own executable values. Frontmatter records representative balanced-size values for discovery; update it and the sidecar when those sources change. Avoid copying snapshot values into components.
+This is a reference to the current implementation and approved visual goals, not a promise that every screen conforms. [UI guidelines](docs/development/UI_GUIDELINES.md) own broader interaction guidance; [palette.ts](client/src/styles/palette.ts), [global styles](client/src/styles/index.css), [shared styles](client/src/styles/components.css), and [App.tsx](client/src/app/App.tsx) own executable values. Frontmatter records representative balanced-size values for discovery; update it and the sidecar when those sources change. Avoid copying snapshot values into components.
 
 ## Colors
 

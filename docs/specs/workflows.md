@@ -1,6 +1,6 @@
 # Workflow specification
 
-Status: approved current product requirements. See [Letter lifecycle](letters-and-workspaces.md), [API index](../../server/docs/api/README.md), [administrative operations](../../server/docs/api/ADMINISTRATION.md) and [backend foundation](../../server/docs/project/FOUNDATION.md) for implementation contracts and limits.
+Status: approved current product requirements. See [Letter lifecycle](letters-and-workspaces.md), [API index](../api/README.md), [administrative operations](../api/ADMINISTRATION.md) and [backend foundation](../development/BACKEND.md) for implementation contracts and limits.
 
 ## Graph and versions
 
@@ -32,7 +32,7 @@ The staffing editor groups role discovery and employee selection into two steps.
 - **WA-50:** Fresh resubmission follows the source version's policy: CURRENT of the same workflow, or SOURCE while it remains operational, valid and explicitly open for resubmission. An unavailable configured destination fails clearly; no fallback, resurrection or cross-workflow resubmission mechanism. Close source admission and resolve unfinished required instances/dispatches before retirement.
 - **WA-43 / IA-25:** Exceptional termination is Super User-only at identity/version scope, not a normal approval, rejection, individual-group cancellation or reset. Preserve finalized outcomes, committed revisions, history and delivery records; terminate unfinished affected work explicitly. Keep training and data cleanup separate.
 
-Verification priorities: graph validation and bounds, shared eligibility, immutable publication and pinning, prospective coverage across versions and derived paths, authorized staffing, affected-only emergency behavior, suspension/resume/retirement, explicit END and independent dispatch. See [backend verification](../../server/docs/project/VERIFICATION.md).
+Verification priorities: graph validation and bounds, shared eligibility, immutable publication and pinning, prospective coverage across versions and derived paths, authorized staffing, affected-only emergency behavior, suspension/resume/retirement, explicit END and independent dispatch. See [backend verification](../verification/VERIFICATION.md).
 
 Historical reference: [WA-01–52 and final rounds 12–14](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/workflow-architecture.md). Earlier proposals and owner-authorized one-time upgrade conditions are not continuing rules.
 ## Workflow notification recipients

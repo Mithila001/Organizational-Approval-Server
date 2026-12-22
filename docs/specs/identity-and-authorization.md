@@ -1,6 +1,6 @@
 # Identity and authorization specification
 
-Status: approved current product requirements. Authorization is enforced by the server on each operation. See the [API administration contract](../../server/docs/api/ADMINISTRATION.md), [authentication](../../server/docs/api/AUTHENTICATION.md) and [engineering foundation](../../server/docs/project/FOUNDATION.md) for current operation keys, DTOs and implementation. The capability catalogue is maintained by the server, exposed by GET /permissions; do not copy it into another static catalogue.
+Status: approved current product requirements. Authorization is enforced by the server on each operation. See the [API administration contract](../api/ADMINISTRATION.md), [authentication](../api/AUTHENTICATION.md) and [engineering foundation](../development/BACKEND.md) for current operation keys, DTOs and implementation. The capability catalogue is maintained by the server, exposed by GET /permissions; do not copy it into another static catalogue.
 
 ## Accounts, roles and permissions
 
@@ -32,6 +32,6 @@ New usernames must match ASCII `^[A-Za-z][A-Za-z0-9]{0,127}$`; the server stores
 - Own notifications, metadata and own visible/editable profile operations follow contextual authority, not broad administrative grants. Notification-only personal acknowledgement can be completed with letter.acknowledge alone, without letter.read. Most Letter content/action capabilities require read; see the API catalogue.
 - Optimistic preconditions and task/revision identities prevent stale mutations; an authorized preview does not authorize a later commit. Audit attributed changes without secrets.
 
-Verification priorities: inheritance/override removal, shared role edits versus reassignment/transfer, delegated target/scope restrictions, privileged targets, self-escalation, live credential revocation, setup gating, coverage and emergency suspension, contextual audit/privacy. Reuse [verification coverage](../../server/docs/project/VERIFICATION.md); add positive and denied boundary cases for changed operations.
+Verification priorities: inheritance/override removal, shared role edits versus reassignment/transfer, delegated target/scope restrictions, privileged targets, self-escalation, live credential revocation, setup gating, coverage and emergency suspension, contextual audit/privacy. Reuse [verification coverage](../verification/VERIFICATION.md); add positive and denied boundary cases for changed operations.
 
 Historical decision references: [final IA-19–30 and capability matrix](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/capability-and-authorization-matrix.md), [IA-01–18](https://github.com/Mithila001/Organizational-Approval-Server/blob/f1bff1f69cf8c20e80894e956aacc00f49bef895/docs/architecture-discussion/identity-and-authorization.md). These records are not current task instructions.

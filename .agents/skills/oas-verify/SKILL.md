@@ -9,11 +9,11 @@ Inspect the change and existing evidence before running commands. Do not repeat 
 
 | Affected area | Verification reference |
 | --- | --- |
-| Backend policy/domain/SQL | [Backend verification](../../../server/docs/project/VERIFICATION.md) |
+| Backend policy/domain/SQL | [Backend verification](../../../docs/verification/VERIFICATION.md) |
 | HTTP routes or DTOs | Same guide: independent manifest and runtime OpenAPI comparison |
-| Frontend | [Client checks](../../../client/README.md#verification), [visual guidance](../../../client/docs/UI_GUIDELINES.md) |
-| Setup/launch/seed | [Getting started](../../../docs/GETTING_STARTED.md), [development](../../../server/docs/project/DEVELOPMENT.md) |
-| Deployment/scanner/reset | [Deployment](../../../server/docs/project/DEPLOYMENT.md), [media](../../../server/docs/project/MEDIA.md) |
+| Frontend | [Client checks](../../../client/README.md#verification), [visual guidance](../../../docs/development/UI_GUIDELINES.md) |
+| Setup/launch/seed | [Getting started](../../../docs/GETTING_STARTED.md), [development](../../../docs/development/BACKEND_DEVELOPMENT_PHASE2.md) |
+| Deployment/scanner/reset | [Deployment](../../../docs/operations/DEPLOYMENT.md), [media](../../../docs/development/MEDIA.md) |
 | Documentation, skills or CI references | From root: python scripts/check-docs.py; review git diff --check |
 
 1. Choose the smallest check that addresses the risk. Run the full backend gate for material cross-domain changes or final backend acceptance, not for Markdown edits. Check the exit status and actual fresh test reports; a skipped-test package is not acceptance.
@@ -22,4 +22,4 @@ Inspect the change and existing evidence before running commands. Do not repeat 
 4. For UI work use typecheck/lint/build as relevant and inspect rendered behavior when possible. Distinguish static checks from authenticated browser acceptance. No fabricated simulation, scanner or deployment success.
 5. Investigate the first concrete failure, fix the root cause within scope and rerun affected checks. Do not suppress tests or loosen security to get green results.
 
-Report commands and outcomes, tested revision/content, test counts where available, skipped/unavailable checks and concrete remaining risks. Update [acceptance evidence](../../../server/docs/project/ACCEPTANCE.md) only for meaningful milestones, not every invocation.
+Report commands and outcomes, tested revision/content, test counts where available, skipped/unavailable checks and concrete remaining risks. Update [acceptance evidence](../../../docs/verification/ACCEPTANCE.md) only for meaningful milestones, not every invocation.

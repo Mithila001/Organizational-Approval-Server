@@ -7,7 +7,7 @@ The `0.1.0-alpha.1` backend uses `/api/v1`. JSON uses camelCase and UUID identif
 - [Authentication and current authority](AUTHENTICATION.md): CSRF, bearer/refresh tokens, setup gates and protected principals.
 - [Letters, personal workspaces and deliveries](LETTERS.md): unified responsibilities, visible revisions, content actions and private attachments.
 - [Administration](ADMINISTRATION.md): roles, target restrictions, account lifecycle, employee profiles, workflow management, audit and protected operations.
-- [Client API integration](../../../client/docs/API_INTEGRATION.md): request ordering, navigation, preconditions and replacement routes.
+- [Client API integration](CLIENT_INTEGRATION.md): request ordering, navigation, preconditions and replacement routes.
 
 ## Common list contract
 

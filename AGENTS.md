@@ -9,11 +9,11 @@ Read only the references relevant to the assigned task. Start with the current c
 | Task | Read |
 | --- | --- |
 | Domain terminology or behavior | [Glossary](docs/GLOSSARY.md), relevant [living specification](docs/README.md#product-specifications) |
-| Architecture or implementation | [Architecture](docs/ARCHITECTURE.md), [coding standards](docs/CODING_STANDARDS.md), relevant module |
-| Backend/API | [Server guide](server/docs/README.md), [foundation](server/docs/project/FOUNDATION.md), [API](server/docs/api/README.md) |
-| Frontend | [Client architecture](client/docs/ARCHITECTURE.md), [UI guidelines](client/docs/UI_GUIDELINES.md), [API integration](client/docs/API_INTEGRATION.md) |
-| Setup/configuration | [Getting started](docs/GETTING_STARTED.md), [development](server/docs/project/DEVELOPMENT.md), [deployment](server/docs/project/DEPLOYMENT.md), root environment template and scripts |
-| Verification | [Backend verification](server/docs/project/VERIFICATION.md), [client verification](client/README.md#verification) |
+| Architecture or implementation | [Architecture](docs/architecture/OVERVIEW.md), [coding standards](docs/development/CODING_STANDARDS.md), relevant module |
+| Backend/API | [Server guide](docs/README.md), [foundation](docs/development/BACKEND.md), [API](docs/api/README.md) |
+| Frontend | [Client architecture](docs/development/FRONTEND.md), [UI guidelines](docs/development/UI_GUIDELINES.md), [API integration](docs/api/CLIENT_INTEGRATION.md) |
+| Setup/configuration | [Getting started](docs/GETTING_STARTED.md), [development](docs/development/BACKEND_DEVELOPMENT_PHASE2.md), [deployment](docs/operations/DEPLOYMENT.md), root environment template and scripts |
+| Verification | [Backend verification](docs/verification/VERIFICATION.md), [client verification](client/README.md#verification) |
 | Larger proposed changes | [Planning conventions](planning/README.md) |
 
 ## Authority and boundaries
@@ -37,11 +37,11 @@ Use these repository-local skills when applicable (load SKILL.md explicitly if t
 - [oas-verify](.agents/skills/oas-verify/SKILL.md): focused verification, API changes and acceptance.
 - [oas-maintain-harness](.agents/skills/oas-maintain-harness/SKILL.md): maintain project knowledge, skills, scripts and CI.
 
-The public lifecycle entry point is [oas.py](oas.py). [Operational maintenance](server/docs/project/MAINTENANCE.md) covers scoped backups, restoration and resets. Operational modules and standalone verification helpers live in [scripts/](scripts/). Backend contract and report tools live in [server/scripts/](server/scripts/). Automated checks live in [.github/workflows/](.github/workflows/). CI is a bounded verification gate for pull requests targeting `main` only; do not add push-triggered or deployment automation without owner approval. Keep detailed checks available locally and run them according to the risk of the change (see the verification guides). Run `python scripts/check-docs.py` after knowledge/capability changes, and run its unit tests when the checker changes. The existing .codex/hooks.json configures Impeccable checks; preserve the local tool setup. Do not install additional hooks or skill frameworks merely to work here.
+The public lifecycle entry point is [oas.py](oas.py). [Operational maintenance](docs/operations/MAINTENANCE.md) covers scoped backups, restoration and resets. Operational modules and standalone verification helpers live in [scripts/](scripts/). Backend contract and report tools live in [server/scripts/](server/scripts/). Automated checks live in [.github/workflows/](.github/workflows/). CI is a bounded verification gate for pull requests targeting `main` only; do not add push-triggered or deployment automation without owner approval. Keep detailed checks available locally and run them according to the risk of the change (see the verification guides). Run `python scripts/check-docs.py` after knowledge/capability changes, and run its unit tests when the checker changes. The existing .codex/hooks.json configures Impeccable checks; preserve the local tool setup. Do not install additional hooks or skill frameworks merely to work here.
 
 ## Completion and maintenance
 
 - Verify the affected behavior with proportionate checks; use disposable test resources. Report actual commands/results and unverified areas; do not claim success from skipped tests.
-- Follow the Approachable Professional documentation style in [engineering standards](docs/CODING_STANDARDS.md#documentation-style--approachable-professional). Update affected authoritative knowledge in the same change: glossary/specs for domain changes, architecture/ADRs for structural decisions, API/verification artifacts for contracts, setup guides for config, UI guidance for lasting conventions.
+- Follow the Approachable Professional documentation style in [engineering standards](docs/development/CODING_STANDARDS.md#documentation-style--approachable-professional). Update affected authoritative knowledge in the same change: glossary/specs for domain changes, architecture/ADRs for structural decisions, API/verification artifacts for contracts, setup guides for config, UI guidance for lasting conventions.
 - When skills, scripts, hooks or CI change, update this capability map and affected references. Improve the smallest relevant source or deterministic check for recurring failures, not a new rule for every mistake.
 - Keep temporary plans out of the normal knowledge path. On completion incorporate lasting decisions, retain evidence, and remove or archive completed working notes. Do not maintain duplicate copies of the same instructions.

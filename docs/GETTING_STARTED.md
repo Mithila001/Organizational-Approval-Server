@@ -111,13 +111,13 @@ python oas.py stop --env demo
 
 Confirm the workflows and authorized work queue are preserved after the deployment restart. Browser sign-in uses the current protected password or the disposable fixture password for an employee. Use `OAS_DEMO_SEED_PASSWORD` (default `CaeDemo2026A`). The deployed frontend should show the standard login screen and no fixture picker.
 
-For Prod, configure HTTPS and distinct private settings, then follow [Production setup and update](../server/docs/project/DEPLOYMENT.md#production-setup-and-update). That section includes exact build and start commands, and a scanner-disabled test option for a disposable verification deployment.
+For Prod, configure HTTPS and distinct private settings, then follow [Production setup and update](operations/DEPLOYMENT.md#production-setup-and-update). That section includes exact build and start commands, and a scanner-disabled test option for a disposable verification deployment.
 
 ## Verify explicitly disabled scanning
 
 In a disposable **populated** Dev or Demo, leave scanning disabled and confirm `python oas.py status --env demo --service scanner` reports disabled (use `--env dev` for Dev). Sign in as an ordinary account. In the profile UI, upload a small, known-good JPEG or PNG. The photo should appear and persist after reload. Try a text file renamed to `invalid.png`. The upload should be rejected and the prior photo should remain. In a workflow where the account can create a draft, attach a small valid PNG and verify the attachment is visible to the draft editor. An unauthenticated session should be unable to open the private attachment. Check the backend logs for the startup warning about unscanned uploads.
 
-This checks the intentional disabled state. For the separate enabled-state check, follow [scanner configuration](../server/docs/project/DEPLOYMENT.md#scanner) when ready to run ClamAV acceptance.
+This checks the intentional disabled state. For the separate enabled-state check, follow [scanner configuration](operations/DEPLOYMENT.md#scanner) when ready to run ClamAV acceptance.
 
 ## Configuration resolution
 
@@ -140,7 +140,7 @@ For operational settings, explicit process environment variables override files 
 
 ## Backup and recovery
 
-The [operational maintenance guide](../server/docs/project/MAINTENANCE.md) covers snapshots, restores, the three explicit reset scopes, and the Phase 2 acceptance procedure. All destructive operations require explicit environment confirmation.
+The [operational maintenance guide](operations/MAINTENANCE.md) covers snapshots, restores, the three explicit reset scopes, and the Phase 2 acceptance procedure. All destructive operations require explicit environment confirmation.
 
 ## Command reference and troubleshooting
 
@@ -152,14 +152,14 @@ Every command requires `--env dev|demo|prod`. Run `python oas.py <command> --hel
 | `validate` | Checks configuration, ownership, ports and available dependencies. Starts nothing and generates no credentials. |
 | `initialize` | Requires healthy PostgreSQL and a stopped backend. Provisions a missing DB/login, runs Flyway and mandatory bootstrap as a bounded one-shot, then exits. |
 | `populate --scenario <name>` | Requires core state, stopped backend and current protected credentials. Accepts the exact Basic and Full Ceylon Axis scenario names above, in Dev/Demo only. |
-| `build` | Builds deployment images in Demo/Prod. Use `--service backend` or `--service frontend` for one image and `--refresh` for an intentional base-image and dependency refresh. [Build commands](../server/docs/project/DEPLOYMENT.md#build-one-or-both-images) |
+| `build` | Builds deployment images in Demo/Prod. Use `--service backend` or `--service frontend` for one image and `--refresh` for an intentional base-image and dependency refresh. [Build commands](operations/DEPLOYMENT.md#build-one-or-both-images) |
 | `start`, `stop`, `restart` | Start/stop persistent services. Demo/Prod accept an optional `--service database\|backend\|frontend\|scanner`. Dev requires a service selection. Native Dev services run in the foreground, so use Ctrl+C before starting or restarting them in their terminals. |
 | `status` | Reports environment configuration, core state and service readiness. With an unavailable database, core status is unknown. `--service` narrows the service list. |
 
 - **Port occupied**. Identify what uses the port. Windows example `Get-NetTCPConnection -LocalPort 5173 -State Listen`. Ubuntu example `ss -ltnp 'sport = :5173'`. Stop your own conflicting service or set a different port and restart OAS. Update the browser URL and exact allowed origin if it was explicitly set.
 - **Database unavailable or authentication rejected**. Check Docker access and `python oas.py status --env dev --service database` for the intended environment. Start the database separately. Restore the original passwords for retained storage. For an interrupted first initialization, retry after closing SQL clients. Inspect PostgreSQL logs with `docker logs <container-name>` after identifying the container in `docker ps -a`. Keep logs and credentials private.
-- **JWT key error**. Verify both paths and access from the host, and from the backend container for deployments. Restore the original matching key pair before using a replacement. [Deployment keys and rotation](../server/docs/project/DEPLOYMENT.md#configuration-and-keys)
+- **JWT key error**. Verify both paths and access from the host, and from the backend container for deployments. Restore the original matching key pair before using a replacement. [Deployment keys and rotation](operations/DEPLOYMENT.md#configuration-and-keys)
 - **Proxy responds 502 or API not ready**. Check the CLI status and backend logs. In Dev, check the Vite proxy target and backend terminal. For Demo/Prod, use the frontend origin. If a backend image has changed, use `restart` to recreate its container.
 - **Production rejects configuration**. Set the exact HTTPS frontend origin before setup. See the deployment guide for reverse proxy and secure cookies. Keep logs private and avoid sharing output from commands that render complete environment variables.
 
-The focused Java checks can be run from `server/` using `.mvnw.cmd -Dtest=InitializationRequestGuardTest,FoundationTest,WorkflowGraphTest test` on Windows or `sh ./mvnw -Dtest=InitializationRequestGuardTest,FoundationTest,WorkflowGraphTest test` on Ubuntu. For deferred integration tests and full builds, see [backend verification](../server/docs/project/VERIFICATION.md) and [client verification](../client/README.md#verification).
+The focused Java checks can be run from `server/` using `.mvnw.cmd -Dtest=InitializationRequestGuardTest,FoundationTest,WorkflowGraphTest test` on Windows or `sh ./mvnw -Dtest=InitializationRequestGuardTest,FoundationTest,WorkflowGraphTest test` on Ubuntu. For deferred integration tests and full builds, see [backend verification](verification/VERIFICATION.md) and [client verification](../client/README.md#verification).

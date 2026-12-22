@@ -31,7 +31,7 @@ jobs:
       - name: Check source routes and committed API contract
         run: |
           python3 scripts/verify_routes.py
-          python3 scripts/verify_routes.py docs/api/openapi.json
+          python3 scripts/verify_routes.py ../docs/api/openapi.json
       - name: Retain failed test reports
         if: failure()
         uses: actions/upload-artifact@v4

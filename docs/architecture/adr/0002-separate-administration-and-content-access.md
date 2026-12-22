@@ -12,4 +12,4 @@ Use independently scoped administrative capabilities, explicit target rules, pro
 
 ## Consequences
 
-Managers can inspect authorized operational metadata without reading business content. Queries must enforce context consistently, including historical and fixed/live delivery references; this requires explicit policy and negative integration tests. See [identity](../specs/identity-and-authorization.md) and [Letter visibility](../specs/letters-and-workspaces.md#content-visibility).
+Managers can inspect authorized operational metadata without reading business content. Queries must enforce context consistently, including historical and fixed/live delivery references; this requires explicit policy and negative integration tests. See [identity](../../specs/identity-and-authorization.md) and [Letter visibility](../../specs/letters-and-workspaces.md#content-visibility).

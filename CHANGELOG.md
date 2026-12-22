@@ -19,7 +19,7 @@
 - One backend writer process owns its private media root; load, multi-instance and production readiness are not certified.
 - The client is desktop-first; larger usability and performance refinements are deferred.
 
-See [acceptance evidence](server/docs/project/ACCEPTANCE.md) and [release finalization](planning/release-finalization/PLAN.md). Earlier development discussions remain in Git history.
+See [acceptance evidence](docs/verification/ACCEPTANCE.md) and [release finalization](planning/release-finalization/PLAN.md). Earlier development discussions remain in Git history.
 
 ### Release version
 

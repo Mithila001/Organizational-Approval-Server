@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 
 SERVER = Path(__file__).resolve().parents[1]
-EXPORT = SERVER / "docs/api/openapi.json"
+EXPORT = SERVER.parent / "docs/api/openapi.json"
 IMAGE = "postgres:18.4"
 
 

@@ -12,4 +12,4 @@ Use stable workflow identities with immutable published directed acyclic graph v
 
 ## Consequences
 
-Old and new versions can operate concurrently, preserving historical meaning. Coverage validation must include operational versions, and retirement must wait for required work and close source resubmission admission. No automatic in-flight conversion or cross-version routing. See [workflow specification](../specs/workflows.md).
+Old and new versions can operate concurrently, preserving historical meaning. Coverage validation must include operational versions, and retirement must wait for required work and close source resubmission admission. No automatic in-flight conversion or cross-version routing. See [workflow specification](../../specs/workflows.md).
