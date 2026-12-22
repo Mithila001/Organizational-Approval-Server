@@ -2,7 +2,7 @@
 
 Verification establishes observed behavior on a named revision, independently of what the specifications intend. Choose checks according to the risk of the change. Use Java 25, Python 3.10+ and a running Docker engine. The Maven wrapper pins the build tool. PostgreSQL integration tests use disposable `postgres:18.4` containers; reset tests never target the normal application database. Keep local passwords and `helper.txt` private. None of these acceptance commands need that file or a working database password.
 
-This is backend acceptance, with no frontend installation, browser walkthrough, load test, antivirus-definition download or repeated full-suite sweep. Inspect the first concrete failure and rerun only the affected class after a settled correction. Reuse a green CI result for identical source content instead of running the same suite again for reassurance.
+The backend gate below does not include frontend installation, browser walkthroughs, load testing or antivirus-definition downloads. Separate disposable environment procedures appear later in this guide. Inspect the first concrete failure and rerun only the affected class after a settled correction. Reuse a green CI result for identical source content instead of running the same suite again for reassurance.
 
 ## Pull-request gate
 
@@ -216,7 +216,6 @@ For the separate business feature, perform the existing **Factory reset** action
 
 When finished, stop Demo using `python oas.py stop --env demo`. Retain the acceptance snapshots under the test root until you are done with recovery testing.
 
-
 ## Observability and scanner checks
 
 To verify the overview on an initialized Demo, run `python oas.py build --env demo`, `python oas.py restart --env demo` and `python oas.py status --env demo`, then open `http://127.0.0.1:5174/api/v1/health` and expect an UP response. Sign in as the protected Super User, open System Overview, and refresh it after navigating the application. API request counts should increase. A disabled scanner is displayed as DISABLED. Use `python oas.py backup --env demo`, return to the overview, and refresh to see the completed backup. A failed backup operation appears as failed while retaining the prior successful timestamp. Restart the backend with `python oas.py restart --env demo --service backend` and confirm that in-process counters begin again. Stop the backend with `python oas.py stop --env demo --service backend` and run `python oas.py status --env demo` to check independent service status. Restart it when finished.
@@ -226,8 +225,6 @@ Test controlled failures on disposable data. Run `curl.exe -i http://127.0.0.1:5
 For a controlled 5xx check, use a disposable Demo with an ordinary account allowed to upload a Letter attachment. Set `$env:OAS_SCANNER_ENABLED = 'true'` in PowerShell, or `export OAS_SCANNER_ENABLED=true` in Bash, then run `python oas.py restart --env demo`. Allow ClamAV to finish starting. Confirm a valid PNG upload succeeds, then run `python oas.py stop --env demo --service scanner` and retry an upload. Expect a visible scanner-unavailable error and an increased 5xx count in the protected overview. Restore the previous scanner setting in the same terminal and run `python oas.py restart --env demo`. The enabled scanner check downloads definitions and uses significant memory.
 
 For a controlled failed-backup check, set `$env:OAS_BACKUP_ROOT = (Join-Path (Get-Location) 'missing-observability-test')` in PowerShell, or `export OAS_BACKUP_ROOT="$PWD/missing-observability-test"` in Bash, then run `python oas.py backup --env demo`. Expect an error and a FAILED backup status while the previous successful timestamp remains visible. Restore the original environment setting with `Remove-Item Env:OAS_BACKUP_ROOT` or `unset OAS_BACKUP_ROOT` if the value came from the private profile file.
-
-
 
 ## Disabled scanner upload check
 

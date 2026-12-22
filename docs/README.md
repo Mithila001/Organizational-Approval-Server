@@ -28,7 +28,7 @@ These approved business requirements are shared by developers and coding agents.
 
 ## Development guidance
 
-AI coding agents begin at [AGENTS.md](../AGENTS.md). [Planning](../planning/README.md) contains unfinished work and pointers to selected historical records, not current business specifications.
+AI coding agents begin at [AGENTS.md](../AGENTS.md). [Planning](../planning/README.md) contains unfinished work, not current business specifications.
 
 ## Backend and API navigation
 
