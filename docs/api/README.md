@@ -1,6 +1,6 @@
 # HTTP API
 
-The `0.1.0-alpha.1` backend uses `/api/v1`. JSON uses camelCase and UUID identifiers. The backend is an alpha; project-owned software is licensed under PolyForm Noncommercial 1.0.0. The complete method/path inventory is [route-manifest.json](route-manifest.json); controller annotations generate the live OpenAPI document at `/v3/api-docs` in dev/demo. The checked-in [openapi.json](openapi.json) is validated against a disposable runtime export by `server/scripts/check_openapi.py`; use its compare result when assessing whether that generated artifact matches the checkout.
+The `0.1.0` backend uses `/api/v1`. JSON uses camelCase and UUID identifiers. Project-owned software is licensed under PolyForm Noncommercial 1.0.0. The complete method/path inventory is [route-manifest.json](route-manifest.json); controller annotations generate the live OpenAPI document at `/v3/api-docs` in dev/demo. The checked-in [openapi.json](openapi.json) is validated against a disposable runtime export by `server/scripts/check_openapi.py`; use its compare result when assessing whether that generated artifact matches the checkout.
 
 ## Consumer guides
 

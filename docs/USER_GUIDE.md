@@ -59,4 +59,4 @@ Finalized Letters cannot be reopened for editing. An eligible user can create a 
 
 For another example, an Executive submits a Management Circular and a project manager receives an acknowledgement task. The original is already complete. In Orion Weekly Progress Report, the separate procurement follow-up can remain pending after the report has been distributed.
 
-Attachments require a ready scanner when scanning is enabled. If an operator explicitly disables scanning, otherwise valid uploads are accepted without a malware verdict. See [scanner configuration](operations/DEPLOYMENT.md#scanner). See [business specifications](README.md#product-specifications) for exact rules and [known limitations](../CHANGELOG.md#limitations) for the alpha's current boundaries.
+Attachments require a ready scanner when scanning is enabled. If an operator explicitly disables scanning, otherwise valid uploads are accepted without a malware verdict. See [scanner configuration](operations/DEPLOYMENT.md#scanner). See [business specifications](README.md#product-specifications) for exact rules and [known limitations](../CHANGELOG.md#limitations) for the current release boundaries.

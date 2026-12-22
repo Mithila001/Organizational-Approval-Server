@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0-alpha.1 — first demonstration release (in preparation)
+## OAS 0.1 (0.1.0) — first public release (in preparation)
 
 - Configurable, versioned DAG workflows with scoped staffing, validation, independent derived Letters and read-only delivery.
 - Organization setup, units, roles, employee profiles, individual permissions and protected administration.
@@ -13,7 +13,7 @@
 
 ### Limitations
 
-- Alpha maturity: representative backend and local showcase verification is recorded; not all authenticated browser paths, failure states and canvas interactions have been independently exercised on the final revision.
+- Verification boundaries: representative backend and local showcase verification is recorded; not all authenticated browser paths, failure states and canvas interactions have been independently exercised on the final revision.
 - Historical containerized Demo deployment and restart evidence exists; current-candidate deployment, restart persistence and live scanner acceptance remain open.
 - Scanning defaults off in Dev/Demo and on in Prod. Explicitly disabling it permits otherwise valid unscanned uploads; enabled but unavailable scanning rejects uploads. File validation remains active.
 - One backend writer process owns its private media root; load, multi-instance and production readiness are not certified.
@@ -23,4 +23,4 @@ See [acceptance evidence](docs/verification/ACCEPTANCE.md) and [release finaliza
 
 ### Release version
 
-The intended first GitHub prerelease is `v0.1.0-alpha.1`. Tag and publish after release acceptance. Subsequent versions follow Semantic Versioning.
+The intended first GitHub release is OAS 0.1, with tag `v0.1.0`. Tag and publish after release acceptance. Subsequent versions follow Semantic Versioning.

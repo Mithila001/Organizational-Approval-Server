@@ -2,7 +2,7 @@
 
 <img src="docs/images/OAS-logo-blue-banner.svg" alt="Organizational Approval System banner" width="100%">
 
-![Version](https://img.shields.io/badge/version-0.1.0--alpha.1-blue)
+![Version](https://img.shields.io/badge/version-0.1.0-blue)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
 [![Backend verification](https://github.com/Mithila001/Organizational-Approval-Server/actions/workflows/backend.yml/badge.svg)](https://github.com/Mithila001/Organizational-Approval-Server/actions/workflows/backend.yml)
 
@@ -155,7 +155,7 @@ Workflow definitions are versioned directed acyclic graphs. Submitted Letters re
 
 ## Project status
 
-OAS **0.1.0-alpha.1** is an independently developed showcase with implemented core functionality; it is not production-certified. The backend verification badge reports the GitHub Actions workflow for pull requests targeting `main`, not verification of this revision. See the [changelog](CHANGELOG.md) and [recorded acceptance evidence](docs/verification/ACCEPTANCE.md) for results and limitations.
+**OAS 0.1** (version 0.1.0) is an independently developed showcase with implemented core functionality; it is not production-certified. The backend verification badge reports the GitHub Actions workflow for pull requests targeting `main`, not verification of this revision. See the [changelog](CHANGELOG.md) and [recorded acceptance evidence](docs/verification/ACCEPTANCE.md) for results and limitations.
 
 ## License
 

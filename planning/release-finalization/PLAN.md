@@ -1,4 +1,4 @@
-# First alpha release finalization
+# OAS 0.1 release finalization
 
 Goal: publish a coherent, runnable showcase, not a production-certified system. Avoid major feature development. Resolve meaningful defects, record known limitations and preserve backend authority. Leave the local seed login helper unchanged until the final release preparation.
 
@@ -32,8 +32,8 @@ The lifecycle CLI supersedes that launcher. Verify fresh core-only and Full Demo
 
 ## 4. Presentation and release
 
-After functional refinement, capture four real screenshots (dashboard, workflow designer, Letter workspace, organization administration) and fill the README's 2-by-2 layout. Do not fabricate captures. At the final step remove visible seed information from the development login page as requested by the owner; retain manual local fixture login and keep deployment bundles free of fixture credentials.
+Review the four existing README screenshots (dashboard, workflow designer, Letter workspace and staff configuration). At the final step remove visible seed information from the development login page as requested by the owner; retain manual local fixture login and keep deployment bundles free of fixture credentials.
 
 Run final gates on a named candidate revision: fresh setup/seed on authorized disposable data, representative end-to-end browser flow, current backend tests and one runtime OpenAPI comparison, frontend checks, docs checker, secret/unnecessary-file review and CI via the PR to main. The bounded PR gate runs only when a pull request targets main and is updated; reuse its successful equivalent checks rather than rerunning them locally. Run additional focused checks when relevant. Record commands, actual results, revision, limitations and unresolved items. Resolve or explicitly defer outstanding items; do not mark untested behavior passed.
 
-Prepare release notes. After owner approval, merge the intended candidate into main, verify applicable CI and publish tag/prerelease `v0.1.0-alpha.1`. No production readiness claims or unrelated feature work. Consolidate verification evidence and remove completed active plans after release acceptance.
+Prepare release notes. After owner approval, merge the intended candidate into main, verify applicable CI and publish OAS 0.1 with tag `v0.1.0`. No production readiness claims or unrelated feature work. Consolidate verification evidence and remove completed active plans after release acceptance.
