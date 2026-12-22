@@ -413,12 +413,23 @@ public class WorkflowStaffingService {
 
   private void open(Assignment a, Occupant occupant) {
     jdbc.update(
-        "INSERT INTO node_occupancies(id,workflow_id,node_id,user_id,unit_id_at_start,started_at) VALUES (?,?,?,?,?,clock_timestamp())",
+        """
+        INSERT INTO node_occupancies(id,workflow_id,node_id,user_id,unit_id_at_start,started_at)
+        VALUES (?,?,?,?,?,GREATEST(clock_timestamp(),COALESCE((
+          SELECT max(action.occurred_at)+interval '1 microsecond'
+          FROM review_actions action
+          JOIN instance_steps step ON step.id=action.step_id
+          JOIN workflow_version_nodes node ON node.id=step.version_node_id
+          JOIN workflow_instances instance ON instance.id=step.instance_id
+          WHERE node.node_id=? AND instance.state='ACTIVE'
+        ),'-infinity'::timestamptz)))
+        """,
         UUID.randomUUID(),
         a.workflowId(),
         a.nodeId(),
         occupant.userId(),
-        occupant.unitId());
+        occupant.unitId(),
+        a.nodeId());
   }
 
   private void record(

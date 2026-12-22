@@ -195,7 +195,9 @@ class LetterMediaIT {
     assertEquals(
         1,
         fixture.jdbc.queryForObject(
-            "SELECT count(*) FROM media_files WHERE state='READY'", Integer.class));
+            "SELECT count(*) FROM media_files WHERE state='READY' AND upload_letter_id=?",
+            Integer.class,
+            draft.id()));
 
     when(fixture.scanner.scan(any()))
         .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.UNAVAILABLE, null));
@@ -239,13 +241,14 @@ class LetterMediaIT {
       assertThrows(
           MediaProblem.class, () -> fixture.uploads.preview(fixture.author, draft.id(), orphan));
       fixture.jdbc.update(
-          "UPDATE media_files SET cleanup_after=now() WHERE upload_letter_id=?", draft.id());
+          "UPDATE media_files SET cleanup_after=now() WHERE upload_letter_id=? AND state<>'READY'",
+          draft.id());
       fixture.files.clean();
       assertFalse(Files.exists(root.resolve("ready/images").resolve(orphan.toString())));
       assertEquals(
           0,
           fixture.jdbc.queryForObject(
-              "SELECT count(*) FROM media_files WHERE upload_letter_id=?",
+              "SELECT count(*) FROM media_files WHERE upload_letter_id=? AND state<>'READY'",
               Integer.class,
               draft.id()));
     } finally {

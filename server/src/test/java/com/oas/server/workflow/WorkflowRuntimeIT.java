@@ -88,10 +88,17 @@ class WorkflowRuntimeIT {
     assertEquals(0, f.count("workflow_deliveries"));
     f.jdbc.execute("DROP TRIGGER fail_delivery ON notifications");
     f.jdbc.update("UPDATE workflow_dispatches SET next_attempt_at=now() WHERE state='PENDING'");
+    // Simulate a backward database clock step after records were created.
+    f.jdbc.update(
+        "UPDATE workflow_dispatches SET created_at=clock_timestamp()+interval '1 hour' WHERE state='PENDING'");
     f.delivery().deliverPending();
     f.delivery().deliverPending();
     assertEquals(3, f.count("workflow_deliveries"));
     assertEquals(3, f.count("notifications"));
+
+    f.jdbc.update(
+        "UPDATE workflow_tasks SET created_at=clock_timestamp()+interval '1 hour' WHERE id=?",
+        submitted.taskId());
 
     var saved = new Content("Winner revision", "Corrected before rejection", List.of());
     CountDownLatch firstWritten = new CountDownLatch(1);

@@ -119,7 +119,7 @@ public class GraphExecution {
       String state,
       Map<UUID, Fork> forks) {
     if (jdbc.update(
-            "UPDATE workflow_tasks SET state='COMPLETED',resolved_at=clock_timestamp(),version=version+1 WHERE id=? AND state='PENDING'",
+            "UPDATE workflow_tasks SET state='COMPLETED',resolved_at=GREATEST(clock_timestamp(),created_at),version=version+1 WHERE id=? AND state='PENDING'",
             task)
         != 1) throw conflict("TASK_ALREADY_COMPLETED");
 

@@ -244,7 +244,7 @@ public class GraphDelivery {
     }
     jdbc.update(
         """
-        UPDATE workflow_dispatches SET state='COMPLETED',resolved_at=clock_timestamp(),diagnostic=?
+        UPDATE workflow_dispatches SET state='COMPLETED',resolved_at=GREATEST(clock_timestamp(),created_at),diagnostic=?
         WHERE id=?
         """,
         delivered == 0 ? "NO_ELIGIBLE_RECIPIENTS" : null,

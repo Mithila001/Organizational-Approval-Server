@@ -1282,7 +1282,7 @@ public class WorkflowDefinitions {
     UUID change = recordChange(actorId, workflow, version, "system.workflow.terminate", reason);
     jdbc.update(
         """
-        UPDATE workflow_tasks t SET state='TERMINATED',resolved_at=clock_timestamp(),version=t.version+1
+        UPDATE workflow_tasks t SET state='TERMINATED',resolved_at=GREATEST(clock_timestamp(),t.created_at),version=t.version+1
         FROM workflow_instances i WHERE i.id=t.instance_id AND i.workflow_id=?
           AND (?::uuid IS NULL OR i.version_id=?) AND t.state='PENDING'
         """,
@@ -1291,7 +1291,7 @@ public class WorkflowDefinitions {
         version);
     jdbc.update(
         """
-        UPDATE workflow_dispatches d SET state='CANCELED',resolved_at=clock_timestamp(),diagnostic='WORKFLOW_TERMINATED'
+        UPDATE workflow_dispatches d SET state='CANCELED',resolved_at=GREATEST(clock_timestamp(),d.created_at),diagnostic='WORKFLOW_TERMINATED'
         FROM workflow_versions v WHERE v.id=d.version_id AND v.workflow_id=?
           AND (?::uuid IS NULL OR v.id=?) AND d.state='PENDING'
         """,

@@ -172,7 +172,11 @@ class ProfilePhotoIT {
     } finally {
       jdbc.execute("ALTER TABLE user_profile_photos DROP CONSTRAINT reject_replacement");
     }
-    assertEquals(2, photos.replace(user, 0, user, 1, () -> part(bytes)).version());
+    // A fresh admission window avoids depending on how long the preceding six uploads took.
+    var photosAfterWindow =
+        new ProfilePhotoService(
+            jdbc, access, files, new MediaStaging(files, properties, scanner, manager), manager);
+    assertEquals(2, photosAfterWindow.replace(user, 0, user, 1, () -> part(bytes)).version());
     UUID replacement = current(jdbc, user);
     assertNotEquals(first, replacement);
     jdbc.update("UPDATE media_files SET cleanup_after=now()");
