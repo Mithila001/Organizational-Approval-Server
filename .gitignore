@@ -5,11 +5,15 @@
 
 # Runtime data
 runtime/
+backups/
 logs/
+*.log
 
 # Local IDE configuration
 .idea/
 .vscode/
+*.swp
+*.swo
 
 # Operating system files
 Thumbs.db
@@ -19,3 +23,10 @@ helper.txt
 DEV_LOCAL.txt
 server/storage/
 .playwright-mcp
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+.codex-check
+.serena
+.impeccable

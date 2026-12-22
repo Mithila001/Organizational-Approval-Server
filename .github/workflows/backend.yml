@@ -1,11 +1,12 @@
 name: Backend verification
 
 on:
-  workflow_dispatch:
-  push:
-    paths: ['server/**', 'planning/backend/ENDPOINT_PHASE_MAP.md', 'planning/baseline/API_CONTRACT.md', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['server/**', 'planning/backend/ENDPOINT_PHASE_MAP.md', 'planning/baseline/API_CONTRACT.md', '.github/workflows/backend.yml']
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,21 +18,9 @@ jobs:
     defaults:
       run:
         working-directory: server
-    services:
-      openapi-db:
-        image: postgres:18.4
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: isolated-ci-fixture
-          POSTGRES_DB: oas_openapi
-        ports:
-          - 5432/tcp
-        options: >-
-          --health-cmd "pg_isready -U postgres -d oas_openapi"
-          --health-interval 5s --health-timeout 3s --health-retries 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
@@ -39,8 +28,19 @@ jobs:
           cache-dependency-path: server/pom.xml
       - name: Check formatting and run unit and PostgreSQL integration tests
         run: bash ./mvnw spotless:check verify
-      - name: Check the runtime OpenAPI export
-        env:
-          OAS_CI_PG_PORT: ${{ job.services.openapi-db.ports[5432] }}
-          PGPASSWORD: isolated-ci-fixture
-        run: bash ./scripts/check-openapi-ci.sh
+      - name: Check source routes and committed API contract
+        run: |
+          python3 scripts/verify_routes.py
+          python3 scripts/verify_routes.py ../docs/api/openapi.json
+      - name: Test backend verification scripts
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Retain failed test reports
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: backend-verification
+          path: |
+            server/target/surefire-reports/TEST-*.xml
+            server/target/failsafe-reports/TEST-*.xml
+          if-no-files-found: ignore
+          retention-days: 7

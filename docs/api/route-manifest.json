@@ -1,0 +1,470 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/v1/audit-events"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/audit-events/{eventId}"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/change-password"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/csrf"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/login"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/logout"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/me"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/refresh"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/delivery-acknowledgements/{ackId}/complete"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/health"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/letters"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/letters/{letterId}"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/letters/{letterId}/actions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/attachments/{fileId}"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/deliveries"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/deliveries/{deliveryId}"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/letters/{letterId}/draft"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/history"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/letters/{letterId}/resubmissions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/submission-options"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/revisions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/revisions/{revisionId}"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/revisions/{revisionId}/attachments/{fileId}"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/letters/{letterId}/submit"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/letters/{letterId}/uploads"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/letters/{letterId}/uploads/{fileId}"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/letters/{letterId}/uploads/{fileId}"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/delivery-acknowledgements"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/notification-preferences"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/me/notification-preferences"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/notifications"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/me/notifications/{notificationId}/read"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/profile"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/me/profile"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/me/profile/photo"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/profile/photo"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/me/profile/photo"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/runtime-metadata"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/work-queue"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/work-queue/counts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/workspaces"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/workspaces/default"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/me/workspaces/default"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me/workspaces/{workflowId}/entries"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/permissions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/roles"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/roles"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/roles/choices"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/roles/{id}"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/roles/{id}/delegation"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/roles/{id}/permissions"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/roles/{id}/permissions"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/factory-reset"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/factory-reset/prepare"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/factory-reset/resume"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/factory-reset/resume-prepare"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/factory-reset/status"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/overview"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/profile-fields"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/profile-fields"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/profile-fields/{fieldId}"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/system/profile-fields/{fieldId}"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/profile-fields/{fieldId}/publish"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/profile-fields/{fieldId}/reactivate"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/profile-fields/{fieldId}/retire"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/reason-policies"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/system/reason-policies"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/setup"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/system/setup/finalize"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/system/setup/organization"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/system/setup/readiness"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/units"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/units"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/units/{id}"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/users"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/users/profile-fields"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/users/{id}/administrative-scope"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/users/{id}/delegation"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/users/{userId}"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users/{userId}/change-role"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users/{userId}/disable"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users/{userId}/emergency-suspend"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users/{userId}/enable"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/users/{userId}/permission-overrides"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/users/{userId}/profile"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/users/{userId}/profile"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/users/{userId}/profile/photo"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/users/{userId}/profile/photo"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users/{userId}/profile/photo"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users/{userId}/reset-password"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users/{userId}/transfer-unit"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflow-staffing/replacements"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflows"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/workflows/{workflowId}/admission"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflows/{workflowId}/suspension"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflows/{workflowId}/terminate"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/termination-impact"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflows/{workflowId}/validate"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflows/{workflowId}/versions"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/checkpoints/{checkpointId}/staffing"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/definition"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/operations"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/publish"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/resubmission-admission"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/retire"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/recipient-choices"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/staffing/choices"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/staffing/roles"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/suspension"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/terminate"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/workflows/{workflowId}/versions/{versionId}/termination-impact"
+  }
+]

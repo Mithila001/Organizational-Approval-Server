@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "expectedSetupVersion": 0,
+  "organization": { "name": "Local Example Office", "demoDesignation": true },
+  "reason": "Initialize the disposable development organization",
+  "units": [
+    { "key": "office", "name": "Main Office" },
+    { "key": "records", "name": "Records Office" }
+  ],
+  "roles": [
+    {
+      "key": "creator", "name": "Creator",
+      "capabilities": ["letter.read", "letter.edit", "letter.submit", "letter.resubmit"],
+      "targets": [], "delegableCapabilities": []
+    },
+    {
+      "key": "reviewer", "name": "Reviewer",
+      "capabilities": ["letter.read", "letter.edit", "letter.verify", "letter.approve", "letter.reject"],
+      "targets": [], "delegableCapabilities": []
+    },
+    {
+      "key": "recipient", "name": "Recipient",
+      "capabilities": ["letter.read", "letter.acknowledge"],
+      "targets": [], "delegableCapabilities": []
+    },
+    {
+      "key": "manager", "name": "Scoped Manager",
+      "capabilities": ["user.read", "user.profile_edit", "workflow.create", "workflow.read_config", "workflow.validate", "workflow.edit_draft", "workflow.publish", "workflow.staffing_manage", "workflow.suspend_resume", "workflow.admission_manage", "audit.read"],
+      "targets": [
+        { "operation": "READ", "role": "creator" },
+        { "operation": "READ", "role": "reviewer" },
+        { "operation": "READ", "role": "recipient" },
+        { "operation": "PROFILE_EDIT", "role": "creator" },
+        { "operation": "PROFILE_EDIT", "role": "reviewer" },
+        { "operation": "PROFILE_EDIT", "role": "recipient" }
+      ],
+      "delegableCapabilities": []
+    }
+  ],
+  "profileFields": [
+    {
+      "key": "office_extension", "label": "Office extension", "helpText": "Optional internal extension",
+      "type": "SHORT_TEXT", "required": false, "allRoles": true, "roles": [],
+      "employeeVisible": true, "employeeEditable": true, "displayOrder": 10,
+      "minimum": null, "maximum": null, "options": []
+    }
+  ],
+  "reasonPolicies": {},
+  "employees": [
+    {
+      "username": "creator", "displayName": "Example Creator", "role": "creator", "unit": "office",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "reviewer1", "displayName": "Example Reviewer One", "role": "reviewer", "unit": "office",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "reviewer2", "displayName": "Example Reviewer Two", "role": "reviewer", "unit": "office",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "recipient", "displayName": "Example Recipient", "role": "recipient", "unit": "records",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
+      "unitScope": "OWN_UNIT", "selectedUnits": [], "workflowScope": "SELECTED_WORKFLOWS"
+    },
+    {
+      "username": "manager", "displayName": "Example Scoped Manager", "role": "manager", "unit": "office",
+      "passwordEnvironment": "OAS_DEV_EMPLOYEE_PASSWORD", "profileValues": {},
+      "unitScope": "OWN_AND_SELECTED", "selectedUnits": ["records"], "workflowScope": "ALL_WORKFLOWS"
+    }
+  ]
+}

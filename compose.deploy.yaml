@@ -1,7 +1,7 @@
 # Overlay for an isolated demo or production project.
+name: oas-${OAS_PROFILE:?Set demo or prod}
 services:
   postgres:
-    container_name: !reset null
     ports: !reset []
     mem_limit: 512m
     cpus: 2
@@ -9,21 +9,19 @@ services:
 
   clamav:
     image: ${OAS_CLAMAV_IMAGE:-clamav/clamav:stable}
-    container_name: !reset null
-    profiles: !override [prod]
     ports: !reset []
     mem_limit: 3g
     cpus: 2
     networks: [backend, definitions]
-    healthcheck:
-      test: ["CMD-SHELL", "clamdcheck.sh"]
-      interval: 20s
-      timeout: 10s
-      retries: 10
-      start_period: 180s
+    profiles: !override [scanning]
 
   server:
     profiles: [demo, prod]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     image: ${OAS_SERVER_IMAGE:-oas-server:local}
     build:
       context: ./server
@@ -35,14 +33,16 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      SPRING_PROFILES_ACTIVE: ${OAS_DEPLOYMENT_PROFILE:?Set demo or prod}
+      SPRING_PROFILES_ACTIVE: ${OAS_PROFILE:?Set demo or prod}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${OAS_DB_NAME:?Set application database}
       SPRING_DATASOURCE_USERNAME: ${OAS_DB_USER:?Set non-superuser application database role}
       SPRING_DATASOURCE_PASSWORD: ${OAS_DB_PASSWORD:?Set application database password}
       OAS_SCANNER_ENABLED: ${OAS_SCANNER_ENABLED:-false}
       OAS_SCANNER_HOST: clamav
+      OAS_SCANNER_PORT: "3310"
       OAS_MEDIA_ROOT: /app/storage/media
       OAS_LOG_ROOT: /app/storage/logs
+      OAS_BACKUP_STATUS_FILE: /run/oas-status/backup.json
       OAS_JWT_ENABLED: "true"
       OAS_JWT_ISSUER: ${OAS_JWT_ISSUER:?Set JWT issuer}
       OAS_JWT_AUDIENCE: ${OAS_JWT_AUDIENCE:?Set JWT audience}
@@ -50,16 +50,16 @@ services:
       OAS_JWT_PUBLIC_KEY: /run/secrets/oas-jwt-public.pem
       OAS_ALLOWED_ORIGINS: ${OAS_ALLOWED_ORIGINS:-}
       OAS_DEMO_LOCAL_HTTP: ${OAS_DEMO_LOCAL_HTTP:-false}
-      OAS_BOOTSTRAP_ENABLED: ${OAS_BOOTSTRAP_ENABLED:-false}
-      OAS_BOOTSTRAP_USERNAME: ${OAS_BOOTSTRAP_USERNAME:-}
-      OAS_BOOTSTRAP_DISPLAY_NAME: ${OAS_BOOTSTRAP_DISPLAY_NAME:-}
-      OAS_BOOTSTRAP_PASSWORD: ${OAS_BOOTSTRAP_PASSWORD:-}
-    ports:
-      - "127.0.0.1:${OAS_DEPLOYMENT_PORT:-8080}:8080"
     networks: [backend, edge]
     volumes:
       - media_data:/app/storage/media
       - log_data:/app/storage/logs
+      - type: bind
+        source: ./runtime/${OAS_PROFILE:?Select a runtime profile}/status
+        target: /run/oas-status
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ${OAS_JWT_PRIVATE_KEY_FILE:?Set private PEM path}
         target: /run/secrets/oas-jwt-private.pem
@@ -81,6 +81,24 @@ services:
       timeout: 6s
       retries: 5
       start_period: 45s
+
+  frontend:
+    profiles: [demo, prod]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: ${OAS_FRONTEND_IMAGE:-oas-frontend:local}
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:${OAS_FRONTEND_PORT:-5174}:80"
+    networks: [edge]
+    depends_on:
+      server:
+        condition: service_healthy
 
 networks:
   backend:

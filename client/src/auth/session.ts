@@ -1,4 +1,4 @@
-import { api, authTransport, isMockMode } from '../api/client'
+import { api, authTransport, LocalError, getApiProblem } from '../api/client'
 import type { Profile } from '../api/types'
 
 interface TokenResponse { accessToken: string; expiresIn: number; mustChangePassword: boolean }
@@ -8,7 +8,7 @@ let refreshPending: Promise<Profile> | null = null
 let sessionEpoch = 0
 let profileId: string | null = null
 let knownGeneration: string | null = null
-const listeners = new Set<(profile: Profile | null) => void>()
+const listeners = new Set<(profile: Profile | null, unavailable?: boolean) => void>()
 const lockName = 'oas-auth-session-v1'
 const marker = 'oas-session-generation'
 
@@ -43,7 +43,7 @@ function clearSession(notify = true) {
   knownGeneration = null
   if (notify) listeners.forEach(listener => listener(null))
 }
-export function subscribeSession(listener: (profile: Profile | null) => void) {
+export function subscribeSession(listener: (profile: Profile | null, unavailable?: boolean) => void) {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
@@ -53,7 +53,7 @@ window.addEventListener('storage', event => {
 
 async function locked<T>(operation: () => Promise<T>): Promise<T> {
   // The refresh cookie is shared between tabs. Never rotate it without a cross-tab lock.
-  if (!navigator.locks) throw new Error('Authentication requires HTTPS or localhost and a browser with Web Locks support.')
+  if (!navigator.locks) throw new LocalError('Authentication requires HTTPS or localhost and a browser with Web Locks support.')
   return navigator.locks.request(lockName, operation)
 }
 async function csrfPost<T>(path: string, body?: object): Promise<T> {
@@ -64,26 +64,38 @@ async function fetchProfile(token: string): Promise<Profile> {
   return (await authTransport.get<Profile>('/auth/me', { headers: { Authorization: 'Bearer ' + token } })).data
 }
 function assertSession(epoch: number) {
-  if (epoch !== sessionEpoch || !generationMatches()) throw new Error('Session changed. Sign in again.')
+  if (epoch !== sessionEpoch || !generationMatches()) throw new LocalError('Session changed. Sign in again.')
 }
 async function refresh(): Promise<Profile> {
   if (refreshPending) return refreshPending
   const epoch = sessionEpoch
+  let refreshSent = false
   refreshPending = locked(async () => {
     assertSession(epoch)
-    const token = await csrfPost<TokenResponse>('/auth/refresh')
+    const { data: csrf } = await authTransport.get<{ token: string }>('/auth/csrf')
+    assertSession(epoch)
+    refreshSent = true
+    const token = (await authTransport.post<TokenResponse>('/auth/refresh', undefined, { headers: { 'X-XSRF-TOKEN': csrf.token } })).data
     assertSession(epoch)
     const profile = await fetchProfile(token.accessToken)
     assertSession(epoch)
-    if (profileId && profile.id !== profileId) throw new Error('Account changed in another tab. Sign in again.')
+    if (profileId && profile.id !== profileId) throw new LocalError('Account changed in another tab. Sign in again.')
     setToken(token)
     profileId = profile.id
     listeners.forEach(listener => listener(profile))
     return profile
   }).catch(error => {
     if (epoch === sessionEpoch) {
-      removeOwnedGeneration()
-      clearSession()
+      const status = getApiProblem(error).status
+      if (status === 401 || error instanceof LocalError) {
+        removeOwnedGeneration()
+        clearSession()
+      } else {
+        accessToken = null
+        expiresAt = 0
+        if (refreshSent) removeOwnedGeneration()
+        listeners.forEach(listener => listener(null, true))
+      }
     }
     throw error
   }).finally(() => { refreshPending = null })
@@ -94,8 +106,12 @@ export async function restoreSession(): Promise<Profile | null> {
   const generation = readGeneration()
   if (!generation) return null
   knownGeneration = generation
-  try { return await refresh() } catch { return null }
+  try { return await refresh() } catch (error) {
+    if (getApiProblem(error).status === 401 || error instanceof LocalError) return null
+    throw error
+  }
 }
+export function canRetrySession(): boolean { return !!readGeneration() && generationMatches() }
 export async function login(username: string, password: string): Promise<Profile> {
   return locked(async () => {
     clearSession(false)
@@ -129,12 +145,12 @@ export async function logout() {
   }
 }
 export async function changePassword(currentPassword: string, newPassword: string) {
-  if (!accessToken) throw new Error('Sign in to continue.')
+  if (!accessToken) throw new LocalError('Sign in to continue.')
   if (Date.now() >= expiresAt - 15_000) await refresh()
   const epoch = sessionEpoch
   await locked(async () => {
     assertSession(epoch)
-    if (!accessToken) throw new Error('Sign in to continue.')
+    if (!accessToken) throw new LocalError('Sign in to continue.')
     await authTransport.post('/auth/change-password', { currentPassword, newPassword }, { headers: { Authorization: 'Bearer ' + accessToken } })
     removeOwnedGeneration()
     clearSession()
@@ -142,13 +158,12 @@ export async function changePassword(currentPassword: string, newPassword: strin
 }
 
 api.interceptors.request.use(async config => {
-  if (isMockMode) return config
   const epoch = sessionEpoch
-  if (!accessToken) throw new Error('Sign in to continue.')
-  if (!generationMatches()) { clearSession(); throw new Error('Session changed. Sign in again.') }
+  if (!accessToken) throw new LocalError('Sign in to continue.')
+  if (!generationMatches()) { clearSession(); throw new LocalError('Session changed. Sign in again.') }
   if (Date.now() >= expiresAt - 15_000) await refresh()
   assertSession(epoch)
-  if (!accessToken) throw new Error('Sign in to continue.')
+  if (!accessToken) throw new LocalError('Sign in to continue.')
   config.headers.set('Authorization', 'Bearer ' + accessToken)
   return config
 })

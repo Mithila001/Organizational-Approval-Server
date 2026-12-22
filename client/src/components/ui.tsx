@@ -1,26 +1,24 @@
-import { LoaderCircle } from 'lucide-react'
+import { Breadcrumb, Spin, Switch, Tag } from 'antd'
+import { ChevronRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 export { Button, ButtonLink, IconButton } from './buttons'
-export { Input, Select, Textarea } from './fields'
+export { ChoiceField, Input, Select, Textarea } from './fields'
 
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
-const tones: Record<Tone, string> = {
-  neutral: 'bg-muted-surface text-muted',
-  info: 'bg-primary-soft text-primary',
-  success: 'bg-success-soft text-success',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
+export function StatusBadge({children,tone='neutral'}:{children:ReactNode;tone?:Tone}) {
+  return <Tag className="ui-status-badge" data-tone={tone}>{children}</Tag>
 }
 
-export function StatusBadge({ children, tone = 'neutral' }: { children: ReactNode; tone?: Tone }) {
-  return <span className={'ui-status w-fit ' + tones[tone]}>{children}</span>
-}
-
-export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
-  return <header className="ui-page-header">
-    <h1 className="min-w-0">{title}</h1>
+export function PageHeader({ title, actions, breadcrumbs, titleEditor }: { title: ReactNode; actions?: ReactNode; titleEditor?: ReactNode; breadcrumbs?: {label: ReactNode; to?: string; state?: unknown}[] }) {
+  return <header className="ui-page-heading">
+    {!!breadcrumbs?.length && <Breadcrumb aria-label="Breadcrumb" className="ui-breadcrumb" separator={<ChevronRight size={12} aria-hidden="true"/>} items={breadcrumbs.map(item=>({title:item.to?<Link to={item.to} state={item.state}>{item.label}</Link>:item.label}))}/>}
+    <div className="ui-page-header">
+    <h1 className={titleEditor?'sr-only':'min-w-0'}>{title}</h1>
+    {titleEditor && <div className="ui-page-title-editor">{titleEditor}</div>}
     {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
   </header>
 }
 
@@ -44,16 +42,12 @@ export function PanelFooter({ children, className = '' }: { children: ReactNode;
 }
 
 export function SettingSwitch({ label, checked, onChange, disabled = false }: { label: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
-  return <label className="ui-setting-row">
-    <span className="font-medium">{label}</span>
-    <input type="checkbox" role="switch" className="sr-only" checked={checked} onChange={e => onChange(e.target.checked)} disabled={disabled} />
-    <span className="ui-switch-track" aria-hidden="true" />
-  </label>
+  return <div className="ui-setting-row"><span className="font-medium">{label}</span><Switch aria-label={label} checked={checked} onChange={onChange} disabled={disabled}/></div>
 }
 
 export function State({ title, description, loading = false, action }: { title: string; description?: string; loading?: boolean; action?: ReactNode }) {
   return <div className="flex min-h-36 flex-col items-center justify-center gap-2 px-4 py-8 text-center" role={loading ? 'status' : undefined}>
-    {loading && <LoaderCircle size={20} className="animate-spin text-primary" aria-hidden="true" />}
+    {loading && <Spin size="small"/>}
     <p className="font-medium">{title}</p>
     {description && <p className="max-w-md text-sm text-muted">{description}</p>}
     {action && <div className="mt-1">{action}</div>}

@@ -1,31 +1,48 @@
+param(
+    [string]$BaseUrl = 'http://localhost:8080/api/v1',
+    [string]$Username = $env:OAS_DEV_SUPER_USER_USERNAME,
+    [Security.SecureString]$Password
+)
+
 $ErrorActionPreference = 'Stop'
-$api = 'http://127.0.0.1:5173/api/v1'
-if ((Invoke-RestMethod "$api/health").status -ne 'UP') { throw 'The development API is unavailable.' }
-foreach ($username in 'admin','hr','hr1','director','manager1','manager2','staff1','staff2','staff3','staff4') {
+$api = $BaseUrl.TrimEnd('/')
+$uri = [Uri]$api
+if (-not $uri.IsAbsoluteUri -or -not $uri.IsLoopback -or $uri.Scheme -notin @('http','https') -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne '/api/v1') {
+    throw 'Supply an explicit loopback backend URL ending in /api/v1. This development check refuses remote targets.'
+}
+if (-not $Username) { throw 'Supply -Username or OAS_DEV_SUPER_USER_USERNAME for the protected development identity.' }
+$secret = if ($Password) { [Net.NetworkCredential]::new('', $Password).Password } elseif ($env:OAS_DEV_SUPER_USER_NEW_PASSWORD) { $env:OAS_DEV_SUPER_USER_NEW_PASSWORD } elseif ($env:OAS_DEV_SUPER_USER_PASSWORD) { $env:OAS_DEV_SUPER_USER_PASSWORD } else {
+    $private = Read-Host 'Current Super User development password' -AsSecureString
+    [Net.NetworkCredential]::new('', $private).Password
+}
+$session = $null
+$login = $null
+try {
+    if ((Invoke-RestMethod "$api/health").status -ne 'UP') { throw 'The development API is unavailable.' }
     $csrf = Invoke-RestMethod "$api/auth/csrf" -SessionVariable session
-    $header = @{ 'X-XSRF-TOKEN' = $csrf.token }
-    $login = Invoke-RestMethod "$api/auth/login" -WebSession $session -Headers $header -Method Post -ContentType 'application/json' -Body (@{
-        username = $username
-        password = 'DevPassword123'
+    $login = Invoke-RestMethod "$api/auth/login" -WebSession $session -Headers @{ 'X-XSRF-TOKEN' = $csrf.token } -Method Post -ContentType 'application/json' -Body (@{
+        username = $Username
+        password = $secret
     } | ConvertTo-Json)
-    try {
-        $profile = Invoke-RestMethod "$api/auth/me" -Headers @{ Authorization = "Bearer $($login.accessToken)" }
-        if ($profile.username -ne $username -or $profile.mustChangePassword -or $login.mustChangePassword) {
-            throw "Unexpected profile or forced password change for $username."
-        }
-        if ($username -eq 'admin') {
-            $bearer = @{ Authorization = "Bearer $($login.accessToken)" }
-            $workflows = Invoke-RestMethod "$api/workflows?size=100" -Headers $bearer
-            $workflow = $workflows.items | Where-Object name -eq 'Development Approval Workflow'
-            if (-not $workflow) { throw 'The sample workflow is missing.' }
-            $detail = Invoke-RestMethod "$api/workflows/$($workflow.id)" -Headers $bearer
-            if ($detail.mode -ne 'OPEN' -or @($detail.nodes).Count -ne 7) {
-                throw 'Expected an open, seven-node development workflow.'
-            }
-        }
-        Write-Output "Authenticated $username"
-    } finally {
+    if ($login.mustChangePassword) { throw 'Complete the protected first-password change before checking initialization.' }
+    $bearer = @{ Authorization = "Bearer $($login.accessToken)" }
+    $profile = Invoke-RestMethod "$api/auth/me" -Headers $bearer
+    if ($profile.principalKind -ne 'SUPER_USER') { throw 'The check requires the protected development identity.' }
+    $overview = Invoke-RestMethod "$api/system/overview" -Headers $bearer
+    if ($overview.runtime.environment -notin @('dev','demo')) { throw 'Development checks refuse production.' }
+    $setup = Invoke-RestMethod "$api/system/setup" -Headers $bearer
+    $ready = Invoke-RestMethod "$api/system/setup/readiness" -Headers $bearer
+    if ($setup.state -ne 'ACTIVE' -or -not $ready.ready) { throw 'Organization initialization is incomplete.' }
+    $metadata = Invoke-RestMethod "$api/me/runtime-metadata" -Headers $bearer
+    if ($null -eq $metadata.policyRevision) { throw 'Runtime policy metadata is missing.' }
+    Write-Output 'Protected login, ACTIVE setup, readiness, policy metadata and deployment overview verified.'
+    Write-Output 'Employee credentials were not used or modified.'
+} finally {
+    $secret = $null
+    $Password = $null
+    if ($login -and $session) {
         $csrf = Invoke-RestMethod "$api/auth/csrf" -WebSession $session
         Invoke-RestMethod "$api/auth/logout" -WebSession $session -Headers @{ 'X-XSRF-TOKEN' = $csrf.token } -Method Post | Out-Null
     }
+    $login = $null
 }

@@ -1,8 +1,8 @@
 {
   "name": "oas-client",
   "private": true,
-  "version": "0.1.0-alpha.1",
-  "license": "MIT",
+  "version": "0.1.0",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -16,15 +16,17 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.80.0",
+    "@tiptap/core": "^3.0.0",
+    "@tiptap/pm": "^3.0.0",
+    "@tiptap/react": "^3.0.0",
+    "@tiptap/starter-kit": "^3.0.0",
+    "antd": "6.7.2",
     "axios": "^1.13.2",
+    "dompurify": "^3.2.6",
     "lucide-react": "^0.468.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-router-dom": "^7.6.0",
-    "@tiptap/react": "^3.0.0",
-    "@tiptap/starter-kit": "^3.0.0",
-    "@tiptap/pm": "^3.0.0",
-    "dompurify": "^3.2.6"
+    "react-router-dom": "^7.6.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.0",

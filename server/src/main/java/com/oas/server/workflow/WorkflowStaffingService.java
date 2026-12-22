@@ -2,6 +2,7 @@ package com.oas.server.workflow;
 
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
+import com.oas.server.common.ErrorDefinition;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,6 +11,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class WorkflowStaffingService {
+  private static final ErrorDefinition NODE_RETIREMENT_CONFLICT =
+      new ErrorDefinition(
+          "NODE_RETIREMENT_CONFLICT",
+          org.springframework.http.HttpStatus.CONFLICT,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Only a non-root leaf without unfinished dependencies can retire.");
+
   public record Assignment(
       UUID workflowId,
       UUID nodeId,
@@ -42,7 +50,8 @@ public class WorkflowStaffingService {
 
   public void replace(UUID actor, Assignment assignment, UUID replacement, String reason) {
     validate(assignment, reason);
-    if (replacement == null) throw new IllegalArgumentException("Replacement required");
+    if (replacement == null)
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.REPLACEMENT_REQUIRED);
     transactions.executeWithoutResult(
         status -> {
           guard.acquire(false);
@@ -52,7 +61,7 @@ public class WorkflowStaffingService {
           Occupant source = old == null ? previousUnit(assignment) : old;
           authorize(actor, "workflow.occupant_manage", source, next);
           if (old != null && old.userId().equals(replacement))
-            throw new IllegalArgumentException("Same occupant");
+            throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.SAME_OCCUPANT);
           close(assignment);
           open(assignment, next);
           execution.notifyInheritance(assignment.nodeId(), next.userId());
@@ -67,7 +76,7 @@ public class WorkflowStaffingService {
         || first.expectedOccupantId() == null
         || second.expectedOccupantId() == null
         || first.expectedOccupantId().equals(second.expectedOccupantId()))
-      throw new IllegalArgumentException("Invalid swap");
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.SWAP_INVALID);
     transactions.executeWithoutResult(
         status -> {
           guard.acquire(false);
@@ -173,12 +182,11 @@ public class WorkflowStaffingService {
           if (parent == null
               || Boolean.TRUE.equals(shape.get("has_children"))
               || reader.hasUnfinishedDependency(workflow, node))
-            throw new com.oas.server.media.MediaProblem(
-                org.springframework.http.HttpStatus.CONFLICT,
-                "NODE_RETIREMENT_CONFLICT",
-                "Only a non-root leaf without unfinished dependencies can retire");
+            throw new com.oas.server.media.MediaProblem(NODE_RETIREMENT_CONFLICT);
           close(target);
-          jdbc.update("UPDATE workflow_nodes SET retired_at=clock_timestamp() WHERE id=?", node);
+          jdbc.update(
+              "UPDATE workflow_nodes SET retired_at=GREATEST(clock_timestamp(),created_at) WHERE id=?",
+              node);
           execution.cancelAcknowledgements(node, actor, audit.actorSnapshot(actor), reason);
           record(actor, target, "RETIRE_NODE", reason, old, null, true, parentOccupant);
         });
@@ -201,7 +209,7 @@ public class WorkflowStaffingService {
                   jdbc.queryForObject(
                       """
           SELECT EXISTS(SELECT 1 FROM users u JOIN roles r ON r.id=u.role_id
-          WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER')
+          WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='super_user')
           """,
                       Boolean.class,
                       actor));
@@ -230,7 +238,7 @@ public class WorkflowStaffingService {
                   workflow);
           if (!superUser) {
             if (affected.isEmpty() || affected.stream().anyMatch(u -> u.id() == null))
-              throw new SecurityException("Scope required");
+              throw new com.oas.server.common.ForbiddenOperation();
             authorize(
                 actor,
                 "workflow.pause",
@@ -255,7 +263,8 @@ public class WorkflowStaffingService {
                     String.class,
                     id,
                     workflow);
-            if (!superUser && !"HR".equals(authority)) throw new SecurityException("Forbidden");
+            if (!superUser && !"HR".equals(authority))
+              throw new com.oas.server.common.ForbiddenOperation();
             jdbc.update(
                 "UPDATE workflow_pauses SET lifted_at=clock_timestamp(),lifted_by=?,lift_reason=? WHERE id=?",
                 actor,
@@ -302,7 +311,8 @@ public class WorkflowStaffingService {
         || assignment.expectedVersion() < 0
         || reason == null
         || reason.isBlank()
-        || reason.length() > 1000) throw new IllegalArgumentException("Invalid assignment");
+        || reason.length() > 1000)
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.ASSIGNMENT_INVALID);
   }
 
   private void lockWorkflow(Assignment a) {
@@ -328,7 +338,9 @@ public class WorkflowStaffingService {
                     rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)),
             a.workflowId(),
             a.nodeId());
-    if (nodes.isEmpty()) throw new org.springframework.dao.EmptyResultDataAccessException(1);
+    if (nodes.isEmpty())
+      throw new com.oas.server.common.ContractProblem(
+          com.oas.server.common.CommonErrors.RESOURCE_NOT_FOUND);
     Occupant old = nodes.getFirst();
     return old.userId() == null ? null : old;
   }
@@ -352,14 +364,15 @@ public class WorkflowStaffingService {
   private Occupant eligible(Assignment a, UUID user) {
     var rows =
         jdbc.query(
-            "SELECT u.id,u.unit_id,o.name FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id JOIN workflow_version_nodes vn ON vn.required_role_id=u.role_id JOIN workflow_versions v ON v.id=vn.version_id AND v.ended_at IS NULL WHERE vn.workflow_id=? AND vn.node_id=? AND u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.active AND r.role_key<>'SUPER_USER' AND o.active AND o.is_hr=false AND EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=u.role_id AND p.permission_key='letter.review') AND EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=u.role_id AND p.permission_key='letter.acknowledge')",
+            "SELECT u.id,u.unit_id,o.name FROM users u JOIN roles r ON r.id=u.role_id JOIN organizational_units o ON o.id=u.unit_id JOIN workflow_version_nodes vn ON vn.required_role_id=u.role_id JOIN workflow_versions v ON v.id=vn.version_id AND v.ended_at IS NULL WHERE vn.workflow_id=? AND vn.node_id=? AND u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.active AND r.role_key<>'super_user' AND o.active AND o.is_hr=false AND EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=u.role_id AND p.permission_key='letter.review') AND EXISTS(SELECT 1 FROM role_grants rg JOIN permissions p ON p.id=rg.permission_id WHERE rg.role_id=u.role_id AND p.permission_key='letter.acknowledge')",
             (rs, n) ->
                 new Occupant(
                     rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)),
             a.workflowId(),
             a.nodeId(),
             user);
-    if (rows.isEmpty()) throw new IllegalArgumentException("Ineligible occupant");
+    if (rows.isEmpty())
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.OCCUPANT_INELIGIBLE);
     if (jdbc.queryForObject(
             "SELECT count(*) FROM workflow_version_nodes vn JOIN instance_steps st ON st.version_node_id=vn.id JOIN workflow_instances wi ON wi.id=st.instance_id AND wi.state='ACTIVE' JOIN users u ON u.id=? WHERE vn.workflow_id=? AND vn.node_id=? AND vn.required_role_id<>u.role_id",
             Integer.class,
@@ -367,14 +380,14 @@ public class WorkflowStaffingService {
             a.workflowId(),
             a.nodeId())
         > 0)
-      throw new IllegalArgumentException(
-          "Occupant does not match continuing workflow responsibilities");
+      throw new com.oas.server.common.InvalidInput(
+          WorkflowInputErrors.CONTINUING_RESPONSIBILITY_MISMATCH);
     return rows.getFirst();
   }
 
   private void authorize(UUID actor, String capability, Occupant... affected) {
     if (jdbc.queryForObject(
-            "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='SUPER_USER'",
+            "SELECT count(*) FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.account_status='ACTIVE' AND NOT u.must_change_password AND r.role_key='super_user'",
             Integer.class,
             actor)
         > 0) return;
@@ -387,25 +400,36 @@ public class WorkflowStaffingService {
                   capability,
                   capability,
                   occupant.unitId())
-              == 0) throw new SecurityException("Forbidden");
+              == 0) throw new com.oas.server.common.ForbiddenOperation();
     }
   }
 
   private void close(Assignment a) {
     jdbc.update(
-        "UPDATE node_occupancies SET ended_at=clock_timestamp() WHERE workflow_id=? AND node_id=? AND ended_at IS NULL",
+        "UPDATE node_occupancies SET ended_at=GREATEST(clock_timestamp(),started_at) WHERE workflow_id=? AND node_id=? AND ended_at IS NULL",
         a.workflowId(),
         a.nodeId());
   }
 
   private void open(Assignment a, Occupant occupant) {
     jdbc.update(
-        "INSERT INTO node_occupancies(id,workflow_id,node_id,user_id,unit_id_at_start,started_at) VALUES (?,?,?,?,?,clock_timestamp())",
+        """
+        INSERT INTO node_occupancies(id,workflow_id,node_id,user_id,unit_id_at_start,started_at)
+        VALUES (?,?,?,?,?,GREATEST(clock_timestamp(),COALESCE((
+          SELECT max(action.occurred_at)+interval '1 microsecond'
+          FROM review_actions action
+          JOIN instance_steps step ON step.id=action.step_id
+          JOIN workflow_version_nodes node ON node.id=step.version_node_id
+          JOIN workflow_instances instance ON instance.id=step.instance_id
+          WHERE node.node_id=? AND instance.state='ACTIVE'
+        ),'-infinity'::timestamptz)))
+        """,
         UUID.randomUUID(),
         a.workflowId(),
         a.nodeId(),
         occupant.userId(),
-        occupant.unitId());
+        occupant.unitId(),
+        a.nodeId());
   }
 
   private void record(

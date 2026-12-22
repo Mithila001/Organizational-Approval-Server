@@ -1,11 +1,10 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Profile } from '../api/types'
-import { isMockMode } from '../api/client'
 import { Button, State } from '../components/ui'
 import { clearToasts } from '../components/toastStore'
 import { queryClient } from '../api/queryClient'
-import { login, logout, restoreSession, subscribeSession } from './session'
+import { canRetrySession, login, logout, restoreSession, subscribeSession } from './session'
 
 interface AuthState {
   profile: Profile | null
@@ -14,39 +13,43 @@ interface AuthState {
   signOut: () => Promise<void>
 }
 const AuthContext = createContext<AuthState | null>(null)
+function clearWorkflowRecovery(keepAccount?: string) {
+  try { for (let i=sessionStorage.length-1;i>=0;i--) { const key=sessionStorage.key(i); if(key?.startsWith('oas-workflow-recovery:') && (!keepAccount || !key.startsWith('oas-workflow-recovery:'+keepAccount+':')))sessionStorage.removeItem(key) } } catch { /* Storage is optional. */ }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
-  const [previewError, setPreviewError] = useState(false)
+  const [unavailable, setUnavailable] = useState(false)
+  const priorAccount = useRef<string | null>(null)
 
   useEffect(() => {
     let active = true
-    if (import.meta.env.DEV && isMockMode) {
-      void import('../dev/mockData').then(({ profile: previewProfile }) => {
-        if (active) { setProfile(previewProfile); setLoading(false) }
-      }).catch(() => { if (active) { setPreviewError(true); setLoading(false) } })
-      return () => { active = false }
-    }
-    const unsubscribe = subscribeSession(value => {
-      if (value === null) { queryClient.clear(); clearToasts() }
+    const unsubscribe = subscribeSession((value, temporary) => {
+      if (value === null) { queryClient.clear(); clearToasts(); if (!temporary) clearWorkflowRecovery() }
+      if (temporary && active) setUnavailable(true)
+      if (value) priorAccount.current = value.id
       if (active) setProfile(value)
     })
     void restoreSession().then(value => {
-      if (active) { setProfile(value); setLoading(false) }
-    })
+      if (active) { if(value) priorAccount.current=value.id; setProfile(value); setLoading(false) }
+    }).catch(() => { if(active) { setUnavailable(true); setLoading(false) } })
     return () => { active = false; unsubscribe() }
   }, [])
 
   async function signIn(username: string, password: string) {
-    if (isMockMode) return
     queryClient.clear(); clearToasts()
-    setProfile(await login(username, password))
+    const next = await login(username, password)
+    if (priorAccount.current && priorAccount.current !== next.id) clearWorkflowRecovery()
+    else clearWorkflowRecovery(next.id)
+    priorAccount.current = next.id
+    setUnavailable(false)
+    setProfile(next)
   }
   async function signOut() {
-    if (!isMockMode) await logout()
+    await logout()
   }
-  if (previewError) return <State title="Unable to load mock preview" action={<Button onClick={() => window.location.reload()}>Reload</Button>} />
+  if (unavailable) return <State title="Session temporarily unavailable" description="Sign in again to continue, or retry if the session can be safely restored." action={<><Button onClick={()=>setUnavailable(false)}>Sign in</Button>{canRetrySession()&&<Button onClick={()=>{setLoading(true);void restoreSession().then(value=>{setProfile(value);setUnavailable(false)}).catch(()=>setUnavailable(true)).finally(()=>setLoading(false))}}>Retry</Button>}</>} />
   return <AuthContext.Provider value={{ profile, loading, signIn, signOut }}>{children}</AuthContext.Provider>
 }
 
@@ -57,5 +60,5 @@ export function useAuth() {
 }
 
 export function hasCapability(profile: Profile | null, ...keys: string[]) {
-  return !!profile && (profile.roleKey === 'SUPER_USER' || keys.some(key => profile.capabilities.includes(key)))
+  return !!profile && (profile.roleKey === 'super_user' || keys.some(key => profile.capabilities.includes(key)))
 }

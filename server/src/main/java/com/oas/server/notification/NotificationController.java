@@ -27,7 +27,8 @@ class NotificationController {
     return notifications.preference(user(jwt), credentials(jwt));
   }
 
-  @Operation(summary = "Enable or disable future in-app messages")
+  @Operation(
+      summary = "Set optional in-app preference; required workflow deliveries remain durable")
   @PutMapping("/notification-preferences")
   NotificationService.Preference update(
       @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PreferenceUpdate body) {
@@ -39,18 +40,27 @@ class NotificationController {
   NotificationService.Page list(
       @AuthenticationPrincipal Jwt jwt,
       @RequestParam(required = false) Boolean unread,
+      @RequestParam(required = false) UUID workflowId,
+      @RequestParam(required = false) String event,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "createdAt") String sort,
+      @RequestParam(defaultValue = "DESC") com.oas.server.common.ListQuery.Direction direction,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
-    return notifications.list(user(jwt), credentials(jwt), unread, page, size);
+    return notifications.list(
+        user(jwt),
+        credentials(jwt),
+        unread,
+        workflowId,
+        event,
+        new com.oas.server.common.ListQuery(page, size, search, direction),
+        sort);
   }
 
   @Operation(summary = "Mark an owned message read")
   @io.swagger.v3.oas.annotations.responses.ApiResponse(
       responseCode = "204",
       description = "Message marked read")
-  @io.swagger.v3.oas.annotations.responses.ApiResponse(
-      responseCode = "204",
-      description = "Completed")
   @PostMapping("/notifications/{notificationId}/read")
   ResponseEntity<Void> read(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID notificationId) {
     notifications.read(user(jwt), credentials(jwt), notificationId);

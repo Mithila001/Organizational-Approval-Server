@@ -1,0 +1,41 @@
+name: Frontend verification
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - name: Type-check and build
+        run: npm run build
+      - name: Check frontend models
+        run: |
+          node --experimental-strip-types scripts/check-graph-routes.mjs
+          node --experimental-strip-types scripts/check-canvas-model.mjs
+          node --experimental-strip-types scripts/check-workflow-recovery.mjs
+          node --experimental-strip-types scripts/check-workflow-revision.mjs
+          node --experimental-strip-types scripts/check-diagnostic-targets.mjs
+          node --experimental-strip-types scripts/check-role-key.mjs
+          node --experimental-strip-types scripts/check-profile-field-key.mjs
+          node --experimental-strip-types scripts/check-staffing-model.mjs

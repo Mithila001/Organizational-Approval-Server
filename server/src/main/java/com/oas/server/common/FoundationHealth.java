@@ -27,10 +27,11 @@ public class FoundationHealth implements HealthIndicator {
     boolean dev = env.matchesProfiles("dev"),
         demo = env.matchesProfiles("demo"),
         prod = env.matchesProfiles("prod");
-    if ((dev ? 1 : 0) + (demo ? 1 : 0) + (prod ? 1 : 0) != 1
-        || (prod && !properties.scanner().enabled()))
-      throw new IllegalStateException(
-          "Select exactly one supported profile and enable production scanning");
+    if ((dev ? 1 : 0) + (demo ? 1 : 0) + (prod ? 1 : 0) != 1)
+      throw new IllegalStateException("Select exactly one supported profile");
+    if (!properties.scanner().enabled())
+      org.slf4j.LoggerFactory.getLogger(getClass())
+          .warn("Malware scanning is disabled. Valid uploads are stored without a malware scan.");
     Path root = properties.storage().mediaRoot().toAbsolutePath().normalize();
     if (!dev
         && (!properties.storage().mediaRoot().isAbsolute()
@@ -68,6 +69,19 @@ public class FoundationHealth implements HealthIndicator {
       if (!connection.isValid(2)
           || Files.getFileStore(root).getUsableSpace() < properties.storage().minimumFreeBytes())
         return Health.down().build();
+      try (var statement = connection.createStatement()) {
+        statement.setQueryTimeout(2);
+        try (var result =
+            statement.executeQuery(
+                """
+                SELECT EXISTS (SELECT 1 FROM users WHERE principal_kind='SUPER_USER' AND account_status='ACTIVE')
+                  AND EXISTS (SELECT 1 FROM permissions)
+                  AND EXISTS (SELECT 1 FROM organization_settings WHERE id=1)
+                  AND EXISTS (SELECT 1 FROM acknowledgement_policy WHERE id=1)
+                """)) {
+          if (!result.next() || !result.getBoolean(1)) return Health.down().build();
+        }
+      }
       for (String dir :
           new String[] {"incoming", "quarantine", "ready/images", "ready/documents"}) {
         Path probe =

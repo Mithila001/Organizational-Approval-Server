@@ -1,5 +1,6 @@
 package com.oas.server.security;
 
+import java.math.BigDecimal;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
@@ -25,11 +26,23 @@ final class LiveClaimsValidator implements OAuth2TokenValidator<Jwt> {
         || jwt.getIssuedAt() == null
         || jwt.getSubject() == null
         || jwt.getId() == null
-        || !(jwt.getClaim("credential_version") instanceof Number version)
-        || version.longValue() < 0
-        || version.longValue() > Integer.MAX_VALUE
-        || version.doubleValue() != version.longValue())
+        || credentialVersion(jwt.getClaim("credential_version")) == null)
       return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+    try {
+      java.util.UUID.fromString(jwt.getSubject());
+    } catch (IllegalArgumentException invalid) {
+      return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+    }
     return OAuth2TokenValidatorResult.success();
+  }
+
+  static Integer credentialVersion(Object claim) {
+    if (!(claim instanceof Number number)) return null;
+    try {
+      int version = new BigDecimal(number.toString()).intValueExact();
+      return version < 0 ? null : version;
+    } catch (NumberFormatException | ArithmeticException invalid) {
+      return null;
+    }
   }
 }

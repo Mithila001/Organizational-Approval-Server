@@ -1,107 +1,130 @@
-# Getting started on Windows
+# Getting started
 
-Local development runs Spring Boot and Vite directly on Windows. Docker supplies PostgreSQL on port 5433. First-time setup provisions the database and JWT keys. Spring Boot applies Flyway migrations on startup, and the optional seed creates a working sample organization.
+OAS provides a lifecycle CLI for preparing and running isolated environments. Run commands from the repository root, where [oas.py](../oas.py) and [compose.yaml](../compose.yaml) live. Examples use `python` on Windows; use `python3` on Ubuntu.
+
+## Choose an environment
+
+| Environment | Use | Runtime |
+| --- | --- | --- |
+| Dev | Local application development | PostgreSQL in Docker; backend and frontend run on the host. |
+| Demo | A disposable showcase or evaluation | Database, backend and frontend in containers; optional sample organization. |
+| Prod | An operator-managed deployment | Containerized services, HTTPS and private configuration; no demo population. |
+
+Setup prepares configuration and keys. Start the database and initialize the core before starting the application. Core initialization applies migrations and establishes the protected administrator; it does not create a sample organization. The administrator can complete organization setup in the application, or an operator can explicitly populate Basic or Full Ceylon Axis data in a disposable Dev or Demo environment. Population is unavailable in Prod.
 
 ## Prerequisites
 
-- Windows PowerShell 5.1 or PowerShell 7, and Git for Windows.
-- A Java 25 JDK. Set `JAVA_HOME` to the JDK directory if another Java version appears on PATH.
-- Node.js 22.12 or later with npm.
-- Docker Desktop in Linux containers mode, with Compose v2 supporting `up --wait`.
-- OpenSSL on PATH or from the default Git for Windows installation. The backend launcher can also reuse a matching RSA PEM pair via the absolute paths `OAS_JWT_PRIVATE_KEY` and `OAS_JWT_PUBLIC_KEY`.
+- **Windows**. Install Python 3.10+, Docker Desktop in Linux-container mode, and Git for Windows with OpenSSL. Start Docker Desktop. For Dev, install a Java 25 JDK and Node.js 22.12+ with npm, and set `JAVA_HOME` to the JDK directory if Java 25 is not already first on PATH.
+- **Ubuntu**. Install Python 3.10+, OpenSSL, Docker Engine with the Compose v2 plugin, and Git. Use a terminal account authorized to access the local Docker daemon. For Dev, install a Java 25 JDK and Node.js 22.12+ with npm. The CLI runs the repository's Maven Wrapper through `sh`.
+- Compose 2.24.4+ and BuildKit are required for deployment builds. Demo and Prod use Java and Node inside the image builds. First-time setup and builds may need network access to npm, Maven Central and Docker registries.
 
-Allow disk space and network access for the PostgreSQL image, npm packages and first-run Maven downloads. The local Compose workflow starts PostgreSQL alone. ClamAV requires additional memory and signature storage and is left stopped. Use trusted sample files with the local format-only upload checks.
-
-From a PowerShell terminal, verify the tools. Expect Java and javac 25, the installed Node and npm versions, the Compose version and a Docker server version.
-
-```powershell
-# If needed, point this terminal at your actual Java 25 JDK.
-# $env:JAVA_HOME = 'C:\Path\To\jdk-25'
-# $env:Path = "$env:JAVA_HOME\bin;$env:Path"
-git --version
-java -version
-javac -version
-node --version
-npm.cmd --version
+```text
+python --version
 docker compose version
 docker info --format '{{.ServerVersion}}'
+python oas.py --help
 ```
 
-## First startup
+For Dev, also run `java --version`, `node --version` and `npm --version` (use `npm.cmd --version` if PowerShell blocks npm's script shim). All commands should print versions or help. A daemon permission error means the terminal cannot access the selected local Docker daemon.
 
-From your projects folder, run the following after starting Docker Desktop. Expect PostgreSQL readiness, a successful local database login and npm installation output. Setup keeps existing local configuration and reuses keys. It generates missing credentials or prompts privately when it needs the existing application password.
+## Run Dev
 
-```powershell
-git clone https://github.com/Mithila001/Organizational-Approval-Server.git
-cd Organizational-Approval-Server
-.\scripts\setup.ps1
+In a terminal at the repository root:
+
+```text
+python oas.py setup --env dev
+python oas.py validate --env dev
+python oas.py start --env dev --service database
+python oas.py initialize --env dev
 ```
 
-Run the backend from the repository root. Use `-Seed` for the first startup on an empty application database when you want sample accounts. Expect Flyway to apply any pending migrations before readiness. For an existing database, omit `-Seed` and use its existing accounts. For unseeded initial identity setup, see [bootstrap](../server/docs/api/AUTHENTICATION.md).
+Setup creates missing private settings and keys and installs client dependencies if absent. Validate starts nothing. Initialization needs healthy PostgreSQL and a stopped backend; it preserves an existing protected account. Before starting the backend or completing manual organization setup, choose either manual setup or [Basic or Full sample population](#optional-sample-data). For sample data, run the chosen population command now while the database is running and the backend is stopped.
 
-```powershell
-.\scripts\start-backend.ps1 -Seed
+Start the backend and frontend in separate terminals, leaving both open:
+
+```text
+python oas.py start --env dev --service backend
+python oas.py start --env dev --service frontend
 ```
 
-From the repository root in a second terminal, start Vite. Expect it to listen on port 5173 and proxy `/api/v1` to port 8080.
+Open **http://127.0.0.1:5173**. For manual setup, sign in with the protected username (default `system`) and temporary password from `.env.dev` or your provisioned secret source, change it when prompted, and complete organization setup. After sample population, sign in with the current protected password or a disposable fixture employee credential; population may have changed the temporary protected password. Stop each native service with Ctrl+C in its own terminal. The CLI does not take over an occupied port or a manually started service.
 
-```powershell
-.\scripts\start-frontend.ps1
+## Demo and Prod
+
+For a fresh Demo:
+
+```text
+python oas.py setup --env demo
+python oas.py validate --env demo
+python oas.py start --env demo --service database
+python oas.py initialize --env demo
+# Optional: populate Basic or Full here, before starting the backend.
+python oas.py start --env demo
+python oas.py status --env demo
 ```
 
-Open http://127.0.0.1:5173. The API base is http://127.0.0.1:8080/api/v1. With both servers running, run the following from the root. Expect two `UP` lines. The optional second command signs in and out as the seeded accounts and checks the sample workflow.
+After initialization choose manual setup or [sample population](#optional-sample-data); run the chosen population command before starting the backend. The first initialization or start may build images. Open **http://127.0.0.1:5174**. For manual setup, sign in with the protected bootstrap credentials and change the password. After sample population, use the current protected password or a disposable fixture employee credential. Stop or restart the deployment with `python oas.py stop --env demo` or `python oas.py restart --env demo`. For production HTTPS, configuration and image management, follow [deployment](operations/DEPLOYMENT.md#production-setup-and-update).
 
-```powershell
-.\scripts\check.ps1
-# Optional, only with sample accounts:
-.\scripts\check.ps1 -SeedAccounts
+## Optional sample data
+
+Basic creates the Ceylon Axis organization and employees; Full adds staffed workflows and Letter activity. Use only disposable Dev or Demo data. Leave the organization unconfigured, stop the backend and keep the database running, then choose one scenario:
+
+```text
+python oas.py populate --env demo --scenario Demo-CeylonAxisEngineering-Basic
+python oas.py populate --env demo --scenario Demo-CeylonAxisEngineering-Full
 ```
 
-## Normal startup and shutdown
+Use `--env dev` for Dev. The commands above are alternatives: Full may also extend a matching Basic fixture while workflows and Letters are empty. The CLI requests the protected account's current password; for unattended runs, supply `OAS_POPULATION_ADMIN_PASSWORD` privately. Existing protected passwords are retained unless population consumes the temporary bootstrap password through the authenticated password change service. Fixture employee credentials are disposable; see `OAS_DEV_SEED_PASSWORD` or `OAS_DEMO_SEED_PASSWORD` in your private configuration. Restart the backend afterwards. The [backend guide](development/BACKEND.md#core-initialization-and-ceylon-axis) describes fixture constraints and the [user guide](USER_GUIDE.md) describes the sample workflows.
 
-Start Docker Desktop. From the root in separate terminals, run `.\scripts\start-backend.ps1` and `.\scripts\start-frontend.ps1`. The backend helper starts the existing PostgreSQL service and uses the saved password or a password supplied in the current shell. Stop the two native servers with Ctrl+C. From the root, `docker compose stop postgres` stops the database and retains its volume.
+## Configuration resolution
 
-## Manual setup
+For operational settings, explicit process environment variables override files named for the setting in `OAS_CONFIG_DIR`. These mounted files override the selected private `.env.dev`, `.env.demo` or `.env.prod`, followed by the CLI defaults. Blank explicit values override lower sources. Use literal `KEY=value` lines, without quoting or interpolation, in local files. Use one value per mounted file, with an optional final newline. The CLI ignores the plain root `.env`. A complete external configuration needs no local environment file. Vite uses the selected root mode file, defaults to `/api/v1`, and ignores client environment files; never expose credentials in `VITE_` variables. [Environment template](../.env.example)
 
-Use this path if the root helpers are unavailable. Work from the repository root unless instructed otherwise.
+| Setting | Contract |
+| --- | --- |
+| `OAS_PROFILE`, `OAS_DB_NAME`, `OAS_DB_USER` | Must agree with `--env`. Database and application login are `oas_dev`, `oas_demo` or `oas_prod`. |
+| `OAS_DB_PASSWORD`, `POSTGRES_ADMIN_PASSWORD` | Distinct private values. Setup generates missing values only for new local storage. Reuse original credentials with existing data. |
+| `OAS_JWT_ISSUER`, `OAS_JWT_AUDIENCE` | Defaults are `oas-<env>` and `oas-<env>-client`. Keep each environment distinct. |
+| `OAS_JWT_PRIVATE_KEY_FILE`, `OAS_JWT_PUBLIC_KEY_FILE` | Both paths are required when using external keys. Local setup defaults to `runtime/<env>/keys`. RSA PKCS#8 private and X.509 public PEM files must match and be at least 2048 bits. |
+| `OAS_DB_PORT`, `OAS_API_PORT`, `OAS_FRONTEND_PORT`, `OAS_SCANNER_PORT` | Dev loopback defaults are 5433, 8080, 5173 and 3310. Demo and Prod publish only the frontend, on 5174 and 5175 respectively. |
+| `OAS_ALLOWED_ORIGINS`, `OAS_DEMO_LOCAL_HTTP` | Exact comma-separated origins. The CLI defaults to the local frontend origin in Dev and Demo. Prod needs explicit HTTPS origins. Demo defaults to local HTTP for the loopback showcase. |
+| `OAS_BOOTSTRAP_USERNAME`, `OAS_BOOTSTRAP_DISPLAY_NAME`, `OAS_BOOTSTRAP_PASSWORD` | Core initialization only. Defaults are `system`, `Administrator` and a generated private temporary password for a new local environment. Keep the initial password until first sign-in or population, then remove it from its private source. |
+| `OAS_DEV_SEED_PASSWORD`, `OAS_DEMO_SEED_PASSWORD`, `OAS_POPULATION_ADMIN_PASSWORD` | Disposable employee password in the selected environment, and the existing protected credential for explicit unattended population. Interactive population prompts for the latter. |
+| `OAS_SCANNER_ENABLED` | Boolean. Defaults off in Dev/Demo and on in Prod. |
+| `OAS_MEDIA_ROOT`, `OAS_LOG_ROOT` | Optional native Dev paths, relative to `server/` or absolute. Defaults to `server/storage/media` and `server/storage/logs`. Deployments use named volumes. |
+| `VITE_API_BASE_URL`, `OAS_API_PROXY_TARGET` | Optional loopback Dev overrides. Deployment bundles always use relative `/api/v1`. |
+| `OAS_SERVER_IMAGE`, `OAS_FRONTEND_IMAGE`, `OAS_JDK_IMAGE`, `OAS_JRE_IMAGE`, `OAS_CLAMAV_IMAGE` | Optional deployment image or build base overrides. Defaults are in the template and Compose files. |
 
-1. Copy `.env.example` to `.env` if missing, and set `POSTGRES_ADMIN_PASSWORD` to a strong local password in that file. Keep existing settings. Copy `client/.env.example` to `client/.env` if missing. Keep real API mode for the connected UI.
-2. With Docker running, start PostgreSQL using `docker compose up -d --wait postgres`. Expect a healthy service. Enter its administrative shell using `docker compose exec postgres psql -U postgres -d postgres`. In psql, use `\du` and `\l` to check for the local role and database. Run only the missing creation steps. For a new role, use `\password` to enter its password privately.
+## Backup and recovery
 
-   ```sql
-   CREATE ROLE oas_dev LOGIN;
-   \password oas_dev
-   CREATE DATABASE oas_dev OWNER oas_dev;
-   \q
-   ```
+Backup location, retention, scheduling, restore and reset options are described in the [maintenance configuration](operations/MAINTENANCE.md#configuration-and-ownership) and [commands](operations/MAINTENANCE.md#commands). The [operational maintenance guide](operations/MAINTENANCE.md) covers snapshots, restores, the three explicit reset scopes, and disposable recovery verification. All destructive operations require explicit environment confirmation.
 
-3. From the root, run `docker compose exec postgres psql -h 127.0.0.1 -U oas_dev -d oas_dev -W -c "SELECT current_user, current_database();"`. Enter the local role password and expect both names to be `oas_dev`.
-4. In the backend terminal at the root, enter the verified password and call the existing launcher. It generates or reuses the local signing pair under `runtime/`, configures native development and runs the migrations. Add `-Seed` only for a first sample run on an empty development database.
+## Command reference and troubleshooting
 
-   ```powershell
-   $secret = Read-Host 'Local oas_dev database password' -AsSecureString
-   $env:SPRING_DATASOURCE_PASSWORD = [Net.NetworkCredential]::new('', $secret).Password
-   Remove-Variable secret
-   .\server\scripts\dev.ps1
-   ```
+Every command requires `--env dev|demo|prod`. Run `python oas.py <command> --help` for argument details.
 
-5. In a separate terminal, enter `client/` from the root, run `npm.cmd ci` to install locked dependencies, then `npm.cmd run dev` to start Vite. Open the same local URLs and check readiness as above. When finished, clear the manual password with `Remove-Item Env:SPRING_DATASOURCE_PASSWORD` in the backend terminal.
+| Command | Expected result and dependencies |
+| --- | --- |
+| `setup` | Prepares credentials, keys and Dev npm prerequisites. Needs Docker and OpenSSL. Leaves the database and services untouched. |
+| `validate` | Checks configuration, ownership, ports and available dependencies. Starts nothing and generates no credentials. |
+| `initialize` | Requires healthy PostgreSQL and a stopped backend. Provisions a missing DB/login, runs Flyway and mandatory bootstrap as a bounded one-shot, then exits. |
+| `populate --scenario <name>` | Requires core state, stopped backend and current protected credentials. Accepts the exact Basic and Full Ceylon Axis scenario names above, in Dev/Demo only. |
+| `build` | Builds deployment images in Demo/Prod. Use `--service backend` or `--service frontend` for one image and `--refresh` for an intentional base-image and dependency refresh. [Build commands](operations/DEPLOYMENT.md#build-one-or-both-images) |
+| `start`, `stop`, `restart` | Start/stop persistent services. Demo/Prod accept an optional `--service database\|backend\|frontend\|scanner`. Dev requires a service selection. Native Dev services run in the foreground, so use Ctrl+C before starting or restarting them in their terminals. |
+| `status` | Reports environment configuration, core state and service readiness. With an unavailable database, core status is unknown. `--service` narrows the service list. |
 
-Local passwords in `.env` and `runtime/` and the signing keys are ignored by Git. Keep these files private. See [troubleshooting](TROUBLESHOOTING.md) for common failures.
+- **Port occupied**. Identify what uses the port. Windows example `Get-NetTCPConnection -LocalPort 5173 -State Listen`. Ubuntu example `ss -ltnp 'sport = :5173'`. Stop your own conflicting service or set a different port and restart OAS. Update the browser URL and exact allowed origin if it was explicitly set.
+- **Database unavailable or authentication rejected**. Check Docker access and `python oas.py status --env dev --service database` for the intended environment. Start the database separately. Restore the original passwords for retained storage. For an interrupted first initialization, retry after closing SQL clients. Inspect PostgreSQL logs with `docker logs <container-name>` after identifying the container in `docker ps -a`. Keep logs and credentials private.
+- **JWT key error**. Verify both paths and access from the host, and from the backend container for deployments. Restore the original matching key pair before using a replacement. [Deployment keys and rotation](operations/DEPLOYMENT.md#configuration-and-keys)
+- **Proxy responds 502 or API not ready**. Check the CLI status and backend logs. In Dev, check the Vite proxy target and backend terminal. For Demo/Prod, use the frontend origin. If a backend image has changed, use `restart` to recreate its container.
+- **Production rejects configuration**. Set the exact HTTPS frontend origin before setup. See the deployment guide for reverse proxy and secure cookies. Keep logs private and avoid sharing output from commands that render complete environment variables.
 
-## Development accounts
+For application checks and acceptance procedures, see [verification](verification/VERIFICATION.md).
 
-All sample accounts use `DevPassword123`. These accounts are for local development only and must never be enabled in production.
+## Transition from the previous Dev launcher
 
-| Account | Unit | Responsibility |
-| --- | --- | --- |
-| admin | Executive | Super User |
-| hr | HR | Organization-wide HR administrator |
-| hr1 | HR | HR administrator scoped to ICT |
-| director | Executive | Final approver |
-| manager1 | ICT | Reviewer with editing and historical-reading grants |
-| manager2 | Finance | Intermediate reviewer |
-| staff1, staff2 | ICT | Employees routed through manager1 |
-| staff3, staff4 | Finance | Employees routed through manager2 |
+1. Stop the old native Spring Boot and Vite sessions with Ctrl+C in their respective terminals. Keep your current `.env.dev` and JWT files. The new CLI ignores a plain `.env`.
+2. Run `docker volume ls --filter label=com.docker.compose.volume=postgres_data`. If `oas_postgres_data` exists, the CLI validates the legacy `oas` project and keeps using that volume. If both `oas_postgres_data` and `oas-dev_postgres_data` exist, it stops and reports ambiguity. Inspect which belongs to your intended data before making a migration decision. The CLI never copies, drops or silently switches these volumes. For a new installation it uses `oas-dev`.
+3. Run the [Dev setup commands](#run-dev). The PostgreSQL container can be recreated to match the current Compose definition while its data volume stays attached. On existing Dev installations setup requires the original PostgreSQL administrator and application role passwords. It also recognizes the legacy `runtime/jwt-private.pem` and `runtime/jwt-public.pem` pair. Restore missing original values or paths before retrying. An existing custom password is preserved.
 
-The open Development Approval Workflow has seven nodes. ICT and Finance employees route through their respective manager to the director. Sample Letters demonstrate a draft, in-progress reviews, approval, rejection and outstanding acknowledgements. See the [user guide](USER_GUIDE.md) for a walkthrough.
+The steps on this page preserve databases, volumes, signing keys and existing account passwords. Initialization and population add state, and routine starts may apply pending compatible migrations. The routine setup, initialization and start commands do not drop databases or erase volumes; explicit operational resets can do so. Run first-time UI and fixture steps on a disposable installation. If your Dev organization is already populated, use a clean Demo for first-run UI checks, or use a separate local Docker installation on a test host to exercise fresh Dev.

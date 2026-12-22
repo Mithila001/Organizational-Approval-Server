@@ -1,6 +1,7 @@
 package com.oas.server.workflow.execution;
 
 import com.fasterxml.jackson.annotation.JsonRawValue;
+import com.oas.server.workflow.WorkflowInputErrors;
 import com.oas.server.workflow.WorkflowMembershipReader.RouteNode;
 import com.oas.server.workflow.WorkflowQueries;
 import java.sql.ResultSet;
@@ -104,6 +105,14 @@ public class WorkflowExecution {
 
   public Instant now() {
     return jdbc.queryForObject("SELECT clock_timestamp()", Timestamp.class).toInstant();
+  }
+
+  public Instant outcomeTime(UUID instance) {
+    return jdbc.queryForObject(
+            "SELECT GREATEST(clock_timestamp(), started_at) FROM workflow_instances WHERE id=?",
+            Timestamp.class,
+            instance)
+        .toInstant();
   }
 
   public UUID workflowForLetter(UUID letter) {
@@ -210,11 +219,15 @@ public class WorkflowExecution {
   }
 
   public Policy policy() {
-    return jdbc.queryForObject(
-        """
+    try {
+      return jdbc.queryForObject(
+          """
         SELECT require_rejection_ack,require_approval_ack FROM acknowledgement_policy WHERE id=1
         """,
-        (rs, n) -> new Policy(rs.getBoolean(1), rs.getBoolean(2)));
+          (rs, n) -> new Policy(rs.getBoolean(1), rs.getBoolean(2)));
+    } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+      throw new IllegalStateException("Acknowledgement policy is unavailable", missing);
+    }
   }
 
   public void setPolicy(Policy policy) {
@@ -304,7 +317,7 @@ public class WorkflowExecution {
   public void terminate(UUID workflow, UUID change) {
     jdbc.update(
         """
-        UPDATE workflow_instances i SET state='TERMINATED',ended_at=clock_timestamp(),termination_change_id=?
+        UPDATE workflow_instances i SET state='TERMINATED',ended_at=GREATEST(clock_timestamp(),i.started_at),termination_change_id=?
         FROM workflow_versions v WHERE i.version_id=v.id AND v.workflow_id=? AND i.state='ACTIVE'
         """,
         change,
@@ -390,7 +403,7 @@ public class WorkflowExecution {
 
   public AcknowledgementPage acknowledgements(UUID actor, boolean completed, int page, int size) {
     if (page < 0 || size < 1 || size > 100)
-      throw new IllegalArgumentException("Invalid pagination");
+      throw new com.oas.server.common.InvalidInput(WorkflowInputErrors.PAGINATION_INVALID);
     String filter =
         completed
             ? " WHERE a.state='COMPLETED' AND a.resolved_by=?"

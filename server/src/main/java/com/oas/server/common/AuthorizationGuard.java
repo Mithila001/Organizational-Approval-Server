@@ -6,6 +6,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Component
 public class AuthorizationGuard {
+  private static final ErrorDefinition MAINTENANCE_MODE =
+      new ErrorDefinition(
+          "MAINTENANCE_MODE",
+          org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+          ErrorDefinition.FailureKind.EXPECTED,
+          "Organization reset is in progress; only protected recovery operations are available.");
+
   private final JdbcTemplate jdbc;
 
   public AuthorizationGuard(JdbcTemplate jdbc) {
@@ -18,12 +25,28 @@ public class AuthorizationGuard {
     acquire(exclusive, false);
   }
 
+  public void acquireForProfile() {
+    acquire(false, true);
+  }
+
   public void acquireForPasswordChange() {
     acquire(true, true);
   }
 
   private void acquire(boolean exclusive, boolean allowForcedChange) {
     lock(exclusive);
+    if (!allowForcedChange) {
+      Boolean resetting;
+      try {
+        resetting =
+            jdbc.queryForObject(
+                "SELECT setup_state IN ('RESETTING','RESET_FAILED') FROM organization_settings WHERE id=1",
+                Boolean.class);
+      } catch (org.springframework.dao.EmptyResultDataAccessException missing) {
+        throw new IllegalStateException("Organization settings are unavailable", missing);
+      }
+      if (Boolean.TRUE.equals(resetting)) throw new ContractProblem(MAINTENANCE_MODE);
+    }
     var authentication =
         org.springframework.security.core.context.SecurityContextHolder.getContext()
             .getAuthentication();
@@ -37,15 +60,14 @@ public class AuthorizationGuard {
           || !Boolean.TRUE.equals(
               jdbc.queryForObject(
                   """
-          SELECT EXISTS(SELECT 1 FROM users u JOIN roles r ON r.id=u.role_id
-          JOIN organizational_units o ON o.id=u.unit_id
-          WHERE u.id=? AND u.credential_version=? AND u.account_status='ACTIVE'
-            AND (? OR NOT u.must_change_password) AND r.active AND o.active)
+          SELECT EXISTS(SELECT 1 FROM live_accounts u
+          WHERE u.id=? AND u.credential_version=?
+            AND (? OR NOT u.must_change_password))
           """,
                   Boolean.class,
                   java.util.UUID.fromString(jwt.getSubject()),
                   version.intValue(),
-                  allowForcedChange))) throw new SecurityException("Inactive actor");
+                  allowForcedChange))) throw new com.oas.server.common.ForbiddenOperation();
     }
   }
 

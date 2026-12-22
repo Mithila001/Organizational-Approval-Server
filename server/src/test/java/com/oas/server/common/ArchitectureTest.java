@@ -29,5 +29,12 @@ class ArchitectureTest {
         .dependOnClassesThat()
         .resideInAPackage("..orchestration..")
         .check(classes);
+    noClasses()
+        .that()
+        .resideInAnyPackage("..security..", "..workflow.validation..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAPackage("..user..")
+        .check(classes);
   }
 }

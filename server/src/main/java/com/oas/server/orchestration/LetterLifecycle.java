@@ -2,6 +2,7 @@ package com.oas.server.orchestration;
 
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
+import com.oas.server.letter.LetterErrorDefinitions;
 import com.oas.server.letter.LetterService;
 import com.oas.server.letter.LetterService.Actor;
 import com.oas.server.letter.LetterService.Content;
@@ -15,7 +16,6 @@ import com.oas.server.workflow.execution.WorkflowExecutionReader;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,7 +52,7 @@ public class LetterLifecycle {
     guard.acquire(false);
     var access = letters.access(actor);
     if (!access.canCreate() || !access.canSubmit())
-      throw new SecurityException("Submission requires capability");
+      throw new com.oas.server.common.ForbiddenOperation();
     var workflow = workflows.lockForExecution(workflowId);
     var membership =
         memberships.activeMemberships(actor.id()).stream()
@@ -63,10 +63,10 @@ public class LetterLifecycle {
     if (route.isEmpty() || !actor.id().equals(route.getFirst().occupantUserId()))
       throw MediaProblem.missing();
     if (!workflow.mode().equals("OPEN"))
-      throw conflict("WORKFLOW_NOT_OPEN", "The workflow is not open for submissions.");
+      throw new MediaProblem(LetterErrorDefinitions.WORKFLOW_NOT_OPEN);
     requireUnpaused(workflow);
     if (route.stream().anyMatch(node -> !workflows.occupantAvailable(node.versionNodeId())))
-      throw conflict("ROUTE_UNAVAILABLE", "A required workflow stage is unavailable.");
+      throw new MediaProblem(LetterErrorDefinitions.ROUTE_UNAVAILABLE);
     Instant time = execution.now();
     var revision = letters.snapshotInitial(actor, letter, expectedVersion, time);
     UUID instance = execution.start(letter, workflow.versionId(), route, time);
@@ -117,25 +117,24 @@ public class LetterLifecycle {
     letters.requireReadable(actor, letter);
     var context = lockContext(actor, letter, true);
     letters.requireReadable(actor, letter);
-    if (context == null) throw conflict("INVALID_STATE", "The Letter is still a draft.");
+    if (context == null) throw new MediaProblem(LetterErrorDefinitions.DRAFT_NOT_SUBMITTED);
     var instance = execution.lockInstance(letter);
     var step = execution.lockCurrent(instance);
     if (step == null || !step.id().equals(expectedStep))
-      throw conflict("STALE_STEP", "The current review step has changed.");
+      throw new MediaProblem(LetterErrorDefinitions.STALE_STEP);
     requireReviewer(actor, step);
     requireActionable(context, instance);
     if ((decision == Decision.APPROVE && !step.root())
         || (decision == Decision.VERIFY && step.root()))
-      throw conflict("INVALID_STATE", "The decision is unavailable at this review step.");
+      throw new MediaProblem(LetterErrorDefinitions.DECISION_UNAVAILABLE);
     var revision = letters.latest(letter);
     if (!revision.id().equals(expectedRevision))
-      throw conflict("STALE_REVISION", "The Letter revision has changed.");
-    Instant time = execution.now();
+      throw new MediaProblem(LetterErrorDefinitions.STALE_REVISION);
+    Instant time = execution.outcomeTime(instance);
     if (decision == Decision.REJECT) {
       reason = requireReason(reason);
     } else if (changes != null) {
-      if (!access.canEditReview())
-        throw new SecurityException("Review editing requires capability");
+      if (!access.canEditReview()) throw new com.oas.server.common.ForbiddenOperation();
       revision = letters.snapshotNext(actor, letter, expectedRevision, changes, time);
     }
     record(
@@ -208,10 +207,10 @@ public class LetterLifecycle {
     letters.requireReadable(actor, letter);
     var instance = execution.lockInstance(letter);
     var step = execution.lockCurrent(instance);
-    if (step == null) throw conflict("STALE_STEP", "The current review step has changed.");
+    if (step == null) throw new MediaProblem(LetterErrorDefinitions.STALE_STEP);
     requireReviewer(actor, step);
     requireActionable(workflow, instance);
-    if (!access.canEditReview()) throw new SecurityException("Review editing requires capability");
+    if (!access.canEditReview()) throw new com.oas.server.common.ForbiddenOperation();
     return new Editor(null, step.id(), letters.latest(letter).id());
   }
 
@@ -262,7 +261,7 @@ public class LetterLifecycle {
     lockContext(actor, letter, true);
     execution.lockInstance(letter);
     if (!execution.lockOwnedTask(task, actor.id()).equals("OUTSTANDING"))
-      throw conflict("INVALID_STATE", "The acknowledgement is no longer outstanding.");
+      throw new MediaProblem(LetterErrorDefinitions.ACKNOWLEDGEMENT_UNAVAILABLE);
     String snapshot = audit.actorSnapshot(actor.id());
     var result = execution.complete(task, actor.id(), snapshot);
     audit.letterEvent(
@@ -317,12 +316,13 @@ public class LetterLifecycle {
   }
 
   private void requireSuperUser(Actor actor) {
-    if (!letters.access(actor).superUser()) throw new SecurityException("Super User required");
+    if (!letters.access(actor).superUser()) throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private static String requireReason(String reason) {
     if (reason == null || reason.isBlank() || reason.length() > 1000 || reason.indexOf(0) >= 0)
-      throw new IllegalArgumentException("A reason of up to 1000 characters is required");
+      throw new com.oas.server.common.InvalidInput(
+          com.oas.server.letter.LetterErrorDefinitions.REASON_REQUIRED);
     return reason.strip();
   }
 
@@ -332,30 +332,26 @@ public class LetterLifecycle {
     letters.lockLetter(letter, write);
     if (id == null && execution.workflowForLetter(letter) != null) {
       letters.requireReadable(actor, letter);
-      throw conflict("ALREADY_SUBMITTED", "The Letter was submitted concurrently.");
+      throw new MediaProblem(LetterErrorDefinitions.ALREADY_SUBMITTED_CONCURRENT);
     }
     return workflow;
   }
 
   private void requireReviewer(Actor actor, WorkflowExecution.Step step) {
     if (!Objects.equals(actor.id(), workflows.eligibleOccupant(step.versionNodeId())))
-      throw new SecurityException("Current review assignment required");
+      throw new com.oas.server.common.ForbiddenOperation();
   }
 
   private void requireActionable(WorkflowQueries.LockedWorkflow workflow, UUID instance) {
     if (workflow.mode().equals("CLOSED"))
-      throw conflict("INVALID_STATE", "The workflow is closed.");
+      throw new MediaProblem(LetterErrorDefinitions.WORKFLOW_CLOSED);
     requireUnpaused(workflow);
     if (reader.remainingVersionNodes(instance).stream()
         .anyMatch(node -> !workflows.occupantAvailable(node)))
-      throw conflict("ROUTE_UNAVAILABLE", "A remaining workflow stage is unavailable.");
+      throw new MediaProblem(LetterErrorDefinitions.REMAINING_ROUTE_UNAVAILABLE);
   }
 
   private static void requireUnpaused(WorkflowQueries.LockedWorkflow workflow) {
-    if (workflow.paused()) throw conflict("WORKFLOW_PAUSED", "The workflow is paused.");
-  }
-
-  public static MediaProblem conflict(String code, String message) {
-    return new MediaProblem(HttpStatus.CONFLICT, code, message);
+    if (workflow.paused()) throw new MediaProblem(LetterErrorDefinitions.WORKFLOW_PAUSED);
   }
 }

@@ -20,16 +20,18 @@ class ScannerConnectionTest {
     byte[] bytes = new byte[9_000];
     bytes[8_999] = 42;
     Path file = Files.write(directory.resolve("staged"), bytes);
-    assertEquals(ScannerConnection.Verdict.CLEAN, exchange(file, bytes, "stream: OK\0"));
+    assertEquals(ScannerConnection.Verdict.CLEAN, exchange(file, bytes, "stream: OK\0").verdict());
     assertEquals(
-        ScannerConnection.Verdict.INFECTED, exchange(file, bytes, "stream: fixture FOUND\0"));
-    assertEquals(ScannerConnection.Verdict.UNAVAILABLE, exchange(file, bytes, "stream: OK"));
+        ScannerConnection.Verdict.INFECTED,
+        exchange(file, bytes, "stream: fixture FOUND\0").verdict());
+    assertEquals(
+        ScannerConnection.Verdict.UNAVAILABLE, exchange(file, bytes, "stream: OK").verdict());
     assertEquals(
         ScannerConnection.Verdict.UNAVAILABLE,
-        exchange(file, bytes, "INSTREAM size limit exceeded. ERROR\0"));
+        exchange(file, bytes, "INSTREAM size limit exceeded. ERROR\0").verdict());
   }
 
-  private static ScannerConnection.Verdict exchange(Path file, byte[] bytes, String reply)
+  private static ScannerConnection.ScanResult exchange(Path file, byte[] bytes, String reply)
       throws Exception {
     try (var listener = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
       listener.setSoTimeout(3000);

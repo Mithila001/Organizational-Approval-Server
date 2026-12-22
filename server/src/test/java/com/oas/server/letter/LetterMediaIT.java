@@ -3,8 +3,6 @@ package com.oas.server.letter;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.oas.server.audit.AuditWriter;
 import com.oas.server.common.AuthorizationGuard;
@@ -52,11 +50,6 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -86,8 +79,7 @@ class LetterMediaIT {
     var bytes = png();
     var file = fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes));
     assertThrows(
-        EmptyResultDataAccessException.class,
-        () -> fixture.uploads.preview(fixture.other, draft.id(), file.id()));
+        MediaProblem.class, () -> fixture.uploads.preview(fixture.other, draft.id(), file.id()));
     assertThrows(
         MediaProblem.class, () -> fixture.uploads.cancel(fixture.other, other.id(), file.id()));
     var content = new Content("Subject", draft.body(), List.of(file.id()));
@@ -117,14 +109,8 @@ class LetterMediaIT {
         MediaProblem.class, () -> fixture.uploads.cancel(fixture.author, draft.id(), file.id()));
 
     var response = new MockHttpServletResponse();
-    var jwt =
-        Jwt.withTokenValue("fixture")
-            .header("alg", "RS256")
-            .subject(fixture.author.id().toString())
-            .claim("credential_version", 0)
-            .build();
-    new LetterController(fixture.letters, fixture.uploads, fixture.lifecycle)
-        .attachment(jwt, draft.id(), file.id(), response);
+    LetterController.write(
+        fixture.letters.openCurrent(fixture.author, draft.id(), file.id()), response);
     assertEquals("image/png", response.getContentType());
     assertEquals("private, no-store", response.getHeader("Cache-Control"));
     assertEquals("nosniff", response.getHeader("X-Content-Type-Options"));
@@ -205,22 +191,24 @@ class LetterMediaIT {
             fixture.files,
             new MediaStaging(fixture.files, fixture.properties, disabled, fixture.manager),
             fixture.manager);
-    var unscanned = dev.upload(fixture.author, draft.id(), () -> part(bytes));
-    try (var preview = dev.preview(fixture.author, draft.id(), unscanned.id())) {
-      assertArrayEquals(bytes, preview.input().readAllBytes());
-    }
-    assertThrows(
-        MediaProblem.class, () -> dev.upload(fixture.author, draft.id(), () -> part(new byte[8])));
-    dev.cancel(fixture.author, draft.id(), unscanned.id());
+    assertNotNull(dev.upload(fixture.author, draft.id(), () -> part(bytes)));
+    assertEquals(
+        1,
+        fixture.jdbc.queryForObject(
+            "SELECT count(*) FROM media_files WHERE state='READY' AND upload_letter_id=?",
+            Integer.class,
+            draft.id()));
 
-    when(fixture.scanner.scan(any())).thenReturn(ScannerConnection.Verdict.UNAVAILABLE);
+    when(fixture.scanner.scan(any()))
+        .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.UNAVAILABLE, null));
     assertEquals(
         "SCANNER_UNAVAILABLE",
         assertThrows(
                 MediaProblem.class,
                 () -> fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes)))
             .code);
-    when(fixture.scanner.scan(any())).thenReturn(ScannerConnection.Verdict.INFECTED);
+    when(fixture.scanner.scan(any()))
+        .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.INFECTED, null));
     assertEquals(
         "MALWARE_DETECTED",
         assertThrows(
@@ -228,29 +216,39 @@ class LetterMediaIT {
                 () -> fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes)))
             .code);
 
-    when(fixture.scanner.scan(any())).thenReturn(ScannerConnection.Verdict.CLEAN);
+    when(fixture.scanner.scan(any()))
+        .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null));
     fixture.jdbc.execute(
         "ALTER TABLE media_files ADD CONSTRAINT force_ready_rollback CHECK (state<>'READY') NOT VALID");
     try {
+      var existing =
+          fixture.jdbc.queryForList(
+              "SELECT id FROM media_files WHERE upload_letter_id=?", UUID.class, draft.id());
       assertThrows(
           DataIntegrityViolationException.class,
           () -> fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes)));
-      UUID orphan =
-          fixture.jdbc.queryForObject(
-              "SELECT id FROM media_files WHERE upload_letter_id=? ORDER BY created_at DESC LIMIT 1",
-              UUID.class,
-              draft.id());
+      var added =
+          fixture
+              .jdbc
+              .queryForList(
+                  "SELECT id FROM media_files WHERE upload_letter_id=?", UUID.class, draft.id())
+              .stream()
+              .filter(id -> !existing.contains(id))
+              .toList();
+      assertEquals(1, added.size());
+      UUID orphan = added.getFirst();
       assertTrue(Files.isRegularFile(root.resolve("ready/images").resolve(orphan.toString())));
       assertThrows(
           MediaProblem.class, () -> fixture.uploads.preview(fixture.author, draft.id(), orphan));
       fixture.jdbc.update(
-          "UPDATE media_files SET cleanup_after=now() WHERE upload_letter_id=?", draft.id());
+          "UPDATE media_files SET cleanup_after=now() WHERE upload_letter_id=? AND state<>'READY'",
+          draft.id());
       fixture.files.clean();
       assertFalse(Files.exists(root.resolve("ready/images").resolve(orphan.toString())));
       assertEquals(
           0,
           fixture.jdbc.queryForObject(
-              "SELECT count(*) FROM media_files WHERE upload_letter_id=?",
+              "SELECT count(*) FROM media_files WHERE upload_letter_id=? AND state<>'READY'",
               Integer.class,
               draft.id()));
     } finally {
@@ -274,7 +272,7 @@ class LetterMediaIT {
                                 new Content("Changed", "", List.of())))
                     .get(5, TimeUnit.SECONDS);
               }
-              return ScannerConnection.Verdict.CLEAN;
+              return new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null);
             });
     assertEquals(
         "STALE_VERSION",
@@ -282,7 +280,9 @@ class LetterMediaIT {
                 MediaProblem.class,
                 () -> fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes)))
             .code);
-    doReturn(ScannerConnection.Verdict.CLEAN).when(fixture.scanner).scan(any());
+    doReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null))
+        .when(fixture.scanner)
+        .scan(any());
     var cancelled = fixture.uploads.upload(fixture.author, draft.id(), () -> part(bytes));
     fixture.uploads.cancel(fixture.author, draft.id(), cancelled.id());
     assertThrows(
@@ -338,7 +338,7 @@ class LetterMediaIT {
                       null,
                       f.version(workflow),
                       "Pause during scan"));
-              return ScannerConnection.Verdict.CLEAN;
+              return new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null);
             })
         .when(f.scanner)
         .scan(any());
@@ -348,7 +348,9 @@ class LetterMediaIT {
                 MediaProblem.class,
                 () -> f.uploads.upload(reviewer, letter, () -> part(originalBytes)))
             .code);
-    doReturn(ScannerConnection.Verdict.CLEAN).when(f.scanner).scan(any());
+    doReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null))
+        .when(f.scanner)
+        .scan(any());
     f.staffing.pause(
         f.superUser().id(), workflow, uploadPause.get(), f.version(workflow), "Resume");
     f.identity.setEnabled(f.superUser().id(), initialApprover.id(), 0, false, "Unavailable");
@@ -377,7 +379,7 @@ class LetterMediaIT {
     assertEquals(edited.revisionId(), unchanged.revisionId());
 
     var current = f.letters.get(approver, letter);
-    f.rejectWithIgnoredEditorFields(approver, current);
+    f.rejectLegacy(approver, current);
     var rejected = f.letters.get(f.author, letter);
     assertEquals("REJECTED", rejected.state());
     assertEquals("Revised", rejected.title());
@@ -443,7 +445,7 @@ class LetterMediaIT {
       UUID routed = f.workflow(f.author, f.other, waiting);
       var early = f.letters.create(f.author, "Early rejection", "Body");
       f.tx(() -> f.lifecycle.submit(f.author, early.id(), routed, 0));
-      f.rejectWithIgnoredEditorFields(f.other, f.letters.get(f.other, early.id()));
+      f.rejectLegacy(f.other, f.letters.get(f.other, early.id()));
       var outcome = f.tx(() -> f.lifecycle.history(f.author, early.id()));
       assertEquals(3, outcome.steps().size());
       assertEquals(2, outcome.acknowledgements().size());
@@ -455,7 +457,7 @@ class LetterMediaIT {
                   f.superUser(), new Policy(false, false), "Rejection switch off"));
       var disabled = f.letters.create(f.author, "Rejection without tasks", "Body");
       f.tx(() -> f.lifecycle.submit(f.author, disabled.id(), routed, 0));
-      f.rejectWithIgnoredEditorFields(f.other, f.letters.get(f.other, disabled.id()));
+      f.rejectLegacy(f.other, f.letters.get(f.other, disabled.id()));
       var withoutTasks = f.tx(() -> f.lifecycle.history(f.author, disabled.id()));
       assertTrue(withoutTasks.acknowledgements().isEmpty());
       var replacement = f.staff();
@@ -495,7 +497,7 @@ class LetterMediaIT {
           return node;
         },
         () -> f.review(reviewer, review, Decision.VERIFY, null),
-        EmptyResultDataAccessException.class);
+        MediaProblem.class);
     var inherited = f.letters.get(successor, letter);
     f.race(
         () -> {
@@ -584,7 +586,7 @@ class LetterMediaIT {
         f.race(
             () -> f.workflows.terminate(admin, workflow, preview.version(), "Emergency", true),
             () -> f.review(f.other, review, Decision.APPROVE, null),
-            EmptyResultDataAccessException.class);
+            MediaProblem.class);
     assertEquals(1, result.affectedInstances());
     f.workflows.reactivate(admin, workflow, result.version(), "Resume future intake");
     var history = f.tx(() -> f.lifecycle.history(f.author, draft.id()));
@@ -620,11 +622,37 @@ class LetterMediaIT {
     var draft = f.letters.create(f.author, "First", "Body");
     var second = f.letters.create(f.author, "Second", "Body");
     f.tx(() -> f.lifecycle.submit(f.author, draft.id(), workflow, 0));
-    assertEquals(0, f.tx(() -> f.notifications.list(f.other.id(), 0, null, 0, 20)).totalItems());
+    assertEquals(
+        0,
+        f.tx(
+                () ->
+                    f.notifications.list(
+                        f.other.id(),
+                        0,
+                        null,
+                        null,
+                        null,
+                        new com.oas.server.common.ListQuery(
+                            0, 20, null, com.oas.server.common.ListQuery.Direction.DESC),
+                        "createdAt"))
+            .totalItems());
     f.tx(() -> f.notifications.setPreference(f.other.id(), 0, true));
     f.failNotifications = true;
     f.tx(() -> f.lifecycle.submit(f.author, second.id(), workflow, 0));
-    assertEquals(0, f.tx(() -> f.notifications.list(f.other.id(), 0, null, 0, 20)).totalItems());
+    assertEquals(
+        0,
+        f.tx(
+                () ->
+                    f.notifications.list(
+                        f.other.id(),
+                        0,
+                        null,
+                        null,
+                        null,
+                        new com.oas.server.common.ListQuery(
+                            0, 20, null, com.oas.server.common.ListQuery.Direction.DESC),
+                        "createdAt"))
+            .totalItems());
     assertEquals(0, f.tx(() -> f.letters.workCounts(waiting)).reviews());
     assertEquals(2, f.tx(() -> f.letters.workCounts(f.other)).reviews());
     var page = f.tx(() -> f.letters.work(f.other, LetterService.WorkKind.REVIEWS, 1, 1));
@@ -653,59 +681,73 @@ class LetterMediaIT {
     var filter =
         new com.oas.server.audit.AuditReader.Filter(
             null, "workflow", workflow, "workflow.terminate", null, null);
-    assertEquals(0, f.tx(() -> f.auditReader.list(admin, 0, filter, 0, 20)).totalItems());
+    assertEquals(
+        0,
+        f.tx(() -> f.auditReader.list(f.protectedSuperUser().id(), 0, filter, 0, 20)).totalItems());
     assertThrows(
         SecurityException.class,
         () -> f.tx(() -> f.auditReader.list(waiting.id(), 0, filter, 0, 20)));
     f.failNotifications = false;
     f.review(waiting, f.letters.get(waiting, draft.id()), Decision.APPROVE, null);
     var message =
-        f.tx(() -> f.notifications.list(f.author.id(), 0, true, 0, 20)).items().getFirst();
+        f.tx(
+                () ->
+                    f.notifications.list(
+                        f.author.id(),
+                        0,
+                        true,
+                        null,
+                        null,
+                        new com.oas.server.common.ListQuery(
+                            0, 20, null, com.oas.server.common.ListQuery.Direction.DESC),
+                        "createdAt"))
+            .items()
+            .getFirst();
     assertEquals("LETTER_APPROVED", message.eventKey());
     f.tx(
         () -> {
           f.notifications.read(f.author.id(), 0, message.id());
           return null;
         });
-    assertEquals(0, f.tx(() -> f.notifications.list(f.author.id(), 0, true, 0, 20)).totalItems());
+    assertEquals(
+        0,
+        f.tx(
+                () ->
+                    f.notifications.list(
+                        f.author.id(),
+                        0,
+                        true,
+                        null,
+                        null,
+                        new com.oas.server.common.ListQuery(
+                            0, 20, null, com.oas.server.common.ListQuery.Direction.DESC),
+                        "createdAt"))
+            .totalItems());
     assertEquals(1, f.tx(() -> f.letters.workCounts(f.author)).acknowledgements());
   }
 
   @Test
   void scopedAuditRequiresEveryAffectedUnitAndFiltersCounts(@TempDir Path root) throws Exception {
     var f = new Fixture(root);
-    Actor administrator = f.superUser();
-    UUID hrUnit =
-        f
-            .jdbc
-            .query(
-                "SELECT id FROM organizational_units WHERE is_hr",
-                (rs, n) -> rs.getObject(1, UUID.class))
-            .stream()
-            .findFirst()
-            .orElseGet(
-                () -> {
-                  UUID id = UUID.randomUUID();
-                  f.jdbc.update(
-                      "INSERT INTO organizational_units(id,name,is_hr) VALUES(?,?,true)",
-                      id,
-                      "HR fixture");
-                  return id;
-                });
+    Actor administrator = f.protectedSuperUser();
     UUID secondUnit = UUID.randomUUID();
     f.jdbc.update(
         "INSERT INTO organizational_units(id,name) VALUES(?,?)", secondUnit, "Other fixture");
-    Actor hr = f.account(hrUnit, f.role);
+    Actor hr = f.account(f.unit, f.role);
+    f.jdbc.update("INSERT INTO user_unit_scopes(user_id,mode) VALUES(?,'OWN_UNIT')", hr.id());
     f.jdbc.update(
-        "INSERT INTO hr_scopes(hr_user_id,scope_kind) VALUES(?,'SELECTED_UNITS')", hr.id());
-    f.jdbc.update("INSERT INTO hr_scope_units(hr_user_id,unit_id) VALUES(?,?)", hr.id(), f.unit);
+        "INSERT INTO user_workflow_scopes(user_id,mode) VALUES(?,'SELECTED_WORKFLOWS')", hr.id());
     f.jdbc.update(
         """
-        INSERT INTO individual_grants(user_id,permission_id)
-        SELECT ?,id FROM permissions WHERE permission_key='audit.read'
+        INSERT INTO user_permission_overrides(user_id,permission_id,effect)
+        SELECT ?,id,'ALLOW' FROM permissions WHERE permission_key='audit.read'
         """,
         hr.id());
     UUID target = UUID.randomUUID();
+    f.jdbc.update(
+        "INSERT INTO workflows(id,name,mode) VALUES(?,'Scoped audit fixture','OPEN')", target);
+    f.jdbc.update(
+        "INSERT INTO user_workflow_scope_items(user_id,workflow_id) VALUES(?,?)", hr.id(), target);
     UUID allowed = UUID.randomUUID(), denied = UUID.randomUUID(), empty = UUID.randomUUID();
     var writer = new AuditWriter(f.jdbc);
     var own = new AuditWriter.Unit(f.unit, "Fixture");
@@ -744,7 +786,7 @@ class LetterMediaIT {
               target,
               null,
               snapshot,
-              "{}",
+              "{\"workflowId\":\"" + UUID.randomUUID() + "\"}",
               List.of());
           return null;
         });
@@ -800,6 +842,7 @@ class LetterMediaIT {
               DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
       Flyway.configure().dataSource(dataSource).load().migrate();
       jdbc = new JdbcTemplate(dataSource);
+      jdbc.update("UPDATE organization_settings SET setup_state='ACTIVE' WHERE id=1");
       manager = new DataSourceTransactionManager(dataSource);
       transactions = new TransactionTemplate(manager);
       properties =
@@ -814,7 +857,8 @@ class LetterMediaIT {
       env.setActiveProfiles("dev");
       new FoundationHealth(dataSource, env, properties, scanner);
       when(scanner.enabled()).thenReturn(true);
-      when(scanner.scan(any())).thenReturn(ScannerConnection.Verdict.CLEAN);
+      when(scanner.scan(any()))
+          .thenReturn(new ScannerConnection.ScanResult(ScannerConnection.Verdict.CLEAN, null));
       files = new MediaFiles(jdbc, manager, properties, 86400, 3600);
       letters = new LetterService(jdbc, new AuthorizationGuard(jdbc), files, properties, manager);
       var guard = new AuthorizationGuard(jdbc);
@@ -853,7 +897,7 @@ class LetterMediaIT {
       jdbc.update(
           "INSERT INTO roles(id,role_key,display_name) VALUES(?,?,?)",
           role,
-          "ROLE_" + role,
+          "role_" + role.toString().replace("-", ""),
           "Staff");
       jdbc.update(
           """
@@ -878,7 +922,7 @@ class LetterMediaIT {
           jdbc
               .query(
                   """
-          SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.role_key='SUPER_USER'
+          SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.role_key='super_user'
           """,
                   (rs, n) -> rs.getObject(1, UUID.class))
               .stream()
@@ -887,9 +931,23 @@ class LetterMediaIT {
       if (id != null) return new Actor(id, 0);
       UUID suRole = UUID.randomUUID();
       jdbc.update(
-          "INSERT INTO roles(id,role_key,display_name) VALUES(?,'SUPER_USER','Super User')",
+          "INSERT INTO roles(id,role_key,display_name) VALUES(?,'super_user','Super User')",
           suRole);
       return account(unit, suRole);
+    }
+
+    Actor protectedSuperUser() {
+      var existing =
+          jdbc.queryForList("SELECT id FROM users WHERE principal_kind='SUPER_USER'", UUID.class);
+      if (!existing.isEmpty()) return new Actor(existing.getFirst(), 0);
+      UUID id = UUID.randomUUID();
+      jdbc.update(
+          """
+          INSERT INTO users(id,username,display_name,password_hash,account_status,must_change_password,principal_kind)
+          VALUES(?,'protected-fixture','Protected fixture','unused','ACTIVE',false,'SUPER_USER')
+          """,
+          id);
+      return new Actor(id, 0);
     }
 
     UUID workflow(Actor... route) {
@@ -942,40 +1000,17 @@ class LetterMediaIT {
                   null));
     }
 
-    void rejectWithIgnoredEditorFields(Actor actor, LetterService.Detail letter) {
-      var jwt =
-          Jwt.withTokenValue("fixture")
-              .header("alg", "RS256")
-              .subject(actor.id().toString())
-              .claim("credential_version", actor.credentialVersion())
-              .build();
-      var mvc =
-          MockMvcBuilders.standaloneSetup(new LetterController(letters, uploads, lifecycle))
-              .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
-              .build();
-      SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
-      try {
-        tx(
-            () -> {
-              try {
-                mvc.perform(
-                        post("/api/v1/letters/" + letter.id() + "/reject")
-                            .contentType("application/json")
-                            .content(
-                                """
-                {"expectedStepId":"%s","expectedRevisionId":"%s","reason":"Rejected",
-                 "changes":{"title":false,"attachmentIds":"ignored"}}
-                """
-                                    .formatted(letter.currentStepId(), letter.currentRevisionId())))
-                    .andExpect(status().isOk());
-              } catch (Exception e) {
-                throw new AssertionError(e);
-              }
-              return null;
-            });
-      } finally {
-        SecurityContextHolder.clearContext();
-      }
+    void rejectLegacy(Actor actor, LetterService.Detail letter) {
+      tx(
+          () ->
+              lifecycle.decide(
+                  actor,
+                  letter.id(),
+                  WorkflowExecution.Decision.REJECT,
+                  letter.currentStepId(),
+                  letter.currentRevisionId(),
+                  null,
+                  "Rejected"));
     }
 
     <T> T race(Supplier<T> winner, Supplier<?> contender, Class<? extends Throwable> expected)

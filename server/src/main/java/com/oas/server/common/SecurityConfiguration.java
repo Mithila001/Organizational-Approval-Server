@@ -1,8 +1,6 @@
 package com.oas.server.common;
 
 import com.oas.server.security.LiveAccountFilter;
-import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -16,6 +14,14 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 public class SecurityConfiguration {
+  @Bean
+  org.springframework.boot.web.servlet.FilterRegistrationBean<LiveAccountFilter>
+      liveAccountRegistration(LiveAccountFilter filter) {
+    var registration = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+    registration.setEnabled(false);
+    return registration;
+  }
+
   @Bean
   CorsConfigurationSource cors(FoundationProperties properties) {
     var origins = properties.allowedOrigins().stream().filter(origin -> !origin.isBlank()).toList();
@@ -33,7 +39,11 @@ public class SecurityConfiguration {
   }
 
   @Bean
-  SecurityFilterChain security(HttpSecurity http, LiveAccountFilter liveAccountFilter)
+  SecurityFilterChain security(
+      HttpSecurity http,
+      LiveAccountFilter liveAccountFilter,
+      tools.jackson.databind.json.JsonMapper json,
+      org.springframework.core.env.Environment environment)
       throws Exception {
     var bearer =
         new org.springframework.security.oauth2.server.resource.web
@@ -41,12 +51,21 @@ public class SecurityConfiguration {
     org.springframework.security.web.AuthenticationEntryPoint unauthorized =
         (request, response, exception) -> {
           bearer.commence(request, response, exception);
-          writeError(response, 401, "AUTH_REQUIRED", (String) request.getAttribute("requestId"));
+          ProblemResponses.write(
+              json,
+              request,
+              response,
+              org.springframework.http.HttpStatus.valueOf(response.getStatus()),
+              "AUTH_REQUIRED",
+              "Authentication is required.");
         };
+    var csrfCookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    if (environment.matchesProfiles("prod"))
+      csrfCookies.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Lax"));
     return http.cors(org.springframework.security.config.Customizer.withDefaults())
         .csrf(
             csrf ->
-                csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                csrf.csrfTokenRepository(csrfCookies)
                     .requireCsrfProtectionMatcher(
                         request ->
                             "POST".equals(request.getMethod())
@@ -84,30 +103,13 @@ public class SecurityConfiguration {
                     .authenticationEntryPoint(unauthorized)
                     .accessDeniedHandler(
                         (request, response, exception) ->
-                            writeError(
+                            ProblemResponses.write(
+                                json,
+                                request,
                                 response,
-                                403,
+                                org.springframework.http.HttpStatus.FORBIDDEN,
                                 "FORBIDDEN",
-                                (String) request.getAttribute("requestId"))))
+                                "Access denied.")))
         .build();
-  }
-
-  private static void writeError(
-      HttpServletResponse response, int status, String code, String requestId) throws IOException {
-    response.setStatus(status);
-    response.setContentType("application/problem+json");
-    response.setCharacterEncoding("UTF-8");
-    response
-        .getWriter()
-        .write(
-            "{\"type\":\"about:blank\",\"title\":\""
-                + (status == 401 ? "Unauthorized" : "Forbidden")
-                + "\",\"status\":"
-                + status
-                + ",\"code\":\""
-                + code
-                + "\",\"detail\":\"Access denied.\",\"requestId\":\""
-                + requestId
-                + "\"}");
   }
 }

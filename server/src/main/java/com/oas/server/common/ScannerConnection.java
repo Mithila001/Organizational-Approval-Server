@@ -15,10 +15,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class ScannerConnection {
   public enum Verdict {
+    DISABLED,
     CLEAN,
     INFECTED,
+    STORAGE_UNAVAILABLE,
     UNAVAILABLE
   }
+
+  public record ScanResult(Verdict verdict, IOException failure) {}
 
   private static final ScheduledThreadPoolExecutor DEADLINES =
       new ScheduledThreadPoolExecutor(
@@ -50,18 +54,30 @@ public class ScannerConnection {
     }
   }
 
-  public Verdict scan(Path path) {
-    if (!enabled()) return Verdict.UNAVAILABLE;
+  public ScanResult scan(Path path) {
+    if (!enabled()) return new ScanResult(Verdict.DISABLED, null);
     try (Socket socket = new Socket()) {
       long millis = settings.scanTimeout().toMillis();
       var deadline = DEADLINES.schedule(() -> close(socket), millis, TimeUnit.MILLISECONDS);
       try {
         connect(socket, millis);
-        try (var file = Files.newInputStream(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        java.io.InputStream file;
+        try {
+          file = Files.newInputStream(path, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        } catch (IOException failure) {
+          return new ScanResult(Verdict.STORAGE_UNAVAILABLE, failure);
+        }
+        try (file) {
           var output = new DataOutputStream(socket.getOutputStream());
           output.writeBytes("zINSTREAM\0");
           byte[] chunk = new byte[8192];
-          for (int size; (size = file.read(chunk)) != -1; ) {
+          for (int size; ; ) {
+            try {
+              size = file.read(chunk);
+            } catch (IOException failure) {
+              return new ScanResult(Verdict.STORAGE_UNAVAILABLE, failure);
+            }
+            if (size == -1) break;
             output.writeInt(size);
             output.write(chunk, 0, size);
           }
@@ -75,20 +91,22 @@ public class ScannerConnection {
           int value = input.read();
           if (value == -1) break;
           if (value == 0) {
-            if (deadline.isDone() || socket.isClosed()) return Verdict.UNAVAILABLE;
+            if (deadline.isDone() || socket.isClosed())
+              return new ScanResult(Verdict.UNAVAILABLE, new java.net.SocketTimeoutException());
             String reply = new String(response, 0, i, StandardCharsets.US_ASCII);
-            if (reply.equals("stream: OK")) return Verdict.CLEAN;
-            if (reply.startsWith("stream: ") && reply.endsWith(" FOUND")) return Verdict.INFECTED;
+            if (reply.equals("stream: OK")) return new ScanResult(Verdict.CLEAN, null);
+            if (reply.startsWith("stream: ") && reply.endsWith(" FOUND"))
+              return new ScanResult(Verdict.INFECTED, null);
             break;
           }
           response[i] = (byte) value;
         }
-        return Verdict.UNAVAILABLE;
+        return new ScanResult(Verdict.UNAVAILABLE, null);
       } finally {
         deadline.cancel(false);
       }
-    } catch (IOException e) {
-      return Verdict.UNAVAILABLE;
+    } catch (IOException failure) {
+      return new ScanResult(Verdict.UNAVAILABLE, failure);
     }
   }
 

@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -22,6 +21,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class MediaStaging {
+  private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(MediaStaging.class);
+
   private final MediaFiles files;
   private final FoundationProperties.Limits limits;
   private final ScannerConnection scanner;
@@ -44,30 +45,78 @@ public class MediaStaging {
 
   public MediaFiles.Upload upload(
       UUID actor, UUID letterId, Supplier<MultipartFile> request, Runnable recheckLockedEditor) {
+    return upload(actor, letterId, request, recheckLockedEditor, id -> {});
+  }
+
+  public MediaFiles.Upload upload(
+      UUID actor,
+      UUID letterId,
+      Supplier<MultipartFile> request,
+      Runnable recheckLockedEditor,
+      java.util.function.Consumer<UUID> afterReserve) {
+    return process(actor, letterId, false, request, recheckLockedEditor, afterReserve, id -> {});
+  }
+
+  /** Publishes a private profile image through the same validated storage pipeline. */
+  public MediaFiles.Upload uploadProfile(
+      UUID actor,
+      UUID profileUser,
+      Supplier<MultipartFile> request,
+      Runnable recheckLockedEditor,
+      java.util.function.Consumer<UUID> afterPromote) {
+    return process(actor, profileUser, true, request, recheckLockedEditor, id -> {}, afterPromote);
+  }
+
+  private MediaFiles.Upload process(
+      UUID actor,
+      UUID target,
+      boolean profile,
+      Supplier<MultipartFile> request,
+      Runnable recheckLockedEditor,
+      java.util.function.Consumer<UUID> afterReserve,
+      java.util.function.Consumer<UUID> afterPromote) {
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Upload must run outside a transaction");
     admit(actor);
     UUID id = UUID.randomUUID();
-    files.begin(id);
     boolean reserved = false;
     try {
-      files.requireSpace(files.root(), Math.max(limits.imageBytes(), limits.pdfBytes()));
+      transactions.executeWithoutResult(
+          status -> {
+            recheckLockedEditor.run();
+            files.begin(id);
+          });
+      files.requireSpace(
+          files.root(),
+          profile ? limits.imageBytes() : Math.max(limits.imageBytes(), limits.pdfBytes()));
       MultipartFile part = request.get();
-      if (part.getSize() == 0) throw MediaProblem.invalid();
+      long expectedSize = part == null ? 0 : part.getSize();
+      if (expectedSize <= 0) {
+        LOG.info("Media validation rejected [reason=EMPTY_MULTIPART_FILE]");
+        throw MediaProblem.invalid();
+      }
       Path temp = files.temp(id);
       var digest = sha256();
       MediaValidation.Kind kind;
       long total;
       try (var source = part.getInputStream()) {
         byte[] header = source.readNBytes(8);
-        kind = MediaValidation.detect(header, part.getContentType());
+        try {
+          kind = MediaValidation.detect(header, part.getContentType());
+        } catch (MediaProblem problem) {
+          if (profile && problem.code.equals("UNSUPPORTED_MEDIA_TYPE")) throw unsupportedPhoto();
+          throw problem;
+        }
+        if (profile && kind == MediaValidation.Kind.PDF) throw unsupportedPhoto();
         long max = kind == MediaValidation.Kind.PDF ? limits.pdfBytes() : limits.imageBytes();
-        if (part.getSize() > max || header.length > max) throw MediaProblem.tooLarge();
+        if (expectedSize > max || header.length > max) throw MediaProblem.tooLarge();
         String name = displayName(part.getOriginalFilename(), kind);
         transactions.executeWithoutResult(
             status -> {
               recheckLockedEditor.run();
-              files.reserve(id, actor, letterId, name, kind);
+              if (profile) files.reserveProfile(id, actor, target, name, kind);
+              else files.reserve(id, actor, target, name, kind);
+              afterReserve.accept(id);
             });
         reserved = true;
 
@@ -90,33 +139,40 @@ public class MediaStaging {
           }
         }
       }
+      if (total != expectedSize) {
+        LOG.info("Media validation rejected [reason=MULTIPART_SIZE_MISMATCH]");
+        throw MediaProblem.invalid();
+      }
       try (var channel =
           java.nio.channels.FileChannel.open(
               temp, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
         channel.force(true);
       }
       var dimensions = MediaValidation.validate(temp, kind);
-      // ponytail: validation-only mode cannot detect malware; enable scanning before production.
-      if (scanner.enabled()) {
-        switch (scanner.scan(temp)) {
-          case UNAVAILABLE -> throw MediaProblem.unavailable();
-          case INFECTED ->
-              throw new MediaProblem(
-                  HttpStatus.UNPROCESSABLE_CONTENT,
-                  "MALWARE_DETECTED",
-                  "The file was rejected by scanning.");
-          case CLEAN -> {}
-        }
+      var scan = scanner.scan(temp);
+      switch (scan.verdict()) {
+        case UNAVAILABLE ->
+            throw scan.failure() == null
+                ? MediaProblem.unavailable()
+                : MediaProblem.unavailable(scan.failure());
+        case STORAGE_UNAVAILABLE -> throw MediaProblem.storageUnavailable(scan.failure());
+        case INFECTED -> throw new MediaProblem(MediaErrorDefinitions.MALWARE_DETECTED);
+        case DISABLED, CLEAN -> {}
       }
       var bytes =
           new MediaFiles.Stored(total, HexFormat.of().formatHex(digest.digest()), dimensions);
       return transactions.execute(
           status -> {
             recheckLockedEditor.run();
-            return files.promote(id, actor, letterId, bytes);
+            var uploaded =
+                profile
+                    ? files.promoteProfile(id, actor, target, bytes)
+                    : files.promote(id, actor, target, bytes);
+            afterPromote.accept(id);
+            return uploaded;
           });
     } catch (IOException e) {
-      MediaProblem error = MediaProblem.storageUnavailable();
+      MediaProblem error = MediaProblem.storageUnavailable(e);
       if (reserved) failed(id, error);
       throw error;
     } catch (RuntimeException error) {
@@ -130,14 +186,18 @@ public class MediaStaging {
 
   private void failed(UUID id, RuntimeException original) {
     try {
-      files.fail(
-          id,
+      String code =
           original instanceof MediaProblem problem
               ? problem.code
-              : original.getClass().getSimpleName());
+              : original.getClass().getSimpleName();
+      files.fail(id, code, original);
     } catch (RuntimeException failure) {
       original.addSuppressed(failure); // The STAGING reservation still gives cleanup a deadline.
     }
+  }
+
+  private static MediaProblem unsupportedPhoto() {
+    return new MediaProblem(MediaErrorDefinitions.PHOTO_UNSUPPORTED);
   }
 
   private synchronized void admit(UUID actor) {
@@ -150,8 +210,7 @@ public class MediaStaging {
     if (globalRequests >= 60
         || requests.getOrDefault(actor, 0) >= 6
         || processing.size() >= 2
-        || processing.contains(actor))
-      throw new MediaProblem(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "Try again later.");
+        || processing.contains(actor)) throw new MediaProblem(MediaErrorDefinitions.RATE_LIMITED);
     processing.add(actor);
     requests.merge(actor, 1, Integer::sum);
     globalRequests++;

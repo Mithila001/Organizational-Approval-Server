@@ -1,0 +1,3 @@
+interface:
+  display_name: "OAS Domain Change"
+  short_description: "Change OAS business rules and contracts safely"

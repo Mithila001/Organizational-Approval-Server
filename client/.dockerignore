@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!.dockerignore
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig*.json
+!nginx.oas.conf
+!src/
+!src/**
+**/.env*
+**/*.log
+**/*.md
+**/*.tsbuildinfo
