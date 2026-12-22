@@ -14,7 +14,7 @@ import { normalizeProfileFieldKey } from './profileFieldKey'
 
 type Policies={policyRevision:number;operations:Record<string,ReasonMode>}
 type Metric<T>={status:string;value:T|null;reason:string|null}
-type Overview={runtime:{applicationVersion:Metric<string>;environment:string;organizationName:string;demoDesignation:boolean;setupState:string;startedAt:string};readiness:Record<string,string>;limits:Record<string,number>;counts:Metric<Record<string,number>>;storage:Record<string,Metric<number>>;metricsAsOf:string;lastBackupAt:Metric<string>}
+type Overview={runtime:{applicationVersion:Metric<string>;environment:string;organizationName:string;demoDesignation:boolean;setupState:string;startedAt:string};readiness:Record<string,string>;limits:Record<string,number>;counts:Metric<Record<string,number>>;storage:Record<string,Metric<number>>;metricsAsOf:string;lastBackupAt:Metric<string>;activity:{requests:number;successful:number;clientErrors:number;serverErrors:number;averageMillis:Metric<number>;warnings:Metric<number>;errors:Metric<number>};resources:{uptimeSeconds:number;heapUsedBytes:number;heapMaxBytes:number;processCpu:Metric<number>};backup:{state:string;lastAutomaticAt:Metric<string>;overdue:Metric<boolean>}}
 type ResetStatus={operationId:string|null;state:string;step:string|null;failureCode:string|null;updatedAt:string|null;requiresFreshLogin:boolean}
 type Prepared={token:string;confirmation:string;environment:string;expectedVersion:number;expiresAt:string;operationId:string|null;organizationName:string|null}
 export function SystemOverviewPage(){
@@ -25,8 +25,20 @@ export function SystemOverviewPage(){
   const runtime=d.runtime
   return <><PageHeader title="System overview" actions={<Button onClick={()=>void data.refetch()}>Refresh</Button>}/><div className="grid gap-4">
     <Panel><PanelBody className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">{runtime.organizationName||'Organization not configured'}</h2><p className="text-muted">{runtime.environment} · {runtime.demoDesignation?'Demo designation':'Standard organization'}</p></div><Badge value={runtime.setupState}/></PanelBody></Panel>
-    <div className="ui-panel-grid"><Panel><PanelHeader title="Runtime"/><PanelBody className="grid gap-3"><DefinitionRows rows={[['Application version',runtime.applicationVersion.value||runtime.applicationVersion.status],['Started',dateTime(runtime.startedAt)],['Last backup',d.lastBackupAt.value?dateTime(d.lastBackupAt.value):d.lastBackupAt.status],['Environment',runtime.environment]]}/></PanelBody></Panel>
+    <div className="ui-panel-grid"><Panel><PanelHeader title="Runtime"/><PanelBody className="grid gap-3"><DefinitionRows rows={[['Application version',runtime.applicationVersion.value||runtime.applicationVersion.status],['Started',dateTime(runtime.startedAt)],['Last backup',d.lastBackupAt.value?dateTime(d.lastBackupAt.value):'Unavailable'],['Last backup operation',d.backup.state],['Last automatic backup',d.backup.lastAutomaticAt.value?dateTime(d.backup.lastAutomaticAt.value):'Unavailable'],['Automatic backup overdue',d.backup.overdue.value===null?'Schedule unknown':d.backup.overdue.value?'Yes':'No'],['Environment',runtime.environment]]}/></PanelBody></Panel>
     <Panel><PanelHeader title="Readiness"/><PanelBody className="grid gap-3">{Object.entries(d.readiness).map(([k,v])=><div key={k} className="flex justify-between items-center"><span>{humanize(k)}</span><Badge value={v}/></div>)}</PanelBody></Panel></div>
+    <div className="ui-panel-grid"><Panel><PanelHeader title="API activity since server startup"/><PanelBody><DefinitionRows rows={[
+      ['Requests',String(d.activity.requests)],['Successful',String(d.activity.successful)],
+      ['Client errors',String(d.activity.clientErrors)],['Server errors',String(d.activity.serverErrors)],
+      ['Average response',d.activity.averageMillis.value===null?'Unavailable':d.activity.averageMillis.value.toFixed(1)+' ms'],
+      ['Warnings',d.activity.warnings.value===null?'Unavailable':String(d.activity.warnings.value)],
+      ['Errors',d.activity.errors.value===null?'Unavailable':String(d.activity.errors.value)]
+    ]}/></PanelBody></Panel>
+    <Panel><PanelHeader title="Process since server startup"/><PanelBody><DefinitionRows rows={[
+      ['Uptime',Math.floor(d.resources.uptimeSeconds/60)+' min'],['Heap used',formatBytes(d.resources.heapUsedBytes)],
+      ['Heap limit',d.resources.heapMaxBytes<0?'Unavailable':formatBytes(d.resources.heapMaxBytes)],
+      ['Process CPU',d.resources.processCpu.value===null?'Unavailable':(d.resources.processCpu.value*100).toFixed(1)+'%']
+    ]}/></PanelBody></Panel></div>
     <Panel><PanelHeader title="Organization records"/><PanelBody>{d.counts.value?<div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{Object.entries(d.counts.value).map(([k,v])=><div key={k} className="rounded border border-line p-3"><p className="text-xs text-muted">{splitCamel(k)}</p><p className="text-2xl font-semibold tabular-nums">{v.toLocaleString()}</p></div>)}</div>:<p className="text-muted">{d.counts.reason||d.counts.status}</p>}</PanelBody></Panel>
     <div className="ui-panel-grid"><Panel><PanelHeader title="Storage"/><PanelBody className="grid gap-3">{Object.entries(d.storage).map(([k,v])=><div key={k} className="flex justify-between gap-2"><span>{splitCamel(k)}</span><span>{v.value===null?v.reason||v.status:formatBytes(v.value)}</span></div>)}</PanelBody></Panel><Panel><PanelHeader title="Effective limits"/><PanelBody className="grid gap-2"><DefinitionRows rows={Object.entries(d.limits).map(([k,v])=>[splitCamel(k),k.endsWith('Bytes')?formatBytes(v):k.endsWith('Seconds')?v+' s':String(v)])}/></PanelBody></Panel></div>
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted">Metrics as of {dateTime(d.metricsAsOf)}</p><ButtonLink to="/system/setup">Organization setup</ButtonLink></div>

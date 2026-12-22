@@ -3,6 +3,11 @@ name: oas-${OAS_PROFILE:?Select an OAS profile}
 services:
   postgres:
     image: postgres:18.4
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     labels:
       com.oas.profile: "${OAS_PROFILE:?Select an environment file with --env-file}"
     environment:
@@ -20,6 +25,11 @@ services:
 
   clamav:
     image: clamav/clamav:stable
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     profiles:
       - scanning
     ports:

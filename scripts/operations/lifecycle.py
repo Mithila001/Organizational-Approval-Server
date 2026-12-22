@@ -10,6 +10,7 @@ from urllib.request import build_opener, ProxyHandler
 
 from .config import Error, ROOT, Settings, lock, port_free, run, tool
 from .docker import Docker, SERVICES
+from .snapshots import safe_path
 
 FIXTURES = ROOT / "server/config"
 
@@ -43,6 +44,7 @@ def native_backend(settings, extra=None):
         "OAS_SCANNER_HOST": "127.0.0.1",
         "OAS_BOOTSTRAP_ENABLED": "false",
         "OAS_BACKUP_ROOT": str((ROOT / (settings["OAS_BACKUP_ROOT"] or "backups")).resolve()),
+        "OAS_BACKUP_STATUS_FILE": str(ROOT / "runtime" / settings.env / "status" / "backup.json"),
     } | (extra or {})
     env.pop("POSTGRES_ADMIN_PASSWORD", None)
     wrapper = ["cmd.exe", "/d", "/c", "mvnw.cmd"] if os.name == "nt" else ["sh", "./mvnw"]
@@ -130,6 +132,9 @@ def oneshot(docker, mode, scenario=None):
 
 def run_oneshot(docker, extra, mounts=(), *, image=None):
     settings = docker.settings
+    status_dir = safe_path(ROOT / "runtime" / settings.env / "status")
+    status_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
+    status_dir.chmod(0o755)
     if settings.env == "dev":
         native_backend(settings, extra)
     else:
@@ -163,6 +168,9 @@ def running_service(docker, service):
     else:
         docker.ports([service])
         if service == "server":
+            status_dir = safe_path(ROOT / "runtime" / settings.env / "status")
+            status_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
+            status_dir.chmod(0o755)
             docker.require_core()
             if settings.scanner:
                 running_service(docker, "clamav")
@@ -206,6 +214,17 @@ def status(docker, selected):
         if core == "unknown":
             print(f"WARN: {error}")
     print(f"INFO: Core initialization {core}.")
+    backup_status = ROOT / "runtime" / settings.env / "status" / "backup.json"
+    try:
+        if backup_status.is_symlink() or backup_status.stat().st_size > 4096:
+            raise ValueError("Invalid status file")
+        data = json.loads(backup_status.read_text(encoding="utf-8"))
+        if (not isinstance(data, dict) or data.get("environment") != settings.env
+                or data.get("state") not in {"RUNNING", "FAILED", "SUCCESS"}):
+            raise ValueError("Invalid status")
+        print(f"INFO: Last backup operation {data['state']}.")
+    except (OSError, ValueError, TypeError):
+        print("INFO: Backup operation status unavailable.")
     for public, name in SERVICES.items():
         if selected and public != selected:
             continue

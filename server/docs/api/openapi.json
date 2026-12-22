@@ -2911,6 +2911,12 @@
       },
       "SystemOverview": {
         "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/SystemOverviewActivity"
+          },
+          "backup": {
+            "$ref": "#/components/schemas/SystemOverviewBackup"
+          },
           "counts": {
             "$ref": "#/components/schemas/SystemOverviewMetricSystemOverviewCounts"
           },
@@ -2927,11 +2933,58 @@
           "readiness": {
             "$ref": "#/components/schemas/SystemOverviewReadiness"
           },
+          "resources": {
+            "$ref": "#/components/schemas/SystemOverviewResources"
+          },
           "runtime": {
             "$ref": "#/components/schemas/SystemOverviewRuntime"
           },
           "storage": {
             "$ref": "#/components/schemas/SystemOverviewStorage"
+          }
+        },
+        "type": "object"
+      },
+      "SystemOverviewActivity": {
+        "properties": {
+          "averageMillis": {
+            "$ref": "#/components/schemas/SystemOverviewMetricDouble"
+          },
+          "clientErrors": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "errors": {
+            "$ref": "#/components/schemas/SystemOverviewMetricLong"
+          },
+          "requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "serverErrors": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "successful": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/SystemOverviewMetricLong"
+          }
+        },
+        "type": "object"
+      },
+      "SystemOverviewBackup": {
+        "properties": {
+          "lastAutomaticAt": {
+            "$ref": "#/components/schemas/SystemOverviewMetricInstant"
+          },
+          "overdue": {
+            "$ref": "#/components/schemas/SystemOverviewMetricBoolean"
+          },
+          "state": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2998,6 +3051,35 @@
           "refreshIdleSeconds": {
             "format": "int64",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SystemOverviewMetricBoolean": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "value": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "SystemOverviewMetricDouble": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "value": {
+            "format": "double",
+            "type": "number"
           }
         },
         "type": "object"
@@ -3074,6 +3156,26 @@
         },
         "type": "object"
       },
+      "SystemOverviewResources": {
+        "properties": {
+          "heapMaxBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "heapUsedBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "processCpu": {
+            "$ref": "#/components/schemas/SystemOverviewMetricDouble"
+          },
+          "uptimeSeconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "SystemOverviewRuntime": {
         "properties": {
           "applicationVersion": {
@@ -3107,6 +3209,9 @@
             "$ref": "#/components/schemas/SystemOverviewMetricLong"
           },
           "usableBytes": {
+            "$ref": "#/components/schemas/SystemOverviewMetricLong"
+          },
+          "usedBytes": {
             "$ref": "#/components/schemas/SystemOverviewMetricLong"
           }
         },

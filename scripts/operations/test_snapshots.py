@@ -9,12 +9,45 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 from scripts.operations.config import Error
-from scripts.operations.maintenance import prune, replace, stopped
+from scripts.operations.maintenance import execute_maintenance, prune, replace, stopped
 from scripts.operations.snapshots import AREAS, ARTIFACTS, empty_media, file_hash, inspect_media, verify_snapshot
 
 
 class SnapshotTest(unittest.TestCase):
     settings = SimpleNamespace(env="demo", identity="oas_demo")
+
+    def test_backup_status_preserves_last_success_after_failure(self):
+        from contextlib import nullcontext
+
+        args = SimpleNamespace(command="backup", env="demo", list_snapshots=False,
+                               verify=False, prune=False, automatic=True)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (patch("scripts.operations.maintenance.RUNTIME", root),
+                  patch("scripts.operations.maintenance.lock", return_value=nullcontext()),
+                  patch("scripts.operations.maintenance._execute_maintenance") as backup):
+                execute_maintenance(args)
+                status_file = root / "demo/status/backup.json"
+                first = json.loads(status_file.read_text())
+                self.assertEqual("SUCCESS", first["state"])
+                self.assertEqual(first["lastSuccess"], first["lastAutomatic"])
+                backup.side_effect = Error("Backup failed")
+                with self.assertRaises(Error):
+                    execute_maintenance(args)
+                failed = json.loads(status_file.read_text())
+                self.assertEqual("FAILED", failed["state"])
+                self.assertEqual(first["lastSuccess"], failed["lastSuccess"])
+
+    def test_backup_continues_when_status_directory_is_unavailable(self):
+        from contextlib import nullcontext
+
+        args = SimpleNamespace(command="backup", env="demo", list_snapshots=False,
+                               verify=False, prune=False, automatic=False)
+        with (patch("scripts.operations.maintenance.lock", return_value=nullcontext()),
+              patch("scripts.operations.maintenance.safe_path", side_effect=Error("unsafe")),
+              patch("scripts.operations.maintenance._execute_maintenance") as backup):
+            execute_maintenance(args)
+            backup.assert_called_once_with(args)
 
     def create(self, root, suffix, kind):
         name = f"20261221T01000{suffix}Z-{'1' * 12}"

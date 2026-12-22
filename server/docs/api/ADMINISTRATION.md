@@ -89,7 +89,7 @@ Contract owners: [SetupController](../../src/main/java/com/oas/server/user/Setup
 
 ## Protected overview and factory reset
 
-`GET /system/overview` returns safe runtime environment/version/start time/setup metadata, component readiness, effective limits, aggregate counts and storage/database-size metrics. The actual deployment profile is independent of the organization's demo designation. Missing metrics have null values plus explicit status/reason; unknown backup state is not presented as a successful backup. Expensive aggregate metrics are briefly cached. No signing material, credentials, private paths or Letter/profile content are exposed.
+`GET /system/overview` returns safe runtime environment/version/start time/setup metadata, component readiness, effective limits, aggregate counts and storage/database-size metrics. It also reports API response totals, average latency, technical warning/error counts and JVM resources since server startup. Filesystem usage represents the containing filesystem, not just application media. Backup information comes from an operator-maintained status file. The server reports the schedule as unknown because scheduling is external. Missing metrics have null values plus explicit status/reason. Expensive aggregate metrics are briefly cached. No signing material, credentials, private paths or Letter/profile content are exposed.
 
 Factory reset has a separate explicit confirmation protocol:
 

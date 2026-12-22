@@ -17,6 +17,11 @@ services:
 
   server:
     profiles: [demo, prod]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     image: ${OAS_SERVER_IMAGE:-oas-server:local}
     build:
       context: ./server
@@ -37,6 +42,7 @@ services:
       OAS_SCANNER_PORT: "3310"
       OAS_MEDIA_ROOT: /app/storage/media
       OAS_LOG_ROOT: /app/storage/logs
+      OAS_BACKUP_STATUS_FILE: /run/oas-status/backup.json
       OAS_JWT_ENABLED: "true"
       OAS_JWT_ISSUER: ${OAS_JWT_ISSUER:?Set JWT issuer}
       OAS_JWT_AUDIENCE: ${OAS_JWT_AUDIENCE:?Set JWT audience}
@@ -48,6 +54,12 @@ services:
     volumes:
       - media_data:/app/storage/media
       - log_data:/app/storage/logs
+      - type: bind
+        source: ./runtime/${OAS_PROFILE:?Select a runtime profile}/status
+        target: /run/oas-status
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ${OAS_JWT_PRIVATE_KEY_FILE:?Set private PEM path}
         target: /run/secrets/oas-jwt-private.pem
@@ -72,6 +84,11 @@ services:
 
   frontend:
     profiles: [demo, prod]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     image: ${OAS_FRONTEND_IMAGE:-oas-frontend:local}
     build:
       context: ./client

@@ -40,6 +40,15 @@ class SystemOverviewTest {
     var root = ManagedMediaResetTest.mediaRoot(temporary);
     var properties = ManagedMediaResetTest.properties(root);
     var scanner = mock(ScannerConnection.class);
+    var meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+    io.micrometer.core.instrument.Timer.builder("oas.api.requests")
+        .tag("status", "2xx")
+        .register(meters)
+        .record(java.time.Duration.ofMillis(20));
+    io.micrometer.core.instrument.Timer.builder("oas.api.requests")
+        .tag("status", "4xx")
+        .register(meters)
+        .record(java.time.Duration.ofMillis(40));
     var overview =
         new SystemOverviewService(
             jdbc,
@@ -48,7 +57,8 @@ class SystemOverviewTest {
             accounts,
             properties,
             scanner,
-            environment);
+            environment,
+            meters);
     when(jdbc.queryForObject(anyString(), any(RowMapper.class)))
         .thenReturn(
             new SystemOverviewService.Runtime(
@@ -67,14 +77,32 @@ class SystemOverviewTest {
     assertEquals("DISABLED", result.readiness().scanner());
     assertEquals(1024, result.limits().imageBytes());
     assertEquals(600, result.limits().accessTokenSeconds());
-    assertEquals("NO_BACKUP_PROVIDER", result.lastBackupAt().reason());
+    assertEquals("BACKUP_STATUS_UNAVAILABLE", result.lastBackupAt().reason());
+    assertEquals(2, result.activity().requests());
+    assertEquals(1, result.activity().successful());
+    assertEquals(1, result.activity().clientErrors());
+    assertEquals(0, result.activity().serverErrors());
+    assertEquals(30.0, result.activity().averageMillis().value());
+    assertEquals("UNAVAILABLE", result.activity().warnings().status());
+    var status = temporary.resolve("backup.json");
+    java.nio.file.Files.writeString(
+        status,
+        """
+        {"environment":"prod","state":"SUCCESS","lastSuccess":"2026-01-01T00:00:00Z",
+        "lastAutomatic":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"}
+        """);
+    environment.setProperty("OAS_BACKUP_STATUS_FILE", status.toString());
+    var backedUp = overview.overview(system, 4);
+    assertEquals(Instant.parse("2026-01-01T00:00:00Z"), backedUp.lastBackupAt().value());
+    assertEquals("SUCCESS", backedUp.backup().state());
+    assertEquals("SCHEDULE_UNKNOWN", backedUp.backup().overdue().reason());
     String json = new JsonMapper().writeValueAsString(result);
     assertFalse(json.contains(root.toString()));
     assertFalse(json.contains("private database"));
     assertFalse(json.contains("password"));
     overview.overview(system, 4);
     verify(source, times(1)).getConnection();
-    verify(accounts, times(2)).read(system);
+    verify(accounts, times(3)).read(system);
     assertThrows(SecurityException.class, () -> overview.overview(system, 3));
     when(accounts.read(system)).thenReturn(authority(system, false, 4));
     assertThrows(SecurityException.class, () -> overview.overview(system, 4));

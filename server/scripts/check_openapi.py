@@ -13,6 +13,7 @@ import difflib
 import http.cookiejar
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -59,6 +60,20 @@ def free_port():
         return listener.getsockname()[1]
 
 
+def published_port(container, env):
+    deadline = time.monotonic() + 15
+    while True:
+        address = command(["docker", "port", container, "5432/tcp"], env=env, timeout=5)
+        if address:
+            match = re.fullmatch(r"127\.0\.0\.1:(\d{1,5})", address)
+            if not match or not 1 <= int(match.group(1)) <= 65535:
+                raise CheckFailure("Disposable PostgreSQL has an invalid loopback port binding.")
+            return int(match.group(1))
+        if time.monotonic() >= deadline:
+            raise CheckFailure("Disposable PostgreSQL did not receive a loopback port within 15 seconds.")
+        time.sleep(0.25)
+
+
 @contextmanager
 def isolated_postgres(root, binaries):
     password = secrets.token_hex(24)
@@ -97,7 +112,7 @@ def isolated_postgres(root, binaries):
             command(["docker", "run", "--detach", "--rm", "--pull", "never", "--name", container,
                      "--memory", "384m", "--publish", "127.0.0.1::5432", "--env-file", secret_file, IMAGE], env=env)
             started = True
-            port = int(command(["docker", "port", container, "5432/tcp"], env=env).rsplit(":", 1)[1])
+            port = published_port(container, env)
             sql_command = ["docker", "exec", "-i", container, "psql", "-X", "-U", "postgres",
                            "-d", "postgres", "-v", "ON_ERROR_STOP=1"]
         deadline = time.monotonic() + 45

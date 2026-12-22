@@ -473,7 +473,7 @@ def recover(docker, path, entry):
     print("INFO: Interrupted maintenance rolled back. Start application services after inspection.")
 
 
-def execute_maintenance(args):
+def _execute_maintenance(args):
     settings = Settings(args.env)
     settings.check_identity()
     if args.command == "backup" and args.list_snapshots:
@@ -594,3 +594,65 @@ def retention(settings):
     if not re.fullmatch(r"[1-9][0-9]{0,3}", raw):
         raise Error("OAS_BACKUP_RETENTION must be an integer between 1 and 9999.")
     return int(raw)
+
+
+def execute_maintenance(args):
+    if args.command != "backup" or args.list_snapshots or args.verify or args.prune:
+        return _execute_maintenance(args)
+    with lock(args.env, "backup-status"):
+        return _backup_with_status(args)
+
+
+def _backup_with_status(args):
+    try:
+        status_dir = safe_path(RUNTIME / args.env / "status")
+        status_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
+        status_dir.chmod(0o755)
+    except (Error, OSError):
+        print("WARN: Backup status reporting is unavailable. The backup will continue.")
+        return _execute_maintenance(args)
+    status_file = status_dir / "backup.json"
+    previous = {}
+    try:
+        if not status_file.is_symlink() and status_file.is_file() and status_file.stat().st_size <= 4096:
+            previous = json.loads(status_file.read_text(encoding="utf-8"))
+            if not isinstance(previous, dict) or previous.get("environment") != args.env:
+                previous = {}
+    except (OSError, ValueError, TypeError):
+        previous = {}
+    status = {"environment": args.env, "lastSuccess": previous.get("lastSuccess"),
+              "lastAutomatic": previous.get("lastAutomatic"), "state": "RUNNING",
+              "updatedAt": timestamp()}
+    def publish():
+        name = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=status_dir,
+                                             prefix=".backup-status-", delete=False) as stream:
+                name = stream.name
+                json.dump(status, stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(name, 0o644)
+            os.replace(name, status_file)
+        except OSError:
+            print("WARN: Could not update backup status. Check the runtime status directory.")
+        finally:
+            if name and os.path.exists(name):
+                try:
+                    os.unlink(name)
+                except OSError:
+                    pass
+    publish()
+    try:
+        result = _execute_maintenance(args)
+        status["lastSuccess"] = timestamp()
+        if args.automatic:
+            status["lastAutomatic"] = status["lastSuccess"]
+        status["state"] = "SUCCESS"
+        return result
+    except BaseException:
+        status["state"] = "FAILED"
+        raise
+    finally:
+        status["updatedAt"] = timestamp()
+        publish()

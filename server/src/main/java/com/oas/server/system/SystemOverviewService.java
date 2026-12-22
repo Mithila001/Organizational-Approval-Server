@@ -6,6 +6,8 @@ import com.oas.server.common.ScannerConnection;
 import com.oas.server.security.AccountAuthorityReader;
 import com.oas.server.security.AuthorizationPolicy;
 import com.oas.server.security.ProtectedOperation;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -13,6 +15,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -66,7 +69,27 @@ public class SystemOverviewService {
 
   @io.swagger.v3.oas.annotations.media.Schema(name = "SystemOverviewStorage")
   public record Storage(
-      Metric<Long> usableBytes, Metric<Long> totalBytes, Metric<Long> databaseBytes) {}
+      Metric<Long> usableBytes,
+      Metric<Long> totalBytes,
+      Metric<Long> usedBytes,
+      Metric<Long> databaseBytes) {}
+
+  @io.swagger.v3.oas.annotations.media.Schema(name = "SystemOverviewActivity")
+  public record Activity(
+      long requests,
+      long successful,
+      long clientErrors,
+      long serverErrors,
+      Metric<Double> averageMillis,
+      Metric<Long> warnings,
+      Metric<Long> errors) {}
+
+  @io.swagger.v3.oas.annotations.media.Schema(name = "SystemOverviewResources")
+  public record Resources(
+      long uptimeSeconds, long heapUsedBytes, long heapMaxBytes, Metric<Double> processCpu) {}
+
+  @io.swagger.v3.oas.annotations.media.Schema(name = "SystemOverviewBackup")
+  public record Backup(String state, Metric<Instant> lastAutomaticAt, Metric<Boolean> overdue) {}
 
   @io.swagger.v3.oas.annotations.media.Schema(name = "SystemOverview")
   public record Overview(
@@ -76,7 +99,10 @@ public class SystemOverviewService {
       Metric<Counts> counts,
       Storage storage,
       Metric<Instant> lastBackupAt,
-      Instant metricsAsOf) {}
+      Instant metricsAsOf,
+      Activity activity,
+      Resources resources,
+      Backup backup) {}
 
   private record Snapshot(
       Readiness readiness, Metric<Counts> counts, Storage storage, Instant measuredAt) {}
@@ -88,6 +114,7 @@ public class SystemOverviewService {
   private final FoundationProperties properties;
   private final ScannerConnection scanner;
   private final Environment environment;
+  private final MeterRegistry meters;
   private volatile Snapshot cached;
   private volatile String cachedState;
 
@@ -98,7 +125,8 @@ public class SystemOverviewService {
       AccountAuthorityReader accounts,
       FoundationProperties properties,
       ScannerConnection scanner,
-      Environment environment) {
+      Environment environment,
+      MeterRegistry meters) {
     this.jdbc = jdbc;
     this.dataSource = dataSource;
     this.guard = guard;
@@ -106,6 +134,7 @@ public class SystemOverviewService {
     this.properties = properties;
     this.scanner = scanner;
     this.environment = environment;
+    this.meters = meters;
   }
 
   @Transactional
@@ -135,6 +164,7 @@ public class SystemOverviewService {
     Snapshot snapshot = snapshot(runtime.setupState());
     var limits = properties.limits();
     var jwt = properties.jwt();
+    var backup = backup();
     return new Overview(
         runtime,
         snapshot.readiness(),
@@ -149,8 +179,97 @@ public class SystemOverviewService {
             properties.storage().minimumFreeBytes()),
         snapshot.counts(),
         snapshot.storage(),
-        Metric.unavailable("NO_BACKUP_PROVIDER"),
-        snapshot.measuredAt());
+        backup.lastSuccess(),
+        snapshot.measuredAt(),
+        activity(),
+        resources(),
+        new Backup(backup.state(), backup.lastAutomatic(), Metric.unavailable("SCHEDULE_UNKNOWN")));
+  }
+
+  private record BackupStatus(
+      String state, Metric<Instant> lastSuccess, Metric<Instant> lastAutomatic) {}
+
+  private BackupStatus backup() {
+    var unavailable = Metric.<Instant>unavailable("BACKUP_STATUS_UNAVAILABLE");
+    String configured = environment.getProperty("OAS_BACKUP_STATUS_FILE", "");
+    if (configured.isBlank()) return new BackupStatus("UNAVAILABLE", unavailable, unavailable);
+    try {
+      var path = java.nio.file.Path.of(configured).toAbsolutePath().normalize();
+      if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) > 4096)
+        return new BackupStatus("UNAVAILABLE", unavailable, unavailable);
+      byte[] input;
+      try (var stream = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+        input = stream.readNBytes(4097);
+      }
+      if (input.length > 4096) return new BackupStatus("UNAVAILABLE", unavailable, unavailable);
+      var root = tools.jackson.databind.json.JsonMapper.builder().build().readTree(input);
+      if (!runtimeEnvironment().equals(root.path("environment").asText())
+          || !Set.of("SUCCESS", "FAILED", "RUNNING").contains(root.path("state").asText()))
+        return new BackupStatus("UNAVAILABLE", unavailable, unavailable);
+      Instant last =
+          root.path("lastSuccess").isTextual()
+              ? Instant.parse(root.path("lastSuccess").asText())
+              : null;
+      Instant automatic =
+          root.path("lastAutomatic").isTextual()
+              ? Instant.parse(root.path("lastAutomatic").asText())
+              : null;
+      Instant updated = Instant.parse(root.path("updatedAt").asText());
+      if (updated.isAfter(Instant.now())
+          || (last != null && last.isAfter(updated))
+          || (automatic != null && (last == null || automatic.isAfter(last))))
+        return new BackupStatus("UNAVAILABLE", unavailable, unavailable);
+      return new BackupStatus(
+          root.path("state").asText(),
+          last == null ? unavailable : Metric.available(last),
+          automatic == null ? unavailable : Metric.available(automatic));
+    } catch (Exception invalid) {
+      return new BackupStatus("UNAVAILABLE", unavailable, unavailable);
+    }
+  }
+
+  private Activity activity() {
+    long requests = 0, success = 0, client = 0, server = 0;
+    double elapsed = 0;
+    for (Timer timer : meters.find("oas.api.requests").timers()) {
+      String status = timer.getId().getTag("status");
+      if (status == null || !status.matches("[1-5]xx")) continue;
+      long count = timer.count();
+      requests += count;
+      elapsed += timer.totalTime(TimeUnit.MILLISECONDS);
+      if (status.startsWith("2")) success += count;
+      if (status.startsWith("4")) client += count;
+      if (status.startsWith("5")) server += count;
+    }
+    return new Activity(
+        requests,
+        success,
+        client,
+        server,
+        requests == 0 ? Metric.unavailable("NO_REQUESTS") : Metric.available(elapsed / requests),
+        logCount("warn"),
+        logCount("error"));
+  }
+
+  private Metric<Long> logCount(String level) {
+    var counters = meters.find("logback.events").tag("level", level).counters();
+    if (counters.isEmpty()) return Metric.unavailable("LOG_METRICS_UNAVAILABLE");
+    return Metric.available(
+        (long) counters.stream().mapToDouble(io.micrometer.core.instrument.Counter::count).sum());
+  }
+
+  private Resources resources() {
+    var heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+    var os = ManagementFactory.getOperatingSystemMXBean();
+    double cpu =
+        os instanceof com.sun.management.OperatingSystemMXBean process
+            ? process.getProcessCpuLoad()
+            : -1;
+    return new Resources(
+        ManagementFactory.getRuntimeMXBean().getUptime() / 1000,
+        heap.getUsed(),
+        heap.getMax(),
+        cpu < 0 ? Metric.unavailable("CPU_UNAVAILABLE") : Metric.available(cpu));
   }
 
   private synchronized Snapshot snapshot(String state) {
@@ -201,6 +320,7 @@ public class SystemOverviewService {
     String media = "UNAVAILABLE";
     Metric<Long> usableBytes = Metric.unavailable("MEDIA_STORAGE_UNAVAILABLE");
     Metric<Long> totalBytes = Metric.unavailable("MEDIA_STORAGE_UNAVAILABLE");
+    Metric<Long> usedBytes = Metric.unavailable("MEDIA_STORAGE_UNAVAILABLE");
     try {
       var root = properties.storage().mediaRoot().toAbsolutePath().normalize();
       if (Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) && root.equals(root.toRealPath())) {
@@ -208,6 +328,7 @@ public class SystemOverviewService {
         long usable = store.getUsableSpace();
         usableBytes = Metric.available(usable);
         totalBytes = Metric.available(store.getTotalSpace());
+        usedBytes = Metric.available(store.getTotalSpace() - store.getUnallocatedSpace());
         boolean writable = true;
         for (String area :
             java.util.List.of("incoming", "quarantine", "ready/images", "ready/documents")) {
@@ -229,7 +350,7 @@ public class SystemOverviewService {
         new Snapshot(
             new Readiness(database, media, scannerState),
             counts,
-            new Storage(usableBytes, totalBytes, databaseBytes),
+            new Storage(usableBytes, totalBytes, usedBytes, databaseBytes),
             now);
     cachedState = state;
     return cached;

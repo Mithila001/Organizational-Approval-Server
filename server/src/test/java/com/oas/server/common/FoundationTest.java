@@ -1,6 +1,7 @@
 package com.oas.server.common;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -75,8 +76,14 @@ class FoundationTest {
             List.of());
     var db = mock(DataSource.class);
     var connection = mock(Connection.class);
+    var statement = mock(java.sql.Statement.class);
+    var result = mock(java.sql.ResultSet.class);
     when(db.getConnection()).thenReturn(connection);
     when(connection.isValid(2)).thenReturn(true);
+    when(connection.createStatement()).thenReturn(statement);
+    when(statement.executeQuery(anyString())).thenReturn(result);
+    when(result.next()).thenReturn(true);
+    when(result.getBoolean(1)).thenReturn(true);
     var environment = new MockEnvironment();
     environment.setActiveProfiles("dev");
     var health = new FoundationHealth(db, environment, config, new ScannerConnection(config));
@@ -104,6 +111,9 @@ class FoundationTest {
     assertThrows(
         IllegalStateException.class,
         () -> new FoundationHealth(db, environment, config, new ScannerConnection(config)));
+    when(result.getBoolean(1)).thenReturn(false);
+    assertEquals("DOWN", health.health().getStatus().getCode());
+    when(result.getBoolean(1)).thenReturn(true);
     when(connection.isValid(2)).thenReturn(false);
     assertEquals("DOWN", health.health().getStatus().getCode());
   }
